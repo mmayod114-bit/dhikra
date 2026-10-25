@@ -1,0 +1,25 @@
+NAVY,SKY,CORAL,SUN,LEAF,CREAM,SAND,PURP='#14304F','#4DA3E6','#E4572E','#FFB627','#2E9E6B','#FFF5E1','#E9C98F','#7B5EA7'
+S={}
+S['fork']=(f'<path d="M80 192 L120 192 L120 118 L176 40 L152 26 L100 94 L48 26 L24 40 L80 118Z" fill="{NAVY}"/><path d="M100 188 V150" stroke="{CREAM}" stroke-width="6" stroke-dasharray="10 8" stroke-linecap="round"/>'
+ f'<circle cx="34" cy="26" r="20" fill="{LEAF}"/><circle cx="166" cy="26" r="20" fill="{CORAL}"/>')
+S['palm']=(f'<ellipse cx="100" cy="182" rx="86" ry="12" fill="{SKY}"/><path d="M92 180 C98 140 94 110 104 72 L116 74 C108 112 112 142 112 180Z" fill="#8B5A2B"/>'
+ f'<g fill="{LEAF}"><path d="M104 70 C70 36 34 48 18 92 C46 66 74 66 106 80Z"/><path d="M110 70 C146 36 182 48 188 94 C160 64 134 66 108 80Z"/><path d="M104 68 C84 30 100 10 126 18 C114 30 112 50 110 70Z"/><path d="M108 74 C92 80 66 98 62 126 C84 96 98 90 112 84Z"/></g>'
+ f'<circle cx="112" cy="84" r="9" fill="{SUN}"/><circle cx="100" cy="90" r="9" fill="{SUN}"/>')
+S['fire']=(f'<path d="M100 14 C134 60 164 86 154 134 C148 166 126 188 100 188 C72 188 48 166 52 132 C56 102 80 92 80 62 C92 74 98 54 100 14Z" fill="{CORAL}"/>'
+ f'<path d="M100 84 C122 112 134 130 124 158 C116 176 86 176 82 154 C78 134 98 122 100 84Z" fill="{SUN}"/><path d="M100 124 C110 140 114 150 108 164 C102 172 90 170 90 158 C90 148 98 142 100 124Z" fill="{CREAM}"/>')
+S['waves']=(f'<circle cx="44" cy="100" r="22" fill="{NAVY}"/><g fill="none" stroke="{SKY}" stroke-width="13" stroke-linecap="round"><path d="M84 70 C100 88 100 112 84 130"/><path d="M110 48 C140 80 140 120 110 152"/><path d="M136 26 C182 70 182 130 136 174"/></g>')
+S['stairs']=(f'<path d="M14 186 H64 V150 H100 V114 H136 V78 H186 V186Z" fill="{SKY}"/><path d="M14 186 H186" stroke="{NAVY}" stroke-width="8"/><path d="M40 118 L160 34" stroke="{SUN}" stroke-width="12" stroke-linecap="round"/><path d="M130 30 L170 28 L158 66Z" fill="{SUN}"/>')
+S['turnback']=(f'<path d="M58 186 V92 A42 42 0 0 1 142 92 V126" fill="none" stroke="{CORAL}" stroke-width="24" stroke-linecap="round"/><path d="M110 120 H174 L142 166Z" fill="{CORAL}"/><path d="M58 186 V150" stroke="{NAVY}" stroke-width="8" stroke-dasharray="8 10"/>')
+S['sun']=(f'<circle cx="100" cy="100" r="46" fill="{SUN}"/><g stroke="{SUN}" stroke-width="10" stroke-linecap="round">'+''.join(f'<path d="M{100+66*__import__("math").cos(a*0.5236):.0f} {100+66*__import__("math").sin(a*0.5236):.0f} L{100+84*__import__("math").cos(a*0.5236):.0f} {100+84*__import__("math").sin(a*0.5236):.0f}"/>' for a in range(12))+'</g>')
+S['heartret']=(f'<path d="M100 150 C40 108 46 58 80 58 C92 58 100 68 100 68 C100 68 108 58 120 58 C154 58 160 108 100 150Z" fill="{CORAL}"/><path d="M168 118 A74 74 0 1 1 100 26" fill="none" stroke="{SKY}" stroke-width="12" stroke-linecap="round"/><path d="M84 6 L120 24 L90 50Z" fill="{SKY}"/>')
+S['stones']=(f'<ellipse cx="100" cy="184" rx="84" ry="10" fill="{NAVY}" opacity=".25"/><path d="M22 182 L34 120 L84 104 L112 140 L104 182Z" fill="#6B7A8F"/><path d="M92 182 L100 112 L150 90 L184 126 L174 182Z" fill="#55657A"/><path d="M58 112 L72 56 L118 44 L142 82 L122 120Z" fill="#8794A8"/>')
+S['slip']=(f'<path d="M14 176 L186 176 L186 70Z" fill="{SAND}"/><path d="M14 176 L186 70" stroke="{NAVY}" stroke-width="8"/><circle cx="128" cy="86" r="20" fill="{CORAL}"/><path d="M92 62 H66 M100 84 H62 M90 106 H70" stroke="{SKY}" stroke-width="8" stroke-linecap="round"/>')
+S['eraser']=(f'<g transform="rotate(-38 100 100)"><rect x="40" y="82" width="104" height="36" rx="4" fill="{SUN}"/><path d="M144 82 L184 100 L144 118Z" fill="{SAND}"/><path d="M168 92 L184 100 L168 108Z" fill="{NAVY}"/><rect x="14" y="82" width="26" height="36" rx="8" fill="#F28CA8"/><rect x="34" y="82" width="8" height="36" fill="{SKY}"/></g><path d="M30 176 q14 -16 28 0 t28 0" stroke="{NAVY}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".45" stroke-dasharray="3 12"/>')
+S['ribbon']=(f'<path d="M70 120 L52 190 L82 174 L100 190 L100 124Z" fill="{CORAL}"/><path d="M130 120 L148 190 L118 174 L100 190 L100 124Z" fill="#C93F1E"/><circle cx="100" cy="82" r="60" fill="{SKY}"/><circle cx="100" cy="82" r="48" fill="none" stroke="{CREAM}" stroke-width="6"/><path d="M68 72 H132 M72 92 H128" stroke="{CREAM}" stroke-width="9" stroke-linecap="round"/>')
+S['mercy']=(f'<circle cx="146" cy="52" r="30" fill="{SUN}"/><path d="M52 118 C28 118 20 84 50 80 C54 54 94 50 104 76 C130 66 156 86 146 118Z" fill="#DCEBFA" stroke="{SKY}" stroke-width="5"/><g stroke="{SKY}" stroke-width="9" stroke-linecap="round"><path d="M56 138 L48 164 M88 138 L80 172 M120 138 L112 164 M152 138 L144 170"/></g>')
+if __name__=='__main__':
+    from playwright.sync_api import sync_playwright
+    h='<body style="margin:0;background:#CFE6F8;display:flex;flex-wrap:wrap;width:1200px">'+''.join(f'<svg viewBox="0 0 200 200" width="200" height="200">{v}</svg>' for v in S.values())+'</body>'
+    with sync_playwright() as p:
+        b=p.chromium.launch();pg=b.new_page(viewport={'width':1200,'height':600});pg.set_content(h);pg.screenshot(path='icons59_sheet.png');b.close()
+    print(list(S))
