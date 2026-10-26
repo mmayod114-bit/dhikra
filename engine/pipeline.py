@@ -14,7 +14,7 @@ def align(name,mp3,text):
     shutil.copy(mp3,f'align_jobs/{name}.mp3');open(f'align_jobs/{name}.txt','w').write(text)
     sh(f'git add -A && git commit -qm "align {name}" && git push -q')
     wait(lambda: sh(f'gh run list --repo {REPO} --workflow align --limit 1 --json status -q ".[0].status"')=='completed',20) 
-    wait(lambda: (sh('git pull -q --rebase'),os.path.exists(f'align_out/{name}_free.json'))[1])
+    wait(lambda: (sh('git pull -q --rebase --autostash'),os.path.exists(f'align_out/{name}_free.json'))[1])
     w=json.load(open(f'align_out/{name}_free.json'));cards=[];cur=[]
     for x in w:
         if cur and (x['s']-cur[-1]['e']>0.35 or len(cur)>=4): cards.append(cur);cur=[]
