@@ -1,0 +1,24 @@
+LM,WH,MG,OR,CY,NV='#D7FF3A','#FFFFFF','#FF2E93','#FF8A00','#20E3FF','#10114A'
+S={}
+S['hb']=f'<rect x="18" y="26" width="164" height="112" rx="36" fill="{WH}"/><path d="M62 132 L52 180 L112 136Z" fill="{WH}"/><path d="M100 114 C54 84 60 50 86 50 C96 50 100 62 100 62 C100 62 104 50 114 50 C140 50 146 84 100 114Z" fill="{MG}"/>'
+S['dominoes']=f'<rect x="14" y="60" width="26" height="110" rx="6" fill="{CY}"/><rect x="52" y="60" width="26" height="110" rx="6" fill="{LM}" transform="rotate(12 65 170)"/><rect x="88" y="60" width="26" height="110" rx="6" fill="{MG}" transform="rotate(28 101 170)"/><rect x="122" y="76" width="26" height="94" rx="6" fill="{OR}" transform="rotate(50 135 170)"/><rect x="8" y="170" width="168" height="12" rx="6" fill="{WH}"/>'
+S['sprout']=f'<ellipse cx="100" cy="176" rx="64" ry="12" fill="{OR}"/><path d="M100 176 V104" stroke="{LM}" stroke-width="11" stroke-linecap="round"/><path d="M100 118 C58 118 38 84 42 48 C82 48 100 74 100 118Z" fill="{LM}"/><path d="M100 98 C142 98 164 66 160 30 C120 30 100 54 100 98Z" fill="{CY}"/>'
+S['wave']=''.join(f'<rect x="{x}" y="{100-h//2}" width="18" height="{h}" rx="9" fill="{c}"/>' for x,h,c in [(18,50,CY),(46,100,LM),(74,150,WH),(102,96,MG),(130,130,LM),(158,60,CY)])
+S['trio']=f'<circle cx="48" cy="72" r="17" fill="{CY}"/><path d="M20 156 Q20 100 48 100 Q76 100 76 156Z" fill="{CY}"/><circle cx="152" cy="72" r="17" fill="{MG}"/><path d="M124 156 Q124 100 152 100 Q180 100 180 156Z" fill="{MG}"/><circle cx="100" cy="52" r="21" fill="{LM}"/><path d="M64 164 Q64 90 100 90 Q136 90 136 164Z" fill="{LM}"/>'
+S['bridge']=f'<rect x="8" y="140" width="184" height="36" rx="10" fill="{CY}"/><path d="M26 140 C26 56 174 56 174 140" fill="none" stroke="{LM}" stroke-width="22" stroke-linecap="round"/>'
+S['roof']=f'<path d="M20 102 L100 34 L180 102Z" fill="{MG}"/><rect x="42" y="100" width="116" height="74" fill="{WH}"/><rect x="86" y="126" width="28" height="48" rx="6" fill="{OR}"/><path d="M62 128 C46 118 50 106 58 106 C62 106 64 110 64 110 C64 110 66 106 70 106 C78 106 82 118 62 128Z" fill="{MG}"/>'
+S['paperl']=f'<rect x="40" y="22" width="120" height="158" rx="12" fill="{WH}"/><path d="M118 22 L160 64 H134 Q118 64 118 48Z" fill="{LM}"/>'+''.join(f'<rect x="58" y="{y}" width="{w}" height="11" rx="5" fill="{CY}"/>' for y,w in [(84,84),(108,70),(132,84),(156,50)])
+S['heart2']=f'<path d="M100 176 C14 118 22 40 74 40 C90 40 100 56 100 56 C100 56 110 40 126 40 C178 40 186 118 100 176Z" fill="{MG}"/><path d="M54 66 C44 72 42 88 50 100" fill="none" stroke="{WH}" stroke-width="9" stroke-linecap="round" opacity=".7"/>'
+S['fwd']=f'<path d="M30 40 L98 100 L30 160 L30 126 L62 100 L30 74Z" fill="{CY}"/><path d="M92 40 L160 100 L92 160 L92 126 L124 100 L92 74Z" fill="{LM}"/><path d="M150 54 L190 100 L150 146Z" fill="{MG}"/>'
+S['feather']=f'<path d="M38 172 C26 100 88 30 172 28 C172 102 118 172 38 172Z" fill="{CY}"/><path d="M38 172 C70 130 110 86 150 50" fill="none" stroke="{WH}" stroke-width="7" stroke-linecap="round"/>'
+S['gem']=f'<path d="M58 48 H142 L182 92 L100 174 L18 92Z" fill="{MG}"/><path d="M18 92 H182 M58 48 L78 92 L100 174 M142 48 L122 92 L100 174" fill="none" stroke="{WH}" stroke-width="5" opacity=".65" stroke-linejoin="round"/>'
+S['rise']=f'<rect x="22" y="126" width="30" height="48" rx="6" fill="{CY}"/><rect x="62" y="96" width="30" height="78" rx="6" fill="{LM}"/><rect x="102" y="64" width="30" height="110" rx="6" fill="{OR}"/><rect x="142" y="30" width="30" height="144" rx="6" fill="{MG}"/>'
+S['ledger']=f'<path d="M100 58 C70 38 34 42 16 52 V162 C34 152 70 148 100 168Z" fill="{WH}"/><path d="M100 58 C130 38 166 42 184 52 V162 C166 152 130 148 100 168Z" fill="{LM}"/><path d="M122 104 L142 124 L172 86" fill="none" stroke="{MG}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'
+S['cal']=f'<rect x="28" y="40" width="144" height="136" rx="18" fill="{WH}"/><path d="M28 58 Q28 40 46 40 H154 Q172 40 172 58 V82 H28Z" fill="{MG}"/><rect x="62" y="24" width="14" height="30" rx="7" fill="{NV}"/><rect x="124" y="24" width="14" height="30" rx="7" fill="{NV}"/>'+''.join(f'<rect x="{x}" y="{y}" width="26" height="22" rx="5" fill="{c}"/>' for x,y,c in [(46,98,CY),(86,98,CY),(126,98,LM),(46,132,CY),(86,132,OR),(126,132,CY)])
+if __name__=='__main__':
+    from playwright.sync_api import sync_playwright
+    from PIL import Image
+    ks=list(S);W=5;Hh=(len(ks)+W-1)//W
+    html='<body style="margin:0;background:#1d2bff;display:grid;grid-template-columns:repeat(%d,200px);gap:16px;padding:16px">'%W+''.join(f'<div><svg viewBox="0 0 200 200" width="200" height="200">{S[k]}</svg><div style="color:#fff;font:12px sans-serif">{k}</div></div>' for k in ks)
+    with sync_playwright() as p:
+        b=p.chromium.launch();pg=b.new_page(viewport={'width':W*216+16,'height':Hh*236+32});pg.set_content(html);pg.screenshot(path='icons_sheet.png');b.close()

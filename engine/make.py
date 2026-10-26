@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Config-driven ذِكْرَى builder.  usage: python3 engine/make.py spec.json [--dry]
+Workdir (spec['workdir']) needs c/ (wm.png) ; fx/ is filled from repo fx_all + sfx_cc0 automatically."""
+import json,sys,os,shutil,glob,subprocess
+E=os.path.dirname(os.path.abspath(__file__));R=os.path.dirname(E)
+spec_p=os.path.abspath(sys.argv[1]);S=json.load(open(spec_p));wd=S.get('workdir') or os.getcwd()
+os.makedirs(wd+'/c',exist_ok=True);os.makedirs(wd+'/fx',exist_ok=True);os.chdir(wd)
+if not os.path.exists('c/wm.png'): shutil.copy(E+'/assets_wm.png','c/wm.png')
+for f in glob.glob(R+'/fx_all/*.wav'):
+    d='fx/'+os.path.basename(f)
+    if not os.path.exists(d): shutil.copy(f,d)
+for f in glob.glob(R+'/sfx_cc0/*.wav'):
+    d='fx/kn_'+os.path.basename(f)
+    if not os.path.exists(d): shutil.copy(f,d)
+sys.path.insert(0,E)
+if S.get('assets_py'): exec(open(os.path.join(E,S['assets_py'])).read())
+S['design_py']=os.path.join(E,S['design_py'])
+json.dump(S,open('spec_run.json','w'),ensure_ascii=False)
+import sound_patch
+t=open(E+'/template.py').read()
+name=S['name'];open(f'build_{name}.py','w').write(sound_patch.patch(t,S['sound_var'],S['sound_trn']))
+env=dict(os.environ);env['PYTHONPATH']=E
+if '--dry' in sys.argv: env['DRY']='1'
+sys.exit(subprocess.call([sys.executable,f'build_{name}.py','spec_run.json'],env=env))
