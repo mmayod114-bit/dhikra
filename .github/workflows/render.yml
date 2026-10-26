@@ -15,9 +15,11 @@ jobs:
       - uses: actions/checkout@v4
         with: {fetch-depth: 2}
       - name: deps
+        timeout-minutes: 12
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-freefont-ttf fonts-dejavu >/dev/null
-          pip install -q numpy scipy pillow playwright && python -m playwright install --with-deps chromium >/dev/null
+          which ffmpeg || (sudo apt-get install -y -qq ffmpeg >/dev/null)
+          fc-list | grep -qi freeserif || (sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null)
+          pip install -q numpy scipy pillow playwright && python -m playwright install chromium
       - name: render
         run: |
           SPEC="${{ github.event.inputs.spec }}"; [ -z "$SPEC" ] && SPEC=$(git diff --name-only HEAD~1 HEAD | grep '^render_jobs/.*\.json$' | head -1)
