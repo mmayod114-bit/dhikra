@@ -5,6 +5,8 @@ on:
       spec: {description: 'path of spec json', required: true, default: 'render_jobs/kursi.json'}
   push:
     paths: ['render_jobs/**']
+permissions:
+  contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -29,3 +31,9 @@ jobs:
             work/*_f.mp4
             work/qc_report.txt
             work/render.log
+      - name: publish result to branch renders
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp work/*_f.mp4 work/qc_report.txt work/render.log /tmp/out/ 2>/dev/null || true
+          git config user.name render-bot; git config user.email bot@users.noreply.github.com
+          git checkout --orphan renders-tmp && git rm -rfq . && cp /tmp/out/* . && git add -A && git commit -qm "render result" && git push -f origin HEAD:renders
