@@ -59,3 +59,4 @@ def _kn(p,bad=('Preview','Bell','bell','Tone','powerUp','pepSound','footstep','p
 _IMP=_kn('impact-sounds');_INT=_kn('interface-sounds')+_kn('ui-audio');_CAS=[];_DIG=_kn('digital-audio')+_kn('rpg-audio')
 ENTER[1]+=_IMP;ENTER[2]+=_INT;ENTER[3]+=_CAS;ENTER[0]+=_DIG[::2];ENTER[4]+=_DIG[1::2]+_IMP[::3]
 KEY+=_INT[::2]+_CAS[::3]+_IMP[::4]
+ICON_FX.update({'bulb2':'click','likeheart':'mouse1','film':'switch','sprout2':'flutter','cloud2':'rumble','tick2':'keyenter','plane':'zip2','medal':'coin','swap2':'zipper','warn2':'hit3','down2':'rockdrop'})

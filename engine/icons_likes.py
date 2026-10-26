@@ -1,0 +1,13 @@
+TL,AM,CR,CO,GR,NV,SK='#14B8A6','#FFC145','#FFF3D6','#FF6B57','#7CE05B','#0B2F33','#7AD7F0'
+S={}
+S['bulb2']=f'<path d="M100 22 C60 22 40 52 40 82 C40 106 56 118 64 134 H136 C144 118 160 106 160 82 C160 52 140 22 100 22Z" fill="{AM}"/><rect x="70" y="140" width="60" height="14" rx="7" fill="{CR}"/><rect x="78" y="160" width="44" height="14" rx="7" fill="{CR}"/><path d="M72 70 C72 54 84 46 96 46" fill="none" stroke="{CR}" stroke-width="8" stroke-linecap="round" opacity=".8"/>'
+S['likeheart']=f'<rect x="20" y="20" width="160" height="160" rx="44" fill="{CO}"/><path d="M100 144 C54 112 58 70 82 70 C94 70 100 82 100 82 C100 82 106 70 118 70 C142 70 146 112 100 144Z" fill="{CR}"/>'
+S['film']=f'<rect x="30" y="28" width="140" height="144" rx="26" fill="{SK}"/><path d="M82 66 L142 100 L82 134Z" fill="{NV}"/>'
+S['sprout2']=f'<path d="M100 178 V98" stroke="{GR}" stroke-width="12" stroke-linecap="round"/><path d="M100 118 C54 118 34 84 38 46 C84 46 104 74 100 118Z" fill="{GR}"/><path d="M100 96 C146 96 168 62 164 24 C118 24 98 52 100 96Z" fill="{TL}"/><rect x="50" y="170" width="100" height="14" rx="7" fill="{AM}"/>'
+S['cloud2']=f'<ellipse cx="82" cy="112" rx="52" ry="38" fill="#8E8AA3"/><ellipse cx="128" cy="100" rx="50" ry="42" fill="#6F6B86"/><ellipse cx="104" cy="132" rx="62" ry="30" fill="#8E8AA3"/><path d="M96 150 L112 176" stroke="#6F6B86" stroke-width="10" stroke-linecap="round"/>'
+S['tick2']=f'<circle cx="100" cy="100" r="76" fill="{GR}"/><path d="M62 104 L90 130 L142 74" fill="none" stroke="{NV}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>'
+S['plane']=f'<path d="M24 100 L176 30 L136 176 L100 120Z" fill="{SK}"/><path d="M100 120 L176 30 L72 106Z" fill="{CR}"/>'
+S['medal']=f'<path d="M62 20 L100 84 L138 20Z" fill="{CO}"/><circle cx="100" cy="124" r="52" fill="{AM}"/><path d="M68 112 C74 90 96 82 116 88" fill="none" stroke="{CR}" stroke-width="9" stroke-linecap="round" opacity=".8"/>'
+S['swap2']=f'<path d="M30 70 H140 V46 L184 82 L140 118 V94 H30Z" fill="{SK}"/><path d="M170 130 H60 V106 L16 142 L60 178 V154 H170Z" fill="{AM}"/>'
+S['warn2']=f'<path d="M100 26 L182 166 H18Z" fill="{AM}" stroke="{CR}" stroke-width="8" stroke-linejoin="round"/><rect x="92" y="78" width="16" height="48" rx="8" fill="{NV}"/><circle cx="100" cy="144" r="9" fill="{NV}"/>'
+S['down2']=f'<circle cx="100" cy="100" r="76" fill="{CO}"/><path d="M100 54 V132 M66 104 L100 140 L134 104" fill="none" stroke="{CR}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>'

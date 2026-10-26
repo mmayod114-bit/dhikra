@@ -1,5 +1,5 @@
 import numpy as np, subprocess, glob, wave, json, sys
-SPEC=json.load(open(sys.argv[1]));DG=SPEC['design']
+SPEC=json.load(open(sys.argv[1]));DG=SPEC['design'];TA,TB,IA,IB=DG.get('text_a',3),DG.get('text_b',1),DG.get('icon_a',2),DG.get('icon_b',1)
 from playwright.sync_api import sync_playwright
 vo=SPEC['audio']
 subprocess.run(['ffmpeg','-v','error','-y','-i',vo,'-ac','1','-ar','16000','e.wav'])
@@ -111,7 +111,7 @@ def build(P,t0,t1,END,out):
             fc.append(f"[{last}][s{j}]overlay=x='{cx}-w/2':y='{cy}-h/2+7*sin(4*t+{i})+90*pow(max(0,(t-{bb-0.26:.3f})/0.26),2)':eof_action=pass[o{j}]");last=f"o{j}"
             continue
         if kd=='t':
-            d=(3*i+1)%5
+            d=(i*TA+TB)%5
             if d==0: xy=f"x='280*{E}':y='0'"
             elif d==1: xy=f"x='0':y='-220*{E}'"
             elif d==2:
@@ -122,7 +122,7 @@ def build(P,t0,t1,END,out):
                 xy="x='(W-w)/2':y='(H-h)/2'"
             else: xy=f"x='-280*{E}':y='0'"
         else:
-            d=(2*i+1)%3
+            d=(i*IA+IB)%3
             if d==0: xy=f"x='0':y='560*{E}*cos(9*{U})'"
             elif d==1: xy=f"x='{(-1 if i%2 else 1)*320}*{E}':y='10*sin(4*t)*{U}'"
             else:
