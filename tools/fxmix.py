@@ -52,3 +52,10 @@ ICON_FX.update({'loop':'swish','cup':'gavel'})
 ICON_FX.update({'bag':'cloth','case':'knock','down':'whoosh_down','thought':'bubble','earth':'whoosh_up','sofa':'cloth','bowl':'splash','blaze':'crackle','smoke':'breath','ask':'click','mat2':'cloth'})
 ICON_FX.update({'hb':'pop','dominoes':'knock','sprout':'rustle','wave':'whoosh_up','trio':'pop','bridge':'thud','roof':'knock','paperl':'paper','heart2':'heartbeat','fwd':'swish','feather':'rustle','gem':'click','rise':'whoosh_up','ledger':'paper','cal':'tick'})
 ICON_FX.update({'hb':'bubblepop','dominoes':'ratchet','sprout':'flutter','wave':'zip1','trio':'clap','bridge':'rockdrop','roof':'woodknock','paperl':'tear','heart2':'thump2','fwd':'zip2','feather':'flutter','gem':'coin','rise':'riser2','ledger':'cardflip','cal':'keyenter','mouse':'mouse1','keys':'keyburst'})
+import glob as _g,os as _o
+def _kn(p,bad=('Preview','Bell','bell','Tone','powerUp','pepSound','footstep','phaserUp','Music','music','bong','confirmation')):
+    r=[_o.path.basename(f)[:-4] for f in sorted(_g.glob(f'fx/kn_{p}*.wav'))]
+    return [n for n in r if not any(b in n for b in bad)]
+_IMP=_kn('impact-sounds');_INT=_kn('interface-sounds')+_kn('ui-audio');_CAS=_kn('casino-audio');_DIG=_kn('digital-audio')+_kn('rpg-audio')
+ENTER[1]+=_IMP;ENTER[2]+=_INT;ENTER[3]+=_CAS;ENTER[0]+=_DIG[::2];ENTER[4]+=_DIG[1::2]+_IMP[::3]
+KEY+=_INT[::2]+_CAS[::3]+_IMP[::4]
