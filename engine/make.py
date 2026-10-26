@@ -3,7 +3,10 @@
 Workdir (spec['workdir']) needs c/ (wm.png) ; fx/ is filled from repo fx_all + sfx_cc0 automatically."""
 import json,sys,os,shutil,glob,subprocess
 E=os.path.dirname(os.path.abspath(__file__));R=os.path.dirname(E)
-spec_p=os.path.abspath(sys.argv[1]);S=json.load(open(spec_p));wd=S.get('workdir') or os.getcwd()
+spec_p=os.path.abspath(sys.argv[1]);S=json.load(open(spec_p))
+def _r(p): return p if os.path.isabs(p) or os.path.exists(p) else os.path.join(R,p)
+S['audio']=os.path.abspath(_r(S['audio']));S['icons']=[os.path.abspath(_r(i)) for i in S['icons']]
+wd=os.path.abspath(S.get('workdir') or os.getcwd())
 os.makedirs(wd+'/c',exist_ok=True);os.makedirs(wd+'/fx',exist_ok=True);os.chdir(wd)
 if not os.path.exists('c/wm.png'): shutil.copy(E+'/assets_wm.png','c/wm.png')
 for f in glob.glob(R+'/fx_all/*.wav'):

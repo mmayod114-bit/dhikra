@@ -1,0 +1,28 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      spec: {description: 'path of spec json', required: true, default: 'render_jobs/kursi.json'}
+  push:
+    paths: ['render_jobs/**']
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-freefont-ttf fonts-dejavu >/dev/null
+          pip install -q numpy scipy pillow playwright && python -m playwright install --with-deps chromium >/dev/null
+      - name: render
+        run: |
+          SPEC="${{ github.event.inputs.spec }}"; [ -z "$SPEC" ] && SPEC=$(git diff --name-only HEAD~1 HEAD | grep '^render_jobs/.*\.json$' | head -1)
+          echo "spec=$SPEC"; python engine/make.py "$SPEC"
+          python engine/autoqc.py "$SPEC" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: |
+            work/*_f.mp4
+            work/qc_report.txt
