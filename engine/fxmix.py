@@ -17,7 +17,7 @@ def load(n):
 def plan(cards,tm,T,var,dfun,tr_idx,trn,end_fx='cascade',icon_map=None):
     im=dict(ICON_FX);im.update(icon_map or {})
     H=[];rng=np.random.default_rng(1000+var)
-    n=len(cards)
+    n=len(cards);clean=var>=10
     for i,c in enumerate(cards):
         a,b=tm[i];ik=c[3];lines=c[2];dur=b-a
         last=(i==n-1)
@@ -27,13 +27,13 @@ def plan(cards,tm,T,var,dfun,tr_idx,trn,end_fx='cascade',icon_map=None):
         H.append((max(a-0.05,0),ENTER[d][(i*2+var)%len(ENTER[d])],0.9))
         if ik and dur>0.5:
             nm=im.get(ik.rstrip('!'))
-            if nm: H.append((a+0.18,nm,0.8))
-        for (xk,cx,cy,sz,dl,fxn) in (c[4] if len(c)>4 else []):
+            if nm: H.append((a+0.18,nm,0.55 if clean else 0.8))
+        for (xk,cx,cy,sz,dl,fxn) in ([] if clean else (c[4] if len(c)>4 else [])):
             H.append((a+min(dl,max(0,dur*0.3))+0.03,im.get(xk,fxn),0.6))
-        if dur>0.9 and any(len(z)>1 and z[1] for z in lines):
+        if (not clean) and dur>0.9 and any(len(z)>1 and z[1] for z in lines):
             H.append((a+0.40,KEY[(i*5+var)%len(KEY)],0.6))
     for k in tr_idx:
-        if k<n: tl=trn.split('|');H.append((max(tm[k][0]-0.40,0),tl[k%len(tl)],0.85))
+        if k<n: tl=trn.split('|');H.append((max(tm[k][0]-0.40,0),tl[k%len(tl)],0.55 if clean else 0.85))
     return H
 def render(hits,T,out,seed=7,gain=4.0):
     N=int((T+1.5)*SR)+SR;m=np.zeros(N,np.float32);rng=np.random.default_rng(seed)

@@ -12,4 +12,7 @@ def patch(s,var,trn):
     rep('for i,(a,bb) in enumerate(tm): fc.append(f"[{L+3+i}:a]adelay={int(max(a-0.05,0)*1000)}:all=1[wd{i}]")','fc.append(f"[{L+3}:a]anull[wd0]")')
     rep('"".join(f"[wd{i}]" for i in range(N))','"[wd0]"')
     rep("amix=inputs={N+2+len(XL)}","amix=inputs={3+len(XL)}")
+    if var>=10:  # CLEAN mode: voice stays clear, effects are ducked under speech
+        rep('apad=whole_dur={T}[va]"','apad=whole_dur={T}[va0];[va0]asplit=2[va][vsc]"')
+        rep('fc.append(f"[{L+3}:a]anull[wd0]")','fc.append(f"[{L+3}:a][vsc]sidechaincompress=threshold=0.015:ratio=12:attack=4:release=300:makeup=1[wd0]")')
     return s
