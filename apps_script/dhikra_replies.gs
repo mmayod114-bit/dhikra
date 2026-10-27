@@ -1,6 +1,7 @@
 /**
  * ذِكْرَى: رد تلقائي آمن على التعليقات الطيبة فقط (يوتيوب).
  * يضاف كملف جديد في نفس مشروع Apps Script (نفس خدمة YouTube Data API v3 المفعّلة).
+ * يوتيوب + فيسبوك (الفيسبوك يعمل فقط بعد وضع FB_PAGE_ID و FB_PAGE_TOKEN في Project Settings > Script properties).
  * 1) replyDry()      : تجربة بلا نشر، تعرض ماذا سيرد وماذا سيتجاهل (شغّلها أولاً).
  * 2) installReplies(): ينشئ مشغّلاً كل ساعة (replyComments) دون لمس مشغّل التعليقات الأول.
  * 3) removeReplies() : يوقف الرد التلقائي.
@@ -66,13 +67,47 @@ function runReplies_(dry){
   props.setProperty('rep_day',day);props.setProperty('rep_cnt',String(cnt));
   Logger.log('replies sent this run: '+done);
 }
-function replyDry(){runReplies_(true);}
+/* ---------- Facebook (صفحة ذِكْرَى): يحتاج خصائص السكربت FB_PAGE_ID و FB_PAGE_TOKEN ---------- */
+var GRAPH_='https://graph.facebook.com/v21.0';
+function fb_(path,params,method){
+  var t=PropertiesService.getScriptProperties().getProperty('FB_PAGE_TOKEN');
+  var q=Object.keys(params||{}).map(function(k){return k+'='+encodeURIComponent(params[k]);}).concat('access_token='+encodeURIComponent(t)).join('&');
+  var r=UrlFetchApp.fetch(GRAPH_+path+(method==='post'?'':'?'+q),{method:method||'get',payload:method==='post'?q:undefined,muteHttpExceptions:true});
+  var j=JSON.parse(r.getContentText());if(j.error)throw new Error(j.error.message);return j;
+}
+function runFbReplies_(dry){
+  var P=PropertiesService.getScriptProperties(),pid=P.getProperty('FB_PAGE_ID');
+  if(!pid||!P.getProperty('FB_PAGE_TOKEN')){Logger.log('FB: no FB_PAGE_ID/FB_PAGE_TOKEN, skipped');return;}
+  var day=Utilities.formatDate(new Date(),'Africa/Tripoli','yyyy-MM-dd');
+  var cnt=(P.getProperty('fbrep_day')===day)?Number(P.getProperty('fbrep_cnt')||0):0,done=0;
+  var vids=[];
+  ['video_reels','videos'].forEach(function(e){try{vids=vids.concat((fb_('/'+pid+'/'+e,{fields:'id,created_time',limit:15}).data)||[]);}catch(x){Logger.log('FB '+e+': '+x.message);}});
+  vids.forEach(function(v){
+    if((Date.now()-new Date(v.created_time).getTime())>R_WINDOW_DAYS*86400000) return;
+    var cs;try{cs=fb_('/'+v.id+'/comments',{filter:'toplevel',order:'reverse_chronological',limit:50,fields:'id,message,from,comments.limit(25){from}'}).data||[];}catch(x){Logger.log('FB comments '+v.id+': '+x.message);return;}
+    cs.forEach(function(c){
+      if(c.from&&String(c.from.id)===String(pid)) return;
+      var mine=((c.comments&&c.comments.data)||[]).some(function(r){return r.from&&String(r.from.id)===String(pid);});
+      if(mine) return;
+      var k=classify_(c.message);
+      if(!k.type){Logger.log('FB SKIP ['+k.why+'] '+String(c.message).slice(0,60));return;}
+      var rep=pick_(k.type,c.id);
+      Logger.log((dry?'FB WOULD REPLY ':'FB REPLY ')+k.type+' -> '+rep+' | to: '+String(c.message).slice(0,60));
+      if(dry) return;
+      if(done>=R_MAX_PER_RUN||cnt>=R_MAX_PER_DAY) return;
+      try{fb_('/'+c.id+'/comments',{message:rep},'post');done++;cnt++;Utilities.sleep(2500);}catch(x){Logger.log('FB reply failed: '+x.message);}
+    });
+  });
+  P.setProperty('fbrep_day',day);P.setProperty('fbrep_cnt',String(cnt));Logger.log('FB replies sent this run: '+done);
+}
+function replyAll(){runReplies_(false);try{runFbReplies_(false);}catch(x){Logger.log('FB error: '+x.message);}}
+function replyDry(){runReplies_(true);try{runFbReplies_(true);}catch(x){Logger.log('FB error: '+x.message);}}
 function replyComments(){runReplies_(false);}
 function installReplies(){
   removeReplies();
-  ScriptApp.newTrigger('replyComments').timeBased().everyHours(1).create();
-  Logger.log('installed hourly trigger for replyComments');
+  ScriptApp.newTrigger('replyAll').timeBased().everyHours(1).create();
+  Logger.log('installed hourly trigger for replyAll (YouTube + Facebook)');
 }
 function removeReplies(){
-  ScriptApp.getProjectTriggers().forEach(function(t){if(t.getHandlerFunction()==='replyComments')ScriptApp.deleteTrigger(t);});
+  ScriptApp.getProjectTriggers().forEach(function(t){var h=t.getHandlerFunction();if(h==='replyAll'||h==='replyComments')ScriptApp.deleteTrigger(t);});
 }
