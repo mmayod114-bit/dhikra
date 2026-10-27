@@ -14,7 +14,7 @@ def load(n):
         w=wave.open(f'fx/{n}.wav');x=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768
         x=x/(np.abs(x).max()+1e-9)*0.2*BOOST.get(n,1.0);_cache[n]=x
     return _cache[n]
-def plan(cards,tm,T,var,dfun,tr_idx,trn,end_fx='cascade',icon_map=None):
+def plan(cards,tm,T,var,dfun,tr_idx,trn,end_fx='hit2',icon_map=None):
     im=dict(ICON_FX);im.update(icon_map or {})
     H=[];rng=np.random.default_rng(1000+var)
     n=len(cards);clean=var>=10
@@ -63,3 +63,9 @@ ICON_FX.update({'bulb2':'click','likeheart':'mouse1','film':'switch','sprout2':'
 ICON_FX.update({'drop2':'drop','loop2':'swish','gate':'latch','book2':'cardflip','rug2':'clothsnap'})
 ICON_FX.update({'bricks':'rockdrop','dome3':'clothsnap','door2':'lockclick','waves2':'splash2','qbubble':'bubblepop','sun2':'flutter'})
 ICON_FX.update({'n1':'keyenter','n2':'keyenter','n3':'keyenter','quad':'zipper','skyup':'whoosh_up','hg3':'sand','whale':'splash2','deepw':'swish','speech':'bubblepop','tick3':'stamp','moonc':'breath','sajda':'clothsnap','pinmemo':'tear','heart3':'thump2','globe3':'ratchet'})
+
+# 2026-10-27 no-music guard: drop synth/tonal/ringing Kenney effects (spaceTrash, laser, glass, blips, metal rings) from every pool
+_BADK=('digital-audio','glass','Glass','minimize','maximize','select','error','back_','close_','question','open_','impactMetal','impactTin','impactPlate','impactMining','metalPot','metalClick','handleCoins','creak','confirmation','drop_')
+def _ok(n): return not (n.startswith('kn_') and any(b in n for b in _BADK))
+for _d in list(ENTER): ENTER[_d]=[n for n in ENTER[_d] if _ok(n)]
+KEY[:]=[n for n in KEY if _ok(n)]
