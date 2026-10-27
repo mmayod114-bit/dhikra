@@ -62,3 +62,4 @@ KEY+=_INT[::2]+_CAS[::3]+_IMP[::4]
 ICON_FX.update({'bulb2':'click','likeheart':'mouse1','film':'switch','sprout2':'flutter','cloud2':'rumble','tick2':'keyenter','plane':'zip2','medal':'coin','swap2':'zipper','warn2':'hit3','down2':'rockdrop'})
 ICON_FX.update({'drop2':'drop','loop2':'swish','gate':'latch','book2':'cardflip','rug2':'clothsnap'})
 ICON_FX.update({'bricks':'rockdrop','dome3':'clothsnap','door2':'lockclick','waves2':'splash2','qbubble':'bubblepop','sun2':'flutter'})
+ICON_FX.update({'n1':'keyenter','n2':'keyenter','n3':'keyenter','quad':'zipper','skyup':'whoosh_up','hg3':'sand','whale':'splash2','deepw':'swish','speech':'bubblepop','tick3':'stamp','moonc':'breath','sajda':'clothsnap','pinmemo':'tear','heart3':'thump2','globe3':'ratchet'})

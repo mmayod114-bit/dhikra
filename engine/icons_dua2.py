@@ -1,0 +1,23 @@
+DK,MT,LF,TC,SD,CR,TL='#0B3326','#BFE8C8','#35A874','#E4572E','#F4D58D','#FFF6E5','#2A9D8F'
+S={}
+def num(ch,col=SD): return f'<circle cx="100" cy="100" r="82" fill="{col}"/><text x="100" y="138" font-size="120" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" fill="{DK}">{ch}</text>'
+S['n1']=num('١');S['n2']=num('٢',MT);S['n3']=num('٣',CR)
+S['quad']=f'<rect x="26" y="26" width="70" height="70" rx="18" fill="{SD}"/><rect x="104" y="26" width="70" height="70" rx="18" fill="{TC}"/><rect x="26" y="104" width="70" height="70" rx="18" fill="{MT}"/><rect x="104" y="104" width="70" height="70" rx="18" fill="{CR}"/>'
+S['skyup']=f'<path d="M52 150 C28 150 24 118 48 112 C46 84 84 72 98 96 C118 78 152 92 148 120 C174 120 176 150 150 150Z" fill="{CR}"/><path d="M100 176 V84" stroke="{TC}" stroke-width="18" stroke-linecap="round"/><path d="M72 108 L100 70 L128 108Z" fill="{TC}"/>'
+S['hg3']=f'<rect x="40" y="20" width="120" height="14" rx="7" fill="{CR}"/><rect x="40" y="166" width="120" height="14" rx="7" fill="{CR}"/><path d="M54 36 H146 C146 72 112 88 108 100 C112 112 146 128 146 164 H54 C54 128 88 112 92 100 C88 88 54 72 54 36Z" fill="{SD}"/><path d="M70 150 H130 C126 130 108 124 100 116 C92 124 74 130 70 150Z" fill="{TC}"/>'
+S['whale']=f'<path d="M22 112 C22 70 70 52 112 62 C142 70 160 92 168 112 C176 92 184 76 190 66 C192 90 188 112 178 128 C168 150 138 168 100 168 C56 168 22 150 22 112Z" fill="{TL}"/><path d="M100 60 C100 44 92 36 84 30 M100 60 C100 44 108 36 118 28" fill="none" stroke="{CR}" stroke-width="8" stroke-linecap="round"/>'
+S['deepw']=f'<path d="M14 62 C44 40 70 84 100 62 C130 40 156 84 186 62 V92 C156 114 130 70 100 92 C70 114 44 70 14 92Z" fill="{MT}"/><path d="M14 104 C44 82 70 126 100 104 C130 82 156 126 186 104 V134 C156 156 130 112 100 134 C70 156 44 112 14 134Z" fill="{TL}"/><path d="M14 146 C44 124 70 168 100 146 C130 124 156 168 186 146 V176 C156 192 130 154 100 176 C70 192 44 154 14 176Z" fill="{LF}"/>'
+S['speech']=f'<path d="M30 34 H170 A14 14 0 0 1 184 48 V128 A14 14 0 0 1 170 142 H92 L56 176 V142 H30 A14 14 0 0 1 16 128 V48 A14 14 0 0 1 30 34Z" fill="{CR}"/><rect x="42" y="62" width="116" height="12" rx="6" fill="{TC}"/><rect x="42" y="86" width="90" height="12" rx="6" fill="{LF}"/><rect x="42" y="110" width="104" height="12" rx="6" fill="{TL}"/>'
+S['tick3']=f'<circle cx="100" cy="100" r="84" fill="{LF}"/><path d="M56 104 L88 136 L146 70" fill="none" stroke="{CR}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>'
+S['moonc']=f'<path d="M126 22 A78 78 0 1 0 170 128 A62 62 0 1 1 126 22Z" fill="{SD}"/><path d="M40 168 C24 168 22 146 40 142 C42 124 66 120 76 134 C90 124 112 134 108 152 C124 152 124 168 108 168Z" fill="{MT}"/><path d="M118 176 C108 176 106 162 118 160 C120 150 134 148 140 156 C150 152 160 160 156 170 C164 172 162 176 154 176Z" fill="{CR}"/>'
+S['sajda']=f'<rect x="30" y="48" width="140" height="134" rx="16" fill="{TC}"/><rect x="44" y="62" width="112" height="106" rx="8" fill="none" stroke="{SD}" stroke-width="7"/><path d="M70 160 V104 A30 30 0 0 1 130 104 V160Z" fill="{SD}"/><circle cx="158" cy="38" r="32" fill="{CR}"/><text x="158" y="58" font-size="54" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" fill="{DK}">٤</text>'
+S['pinmemo']=f'<path d="M36 24 H134 L170 60 V176 H36Z" fill="{CR}"/><path d="M134 24 V60 H170Z" fill="{SD}"/><rect x="92" y="70" width="18" height="52" rx="9" fill="{TC}"/><circle cx="101" cy="146" r="11" fill="{TC}"/>'
+S['heart3']=f'<path d="M100 172 C28 124 20 72 56 50 C80 36 100 56 100 66 C100 56 120 36 144 50 C180 72 172 124 100 172Z" fill="{TC}"/><path d="M60 78 C66 66 80 62 88 70" fill="none" stroke="{CR}" stroke-width="9" stroke-linecap="round"/>'
+S['globe3']=f'<circle cx="100" cy="100" r="80" fill="{TL}"/><ellipse cx="100" cy="100" rx="34" ry="80" fill="none" stroke="{MT}" stroke-width="8"/><path d="M22 100 H178 M34 62 H166 M34 138 H166" stroke="{MT}" stroke-width="8" fill="none"/>'
+# small extras
+S['m_leaf']=f'<path d="M30 170 C30 80 90 30 170 30 C170 110 120 170 30 170Z" fill="{LF}"/><path d="M40 160 L130 70" stroke="{MT}" stroke-width="10" stroke-linecap="round"/>'
+S['m_dia']=f'<path d="M100 14 L176 100 L100 186 L24 100Z" fill="{SD}"/>'
+S['m_arrow']=f'<path d="M100 186 V50" stroke="{TC}" stroke-width="26" stroke-linecap="round"/><path d="M52 90 L100 28 L148 90Z" fill="{TC}"/>'
+S['m_drop']=f'<path d="M100 20 C100 20 42 94 42 128 C42 164 68 184 100 184 C132 184 158 164 158 128 C158 94 100 20 100 20Z" fill="{MT}"/>'
+S['m_tri']=f'<path d="M100 24 L176 168 H24Z" fill="{CR}"/>'
+S['m_wave']=f'<path d="M10 100 C40 60 70 140 100 100 C130 60 160 140 190 100" fill="none" stroke="{SD}" stroke-width="22" stroke-linecap="round"/>'
