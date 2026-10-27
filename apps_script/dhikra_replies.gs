@@ -27,7 +27,27 @@ function classify_(text){
   if(has_(t,POS_DUA)) return {type:'dua'};
   if(has_(t,POS_THANKS)) return {type:'thanks'};
   if(has_(t,POS_PRAISE)) return {type:letters.length<2?'emoji':'praise'};
+  var ai=aiClassify_(raw);
+  if(ai) return ai;
   return {type:null,why:'no clear positive signal'};
+}
+/* ---------- ذكاء اصطناعي اختياري (Gemini المجاني): يعمل فقط إذا وضعت GEMINI_API_KEY ---------- */
+var AI_SYSTEM_='أنت مساعد لصفحة إسلامية اسمها «ذِكْرَى». ستقرأ تعليقاً واحداً. أجب بـ JSON فقط: {"action":"reply"|"skip","reply":"..."}. اختر reply فقط إذا كان التعليق ودياً أو دعاءً أو شكراً أو ثناءً أو كلمة طيبة بسيطة. اختر skip إذا كان سؤالاً، أو طلب فتوى أو حكم، أو نقداً، أو جدالاً، أو شتماً، أو إعلاناً، أو رابطاً، أو موضوعاً سياسياً أو خلافياً، أو لا تفهمه، أو فيه ألم نفسي أو مصيبة. الرد: عربي بسيط دافئ، 3 إلى 12 كلمة، ينتهي بـ 🤍، بلا آيات ولا أحاديث ولا أحكام ولا معلومات دينية ولا وعود ولا روابط.';
+var AI_BAD_=['يجوز','حرام','حلال','حكم','فتوى','قال النبي','قال رسول','قال الله','http','www','واجب','يأثم','كفر','بدعة','سياس'];
+function aiClassify_(text){
+  var P=PropertiesService.getScriptProperties(),key=P.getProperty('GEMINI_API_KEY');
+  if(!key||String(text).length<3||String(text).length>300) return null;
+  try{
+    var model=P.getProperty('GEMINI_MODEL')||'gemini-2.5-flash';
+    var r=UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),{method:'post',contentType:'application/json',muteHttpExceptions:true,
+      payload:JSON.stringify({systemInstruction:{parts:[{text:AI_SYSTEM_}]},contents:[{parts:[{text:'التعليق: '+text}]}],generationConfig:{temperature:0.3,maxOutputTokens:200,responseMimeType:'application/json'}})});
+    var j=JSON.parse(r.getContentText());var o=JSON.parse(j.candidates[0].content.parts[0].text);
+    if(o.action!=='reply'||!o.reply) return {type:null,why:'AI skip'};
+    var rep=String(o.reply).trim();var n=norm2_(rep);
+    if(rep.length>110||has_(n,AI_BAD_)) return {type:null,why:'AI reply rejected by safety filter'};
+    Utilities.sleep(1200);
+    return {type:'ai',reply:rep};
+  }catch(e){Logger.log('AI error: '+e.message);return null;}
 }
 var REPLIES={
   dua:['آمين، ولك بمثل ما دعوت 🤍','اللهم آمين، وإياك 🤍','آمين يا رب العالمين 🤍'],
@@ -56,7 +76,7 @@ function runReplies_(dry){
       if(mine) continue;
       var c=classify_(sn.textDisplay);
       if(!c.type){Logger.log('SKIP ['+c.why+'] '+String(sn.textDisplay).slice(0,60));continue;}
-      var rep=pick_(c.type,top.id);
+      var rep=c.reply||pick_(c.type,top.id);
       Logger.log((dry?'WOULD REPLY ':'REPLY ')+c.type+' -> '+rep+'  | to: '+String(sn.textDisplay).slice(0,60));
       if(dry) continue;
       if(done>=R_MAX_PER_RUN||cnt>=R_MAX_PER_DAY){Logger.log('cap reached');props.setProperty('rep_day',day);props.setProperty('rep_cnt',String(cnt));return;}
@@ -91,7 +111,7 @@ function runFbReplies_(dry){
       if(mine) return;
       var k=classify_(c.message);
       if(!k.type){Logger.log('FB SKIP ['+k.why+'] '+String(c.message).slice(0,60));return;}
-      var rep=pick_(k.type,c.id);
+      var rep=k.reply||pick_(k.type,c.id);
       Logger.log((dry?'FB WOULD REPLY ':'FB REPLY ')+k.type+' -> '+rep+' | to: '+String(c.message).slice(0,60));
       if(dry) return;
       if(done>=R_MAX_PER_RUN||cnt>=R_MAX_PER_DAY) return;
