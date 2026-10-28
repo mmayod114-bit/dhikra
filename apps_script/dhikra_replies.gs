@@ -12,7 +12,8 @@ var R_WINDOW_DAYS = 14, R_MAX_PER_RUN = 8, R_MAX_PER_DAY = 40, R_MAX_LEN = 120;
 var POS_DUA = ['آمين','امين','اللهم آمين','اللهم امين','اللهم','يارب','يا رب','رب العالمين'];
 var POS_THANKS = ['جزاك الله','جزاكم الله','بارك الله','بارك فيك','بارك فيكم','وفقك الله','وفقكم الله','نفع الله','أحسن الله','احسن الله','سلمت','سلمت يداك','شكرا','شكراً','مشكور','تسلم','يعطيك العافية'];
 var POS_PRAISE = ['ماشاء الله','ما شاء الله','ماشاءالله','سبحان الله','جميل','رائع','مبدع','أبدعت','ابدعت','كلام جميل','كلام طيب','نصيحة','مؤثر','أثر فيني','اثر فيني','تذكير','ذكرى','🤍','❤','🤲','🌹','👍'];
-var BLOCK = ['http','www.','.com','؟','?','حكم','يجوز','هل ','لماذا','ليش','كيف','متى','فتوى','حرام','بدعة','بدعه','كذب','كاذب','تضليل','ضلال','غلط','خطأ','خطا','مو صح','ليس صحيح','لا يصح','دليل','مصدر','تبا','سخيف','تافه','لعن','حمار','غبي','كافر','منافق','شيعة','سني','وهابي','سلفي','صوفي','أنت ','انت ','الغي','يالله','تيك','اشترك','subscribe','sub '];
+var Q_WORDS = ['؟','?','حكم','يجوز','هل ','لماذا','ليش','كيف','متى','فتوى','حرام','حلال','ما هو','ما هي','ماذا'];
+var BLOCK = ['http','www.','.com','بدعة','بدعه','كذب','كاذب','تضليل','ضلال','غلط','خطأ','خطا','مو صح','ليس صحيح','لا يصح','دليل','مصدر','تبا','سخيف','تافه','لعن','حمار','غبي','كافر','منافق','شيعة','سني','وهابي','سلفي','صوفي','أنت ','انت ','الغي','يالله','تيك','اشترك','subscribe','sub '];
 
 function norm2_(s){return String(s||'').replace(/[ً-ٰٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase();}
 function has_(t,list){for(var i=0;i<list.length;i++){if(t.indexOf(norm2_(list[i]))>=0)return true;}return false;}
@@ -21,8 +22,9 @@ function has_(t,list){for(var i=0;i<list.length;i++){if(t.indexOf(norm2_(list[i]
 function classify_(text){
   var raw=String(text||'');var t=norm2_(raw);
   if(!t) return {type:null,why:'empty'};
-  if(raw.length>R_MAX_LEN) return {type:null,why:'long'};
-  if(has_(t,BLOCK)) return {type:null,why:'blocked word/question/link'};
+  if(raw.length>R_MAX_LEN*2) return {type:null,why:'long'};
+  if(has_(t,BLOCK)) return {type:null,why:'blocked word/link'};
+  if(has_(t,Q_WORDS)) return fatwaReply_(raw,t);
   var letters=t.replace(/[^؀-ۿa-z0-9]/g,'');
   if(has_(t,POS_DUA)) return {type:'dua'};
   if(has_(t,POS_THANKS)) return {type:'thanks'};
@@ -49,6 +51,47 @@ function aiClassify_(text){
     return {type:'ai',reply:rep};
   }catch(e){Logger.log('AI error: '+e.message);return null;}
 }
+
+/* ---------- الاستفسار الشرعي: حالة واحدة فقط ----------
+   لا يكتب السكربت أي حكم من عنده. يبحث في الموقعين الرسميين (binbaz.org.sa و islamweb.net)،
+   وإذا وجد فتوى عنوانها يطابق السؤال بدرجة كافية يرد برابطها فقط. وإلا يتجاهل ويسجل السؤال لك للمراجعة. */
+var F_MAX_PER_DAY = 10, F_MIN_OVERLAP = 0.6;
+var F_STOP_ = ['حكم','هل','ما','هو','هي','في','من','على','عن','الى','إلى','يجوز','لا','لم','ان','أن','إن','هذا','هذه','ذلك','اذا','إذا','كان','مع','او','أو','و','يا','شيخ','لو','كيف','ماذا','فتوى','الاسلام','الإسلام'];
+function words_(t){return norm2_(t).replace(/[^؀-ۿa-z0-9 ]/g,' ').split(/\s+/).filter(function(w){return w.length>2&&F_STOP_.map(norm2_).indexOf(w)<0;});}
+function fSearch_(site,q){
+  var urls={bin:'https://binbaz.org.sa/search?query=',isl:'https://www.islamweb.net/ar/fatwa/search?q='};
+  var re={bin:/<a[^>]+href="((?:https?:\/\/binbaz\.org\.sa)?\/fatwas\/\d+[^"#?]*)"[^>]*>([\s\S]{8,300}?)<\/a>/g,
+          isl:/<a[^>]+href="((?:https?:\/\/www\.islamweb\.net)?\/ar\/fatwa\/\d+[^"#?]*)"[^>]*>([\s\S]{8,300}?)<\/a>/g};
+  var best=null,qw=words_(q);if(qw.length<2) return null;
+  try{
+    var r=UrlFetchApp.fetch(urls[site]+encodeURIComponent(q.slice(0,90)),{muteHttpExceptions:true,followRedirects:true,headers:{'Accept-Language':'ar'}});
+    if(r.getResponseCode()!==200) return null;
+    var html=r.getContentText(),m,base=site==='bin'?'https://binbaz.org.sa':'https://www.islamweb.net';
+    while((m=re[site].exec(html))){
+      var title=m[2].replace(/<[^>]+>/g,' ').replace(/&[a-z#0-9]+;/g,' ').replace(/\s+/g,' ').trim();
+      var tw=words_(title);if(!tw.length) continue;
+      var hit=qw.filter(function(w){return tw.some(function(x){return x.indexOf(w)>=0||w.indexOf(x)>=0;});}).length/qw.length;
+      if(hit>=F_MIN_OVERLAP&&(!best||hit>best.hit)) best={hit:hit,title:title,url:m[1].indexOf('http')===0?m[1]:base+m[1]};
+    }
+  }catch(e){Logger.log('fatwa search '+site+': '+e.message);}
+  return best;
+}
+function logQuestion_(raw,why){
+  try{var n='dhikra_questions_for_review.txt',f=DriveApp.getFilesByName(n);var line=Utilities.formatDate(new Date(),'Africa/Tripoli','yyyy-MM-dd HH:mm')+' | '+why+' | '+String(raw).replace(/\s+/g,' ').slice(0,300)+'\n';
+    if(f.hasNext()){var x=f.next();x.setContent(x.getBlob().getDataAsString()+line);}else DriveApp.createFile(n,line);}catch(e){}
+}
+function fatwaReply_(raw,t){
+  var P=PropertiesService.getScriptProperties(),day=Utilities.formatDate(new Date(),'Africa/Tripoli','yyyy-MM-dd');
+  var fc=(P.getProperty('fat_day')===day)?Number(P.getProperty('fat_cnt')||0):0;
+  if(fc>=F_MAX_PER_DAY) return {type:null,why:'fatwa daily cap'};
+  var q=raw.replace(/[؟?!.،,]/g,' ').replace(/\s+/g,' ').trim();
+  var a=fSearch_('bin',q),b=fSearch_('isl',q);
+  if(!a&&!b){logQuestion_(raw,'no official match');return {type:null,why:'question: no confident official match (logged for you)'};}
+  var parts=[];if(a)parts.push('موقع ابن باز: '+a.url);if(b)parts.push('إسلام ويب: '+b.url);
+  return {type:'fatwa',reply:'جزاك الله خيرًا على سؤالك. وجدنا ما يتعلق به في الموقع الرسمي، فراجعه هناك:\n'+parts.join('\n')+'\nوالله أعلم 🤍',fatwa:true};
+}
+function countFatwa_(){var P=PropertiesService.getScriptProperties(),day=Utilities.formatDate(new Date(),'Africa/Tripoli','yyyy-MM-dd');
+  var fc=(P.getProperty('fat_day')===day)?Number(P.getProperty('fat_cnt')||0):0;P.setProperty('fat_day',day);P.setProperty('fat_cnt',String(fc+1));}
 var REPLIES={
   dua:['آمين، ولك بمثل ما دعوت 🤍','اللهم آمين، وإياك 🤍','آمين يا رب العالمين 🤍'],
   thanks:['وجزاك الله خيرًا، وبارك فيك 🤍','وإياك، جزاك الله خيرًا 🤍','بارك الله فيك 🤍'],
@@ -81,7 +124,8 @@ function runReplies_(dry){
       if(dry) continue;
       if(done>=R_MAX_PER_RUN||cnt>=R_MAX_PER_DAY){Logger.log('cap reached');props.setProperty('rep_day',day);props.setProperty('rep_cnt',String(cnt));return;}
       YouTube.Comments.insert({snippet:{parentId:top.id,textOriginal:rep}},'snippet');
-      done++;cnt++;Utilities.sleep(2500);
+      if(c.fatwa)countFatwa_();
+      done++;cnt++;Utilities.sleep(1200);
     }
   }
   props.setProperty('rep_day',day);props.setProperty('rep_cnt',String(cnt));
@@ -104,18 +148,23 @@ function runFbReplies_(dry){
   ['video_reels','videos'].forEach(function(e){try{vids=vids.concat((fb_('/'+pid+'/'+e,{fields:'id,created_time',limit:15}).data)||[]);}catch(x){Logger.log('FB '+e+': '+x.message);}});
   vids.forEach(function(v){
     if((Date.now()-new Date(v.created_time).getTime())>R_WINDOW_DAYS*86400000) return;
-    var cs;try{cs=fb_('/'+v.id+'/comments',{filter:'toplevel',order:'reverse_chronological',limit:50,fields:'id,message,from,comments.limit(25){from}'}).data||[];}catch(x){Logger.log('FB comments '+v.id+': '+x.message);return;}
+    var cs;try{cs=fb_('/'+v.id+'/comments',{filter:'toplevel',order:'reverse_chronological',limit:50,fields:'id,message,from,user_likes,comments.limit(25){from}'}).data||[];}catch(x){Logger.log('FB comments '+v.id+': '+x.message);return;}
     cs.forEach(function(c){
       if(c.from&&String(c.from.id)===String(pid)) return;
+      var k=classify_(c.message);
+      var positive=k.type&&k.type!=='fatwa';
+      if(positive&&!c.user_likes){
+        Logger.log((dry?'FB WOULD LIKE':'FB LIKE')+' | '+String(c.message).slice(0,40));
+        if(!dry){try{fb_('/'+c.id+'/likes',{},'post');Utilities.sleep(600);}catch(x){Logger.log('FB like failed: '+x.message);}}
+      }
       var mine=((c.comments&&c.comments.data)||[]).some(function(r){return r.from&&String(r.from.id)===String(pid);});
       if(mine) return;
-      var k=classify_(c.message);
       if(!k.type){Logger.log('FB SKIP ['+k.why+'] '+String(c.message).slice(0,60));return;}
       var rep=k.reply||pick_(k.type,c.id);
-      Logger.log((dry?'FB WOULD REPLY ':'FB REPLY ')+k.type+' -> '+rep+' | to: '+String(c.message).slice(0,60));
+      Logger.log((dry?'FB WOULD REPLY ':'FB REPLY ')+k.type+' -> '+rep.replace(/\n/g,' ')+' | to: '+String(c.message).slice(0,60));
       if(dry) return;
       if(done>=R_MAX_PER_RUN||cnt>=R_MAX_PER_DAY) return;
-      try{fb_('/'+c.id+'/comments',{message:rep},'post');done++;cnt++;Utilities.sleep(2500);}catch(x){Logger.log('FB reply failed: '+x.message);}
+      try{fb_('/'+c.id+'/comments',{message:rep},'post');if(k.fatwa)countFatwa_();done++;cnt++;Utilities.sleep(1200);}catch(x){Logger.log('FB reply failed: '+x.message);}
     });
   });
   P.setProperty('fbrep_day',day);P.setProperty('fbrep_cnt',String(cnt));Logger.log('FB replies sent this run: '+done);
@@ -125,8 +174,8 @@ function replyDry(){runReplies_(true);try{runFbReplies_(true);}catch(x){Logger.l
 function replyComments(){runReplies_(false);}
 function installReplies(){
   removeReplies();
-  ScriptApp.newTrigger('replyAll').timeBased().everyHours(1).create();
-  Logger.log('installed hourly trigger for replyAll (YouTube + Facebook)');
+  ScriptApp.newTrigger('replyAll').timeBased().everyMinutes(15).create();
+  Logger.log('installed 15-minute trigger for replyAll (YouTube + Facebook)');
 }
 function removeReplies(){
   ScriptApp.getProjectTriggers().forEach(function(t){var h=t.getHandlerFunction();if(h==='replyAll'||h==='replyComments')ScriptApp.deleteTrigger(t);});
