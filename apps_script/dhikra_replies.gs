@@ -43,7 +43,7 @@ function aiClassify_(text){
     var model=P.getProperty('GEMINI_MODEL')||'gemini-2.5-flash';
     var r=UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),{method:'post',contentType:'application/json',muteHttpExceptions:true,
       payload:JSON.stringify({systemInstruction:{parts:[{text:AI_SYSTEM_}]},contents:[{parts:[{text:'التعليق: '+text}]}],generationConfig:{temperature:0.3,maxOutputTokens:200,responseMimeType:'application/json'}})});
-    var j=JSON.parse(r.getContentText());var o=JSON.parse(j.candidates[0].content.parts[0].text);
+    var j=JSON.parse(r.getContentText());if(!j.candidates||!j.candidates[0]||!j.candidates[0].content){Logger.log('AI no answer: '+((j.error&&j.error.message)||(j.promptFeedback&&JSON.stringify(j.promptFeedback))||'empty').slice(0,150));return null;}var o=JSON.parse(j.candidates[0].content.parts[0].text);
     if(o.action!=='reply'||!o.reply) return {type:null,why:'AI skip'};
     var rep=String(o.reply).trim();var n=norm2_(rep);
     if(rep.length>110||has_(n,AI_BAD_)) return {type:null,why:'AI reply rejected by safety filter'};
@@ -100,6 +100,8 @@ var REPLIES={
 };
 function pick_(type,id){var a=REPLIES[type];var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return a[h%a.length];}
 
+function seen_(id){try{return !!CacheService.getScriptCache().get('s_'+id);}catch(e){return false;}}
+function mark_(id){try{CacheService.getScriptCache().put('s_'+id,'1',21600);}catch(e){}}
 function runReplies_(dry){
   var props=PropertiesService.getScriptProperties();
   var day=Utilities.formatDate(new Date(),'Africa/Tripoli','yyyy-MM-dd');
@@ -117,8 +119,9 @@ function runReplies_(dry){
       if(sn.authorChannelId&&sn.authorChannelId.value===myId) continue;
       var mine=((th.replies&&th.replies.comments)||[]).some(function(r){return r.snippet.authorChannelId&&r.snippet.authorChannelId.value===myId;});
       if(mine) continue;
+      if(!dry&&seen_(top.id)) continue;
       var c=classify_(sn.textDisplay);
-      if(!c.type){Logger.log('SKIP ['+c.why+'] '+String(sn.textDisplay).slice(0,60));continue;}
+      if(!c.type){Logger.log('SKIP ['+c.why+'] '+String(sn.textDisplay).slice(0,60));if(!dry)mark_(top.id);continue;}
       var rep=c.reply||pick_(c.type,top.id);
       Logger.log((dry?'WOULD REPLY ':'REPLY ')+c.type+' -> '+rep+'  | to: '+String(sn.textDisplay).slice(0,60));
       if(dry) continue;
@@ -151,6 +154,7 @@ function runFbReplies_(dry){
     var cs;try{cs=fb_('/'+v.id+'/comments',{filter:'toplevel',order:'reverse_chronological',limit:50,fields:'id,message,from,user_likes,comments.limit(25){from}'}).data||[];}catch(x){Logger.log('FB comments '+v.id+': '+x.message);return;}
     cs.forEach(function(c){
       if(c.from&&String(c.from.id)===String(pid)) return;
+      if(!dry&&seen_(c.id)) return;
       var k=classify_(c.message);
       var positive=k.type&&k.type!=='fatwa';
       if(positive&&!c.user_likes){
@@ -159,7 +163,7 @@ function runFbReplies_(dry){
       }
       var mine=((c.comments&&c.comments.data)||[]).some(function(r){return r.from&&String(r.from.id)===String(pid);});
       if(mine) return;
-      if(!k.type){Logger.log('FB SKIP ['+k.why+'] '+String(c.message).slice(0,60));return;}
+      if(!k.type){Logger.log('FB SKIP ['+k.why+'] '+String(c.message).slice(0,60));if(!dry)mark_(c.id);return;}
       var rep=k.reply||pick_(k.type,c.id);
       Logger.log((dry?'FB WOULD REPLY ':'FB REPLY ')+k.type+' -> '+rep.replace(/\n/g,' ')+' | to: '+String(c.message).slice(0,60));
       if(dry) return;
