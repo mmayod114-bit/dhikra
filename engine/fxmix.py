@@ -70,3 +70,4 @@ def _ok(n): return not (n.startswith('kn_') and any(b in n for b in _BADK))
 for _d in list(ENTER): ENTER[_d]=[n for n in ENTER[_d] if _ok(n)]
 KEY[:]=[n for n in KEY if _ok(n)]
 ICON_FX.update({'pad':'mouse1','padx':'whack','noentry':'stamp','blocks':'rockdrop','screen':'switch','warn3':'knock','pixel':'tear','bolt':'whoosh_hit','links':'ratchet','ring1':'coin','net':'zipper','flame2':'crackle','spk':'whoosh_up','frame':'cardflip','gear':'ratchet','focus':'lockclick','play3':'switch','hg4':'sand','swap':'zip2','cycle':'swish','qmark':'bubblepop'})
+ICON_FX.update({'rock':'thud','gift2':'paper','road2':'steps','rain':'rain','heartw':'thump2','near':'whoosh_up','sprout3':'flutter','stairs2':'steps','book3':'cardflip'})
