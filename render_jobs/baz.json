@@ -273,7 +273,7 @@
   "wipe_start": 2,
   "wipe_step": 3,
   "wipe_hh": "(floor(Y/192)/10*0.7+mod(Y,192)/192*0.3)",
-  "ambience": "highpass=f=200,lowpass=f=900,tremolo=f=0.09:d=0.9,volume=0.06",
+  "ambience": "highpass=f=200,lowpass=f=900,tremolo=f=0.12:d=0.9,volume=0.06",
   "cam": "scale=w='trunc(1296*(1+0.04*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2))/2)*2':h='trunc(2304*(1+0.04*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2)*sin(3.14159*max(t,0)/2))/2)*2':eval=frame,crop=1080:1920:x='(iw-ow)/2':y='(ih-oh)/2'",
   "dust1_xy": "x='-mod(t*30,1080)':y='-mod(t*-45,960)'",
   "dust2_xy": "x='-1080+mod(t*35,1080)':y='-mod(t*20,960)'",
