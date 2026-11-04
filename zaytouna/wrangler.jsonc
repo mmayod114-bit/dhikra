@@ -1,9 +1,9 @@
 {
   "name": "zaytouna-platform",
   "main": "worker.js",
-  "compatibility_date": "2025-01-01",
+  "compatibility_date": "2026-11-02",
   "d1_databases": [
-    { "binding": "DB", "database_name": "zaytouna", "database_id": "PUT-D1-ID-HERE" }
+    { "binding": "DB", "database_name": "zaytouna", "database_id": "7ead2282-d27f-45e2-94dc-eff579de8c07" }
   ],
   "ai": { "binding": "AI" }
 }
