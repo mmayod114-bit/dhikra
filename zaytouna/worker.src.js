@@ -69,6 +69,8 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS likes(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
       q(`CREATE TABLE IF NOT EXISTS board(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,body TEXT,url TEXT,icon TEXT,pinned INTEGER NOT NULL DEFAULT 0,author TEXT,author_name TEXT,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS board_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,parent_id INTEGER,name TEXT,body TEXT NOT NULL,doctor INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,icon TEXT,descr TEXT,created_by TEXT,created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
       q(`CREATE TABLE IF NOT EXISTS views(material_id INTEGER PRIMARY KEY,n INTEGER NOT NULL DEFAULT 0)`),
       q(`CREATE INDEX IF NOT EXISTS idx_questions_material ON questions(material_id)`),
       q(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,actor TEXT,role TEXT,action TEXT,subject TEXT,detail TEXT,ok INTEGER NOT NULL DEFAULT 1)`),
@@ -76,7 +78,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_materials_subject ON materials(subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_attempts_key ON attempts(key,at)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT']) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER']) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
     }).catch(e => { ready = null; throw e; });
@@ -269,14 +271,14 @@ const PAGE_HEADERS = {
   'Cache-Control': 'no-cache',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com; media-src 'self'; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
 async function route(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
 
-  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#faf7ee', theme_color: '#364517', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
-  if (path === '/icon.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#364517"/><text x="50" y="68" font-size="56" text-anchor="middle">💡</text></svg>', { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#f2f5fb', theme_color: '#1d2266', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/icon.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="68" font-size="56" text-anchor="middle">💡</text></svg>', { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
   if (path === '/sw.js') return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open('zy1').then(k=>k.put('/',c));return r}).catch(()=>caches.match('/').then(r=>r||new Response('أنت غير متصل بالإنترنت.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}))))}});", { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
 
   if (path.startsWith('/f/') && (method === 'GET' || method === 'HEAD')) {
@@ -312,6 +314,14 @@ async function route(req, env) {
     const rows = (await env.DB.prepare('SELECT data FROM file_chunks WHERE key=? ORDER BY idx').bind(fm[1]).all()).results;
     const out = new Uint8Array(f.size); let off = 0;
     for (const r of rows) { const u = unb64(r.data); out.set(u, off); off += u.length; }
+    const rg = (req.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+    if (rg && (rg[1] || rg[2])) {
+      let st = rg[1] === '' ? Math.max(0, f.size - Number(rg[2])) : Number(rg[1]);
+      let en = rg[1] === '' || rg[2] === '' ? f.size - 1 : Math.min(Number(rg[2]), f.size - 1);
+      if (st > en || st >= f.size) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + f.size } });
+      const h = mk(f.name, en - st + 1); h.set('Content-Range', `bytes ${st}-${en}/${f.size}`);
+      return new Response(out.subarray(st, en + 1), { status: 206, headers: h });
+    }
     return new Response(out, { headers: mk(f.name, f.size) });
   }
 
@@ -841,12 +851,77 @@ async function route(req, env) {
     return J({ answer });
   }
 
+  /* المجتمع والمجموعات (حساب بالاسم فقط) */
+  if (path === '/api/groups' && method === 'GET') {
+    const rs = (await env.DB.prepare('SELECT g.*,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) n,(SELECT COUNT(*) FROM board b WHERE b.group_id=g.id) posts FROM groups g ORDER BY g.id DESC LIMIT 100').all()).results;
+    return J(rs.map(g => ({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', members: g.n, posts: g.posts, manage: !!user && (user.role === 'admin' || user.role === 'doctor') })));
+  }
+  if (path === '/api/groups' && method === 'POST') {
+    needAuth(user);
+    if (user.role === 'assistant') throw new V('إنشاء المجموعات للدكتور أو المشرف.', 403);
+    const b = await readJson(req), name = String(b.name || '').trim(), descr = String(b.descr || '').trim(), icon = String(b.icon || '').trim();
+    if (name.length < 2 || name.length > 60) throw new V('اسم المجموعة من 2 إلى 60 حرفاً.');
+    if (descr.length > 300 || icon.length > 8) throw new V('بيانات المجموعة غير صالحة.');
+    const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at) VALUES(?,?,?,?,?)').bind(name, icon || null, descr, user.email, nowIso()).run();
+    await log(env, user, 'create_group', '', name);
+    return J({ id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/groups\/(\d+)$/)) && method === 'DELETE') {
+    await needAdmin(env, user, 'delete_group');
+    const id = Number(m[1]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM groups WHERE id=?').bind(id), env.DB.prepare('DELETE FROM group_members WHERE group_id=?').bind(id), env.DB.prepare('DELETE FROM board_comments WHERE post_id IN (SELECT id FROM board WHERE group_id=?)').bind(id), env.DB.prepare('DELETE FROM board WHERE group_id=?').bind(id)]);
+    await log(env, user, 'delete_group', '', String(id));
+    return J({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/groups\/(\d+)\/(join|leave)$/)) && method === 'POST') {
+    const id = Number(m[1]), b = await readJson(req);
+    if (!/^[0-9a-f]{16,64}$/.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    if (!await env.DB.prepare('SELECT 1 x FROM groups WHERE id=?').bind(id).first()) throw new V('المجموعة غير موجودة.', 404);
+    const who = await sha(String(b.cid));
+    if (m[2] === 'leave') await env.DB.prepare('DELETE FROM group_members WHERE group_id=? AND cid=?').bind(id, who).run();
+    else {
+      const name = String(b.name || '').trim().slice(0, 30);
+      if (name.length < 2 || /https?:\/\/|www\./i.test(name)) throw new V('اكتب اسمك (حرفان على الأقل، بدون روابط).');
+      if ((await countKey(env, 'gj:' + ip, 3600000)) >= 30) throw new V('محاولات كثيرة. حاول لاحقاً.', 429);
+      await tick(env, 'gj:' + ip);
+      await env.DB.prepare('INSERT OR REPLACE INTO group_members(group_id,cid,name,joined_at) VALUES(?,?,?,?)').bind(id, who, name, nowIso()).run();
+    }
+    const c = await env.DB.prepare('SELECT COUNT(*) c FROM group_members WHERE group_id=?').bind(id).first();
+    return J({ members: c.c });
+  }
+  if ((m = path.match(/^\/api\/groups\/(\d+)\/members$/)) && method === 'GET') {
+    const rs = (await env.DB.prepare('SELECT name FROM group_members WHERE group_id=? ORDER BY joined_at DESC LIMIT 200').bind(Number(m[1])).all()).results;
+    return J(rs.map(r => r.name));
+  }
+  if (path === '/api/community' && method === 'POST') {
+    const b = await readJson(req), name = String(b.name || '').trim().slice(0, 30), body = String(b.body || '').trim();
+    if (!/^[0-9a-f]{16,64}$/.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    if (name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
+    if (body.length < 2 || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
+    if (/https?:\/\/|www\./i.test(body + ' ' + name)) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
+    let gid = null;
+    if (b.group != null && b.group !== '') { gid = Number(b.group); if (!await env.DB.prepare('SELECT 1 x FROM groups WHERE id=?').bind(gid).first()) throw new V('المجموعة غير موجودة.', 404); }
+    if ((await countKey(env, 'cp:' + ip, 10 * 60000)) >= 5) throw new V('نشرت كثيراً. حاول بعد قليل.', 429);
+    await tick(env, 'cp:' + ip);
+    const r = await env.DB.prepare("INSERT INTO board(kind,subject,title,body,pinned,author,author_name,created_at,group_id) VALUES('community','',?,?,0,?,?,?,?)").bind(body.slice(0, 60), body, 'c:' + await sha(String(b.cid)), name, nowIso(), gid).run();
+    return J({ id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/community\/(\d+)$/)) && method === 'DELETE') {
+    const b = await readJson(req).catch(() => ({})), r = await env.DB.prepare("SELECT * FROM board WHERE id=? AND kind='community'").bind(Number(m[1])).first();
+    if (!r) throw new V('غير موجود.', 404);
+    const ok = (user && user.role === 'admin') || (/^[0-9a-f]{16,64}$/.test(String(b.cid || '')) && r.author === 'c:' + await sha(String(b.cid)));
+    if (!ok) throw new V('لا تملك صلاحية.', 403);
+    await env.DB.batch([env.DB.prepare('DELETE FROM board WHERE id=?').bind(r.id), env.DB.prepare('DELETE FROM board_comments WHERE post_id=?').bind(r.id), env.DB.prepare("DELETE FROM likes WHERE kind='p' AND target=?").bind(r.id)]);
+    return J({ ok: true });
+  }
+
   /* اللوحة: المنشورات والجداول والأخبار */
   if (path === '/api/board' && method === 'GET') {
     const kind = url.searchParams.get('kind') || 'post', sub = url.searchParams.get('subject') || '';
-    if (!BOARD_KINDS.includes(kind)) throw new V('نوع غير صالح.');
+    if (!BOARD_KINDS.includes(kind) && kind !== 'community') throw new V('نوع غير صالح.');
+    const grp = url.searchParams.get('group') ? Number(url.searchParams.get('group')) : null, who = url.searchParams.get('cid') && /^[0-9a-f]{16,64}$/.test(url.searchParams.get('cid')) ? 'c:' + await sha(url.searchParams.get('cid')) : null;
     const rs = (await env.DB.prepare("SELECT b.*,(SELECT COUNT(*) FROM likes l WHERE l.kind='p' AND l.target=b.id) likes,(SELECT COUNT(*) FROM board_comments c WHERE c.post_id=b.id) cc FROM board b WHERE b.kind=? ORDER BY b.pinned DESC,b.id DESC LIMIT 100").bind(kind).all()).results;
-    return J(rs.filter(r => !sub || r.subject === sub || r.subject === '').map(r => ({ id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: !!user && (user.role === 'admin' || r.author === user.email), manage: canBoard(user, r), created_at: r.created_at, likes: r.likes, comments: r.cc })));
+    return J(rs.filter(r => (!sub || r.subject === sub || r.subject === '') && (kind !== 'community' || (grp ? r.group_id === grp : !r.group_id))).map(r => ({ group: r.group_id || null, id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: (!!user && (user.role === 'admin' || r.author === user.email)) || (!!who && r.author === who), manage: canBoard(user, r), created_at: r.created_at, likes: r.likes, comments: r.cc })));
   }
   if (path === '/api/board' && method === 'POST') {
     needAuth(user);
@@ -881,7 +956,7 @@ async function route(req, env) {
   if ((m = path.match(/^\/api\/board\/(\d+)\/comments$/))) {
     const pid = Number(m[1]);
     const p = await env.DB.prepare('SELECT id,subject,kind FROM board WHERE id=?').bind(pid).first();
-    if (!p || p.kind !== 'post') throw new V('المنشور غير موجود.', 404);
+    if (!p || (p.kind !== 'post' && p.kind !== 'community')) throw new V('المنشور غير موجود.', 404);
     if (method === 'GET') {
       const rs = (await env.DB.prepare('SELECT * FROM board_comments WHERE post_id=? ORDER BY id ASC LIMIT 400').bind(pid).all()).results;
       const mgr = canManage(user, p.subject);
