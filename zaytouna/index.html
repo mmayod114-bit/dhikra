@@ -321,6 +321,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 .rframe{aspect-ratio:9/14;max-height:62vh;width:100%;max-width:340px;margin:0 auto;border-radius:18px;overflow:hidden;background:#0b1030;display:grid;place-items:center;color:#fff}
 .rframe iframe{width:100%;height:100%;border:0}.rph{font-size:18px;opacity:.8}.rmeta{display:grid;gap:4px;padding:0 6px 4px}
 @media(prefers-reduced-motion:reduce){header,.view.on,.bcard,.reel,.msg,.tile,#bellBtn.ring,.tabs-hint,.rx{animation:none!important}}
+.db iframe.vid{aspect-ratio:16/9;width:min(100%,calc((100vh - 230px)*1.7778));display:block;margin:0 auto;background:#000}
 </style>
 </head>
 <body>
@@ -777,13 +778,13 @@ function openViewer(m){
  $('vTitle').textContent=m.title||'';
  $('vDesc').textContent=m.description||'';
  const body=$('vBody');body.replaceChildren();
- if(emb)body.append(el('iframe',{src:emb.src,title:m.title||'',class:emb.kind==='file'?'tall':'',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}));
+ if(emb)body.append(el('iframe',{src:emb.src,title:m.title||'',class:emb.kind==='file'?(emb.src.includes('drive.google.com')&&m.type==='video'?'vid':'tall'):'',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}));
  else body.append(el('p',{class:'soon'},'هذا الرابط يُفتح في صفحة خارجية. اضغط «فتح في صفحة جديدة».'));
  if(emb&&emb.kind==='img'){body.replaceChildren(el('img',{src:emb.src,alt:m.title||'',class:'up'}))}
  if(emb&&emb.kind==='audio'){body.replaceChildren(el('audio',{src:emb.src,controls:''}))}
  if(emb&&emb.kind==='vfile'){const vd=el('video',{src:emb.src,controls:'',class:'up',playsinline:'',controlsList:'nodownload'});body.replaceChildren(vd,el('div',{class:'spd'},el('span',{},'السرعة:'),...[0.75,1,1.25,1.5,2].map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(x===1),onclick:ev=>{vd.playbackRate=x;ev.target.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===ev.target)))}},x+'×'))))}
  if(emb&&emb.kind==='dl'){body.replaceChildren(el('p',{class:'soon'},'هذا ملف للتنزيل. اضغط «تنزيل الملف».'),el('a',{class:'btn',href:emb.src+'?dl=1'},'تنزيل الملف'))}
- if(emb&&emb.src.includes('drive.google.com'))body.append(el('p',{class:'hint'},'إن ظهر خطأ في التشغيل: تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، أو اضغط «فتح في صفحة جديدة».'));
+ if(emb&&emb.src.includes('drive.google.com'))body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🦁 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
  loadQ(m);
  $('vOpen').href=u||'#';
  $('vDone').textContent=state.done.has(keyOf(m))?'منجز (إلغاء)':'تعليم كمنجز';
