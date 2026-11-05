@@ -71,6 +71,9 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS board_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,parent_id INTEGER,name TEXT,body TEXT NOT NULL,doctor INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,icon TEXT,descr TEXT,created_by TEXT,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
+      q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
+      q(`CREATE TABLE IF NOT EXISTS board_notes(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,name TEXT,body TEXT NOT NULL,created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS views(material_id INTEGER PRIMARY KEY,n INTEGER NOT NULL DEFAULT 0)`),
       q(`CREATE INDEX IF NOT EXISTS idx_questions_material ON questions(material_id)`),
       q(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,actor TEXT,role TEXT,action TEXT,subject TEXT,detail TEXT,ok INTEGER NOT NULL DEFAULT 1)`),
@@ -78,7 +81,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_materials_subject ON materials(subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_attempts_key ON attempts(key,at)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER']) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
     }).catch(e => { ready = null; throw e; });
@@ -161,6 +164,24 @@ async function autoNews(env, subject, title, body, icon) {
   try { await env.DB.prepare("INSERT INTO board(kind,subject,title,body,icon,pinned,author,author_name,created_at) VALUES('news',?,?,?,?,0,'auto','تلقائي',?)").bind(subject || '', title.slice(0, 120), body.slice(0, 400), icon || '🆕', nowIso()).run(); } catch (e) { /* لا يعطّل العملية الأصلية */ }
 }
 const canBoard = (u, r) => !!u && (u.role === 'admin' || (r.subject !== '' && r.kind !== 'news' && canManage(u, r.subject) && (u.role !== 'assistant' || r.author === u.email)));
+const REEL_BAD = /سكس|جنس|اباح|إباح|عار(ي|ية)|نيك|شرموط|قحب|porn|sex|xxx|nude|خمر|كحول|ويسكي|بيرة|قمار|ميسر|رهان|كازينو|casino|bet365|غناء|أغني|اغني|أغاني|اغاني|موسيق|رقص|مطرب|clip\s*sexy/i;
+function reelEmbed(u) {
+  let x; try { x = new URL(u); } catch { return null; }
+  if (x.protocol !== 'https:') return null;
+  const h = x.hostname.replace(/^(www|m)\./, '');
+  let mm;
+  if (h === 'youtube.com' || h === 'youtu.be') {
+    let id = null;
+    if (h === 'youtu.be') id = x.pathname.slice(1);
+    else if ((mm = x.pathname.match(/^\/(shorts|embed)\/([\w-]{6,20})/))) id = mm[2];
+    else if (x.pathname === '/watch') id = x.searchParams.get('v');
+    if (id && /^[\w-]{6,20}$/.test(id)) return { platform: 'youtube', url: 'https://www.youtube.com/shorts/' + id, embed: 'https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0' };
+  }
+  if (h === 'tiktok.com' && (mm = x.pathname.match(/\/video\/(\d{8,25})/))) return { platform: 'tiktok', url: x.origin + x.pathname, embed: 'https://www.tiktok.com/embed/v2/' + mm[1] };
+  if (h === 'instagram.com' && (mm = x.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p)\/([\w-]{5,20})/))) return { platform: 'instagram', url: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/', embed: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/embed' };
+  if ((h === 'facebook.com' || h === 'fb.watch') && (h === 'fb.watch' || /^\/(reel|watch|[\w.]+\/videos)/.test(x.pathname))) return { platform: 'facebook', url: x.href, embed: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(x.href) };
+  return null;
+}
 const BOARD_KINDS = ['post', 'schedule', 'news'];
 const canManage = (u, subject) => !!u && (u.role === 'admin' || (subject !== LIB && u.subjects.includes(subject)));
 const atMs = t => Date.parse(t + ':00+02:00'); // توقيت ليبيا
@@ -271,7 +292,7 @@ const PAGE_HEADERS = {
   'Cache-Control': 'no-cache',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
 async function route(req, env) {
@@ -852,76 +873,257 @@ async function route(req, env) {
   }
 
   /* المجتمع والمجموعات (حساب بالاسم فقط) */
+  const CID_RE = /^[0-9a-f]{16,64}$/;
+  const isStaff = u => !!u && (u.role === 'admin' || u.role === 'doctor');
+  const memStatus = async (gid, cid) => CID_RE.test(String(cid || '')) ? ((await env.DB.prepare('SELECT status FROM group_members WHERE group_id=? AND cid=?').bind(gid, await sha(String(cid))).first()) || {}).status || null : null;
+  const newCode = () => rnd(5);
   if (path === '/api/groups' && method === 'GET') {
-    const rs = (await env.DB.prepare('SELECT g.*,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) n,(SELECT COUNT(*) FROM board b WHERE b.group_id=g.id) posts FROM groups g ORDER BY g.id DESC LIMIT 100').all()).results;
-    return J(rs.map(g => ({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', members: g.n, posts: g.posts, manage: !!user && (user.role === 'admin' || user.role === 'doctor') })));
+    const cid = url.searchParams.get('cid') || '', code = url.searchParams.get('code') || '', staff = isStaff(user);
+    const rs = (await env.DB.prepare("SELECT g.*,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id AND m.status='ok') n,(SELECT COUNT(*) FROM board b WHERE b.group_id=g.id) posts FROM groups g ORDER BY g.id DESC LIMIT 100").all()).results;
+    const out = [];
+    for (const g of rs) {
+      const st = await memStatus(g.id, cid);
+      const visible = g.privacy !== 'invite' || staff || !!st || (code && code === g.code);
+      if (!visible) continue;
+      out.push({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', privacy: g.privacy || 'public', announce: !!g.announce, members: g.n, posts: g.posts, my: st, manage: staff, admin: !!user && user.role === 'admin', code: staff || user && user.role === 'admin' ? g.code || '' : undefined });
+    }
+    return J(out);
   }
   if (path === '/api/groups' && method === 'POST') {
     needAuth(user);
-    if (user.role === 'assistant') throw new V('إنشاء المجموعات للدكتور أو المشرف.', 403);
+    if (!isStaff(user)) throw new V('إنشاء المجموعات للدكتور أو المشرف.', 403);
     const b = await readJson(req), name = String(b.name || '').trim(), descr = String(b.descr || '').trim(), icon = String(b.icon || '').trim();
     if (name.length < 2 || name.length > 60) throw new V('اسم المجموعة من 2 إلى 60 حرفاً.');
     if (descr.length > 300 || icon.length > 8) throw new V('بيانات المجموعة غير صالحة.');
-    const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at) VALUES(?,?,?,?,?)').bind(name, icon || null, descr, user.email, nowIso()).run();
+    const privacy = ['public', 'private', 'invite'].includes(b.privacy) ? b.privacy : 'public';
+    const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce) VALUES(?,?,?,?,?,?,?,?)').bind(name, icon || null, descr, user.email, nowIso(), privacy, newCode(), b.announce ? 1 : 0).run();
     await log(env, user, 'create_group', '', name);
     return J({ id: r.meta.last_row_id }, 201);
   }
-  if ((m = path.match(/^\/api\/groups\/(\d+)$/)) && method === 'DELETE') {
-    await needAdmin(env, user, 'delete_group');
+  if ((m = path.match(/^\/api\/groups\/(\d+)$/)) && (method === 'DELETE' || method === 'PATCH')) {
+    await needAdmin(env, user, method === 'DELETE' ? 'delete_group' : 'edit_group');
     const id = Number(m[1]);
+    if (method === 'PATCH') {
+      const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(id).first();
+      if (!g) throw new V('المجموعة غير موجودة.', 404);
+      const b = await readJson(req);
+      const name = 'name' in b ? String(b.name || '').trim() : g.name, descr = 'descr' in b ? String(b.descr || '').trim() : g.descr || '', icon = 'icon' in b ? String(b.icon || '').trim() : g.icon || '';
+      if (name.length < 2 || name.length > 60 || descr.length > 300 || icon.length > 8) throw new V('بيانات غير صالحة.');
+      const privacy = ['public', 'private', 'invite'].includes(b.privacy) ? b.privacy : g.privacy;
+      await env.DB.prepare('UPDATE groups SET name=?,descr=?,icon=?,privacy=?,announce=?,code=? WHERE id=?').bind(name, descr, icon || null, privacy, 'announce' in b ? (b.announce ? 1 : 0) : g.announce, b.newCode ? newCode() : g.code, id).run();
+      await log(env, user, 'edit_group', '', name + ' / ' + privacy);
+      return J({ ok: true });
+    }
     await env.DB.batch([env.DB.prepare('DELETE FROM groups WHERE id=?').bind(id), env.DB.prepare('DELETE FROM group_members WHERE group_id=?').bind(id), env.DB.prepare('DELETE FROM board_comments WHERE post_id IN (SELECT id FROM board WHERE group_id=?)').bind(id), env.DB.prepare('DELETE FROM board WHERE group_id=?').bind(id)]);
     await log(env, user, 'delete_group', '', String(id));
     return J({ ok: true });
   }
   if ((m = path.match(/^\/api\/groups\/(\d+)\/(join|leave)$/)) && method === 'POST') {
     const id = Number(m[1]), b = await readJson(req);
-    if (!/^[0-9a-f]{16,64}$/.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
-    if (!await env.DB.prepare('SELECT 1 x FROM groups WHERE id=?').bind(id).first()) throw new V('المجموعة غير موجودة.', 404);
+    if (!CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(id).first();
+    if (!g) throw new V('المجموعة غير موجودة.', 404);
     const who = await sha(String(b.cid));
+    let status = null;
     if (m[2] === 'leave') await env.DB.prepare('DELETE FROM group_members WHERE group_id=? AND cid=?').bind(id, who).run();
     else {
       const name = String(b.name || '').trim().slice(0, 30);
       if (name.length < 2 || /https?:\/\/|www\./i.test(name)) throw new V('اكتب اسمك (حرفان على الأقل، بدون روابط).');
+      if (g.privacy === 'invite' && String(b.code || '') !== g.code) throw new V('هذه المجموعة بدعوة فقط. استخدم الرابط أو الرمز من المشرف.', 403);
       if ((await countKey(env, 'gj:' + ip, 3600000)) >= 30) throw new V('محاولات كثيرة. حاول لاحقاً.', 429);
       await tick(env, 'gj:' + ip);
-      await env.DB.prepare('INSERT OR REPLACE INTO group_members(group_id,cid,name,joined_at) VALUES(?,?,?,?)').bind(id, who, name, nowIso()).run();
+      status = g.privacy === 'private' ? 'pending' : 'ok';
+      const ex = await env.DB.prepare('SELECT status FROM group_members WHERE group_id=? AND cid=?').bind(id, who).first();
+      if (ex && ex.status === 'ok') status = 'ok';
+      await env.DB.prepare('INSERT OR REPLACE INTO group_members(group_id,cid,name,joined_at,status) VALUES(?,?,?,?,?)').bind(id, who, name, nowIso(), status).run();
     }
-    const c = await env.DB.prepare('SELECT COUNT(*) c FROM group_members WHERE group_id=?').bind(id).first();
-    return J({ members: c.c });
+    const c = await env.DB.prepare("SELECT COUNT(*) c FROM group_members WHERE group_id=? AND status='ok'").bind(id).first();
+    return J({ members: c.c, status });
   }
   if ((m = path.match(/^\/api\/groups\/(\d+)\/members$/)) && method === 'GET') {
-    const rs = (await env.DB.prepare('SELECT name FROM group_members WHERE group_id=? ORDER BY joined_at DESC LIMIT 200').bind(Number(m[1])).all()).results;
-    return J(rs.map(r => r.name));
+    const staff = isStaff(user);
+    const rs = (await env.DB.prepare('SELECT rowid mid,name,status FROM group_members WHERE group_id=? ORDER BY joined_at DESC LIMIT 300').bind(Number(m[1])).all()).results;
+    return J(rs.filter(r => r.status === 'ok' || staff).map(r => staff ? { mid: r.mid, name: r.name, status: r.status } : { name: r.name }));
+  }
+  if ((m = path.match(/^\/api\/groups\/(\d+)\/members\/(\d+)$/)) && method === 'POST') {
+    needAuth(user);
+    if (!isStaff(user)) throw new V('للدكتور أو المشرف فقط.', 403);
+    const b = await readJson(req);
+    if (b.action === 'approve') await env.DB.prepare("UPDATE group_members SET status='ok' WHERE group_id=? AND rowid=?").bind(Number(m[1]), Number(m[2])).run();
+    else await env.DB.prepare('DELETE FROM group_members WHERE group_id=? AND rowid=?').bind(Number(m[1]), Number(m[2])).run();
+    return J({ ok: true });
   }
   if (path === '/api/community' && method === 'POST') {
-    const b = await readJson(req), name = String(b.name || '').trim().slice(0, 30), body = String(b.body || '').trim();
-    if (!/^[0-9a-f]{16,64}$/.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    const b = await readJson(req);
+    let name = String(b.name || '').trim().slice(0, 30), body = String(b.body || '').trim();
+    if (!CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    let gid = null, g = null, staffPost = false;
+    if (b.group != null && b.group !== '') { gid = Number(b.group); g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(gid).first(); if (!g) throw new V('المجموعة غير موجودة.', 404); }
+    if (g) {
+      staffPost = isStaff(user);
+      if (g.announce && !staffPost) throw new V('هذه المجموعة للإعلانات فقط، النشر للمشرف والدكاترة.', 403);
+      if (!staffPost && (await memStatus(gid, b.cid)) !== 'ok') throw new V('انضم للمجموعة أولاً (وانتظر القبول إن كانت خاصة).', 403);
+    }
+    if (staffPost) name = user.name || 'المشرف';
     if (name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
     if (body.length < 2 || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
-    if (/https?:\/\/|www\./i.test(body + ' ' + name)) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
-    let gid = null;
-    if (b.group != null && b.group !== '') { gid = Number(b.group); if (!await env.DB.prepare('SELECT 1 x FROM groups WHERE id=?').bind(gid).first()) throw new V('المجموعة غير موجودة.', 404); }
-    if ((await countKey(env, 'cp:' + ip, 10 * 60000)) >= 5) throw new V('نشرت كثيراً. حاول بعد قليل.', 429);
+    if (/https?:\/\/|www\./i.test(body + ' ' + name) && !staffPost) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
+    let reply = null;
+    if (b.reply_to != null) { reply = Number(b.reply_to); if (!await env.DB.prepare("SELECT 1 x FROM board WHERE id=? AND kind='community'").bind(reply).first()) reply = null; }
+    if ((await countKey(env, 'cp:' + ip, 10 * 60000)) >= (g ? 20 : 5)) throw new V('نشرت كثيراً. حاول بعد قليل.', 429);
     await tick(env, 'cp:' + ip);
-    const r = await env.DB.prepare("INSERT INTO board(kind,subject,title,body,pinned,author,author_name,created_at,group_id) VALUES('community','',?,?,0,?,?,?,?)").bind(body.slice(0, 60), body, 'c:' + await sha(String(b.cid)), name, nowIso(), gid).run();
+    const r = await env.DB.prepare("INSERT INTO board(kind,subject,title,body,pinned,author,author_name,created_at,group_id,reply_to) VALUES('community','',?,?,0,?,?,?,?,?)").bind(body.slice(0, 60), body, staffPost ? user.email : 'c:' + await sha(String(b.cid)), name, nowIso(), gid, reply).run();
     return J({ id: r.meta.last_row_id }, 201);
   }
   if ((m = path.match(/^\/api\/community\/(\d+)$/)) && method === 'DELETE') {
     const b = await readJson(req).catch(() => ({})), r = await env.DB.prepare("SELECT * FROM board WHERE id=? AND kind='community'").bind(Number(m[1])).first();
     if (!r) throw new V('غير موجود.', 404);
-    const ok = (user && user.role === 'admin') || (/^[0-9a-f]{16,64}$/.test(String(b.cid || '')) && r.author === 'c:' + await sha(String(b.cid)));
+    const ok = isStaff(user) && (user.role === 'admin' || !!r.group_id) || (CID_RE.test(String(b.cid || '')) && r.author === 'c:' + await sha(String(b.cid)));
     if (!ok) throw new V('لا تملك صلاحية.', 403);
-    await env.DB.batch([env.DB.prepare('DELETE FROM board WHERE id=?').bind(r.id), env.DB.prepare('DELETE FROM board_comments WHERE post_id=?').bind(r.id), env.DB.prepare("DELETE FROM likes WHERE kind='p' AND target=?").bind(r.id)]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM board WHERE id=?').bind(r.id), env.DB.prepare('DELETE FROM board_comments WHERE post_id=?').bind(r.id), env.DB.prepare("DELETE FROM reacts WHERE kind='p' AND target=?").bind(r.id)]);
     return J({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/community\/(\d+)\/pin$/)) && method === 'POST') {
+    needAuth(user);
+    if (!isStaff(user)) throw new V('للدكتور أو المشرف فقط.', 403);
+    const r = await env.DB.prepare("SELECT id,pinned,group_id FROM board WHERE id=? AND kind='community'").bind(Number(m[1])).first();
+    if (!r) throw new V('غير موجود.', 404);
+    await env.DB.prepare('UPDATE board SET pinned=? WHERE id=?').bind(r.pinned ? 0 : 1, r.id).run();
+    return J({ pinned: !r.pinned });
+  }
+  /* التفاعلات (لايك / أحببته / قلب أبيض ...) */
+  const REACTS = ['👍', '❤️', '🤍', '😂', '😮', '🙏'];
+  if (path === '/api/react' && method === 'POST') {
+    const b = await readJson(req), id = Number(b.id);
+    if (!REACTS.includes(b.emoji) || !Number.isInteger(id) || !CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    if (!await env.DB.prepare('SELECT 1 x FROM board WHERE id=?').bind(id).first()) throw new V('غير موجود.', 404);
+    if ((await countKey(env, 'l:' + ip, 3600000)) >= 200) throw new V('تفاعلات كثيرة. حاول لاحقاً.', 429);
+    await tick(env, 'l:' + ip);
+    const who = await sha(String(b.cid));
+    const ex = await env.DB.prepare("SELECT emoji FROM reacts WHERE kind='p' AND target=? AND who=?").bind(id, who).first();
+    if (ex && ex.emoji === b.emoji) await env.DB.prepare("DELETE FROM reacts WHERE kind='p' AND target=? AND who=?").bind(id, who).run();
+    else await env.DB.prepare("INSERT OR REPLACE INTO reacts(kind,target,who,emoji) VALUES('p',?,?,?)").bind(id, who, b.emoji).run();
+    const rs = (await env.DB.prepare("SELECT emoji,COUNT(*) n FROM reacts WHERE kind='p' AND target=? GROUP BY emoji").bind(id).all()).results;
+    return J({ mine: ex && ex.emoji === b.emoji ? null : b.emoji, reacts: Object.fromEntries(rs.map(r => [r.emoji, r.n])) });
+  }
+  /* ملاحظات خاصة تصل للمشرف / الدكتور */
+  if ((m = path.match(/^\/api\/board\/(\d+)\/notes$/)) && method === 'POST') {
+    const id = Number(m[1]), b = await readJson(req), body = String(b.body || '').trim(), name = String(b.name || '').trim().slice(0, 40) || 'طالب';
+    if (!await env.DB.prepare('SELECT 1 x FROM board WHERE id=?').bind(id).first()) throw new V('المنشور غير موجود.', 404);
+    if (body.length < 3 || body.length > 600) throw new V('اكتب ملاحظة من 3 إلى 600 حرف.');
+    if ((await countKey(env, 'nt:' + ip, 3600000)) >= 10) throw new V('ملاحظات كثيرة. حاول لاحقاً.', 429);
+    await tick(env, 'nt:' + ip);
+    await env.DB.prepare('INSERT INTO board_notes(post_id,name,body,created_at) VALUES(?,?,?,?)').bind(id, name, body, nowIso()).run();
+    return J({ ok: true }, 201);
+  }
+  if (path === '/api/notes' && method === 'GET') {
+    needAuth(user);
+    const rs = (await env.DB.prepare('SELECT n.id,n.name,n.body,n.created_at,b.title,b.subject,b.kind FROM board_notes n JOIN board b ON b.id=n.post_id ORDER BY n.id DESC LIMIT 100').all()).results;
+    return J(rs.filter(r => user.role === 'admin' || (r.subject && canManage(user, r.subject))));
+  }
+  if ((m = path.match(/^\/api\/notes\/(\d+)$/)) && method === 'DELETE') {
+    needAuth(user);
+    if (!isStaff(user)) throw new V('للدكتور أو المشرف فقط.', 403);
+    await env.DB.prepare('DELETE FROM board_notes WHERE id=?').bind(Number(m[1])).run();
+    return J({ ok: true });
+  }
+  /* ريلز / Shorts */
+  if (path === '/api/reels' && method === 'GET') {
+    const staff = isStaff(user), pend = url.searchParams.get('pending') && staff;
+    const rs = (await env.DB.prepare('SELECT * FROM reels WHERE status=? ORDER BY id DESC LIMIT 60').bind(pend ? 'pending' : 'ok').all()).results;
+    const pc = staff ? (await env.DB.prepare("SELECT COUNT(*) c FROM reels WHERE status='pending'").first()).c : 0;
+    return J({ pending: pc, items: rs.map(r => ({ id: r.id, platform: r.platform, embed: r.embed, url: r.url, title: r.title || '', author: r.author_name || '', status: r.status, manage: staff })) });
+  }
+  if (path === '/api/reels' && method === 'POST') {
+    const b = await readJson(req), title = String(b.title || '').trim().slice(0, 100), name = String(b.name || '').trim().slice(0, 30);
+    const e = reelEmbed(String(b.url || '').trim());
+    if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube Shorts وTikTok وInstagram Reels وFacebook Reels.');
+    if (REEL_BAD.test(title + ' ' + name)) throw new V('لا يمكن نشر هذا المحتوى. اختر محتوى نظيفاً ومفيداً.');
+    const staff = isStaff(user);
+    if (!staff) {
+      if (!CID_RE.test(String(b.cid || '')) || name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
+      if ((await countKey(env, 'rl:' + ip, 3600000)) >= 3) throw new V('أرسلت كثيراً. حاول لاحقاً.', 429);
+      await tick(env, 'rl:' + ip);
+    }
+    const r = await env.DB.prepare('INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(e.url, e.platform, e.embed, title, staff ? user.name || 'المشرف' : name, staff ? user.email : 'c:' + await sha(String(b.cid)), staff ? 'ok' : 'pending', nowIso()).run();
+    return J({ id: r.meta.last_row_id, status: staff ? 'ok' : 'pending' }, 201);
+  }
+  if ((m = path.match(/^\/api\/reels\/(\d+)$/)) && (method === 'PATCH' || method === 'DELETE')) {
+    const b = await readJson(req).catch(() => ({})), r = await env.DB.prepare('SELECT * FROM reels WHERE id=?').bind(Number(m[1])).first();
+    if (!r) throw new V('غير موجود.', 404);
+    const own = CID_RE.test(String(b.cid || '')) && r.author === 'c:' + await sha(String(b.cid));
+    if (method === 'PATCH') { if (!isStaff(user)) throw new V('للدكتور أو المشرف فقط.', 403); await env.DB.prepare("UPDATE reels SET status='ok' WHERE id=?").bind(r.id).run(); return J({ ok: true }); }
+    if (!isStaff(user) && !own) throw new V('لا تملك صلاحية.', 403);
+    await env.DB.prepare('DELETE FROM reels WHERE id=?').bind(r.id).run();
+    return J({ ok: true });
+  }
+  /* جدولة قائمة تشغيل / فيديوهات دفعة واحدة */
+  if (path === '/api/bulk' && method === 'POST') {
+    needAuth(user);
+    const b = await readJson(req);
+    if (!SUBJECTS.includes(b.subject) || !canManage(user, b.subject)) throw new V('لا تملك صلاحية على هذه المادة.', 403);
+    const start = String(b.start || ''), every = Number(b.every_hours);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start) || isNaN(atMs(start))) throw new V('وقت البداية غير صالح.');
+    if (!Number.isFinite(every) || every < 0 || every > 24 * 60) throw new V('الفاصل بين الدروس غير صالح.');
+    const type = TYPES.includes(b.type) ? b.type : 'video';
+    let items = [];
+    for (const line of String(b.links || '').split(/\s+/).filter(Boolean).slice(0, 60)) {
+      let x; try { x = new URL(line); } catch { continue; }
+      if (!/^https?:$/.test(x.protocol)) continue;
+      const lid = x.searchParams.get('list');
+      if (lid && /youtube\.com$/.test(x.hostname.replace(/^www\./, '')) && /^[\w-]{10,60}$/.test(lid) && !x.searchParams.get('v')) {
+        try {
+          const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: { 'Accept-Language': 'ar,en', 'User-Agent': 'Mozilla/5.0' } })).text();
+          const seen = new Set(); let mm; const re = /"videoRenderer":\{"videoId":"([\w-]{11})"|"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g;
+          while ((mm = re.exec(html)) && seen.size < 40) seen.add(mm[1] || mm[2]);
+          for (const v of seen) items.push({ url: 'https://www.youtube.com/watch?v=' + v });
+        } catch (e) { /* يُتجاهل */ }
+      } else items.push({ url: x.href });
+    }
+    items = items.slice(0, 40);
+    if (!items.length) throw new V('لم أجد روابط صالحة. إن كانت قائمة تشغيل لم أتمكن من قراءتها، الصق روابط الفيديوهات واحداً في كل سطر.');
+    let i = 0;
+    for (const it of items) {
+      it.title = '';
+      if (/youtu/.test(it.url) && i < 30) { try { const o = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(it.url))).json(); it.title = String(o.title || '').slice(0, 150); } catch (e) { /* العنوان اختياري */ } }
+      i++;
+    }
+    const base = atMs(start), stmts = [];
+    const fmt = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16);
+    const prefix = String(b.prefix || '').trim().slice(0, 60);
+    items.forEach((it, k) => {
+      const title = it.title || ((prefix || 'درس') + ' ' + (k + 1));
+      stmts.push(env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from) VALUES(?,?,?,?,?,?,0,1,?,?,?,?)').bind(b.subject, type, title, '', it.url, null, nowIso(), nowIso(), user.email, fmt(base + k * every * 3600000)));
+    });
+    await env.DB.batch(stmts);
+    await log(env, user, 'bulk_schedule', b.subject, items.length + ' عنصر');
+    return J({ count: items.length, first: fmt(base), last: fmt(base + (items.length - 1) * every * 3600000) }, 201);
   }
 
   /* اللوحة: المنشورات والجداول والأخبار */
   if (path === '/api/board' && method === 'GET') {
     const kind = url.searchParams.get('kind') || 'post', sub = url.searchParams.get('subject') || '';
     if (!BOARD_KINDS.includes(kind) && kind !== 'community') throw new V('نوع غير صالح.');
-    const grp = url.searchParams.get('group') ? Number(url.searchParams.get('group')) : null, who = url.searchParams.get('cid') && /^[0-9a-f]{16,64}$/.test(url.searchParams.get('cid')) ? 'c:' + await sha(url.searchParams.get('cid')) : null;
-    const rs = (await env.DB.prepare("SELECT b.*,(SELECT COUNT(*) FROM likes l WHERE l.kind='p' AND l.target=b.id) likes,(SELECT COUNT(*) FROM board_comments c WHERE c.post_id=b.id) cc FROM board b WHERE b.kind=? ORDER BY b.pinned DESC,b.id DESC LIMIT 100").bind(kind).all()).results;
-    return J(rs.filter(r => (!sub || r.subject === sub || r.subject === '') && (kind !== 'community' || (grp ? r.group_id === grp : !r.group_id))).map(r => ({ group: r.group_id || null, id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: (!!user && (user.role === 'admin' || r.author === user.email)) || (!!who && r.author === who), manage: canBoard(user, r), created_at: r.created_at, likes: r.likes, comments: r.cc })));
+    const cidQ = url.searchParams.get('cid') || '', grp = url.searchParams.get('group') ? Number(url.searchParams.get('group')) : null, who = CID_RE.test(cidQ) ? 'c:' + await sha(cidQ) : null, wh = CID_RE.test(cidQ) ? await sha(cidQ) : null;
+    let gInfo = null;
+    if (grp) {
+      gInfo = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(grp).first();
+      if (!gInfo) throw new V('المجموعة غير موجودة.', 404);
+      if (gInfo.privacy !== 'public' && !isStaff(user) && (await memStatus(grp, cidQ)) !== 'ok') throw new V('هذه مجموعة خاصة. انضم وانتظر القبول.', 403);
+    }
+    const asc = !!grp;
+    let rs = (await env.DB.prepare('SELECT b.*,(SELECT COUNT(*) FROM board_comments c WHERE c.post_id=b.id) cc FROM board b WHERE b.kind=? ORDER BY b.pinned DESC,b.id DESC LIMIT 150').bind(kind).all()).results;
+    rs = rs.filter(r => (!sub || r.subject === sub || r.subject === '') && (kind !== 'community' || (grp ? r.group_id === grp : !r.group_id)) && (!r.publish_at || Date.now() >= atMs(r.publish_at) || canBoard(user, r)));
+    if (asc) { const pinned = rs.filter(r => r.pinned), rest = rs.filter(r => !r.pinned).sort((a, b) => a.id - b.id).slice(-100); rs = pinned.concat(rest); }
+    const ids = rs.map(r => r.id).filter(Number.isInteger);
+    const cnt = {}, mine = {};
+    if (ids.length) {
+      const inl = ids.join(',');
+      for (const r of (await env.DB.prepare(`SELECT target,emoji,COUNT(*) n FROM reacts WHERE kind='p' AND target IN (${inl}) GROUP BY target,emoji`).all()).results) (cnt[r.target] = cnt[r.target] || {})[r.emoji] = r.n;
+      if (wh) for (const r of (await env.DB.prepare(`SELECT target,emoji FROM reacts WHERE kind='p' AND who=? AND target IN (${inl})`).bind(wh).all()).results) mine[r.target] = r.emoji;
+    }
+    const byId = Object.fromEntries(rs.map(r => [r.id, r]));
+    return J(rs.map(r => ({ group: r.group_id || null, id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: (!!user && (user.role === 'admin' || r.author === user.email)) || (!!who && r.author === who), manage: canBoard(user, r) || (kind === 'community' && isStaff(user) && !!r.group_id), created_at: r.created_at, reacts: cnt[r.id] || {}, my: mine[r.id] || null, comments: r.cc, reply: r.reply_to && byId[r.reply_to] ? { id: r.reply_to, author: byId[r.reply_to].author_name || '', body: (byId[r.reply_to].body || '').slice(0, 80) } : null, scheduled: !!r.publish_at && Date.now() < atMs(r.publish_at) })));
   }
   if (path === '/api/board' && method === 'POST') {
     needAuth(user);
@@ -937,9 +1139,11 @@ async function route(req, env) {
     if (!title || title.length > 120) throw new V('العنوان مطلوب (120 حرفاً).');
     if (body.length > 3000) throw new V('النص طويل (3000 حرف).');
     if (icon.length > 8) throw new V('الأيقونة غير صالحة.');
+    const pubAt = b.publish_at ? String(b.publish_at) : null;
+    if (pubAt && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(pubAt) || isNaN(atMs(pubAt)))) throw new V('وقت النشر غير صالح.');
     let u = null;
     if (b.url) { const t = String(b.url).trim(); if (FILE_URL.test(t)) u = t; else { try { const x = new URL(t); if (!/^https?:$/.test(x.protocol) || t.length > 1000) throw 0; u = x.href; } catch { throw new V('الرابط غير صالح.'); } } }
-    const r = await env.DB.prepare('INSERT INTO board(kind,subject,title,body,url,icon,pinned,author,author_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(kind, subject, title, body, u, icon || null, b.pinned && user.role !== 'assistant' ? 1 : 0, user.email, user.name || 'المشرف', nowIso()).run();
+    const r = await env.DB.prepare('INSERT INTO board(kind,subject,title,body,url,icon,pinned,author,author_name,created_at,publish_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(kind, subject, title, body, u, icon || null, b.pinned && user.role !== 'assistant' ? 1 : 0, user.email, user.name || 'المشرف', nowIso(), pubAt).run();
     await log(env, user, 'create_' + kind, subject, title);
     return J({ id: r.meta.last_row_id }, 201);
   }
@@ -955,8 +1159,9 @@ async function route(req, env) {
   }
   if ((m = path.match(/^\/api\/board\/(\d+)\/comments$/))) {
     const pid = Number(m[1]);
-    const p = await env.DB.prepare('SELECT id,subject,kind FROM board WHERE id=?').bind(pid).first();
+    const p = await env.DB.prepare('SELECT id,subject,kind,group_id FROM board WHERE id=?').bind(pid).first();
     if (!p || (p.kind !== 'post' && p.kind !== 'community')) throw new V('المنشور غير موجود.', 404);
+    if (p.group_id) { const gg = await env.DB.prepare('SELECT privacy FROM groups WHERE id=?').bind(p.group_id).first(); if (gg && gg.privacy !== 'public' && !isStaff(user) && (await memStatus(p.group_id, url.searchParams.get('cid') || (method === 'POST' ? (await req.clone().json().catch(() => ({}))).cid : ''))) !== 'ok') throw new V('هذه مجموعة خاصة.', 403); }
     if (method === 'GET') {
       const rs = (await env.DB.prepare('SELECT * FROM board_comments WHERE post_id=? ORDER BY id ASC LIMIT 400').bind(pid).all()).results;
       const mgr = canManage(user, p.subject);
