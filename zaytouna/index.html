@@ -339,6 +339,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 .bi{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 44%,#26226b,#0b1020 72%);transition:opacity .35s;cursor:pointer;min-height:220px}.bi.out{opacity:0}
 .bl{text-align:center;color:#fff}.bl img{width:84px;height:84px;border-radius:20px;animation:spPop .7s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 24px rgba(99,102,241,.8))}.bl b{display:block;font-size:22px;margin-top:10px;animation:spUp .5s .45s both}.bl small{display:block;color:#a5b4fc;margin-top:4px;animation:spUp .5s .65s both}
 .lbr{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.15)}.lbr b{flex:1}.rc{direction:ltr;font-size:11px;word-break:break-all;flex:1;padding:6px;border-radius:8px;background:rgba(127,127,127,.15)}
+.aib{display:inline-block;font:700 11px/1 'DejaVu Sans',system-ui,sans-serif;letter-spacing:.8px;padding:3px 7px;border-radius:7px;margin-inline-start:4px;vertical-align:middle;color:#fff;background:linear-gradient(135deg,#4f46e5,#14b8a6);box-shadow:0 2px 8px -2px rgba(79,70,229,.6);direction:ltr}
 </style>
 </head>
 <body>
@@ -350,7 +351,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
    <span id="who" style="font-size:12px;opacity:.85"></span>
    <button id="pwBtn" class="btn ghost" type="button" hidden>كلمة المرور</button>
    <button id="instBtn" class="btn ghost" type="button" hidden>تثبيت التطبيق</button>
-   <button id="aiBtn" class="btn ghost" type="button" hidden>المساعد الذكي ✨</button>
+   <button id="aiBtn" class="btn ghost" type="button" hidden>المساعد الذكي <span class="aib">AI</span></button>
    <button id="bellBtn" class="btn ghost" type="button" aria-label="الإشعارات">🔔<span id="bellN" class="bd" hidden></span></button>
    <button id="nameBtn" class="btn ghost" type="button">👤 سجّل اسمك</button>
    <button id="themeBtn" class="btn ghost" type="button">الوضع الليلي</button>
@@ -541,7 +542,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
  <div class="db"><p id="vDesc" class="soon"></p><div id="vBody"></div>
   <details style="margin-top:12px"><summary>ملاحظاتي الخاصة (تُحفظ على جهازك فقط)</summary><textarea id="vNote" rows="3" maxlength="2000" aria-label="ملاحظاتي" style="margin-top:6px"></textarea></details>
   <div id="qa" style="margin-top:16px;border-top:1px solid var(--line);padding-top:10px">
-   <div class="mhead"><h4 style="margin:0">النقاش والأسئلة</h4><button class="btn sec sm" id="vAi" type="button" hidden>اسأل المساعد الذكي ✨</button></div>
+   <div class="mhead"><h4 style="margin:0">النقاش والأسئلة</h4><button class="btn sec sm" id="vAi" type="button" hidden>اسأل المساعد الذكي <span class="aib">AI</span></button></div>
    <div id="qList" class="mlist"></div>
    <form id="qForm" class="form" style="margin-top:10px">
     <div class="full"><input id="qName" maxlength="40" placeholder="اسمك (اختياري)" aria-label="اسمك"></div>
@@ -561,7 +562,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 </dialog>
 
 <dialog id="aiDlg" aria-labelledby="aiTitle">
- <div class="dh"><h3 id="aiTitle">المساعد الذكي للدراسة ✨</h3><button class="btn sec sm" id="aiClose" type="button">إغلاق</button></div>
+ <div class="dh"><h3 id="aiTitle">المساعد الذكي للدراسة <span class="aib">AI</span></h3><button class="btn sec sm" id="aiClose" type="button">إغلاق</button></div>
  <div class="db">
   <p class="hint" id="aiCtx"></p>
   <div id="aiLog" class="mlist" style="max-height:45vh;overflow:auto"></div>
