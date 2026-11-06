@@ -1512,8 +1512,8 @@ function confetti(){
  let t=0;(function f(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-t/80);x.fillRect(-p.s/2,-p.s/3,p.s,p.s*.6);x.restore()});if(++t<80)requestAnimationFrame(f);else c.remove()})();
 }
 /* عدّاد متصاعد للأرقام */
-function countUp(n){const to=parseInt(n.textContent,10);if(!(to>0)||n._cu===to)return;n._cu=to;const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/700);n.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)}
-['stItems','stDone','stStreak'].forEach(id=>{const n=document.getElementById(id);if(n)new MutationObserver(()=>{if(n._cu!==parseInt(n.textContent,10)&&!n._bs){n._bs=1;const v=n.textContent;countUp(n);n._bs=0}}).observe(n,{childList:true,characterData:true,subtree:true})});
+function countUp(n){const to=parseInt(n.textContent,10);n._tok=(n._tok||0)+1;const tk=n._tok;if(!(to>0))return;const t0=performance.now();(function f(t){if(n._tok!==tk)return;const k=Math.min(1,(t-t0)/700),v=k<1?Math.round(to*(1-Math.pow(1-k,3))):to;n._w=String(v);n.textContent=n._w;if(k<1)requestAnimationFrame(f)})(t0)}
+['stItems','stDone','stStreak'].forEach(id=>{const n=document.getElementById(id);if(n)new MutationObserver(()=>{if(n.textContent!==n._w)countUp(n)}).observe(n,{childList:true,characterData:true,subtree:true})});
 /* ---- أدوات المذاكرة ---- */
 const TIPS=['ذاكر 25 دقيقة ثم ارتح 5: هذا أفضل من ساعتين متواصلتين.','اشرح الدرس بصوت عالٍ كأنك تعلّم زميلك، فما لا تستطيع شرحه لم تفهمه بعد.','راجع الدرس في اليوم نفسه ثم بعد 3 أيام ثم بعد أسبوع.','نم جيداً قبل الامتحان؛ النوم يثبّت المعلومة.','حل أسئلة سابقة بدل إعادة القراءة فقط.','ابدأ بالأصعب وأنت نشيط.','أغلق الإشعارات وقت المذاكرة.','دوّن ما لم تفهمه واسأل عنه في قسم الأسئلة.'];
 let pomo={t:null,left:1500,mode:'ركّز',run:false};
