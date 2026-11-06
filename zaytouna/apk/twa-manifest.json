@@ -28,7 +28,7 @@
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://zaytouna-platform.lymwyd265.workers.dev/manifest.webmanifest",
-  "minSdkVersion": 21,
+  "minSdkVersion": 24,
   "fullScopeUrl": "https://zaytouna-platform.lymwyd265.workers.dev/",
   "retainedBundles": [],
   "additionalTrustedOrigins": []
