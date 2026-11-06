@@ -10,7 +10,7 @@ const MAX_D1 = 8 * 1024 * 1024;    // التخزين داخل القاعدة ع�
 const CHUNK = 500000;
 const LIB = 'library'; // المصحف والمكتبة (للمشرف العام فقط)
 const EVENT_KINDS = ['exam', 'assignment', 'lecture', 'notice'];
-const FILE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain; charset=utf-8', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip', mp3: 'audio/mpeg', mp4: 'video/mp4' };
+const FILE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain; charset=utf-8', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm' };
 const FILE_URL = /^\/f\/([0-9a-f]{24}\.[a-z0-9]{2,5})$/;
 const AI_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash', '@cf/moonshotai/kimi-k2.6'];
 function aiText(o) {
@@ -294,7 +294,7 @@ const PAGE_HEADERS = {
   'Cache-Control': 'no-cache',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com https://t.me; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
 async function route(req, env) {
@@ -1104,8 +1104,8 @@ async function route(req, env) {
     }
     if (staffPost) name = user.name || 'المشرف';
     if (name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
-    const imgm = String(b.img || '').match(FILE_URL); const img = imgm && /\.(jpg|jpeg|png|webp)$/.test(imgm[1]) ? '/f/' + imgm[1] : null;
-    if (img && !body) body = '📷';
+    const imgm = String(b.img || '').match(FILE_URL); const img = imgm && /\.(jpg|jpeg|png|webp|mp4|webm)$/.test(imgm[1]) ? '/f/' + imgm[1] : null;
+    if (img && !body) body = /\.(mp4|webm)$/.test(img) ? '🎬' : '📷';
     if (body.length < 2 && !img || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
     if (/https?:\/\/|www\./i.test(body + ' ' + name) && !staffPost) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
     let reply = null;
@@ -1132,7 +1132,7 @@ async function route(req, env) {
     return J({ pinned: !r.pinned });
   }
   /* التفاعلات (لايك / أحببته / قلب أبيض ...) */
-  const REACTS = ['👍', '❤️', '🤍', '😂', '😮', '🙏'];
+  const REACTS = ['👍', '❤️', '🤍', '⭐', '🔥', '💡'];
   if (path === '/api/react' && method === 'POST') {
     const b = await readJson(req), id = Number(b.id);
     if (!REACTS.includes(b.emoji) || !Number.isInteger(id) || !CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
@@ -1214,14 +1214,15 @@ async function route(req, env) {
     if (!isStaff(user) && (await memStatus(gid, cidQ)) !== 'ok') throw new V('انضم للمجموعة أولاً.', 403);
     if (g.announce && !isStaff(user)) throw new V('هذه المجموعة للإعلانات فقط.', 403);
     const ext = String(url.searchParams.get('ext') || '').toLowerCase();
-    const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] }[ext];
-    if (!mg) throw new V('الصور فقط (jpg/png/webp).');
+    const vid = ext === 'mp4' || ext === 'webm', lim = vid ? MAX_D1 : 2 * 1048576;
+    const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46], webm: [0x1a, 0x45, 0xdf, 0xa3], mp4: [] }[ext];
+    if (!mg) throw new V('المسموح: صور (jpg/png/webp) أو فيديو قصير (mp4/webm).');
     if ((await countKey(env, 'cu:' + ip, 10 * 60000)) >= 20) throw new V('رفعت كثيراً. حاول بعد قليل.', 429);
     const clen = Number(req.headers.get('Content-Length') || 0);
-    if (clen > 2 * 1048576) throw new V('الصورة كبيرة (الحد 2 ميغابايت).', 413);
+    if (clen > lim) throw new V(vid ? 'الفيديو كبير (الحد 8 ميغابايت).' : 'الصورة كبيرة (الحد 2 ميغابايت).', 413);
     const buf = new Uint8Array(await req.arrayBuffer());
-    if (!buf.length || buf.length > 2 * 1048576) throw new V('حجم الصورة غير صالح.', 413);
-    if (!mg.every((x, i) => buf[i] === x)) throw new V('الملف ليس صورة صالحة.');
+    if (!buf.length || buf.length > lim) throw new V('حجم الملف غير صالح.', 413);
+    if (ext === 'mp4' ? String.fromCharCode(...buf.subarray(4, 8)) !== 'ftyp' : !mg.every((x, i) => buf[i] === x)) throw new V('الملف غير صالح.');
     await tick(env, 'cu:' + ip);
     const key = rnd(12) + '.' + ext;
     const st = [env.DB.prepare('INSERT INTO files(key,name,size,subject,created_at) VALUES(?,?,?,?,?)').bind(key, 'chat', buf.length, 'chat', nowIso())];
