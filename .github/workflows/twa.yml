@@ -31,7 +31,12 @@ jobs:
         run: |
           npm i -g @bubblewrap/cli
           mkdir -p ~/.bubblewrap
-          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          SDK=$HOME/android-sdk; mkdir -p $SDK/cmdline-tools
+          curl -sSL -o /tmp/cl.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cl.zip -d /tmp/cl && mv /tmp/cl/cmdline-tools $SDK/cmdline-tools/latest
+          yes | $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK --licenses >/dev/null || true
+          $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "platform-tools" "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$SDK\"}" > ~/.bubblewrap/config.json
           mkdir -p twa && cp twa-manifest.json twa.keystore twa/ && cd twa
           bubblewrap update --skipVersionUpgrade < /dev/null || bubblewrap update < /dev/null
           bubblewrap build --skipPwaValidation < /dev/null
