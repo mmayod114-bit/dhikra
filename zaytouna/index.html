@@ -340,6 +340,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 .bl{text-align:center;color:#fff}.bl img{width:84px;height:84px;border-radius:20px;animation:spPop .7s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 24px rgba(99,102,241,.8))}.bl b{display:block;font-size:22px;margin-top:10px;animation:spUp .5s .45s both}.bl small{display:block;color:#a5b4fc;margin-top:4px;animation:spUp .5s .65s both}
 .lbr{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.15)}.lbr b{flex:1}.rc{direction:ltr;font-size:11px;word-break:break-all;flex:1;padding:6px;border-radius:8px;background:rgba(127,127,127,.15)}
 .aib{display:inline-block;font:700 11px/1 'DejaVu Sans',system-ui,sans-serif;letter-spacing:.8px;padding:3px 7px;border-radius:7px;margin-inline-start:4px;vertical-align:middle;color:#fff;background:linear-gradient(135deg,#4f46e5,#14b8a6);box-shadow:0 2px 8px -2px rgba(79,70,229,.6);direction:ltr}
+.pvid{display:block;width:100%;max-height:420px;border-radius:12px;background:#000;margin:8px 0}
 </style>
 </head>
 <body>
@@ -477,7 +478,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
     <div class="full"><label for="bTitle">العنوان</label><input id="bTitle" maxlength="120" required></div>
     <div class="full"><textarea id="bBody" rows="3" maxlength="3000" placeholder="النص" aria-label="النص"></textarea></div>
     <div class="full"><input id="bUrl" placeholder="رابط اختياري (جدول PDF على درايف مثلاً)" dir="ltr" aria-label="رابط"></div>
-    <div class="full"><label for="bFile">أو ارفع ملف الجدول (PDF أو صورة)</label><input id="bFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"><div class="hint" id="bHint"></div></div>
+    <div class="full"><label for="bFile">أو ارفع ملفاً (PDF أو صورة أو فيديو حتى 8 ميغابايت)</label><input id="bFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm,video/mp4,video/webm"><div class="hint" id="bHint"></div></div>
     <div><label for="bIcon">أيقونة</label><select id="bIcon"><option value="">بدون</option><option>📢</option><option>📰</option><option>🗓️</option><option>📅</option><option>📝</option><option>🎓</option><option>⭐</option><option>🔔</option><option>📌</option><option>🧪</option></select></div>
     <div><label for="bAt">نشر مجدول (اختياري)</label><input id="bAt" type="datetime-local"></div>
     <div class="chk"><label><input type="checkbox" id="bPin"> تثبيت</label></div>
@@ -1328,7 +1329,8 @@ function boardCard(p){
   el('div',{class:'ctop'},el('div',{class:'cic'},p.icon||x.ic),el('div',{},el('h3',{},p.title),el('div',{class:'tags'},p.kind==='community'?null:(p.subject?el('span',{class:'tag'},subName(p.subject)):el('span',{class:'tag'},'عام')),p.author?el('span',{class:'tag gray'},p.author):null,el('span',{class:'tag gray'},fmtD(p.created_at)),p.pinned?el('span',{class:'tag gold'},'مثبّت'):null,p.scheduled?el('span',{class:'tag gold'},'مجدول'):null))),
   p.body?el('p',{class:'bbody'},p.body):null,
   el('div',{class:'row'},
-   u?el('a',{class:'btn',href:u,target:'_blank',rel:'noopener noreferrer'},p.kind==='schedule'?'فتح الجدول':'فتح المرفق'):null,
+   u&&/\.(mp4|webm)(\?|#|$)/i.test(u)?el('video',{class:'pvid',src:u,controls:'',playsinline:'',preload:'metadata'}):null,
+   u?el('a',{class:'btn',href:u,target:'_blank',rel:'noopener noreferrer'},p.kind==='schedule'?'فتح الجدول':(/\.(mp4|webm)(\?|#|$)/i.test(u)?'فتح الفيديو':'فتح المرفق')):null,
    (p.kind==='post'||p.kind==='community')?reactBar(p):null,
    (p.kind==='post'||p.kind==='community')?el('button',{class:'ic',type:'button',onclick:()=>{cm.hidden=!cm.hidden;if(!cm.hidden)loadCms(p,cm)}},'💬 تعليقات ('+p.comments+')'):null,
    (p.kind==='post'||p.kind==='community')?el('button',{class:'ic',type:'button',onclick:async()=>{const t=prompt('اكتب ملاحظتك (تصل للمشرف أو الدكتور فقط ولا يراها غيرهم):');if(!t)return;try{await api('/api/board/'+p.id+'/notes',{method:'POST',body:JSON.stringify({body:t,name:myName()})});toast('وصلت ملاحظتك ✓')}catch(e){toast(e.message)}}},'📩 ملاحظة'):null,
