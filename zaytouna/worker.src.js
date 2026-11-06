@@ -73,6 +73,8 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
       q(`CREATE TABLE IF NOT EXISTS board_notes(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,name TEXT,body TEXT NOT NULL,created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,created_at TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS views(material_id INTEGER PRIMARY KEY,n INTEGER NOT NULL DEFAULT 0)`),
       q(`CREATE INDEX IF NOT EXISTS idx_questions_material ON questions(material_id)`),
@@ -298,9 +300,145 @@ const PAGE_HEADERS = {
 async function route(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
 
-  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#f2f5fb', theme_color: '#1d2266', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
-  if (path === '/icon.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="68" font-size="56" text-anchor="middle">💡</text></svg>', { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
-  if (path === '/sw.js') return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open('zy1').then(k=>k.put('/',c));return r}).catch(()=>caches.match('/').then(r=>r||new Response('أنت غير متصل بالإنترنت.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}))))}});", { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#f2f5fb', theme_color: '#312e81', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/icon.svg') return new Response("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"bg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#312e81\"/><stop offset=\".55\" stop-color=\"#4f46e5\"/><stop offset=\"1\" stop-color=\"#0d9488\"/></linearGradient><linearGradient id=\"gl\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff7c2\"/><stop offset=\"1\" stop-color=\"#fbbf24\"/></linearGradient><radialGradient id=\"hl\" cx=\".3\" cy=\".2\" r=\".9\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient></defs><rect width=\"512\" height=\"512\" rx=\"116\" fill=\"url(#bg)\"/><rect width=\"512\" height=\"512\" rx=\"116\" fill=\"url(#hl)\"/><g stroke=\"#fde68a\" stroke-width=\"14\" stroke-linecap=\"round\" opacity=\".95\"><path d=\"M256 52v34\"/><path d=\"M146 92l22 26\"/><path d=\"M366 92l-22 26\"/><path d=\"M92 176l32 10\"/><path d=\"M420 176l-32 10\"/></g><path d=\"M256 108c-58 0-100 42-100 94 0 34 17 58 38 78 12 12 18 24 18 40h88c0-16 6-28 18-40 21-20 38-44 38-78 0-52-42-94-100-94z\" fill=\"url(#gl)\"/><path d=\"M226 168c-22 8-36 28-36 50\" stroke=\"#fff\" stroke-opacity=\".7\" stroke-width=\"12\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"218\" y=\"330\" width=\"76\" height=\"14\" rx=\"7\" fill=\"#e2e8f0\"/><path d=\"M92 392c52-26 108-26 164 8 56-34 112-34 164-8v-32c-52-26-108-26-164 8-56-34-112-34-164-8z\" fill=\"#fff\"/><path d=\"M256 400v-32\" stroke=\"#4f46e5\" stroke-width=\"8\" stroke-linecap=\"round\"/></svg>", { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/icon-192.png') return new Response(Uint8Array.from(atob([
+    'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAACXBIWXMAAAAAAAAAAQCEeRdzAAADAFBMVEUAAAAZhpkjfqQxdbQx',
+    'ebI4e7M9dL5AbsNGccVLbsxQb89WT9xWZdlXXc1YVtxbVslbYNRdWeFeYrpfY8dhad1iXeNoYtBpZbJrb79sZeBsZ7xsarNwa8xz',
+    'b753c8l7d8p+esx/e8x/fcGKieGbnNKyoKa7vNviyYzk6vP73X38yUL91GD+5pL+8bb/////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '//8A/wBv7Z+2AAABAHRSTlP/////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '////////////////////////////////////////////////////////////////////////////////////////////////////',
+    '//////////////////////////////////////////////////////////////8AU/cHJQAAEABJREFUeJylXQt72jgQTEMIARs7',
+    'JraJHGObd2hJ//+/u/v2Ja1kkaStbAzJ9dqZndmVMJK4++87bQ3tTbcNn3g0+Gg2zau9vjZN03rnS9O+NDUdL/iggy71Es5l/ZzX',
+    'yzp/fs7z5/xb0O6+gf0NDg88YafzFZ6azWuz2bwiDcDfNm3zarG3TfuCVyFAFBoBj5eXOq/pfK7zuqjzKn/Oiy9ZfE5gFPg3HXgb',
+    'f4JOHJoNH4T4teUXTWvBtyQA4iYlCHot6OHIgEGdfcnhEwIx9Ar+28Y1et3guWk3ry35qHVH+8IKkI8sGYl/LSRycFEhDOj4jMNN',
+    'AhHrBNHfMAtCjxqgAq8tYN+0r23jHRB7FABwt4xcecgqYIhBwRpkdVbkxR8SWBP+iAAb5/5oa/nSvjaOgz0RPTxe0EfcXiT4aKAK',
+    'LFTV+XMhGhTFc5Flf0BgHce/Ue55c87x2+um3TTwaDdtsyHYSoEWVLAaNC72okCNsX8GBnVRZ3VWF8/ooirOIEbAFs1R7VHWvyEA',
+    'KgACyPGKsW9FAWDw0tbEQSmA7RnOAi4VaJDRkVdVXhVFXmQxH0UISPyj/o9ksGqdNRAkMuAnB72yhwg9PFACrEJBkyr6LPgroFDg',
+    'GWMwInDDPl96H+ALB63AhuFDg84ARQAX2VT2wdd1UZN9CrRQkVdVnZEGVVaMfBQSWH8S/9uRB/AdXwh+J+jx0ToF4MFHYCBsFRGp',
+    'sAYRCww+u6gYMbi7gf+GALsog44vcHaAvdMCYB5IaywFzcHlALmnwlxA8ESDTBSz0d238O+IATxtNpvdGx7warPZ9Cr+8Nxuuleh',
+    'wGeLFBoSQCsQMqj4ZPgoBFingqciL6oC2m0CjP9tfT8WYCf+cSIw/F7c0wmHjj3UOQa21XzWUQZYhxD5M2UAvEb7IAVoQR7cjfEj',
+    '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',
+    'B1ngsJRnnafqAAAAAElFTkSuQmCC'
+  ].join('')), c => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/sw.js') return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open('zy1').then(k=>k.put('/',c));return r}).catch(()=>caches.match('/').then(r=>r||new Response('\u0623\u0646\u062a \u063a\u064a\u0631 \u0645\u062a\u0635\u0644 \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}))))}});self.addEventListener('push',e=>{e.waitUntil((async()=>{let t='\u0645\u0646\u0635\u0629 \u062a\u0639\u0644\u0651\u0645',b='\u064a\u0648\u062c\u062f \u062c\u062f\u064a\u062f \u0641\u064a \u0627\u0644\u0645\u0646\u0635\u0629';try{const r=await fetch('/api/board?kind=news');const a=await r.json();if(a&&a[0]){t=a[0].title||t;b=a[0].body||b}}catch(x){}await self.registration.showNotification(t,{body:b,icon:'/icon-192.png',badge:'/icon-192.png',dir:'rtl',lang:'ar',tag:'zy-news',renotify:true})})())});self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.matchAll({type:'window'}).then(l=>l.length?l[0].focus():clients.openWindow('/')))});", { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
 
   if (path.startsWith('/f/') && (method === 'GET' || method === 'HEAD')) {
     const fm = path.match(FILE_URL);
@@ -966,13 +1104,15 @@ async function route(req, env) {
     }
     if (staffPost) name = user.name || 'المشرف';
     if (name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
-    if (body.length < 2 || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
+    const imgm = String(b.img || '').match(FILE_URL); const img = imgm && /\.(jpg|jpeg|png|webp)$/.test(imgm[1]) ? '/f/' + imgm[1] : null;
+    if (img && !body) body = '📷';
+    if (body.length < 2 && !img || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
     if (/https?:\/\/|www\./i.test(body + ' ' + name) && !staffPost) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
     let reply = null;
     if (b.reply_to != null) { reply = Number(b.reply_to); if (!await env.DB.prepare("SELECT 1 x FROM board WHERE id=? AND kind='community'").bind(reply).first()) reply = null; }
     if ((await countKey(env, 'cp:' + ip, 10 * 60000)) >= (g ? 20 : 5)) throw new V('نشرت كثيراً. حاول بعد قليل.', 429);
     await tick(env, 'cp:' + ip);
-    const r = await env.DB.prepare("INSERT INTO board(kind,subject,title,body,pinned,author,author_name,created_at,group_id,reply_to) VALUES('community','',?,?,0,?,?,?,?,?)").bind(body.slice(0, 60), body, staffPost ? user.email : 'c:' + await sha(String(b.cid)), name, nowIso(), gid, reply).run();
+    const r = await env.DB.prepare("INSERT INTO board(kind,subject,title,body,pinned,author,author_name,created_at,group_id,reply_to,url) VALUES('community','',?,?,0,?,?,?,?,?,?)").bind(body.slice(0, 60), body, staffPost ? user.email : 'c:' + await sha(String(b.cid)), name, nowIso(), gid, reply, img).run();
     return J({ id: r.meta.last_row_id }, 201);
   }
   if ((m = path.match(/^\/api\/community\/(\d+)$/)) && method === 'DELETE') {
@@ -1058,6 +1198,48 @@ async function route(req, env) {
     return J({ ok: true });
   }
   /* جدولة قائمة تشغيل / فيديوهات دفعة واحدة */
+  if (path === '/api/push/key' && method === 'GET') { await init(env); return J({ key: (await vapid(env)).pub }); }
+  if (path === '/api/push/sub' && method === 'POST') {
+    const b = await readJson(req); let x; try { x = new URL(String(b.endpoint || '')); } catch { throw new V('اشتراك غير صالح.'); }
+    if (x.protocol !== 'https:' || !PUSH_HOST.test(x.hostname) || x.href.length > 700) throw new V('اشتراك غير صالح.');
+    if ((await countKey(env, 'ps:' + ip, 10 * 60000)) >= 10) throw new V('محاولات كثيرة.', 429);
+    await tick(env, 'ps:' + ip);
+    await env.DB.prepare('INSERT OR IGNORE INTO push_subs(endpoint,created_at) VALUES(?,?)').bind(x.href, nowIso()).run();
+    return J({ ok: true }, 201);
+  }
+  if (path === '/api/chat-upload' && method === 'POST') {
+    const gid = Number(url.searchParams.get('group')), cidQ = url.searchParams.get('cid') || '';
+    const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(gid).first();
+    if (!g) throw new V('المجموعة غير موجودة.', 404);
+    if (!isStaff(user) && (await memStatus(gid, cidQ)) !== 'ok') throw new V('انضم للمجموعة أولاً.', 403);
+    if (g.announce && !isStaff(user)) throw new V('هذه المجموعة للإعلانات فقط.', 403);
+    const ext = String(url.searchParams.get('ext') || '').toLowerCase();
+    const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] }[ext];
+    if (!mg) throw new V('الصور فقط (jpg/png/webp).');
+    if ((await countKey(env, 'cu:' + ip, 10 * 60000)) >= 20) throw new V('رفعت كثيراً. حاول بعد قليل.', 429);
+    const clen = Number(req.headers.get('Content-Length') || 0);
+    if (clen > 2 * 1048576) throw new V('الصورة كبيرة (الحد 2 ميغابايت).', 413);
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (!buf.length || buf.length > 2 * 1048576) throw new V('حجم الصورة غير صالح.', 413);
+    if (!mg.every((x, i) => buf[i] === x)) throw new V('الملف ليس صورة صالحة.');
+    await tick(env, 'cu:' + ip);
+    const key = rnd(12) + '.' + ext;
+    const st = [env.DB.prepare('INSERT INTO files(key,name,size,subject,created_at) VALUES(?,?,?,?,?)').bind(key, 'chat', buf.length, 'chat', nowIso())];
+    for (let i = 0, n = 0; i < buf.length; i += CHUNK, n++) st.push(env.DB.prepare('INSERT INTO file_chunks(key,idx,data) VALUES(?,?,?)').bind(key, n, b64(buf.subarray(i, i + CHUNK))));
+    await env.DB.batch(st);
+    return J({ url: '/f/' + key }, 201);
+  }
+  if ((m = path.match(/^\/api\/drive\/([\w-]{20,70})$/)) && method === 'GET') {
+    const did = m[1];
+    if (!await env.DB.prepare('SELECT 1 x FROM materials WHERE published=1 AND url LIKE ? LIMIT 1').bind('%' + did + '%').first()) throw new V('غير موجود.', 404);
+    const hd = new Headers(); const rg = req.headers.get('Range'); if (rg) hd.set('Range', rg);
+    const r = await fetch('https://drive.usercontent.google.com/download?id=' + did + '&export=download&confirm=t', { headers: hd, redirect: 'follow' });
+    const ct = r.headers.get('Content-Type') || '';
+    if ((!r.ok && r.status !== 206) || /text\/html/i.test(ct)) { try { r.body && r.body.cancel(); } catch (e) { /* */ } throw new V('تعذّر تشغيل الملف من درايف.', 502); }
+    const oh = new Headers({ 'Content-Type': /^video\//i.test(ct) ? ct : 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' });
+    for (const k of ['Content-Length', 'Content-Range']) { const x = r.headers.get(k); if (x) oh.set(k, x); }
+    return new Response(r.body, { status: r.status, headers: oh });
+  }
   if (path === '/api/bulk' && method === 'POST') {
     needAuth(user);
     const b = await readJson(req);
@@ -1072,25 +1254,34 @@ async function route(req, env) {
       if (!/^https?:$/.test(x.protocol)) continue;
       const lid = x.searchParams.get('list');
       if (lid && /youtube\.com$/.test(x.hostname.replace(/^www\./, '')) && /^[\w-]{10,60}$/.test(lid) && !x.searchParams.get('v')) {
+        const seen = new Map(), dec = t => String(t || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
         try {
-          const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: { 'Accept-Language': 'ar,en', 'User-Agent': 'Mozilla/5.0' } })).text();
-          const seen = new Set(); let mm; const re = /"videoRenderer":\{"videoId":"([\w-]{11})"|"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g;
-          while ((mm = re.exec(html)) && seen.size < 40) seen.add(mm[1] || mm[2]);
-          for (const v of seen) items.push({ url: 'https://www.youtube.com/watch?v=' + v });
+          const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
+          for (const en of xml.split('<entry>').slice(1)) { const vid = (en.match(/<yt:videoId>([\w-]{11})/) || [])[1], tt = (en.match(/<title>([^<]*)<\/title>/) || [])[1]; if (vid && !seen.has(vid)) seen.set(vid, dec(tt)); }
         } catch (e) { /* يُتجاهل */ }
+        if (!seen.size) {
+          try {
+            const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: { 'Accept-Language': 'ar,en', 'User-Agent': 'Mozilla/5.0' } })).text();
+            let mm; const re = /"videoRenderer":\{"videoId":"([\w-]{11})"|"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g;
+            while ((mm = re.exec(html)) && seen.size < 40) if (!seen.has(mm[1] || mm[2])) seen.set(mm[1] || mm[2], '');
+          } catch (e) { /* يُتجاهل */ }
+        }
+        for (const [v, t] of seen) items.push({ url: 'https://www.youtube.com/watch?v=' + v, title: t });
       } else items.push({ url: x.href });
     }
     items = items.slice(0, 40);
     if (!items.length) throw new V('لم أجد روابط صالحة. إن كانت قائمة تشغيل لم أتمكن من قراءتها، الصق روابط الفيديوهات واحداً في كل سطر.');
     let i = 0;
     for (const it of items) {
-      it.title = '';
-      if (/youtu/.test(it.url) && i < 30) { try { const o = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(it.url))).json(); it.title = String(o.title || '').slice(0, 150); } catch (e) { /* العنوان اختياري */ } }
+      it.title = it.title || '';
+      if (!it.title && /youtu/.test(it.url) && i < 30) { try { const o = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(it.url))).json(); it.title = String(o.title || '').slice(0, 150); } catch (e) { /* العنوان اختياري */ } }
       i++;
     }
+    if (b.reverse) items.reverse();
     const base = atMs(start), stmts = [];
     const fmt = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16);
     const prefix = String(b.prefix || '').trim().slice(0, 60);
+    if (b.dry) return J({ dry: true, items: items.map((it, k) => ({ title: it.title || ((prefix || 'درس') + ' ' + (k + 1)), url: it.url, when: fmt(base + k * every * 3600000) })) });
     items.forEach((it, k) => {
       const title = it.title || ((prefix || 'درس') + ' ' + (k + 1));
       stmts.push(env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from) VALUES(?,?,?,?,?,?,0,1,?,?,?,?)').bind(b.subject, type, title, '', it.url, null, nowIso(), nowIso(), user.email, fmt(base + k * every * 3600000)));
@@ -1217,6 +1408,48 @@ async function route(req, env) {
   return err('غير موجود.', 404);
 }
 
+/* ---- إشعارات الخلفية (Web Push بدون حمولة + VAPID) ---- */
+const SITE = 'https://zaytouna-platform.lymwyd265.workers.dev';
+const bu = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const bud = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function vapid(env) {
+  let r = await env.DB.prepare("SELECT v FROM meta WHERE k='vapid'").first();
+  if (!r) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const priv = await crypto.subtle.exportKey('jwk', kp.privateKey), pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+    await env.DB.prepare("INSERT OR IGNORE INTO meta(k,v) VALUES('vapid',?)").bind(JSON.stringify({ priv, pub: bu(pub) })).run();
+    r = await env.DB.prepare("SELECT v FROM meta WHERE k='vapid'").first();
+  }
+  return JSON.parse(r.v);
+}
+const PUSH_HOST = /(^|\.)(googleapis\.com|mozilla\.com|apple\.com|windows\.com|notify\.windows\.com)$/;
+async function sendPush(endpoint, v) {
+  const aud = new URL(endpoint).origin;
+  const h = bu(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))), c = bu(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: SITE })));
+  const key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(h + '.' + c)));
+  const r = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'vapid t=' + h + '.' + c + '.' + bu(sig) + ', k=' + v.pub, TTL: '86400', Urgency: 'normal', 'Content-Length': '0' } });
+  return r.status;
+}
+async function pushRun(env) {
+  await init(env);
+  const g = async k => { const r = await env.DB.prepare('SELECT v FROM meta WHERE k=?').bind(k).first(); return r ? r.v : null; };
+  const s = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)').bind(k, String(v)).run();
+  const mx = (await env.DB.prepare("SELECT MAX(id) m FROM board WHERE kind='news'").first()).m || 0;
+  const last = await g('push_last');
+  if (last === null) { await s('push_last', mx); return 0; }
+  let off = Number(await g('push_off') || 0), upto = Number(await g('push_upto') || 0);
+  if (!upto) { if (mx <= Number(last)) return 0; upto = mx; off = 0; await s('push_upto', upto); }
+  const v = await vapid(env), BATCH = 35;
+  const subs = (await env.DB.prepare('SELECT endpoint FROM push_subs ORDER BY rowid LIMIT ? OFFSET ?').bind(BATCH, off).all()).results || [];
+  const dead = [];
+  await Promise.all(subs.map(async x => { try { const st = await sendPush(x.endpoint, v); if (st === 404 || st === 410) dead.push(x.endpoint); } catch (e) { /* يُتجاهل */ } }));
+  if (dead.length) await env.DB.batch(dead.map(e => env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(e)));
+  if (subs.length < BATCH) { await s('push_last', upto); await s('push_upto', 0); await s('push_off', 0); }
+  else await s('push_off', off + subs.length - dead.length);
+  return subs.length;
+}
+
 export default {
   async fetch(req, env) {
     try { return await route(req, env); }
@@ -1225,5 +1458,6 @@ export default {
       console.error(e && e.stack || e);
       return err('خطأ في الخادم.', 500);
     }
-  }
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(pushRun(env).catch(e => console.error(e && e.stack || e))); }
 };

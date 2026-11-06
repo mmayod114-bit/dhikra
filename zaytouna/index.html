@@ -232,7 +232,7 @@ body{font-family:'Tajawal','Cairo',sans-serif;background:radial-gradient(900px 4
 [data-theme=dark] body{background:radial-gradient(900px 420px at 100% -5%,rgba(99,102,241,.22),transparent 60%),radial-gradient(800px 420px at 0% 25%,rgba(20,184,166,.12),transparent 60%),var(--bg)}
 h1,h2,h3,h4,.tile .tn,.stat b{font-family:'Tajawal','Cairo',sans-serif;font-weight:800}
 header{background:radial-gradient(520px 200px at 88% 0,rgba(129,140,248,.55),transparent 62%),radial-gradient(460px 190px at 8% 110%,rgba(45,212,191,.40),transparent 62%),linear-gradient(135deg,#0b1030,#1d2266);border-bottom:0;border-radius:0 0 28px 28px;box-shadow:0 18px 40px -20px rgba(20,20,90,.7)}
-.logo{background:linear-gradient(145deg,#a5b4fc,#5eead4);box-shadow:0 8px 20px -6px rgba(0,0,0,.5)}
+.logo{background:none;box-shadow:0 8px 20px -6px rgba(0,0,0,.5);padding:0;overflow:hidden}.logo img{width:100%;height:100%;display:block}
 .brand h1{font-size:22px}
 .btn{background:linear-gradient(135deg,#4f46e5,#7c3aed);box-shadow:0 8px 18px -8px rgba(79,70,229,.8);border-radius:12px}
 [data-theme=dark] .btn{background:linear-gradient(135deg,#8b93ff,#a78bfa)}
@@ -322,12 +322,21 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 .rframe iframe{width:100%;height:100%;border:0}.rph{font-size:18px;opacity:.8}.rmeta{display:grid;gap:4px;padding:0 6px 4px}
 @media(prefers-reduced-motion:reduce){header,.view.on,.bcard,.reel,.msg,.tile,#bellBtn.ring,.tabs-hint,.rx{animation:none!important}}
 .db iframe.vid{aspect-ratio:16/9;width:min(100%,calc((100vh - 230px)*1.7778));display:block;margin:0 auto;background:#000}
+.mimg{display:block;max-width:100%;max-height:260px;border-radius:12px;margin:2px 0 4px;cursor:zoom-in}
+.att-prev{display:flex;align-items:center;gap:8px;padding:6px}.att-prev img{height:56px;border-radius:8px}
+.cb-row .att{flex:none}.prev{font-size:13px;padding-inline-start:20px;margin:8px 0}.prev li{margin:3px 0}
+#splash{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:radial-gradient(circle at 50% 44%,#26226b,#0b1020 70%);transition:opacity .5s}
+#splash img{width:120px;height:120px;border-radius:28px;animation:spPop .8s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 30px rgba(99,102,241,.8))}
+#splash b{display:block;color:#fff;text-align:center;margin-top:14px;font-size:26px;animation:spUp .6s .5s both}
+@keyframes spPop{from{transform:scale(.2) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}@keyframes spUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.pomo{font-size:54px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}.gr input{width:30%;min-width:0}
 </style>
 </head>
 <body>
+<div id="splash"><div><img src="/icon.svg" alt=""><b>منصة تعلّم</b></div></div>
 <header>
  <div class="wrap bar">
-  <div class="brand"><div class="logo">💡</div><div><h1>منصة تعلّم 💡</h1><p>القسم العام</p></div></div>
+  <div class="brand"><div class="logo"><img src="/icon.svg" alt="" width="42" height="42"></div><div><h1>منصة تعلّم 💡</h1><p>القسم العام</p></div></div>
   <div class="row">
    <span id="who" style="font-size:12px;opacity:.85"></span>
    <button id="pwBtn" class="btn ghost" type="button" hidden>كلمة المرور</button>
@@ -389,6 +398,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
  <section class="view vpad" id="v-faq"><h2 class="vt">💬 الأسئلة والأجوبة</h2><p class="vs">كل الأسئلة التي أجاب عنها الدكاترة، ابحث قبل أن تسأل.</p>
   <div class="tools" id="faqTools"><input id="faqQ" type="search" placeholder="ابحث في الأسئلة والأجوبة..." aria-label="بحث"><select id="faqSub" aria-label="المادة"></select><button class="btn sec" id="faqPrint" type="button">طباعة</button></div><div id="faqBody"></div></section>
  <section class="view vpad" id="v-board"><h2 class="vt">📰 المنشورات والأخبار والجداول</h2><p class="vs">منشورات الدكاترة والمساعدين، والأخبار الجديدة، والجداول الدراسية وجداول الامتحانات.</p><div class="chips" id="bKinds"></div><div class="tools"><select id="bSub" aria-label="المادة"></select></div><div id="bList"></div></section>
+ <section class="view vpad" id="v-tools"><h2 class="vt">🧰 أدوات المذاكرة</h2><p class="vs">مؤقت تركيز، حاسبة معدل، ونصيحة اليوم.</p><div id="toolsBox"></div></section>
  <section class="view vpad" id="v-reels"><h2 class="vt">🎬 ريلز</h2><p class="vs">مقاطع قصيرة نظيفة ومفيدة. شاركنا مقطعاً من YouTube Shorts أو TikTok أو Instagram أو Facebook، ويظهر بعد مراجعة المشرف.</p><div id="reelsBox"></div></section>
  <section class="view vpad" id="v-quran"><h2 class="vt">📖 المصحف والمكتبة</h2><p class="vs">ملفات المصحف وغيرها يضعها المشرف هنا بصيغة PDF.</p><div id="quranBody"></div></section>
  <section class="view vpad" id="v-adhkar"><h2 class="vt">🕌 الأذكار والمسبحة والمواقيت</h2><p class="vs">أذكار الصباح والمساء وغيرها بعدّاد، ومسبحة، ومواقيت الصلاة.</p><div class="chips" id="adhChips"></div><div id="adhkarBody"></div></section>
@@ -476,7 +486,8 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
     <div class="full"><textarea id="blkLinks" rows="4" required placeholder="https://www.youtube.com/playlist?list=..." aria-label="الروابط" dir="ltr"></textarea></div>
     <div><label for="blkStart">يبدأ الظهور</label><input id="blkStart" type="datetime-local" required></div>
     <div><label for="blkEvery">كل كم</label><select id="blkEvery"><option value="0">كلها معاً</option><option value="12">12 ساعة</option><option value="24" selected>يوم</option><option value="48">يومان</option><option value="72">3 أيام</option><option value="168">أسبوع</option></select></div>
-    <div class="full"><button class="btn" type="submit">جدولة</button><div class="hint" id="blkHint"></div></div>
+    <div class="full"><label><input type="checkbox" id="blkRev"> اعكس الترتيب (الأقدم أولاً)</label></div>
+    <div class="full"><button class="btn" type="submit">معاينة الجدولة</button><div class="hint" id="blkHint"></div><div id="blkPrev"></div></div>
    </form>
   </div>
 
@@ -773,7 +784,8 @@ function renderList(pub){
 
 /* ---- عارض المحتوى ---- */
 function openViewer(m){
- const u=safeUrl(m.url||''),emb=embedInfo(u,m);
+ const u=safeUrl(m.url||''),emb0=embedInfo(u,m);let emb=emb0,drvFb=null;
+ if(emb0&&emb0.src.includes('drive.google.com')&&m.type==='video'){const dm=emb0.src.match(/\/d\/([\w-]+)/);if(dm){drvFb=emb0;emb={kind:'vfile',src:'/api/drive/'+dm[1]}}}
  viewing=m;
  $('vTitle').textContent=m.title||'';
  $('vDesc').textContent=m.description||'';
@@ -782,9 +794,9 @@ function openViewer(m){
  else body.append(el('p',{class:'soon'},'هذا الرابط يُفتح في صفحة خارجية. اضغط «فتح في صفحة جديدة».'));
  if(emb&&emb.kind==='img'){body.replaceChildren(el('img',{src:emb.src,alt:m.title||'',class:'up'}))}
  if(emb&&emb.kind==='audio'){body.replaceChildren(el('audio',{src:emb.src,controls:''}))}
- if(emb&&emb.kind==='vfile'){const vd=el('video',{src:emb.src,controls:'',class:'up',playsinline:'',controlsList:'nodownload'});body.replaceChildren(vd,el('div',{class:'spd'},el('span',{},'السرعة:'),...[0.75,1,1.25,1.5,2].map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(x===1),onclick:ev=>{vd.playbackRate=x;ev.target.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===ev.target)))}},x+'×'))))}
+ if(emb&&emb.kind==='vfile'){const vd=el('video',{src:emb.src,controls:'',class:'up',playsinline:'',preload:'metadata',controlsList:'nodownload'});if(drvFb)vd.addEventListener('error',()=>{body.replaceChildren(el('iframe',{src:drvFb.src,title:m.title||'',class:'vid',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}),el('p',{class:'hint'},'تعذّر المشغّل المدمج لهذا الملف، فُتح مشغّل درايف. تأكد أن الملف مشارك «لأي شخص لديه الرابط».'))},{once:true});body.replaceChildren(vd,el('div',{class:'spd'},el('span',{},'السرعة:'),...[0.75,1,1.25,1.5,2].map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(x===1),onclick:ev=>{vd.playbackRate=x;ev.target.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===ev.target)))}},x+'×'))))}
  if(emb&&emb.kind==='dl'){body.replaceChildren(el('p',{class:'soon'},'هذا ملف للتنزيل. اضغط «تنزيل الملف».'),el('a',{class:'btn',href:emb.src+'?dl=1'},'تنزيل الملف'))}
- if(emb&&emb.src.includes('drive.google.com'))body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🦁 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
+ if(emb&&emb.src.includes('drive.google.com')&&!drvFb)body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🦁 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
  loadQ(m);
  $('vOpen').href=u||'#';
  $('vDone').textContent=state.done.has(keyOf(m))?'منجز (إلغاء)':'تعليم كمنجز';
@@ -1430,9 +1442,13 @@ async function openGroup(g){
  let replyTo=null;const rbar=el('div',{class:'reply-bar',hidden:''});
  const inp=el('textarea',{rows:'1',maxlength:'1000',placeholder:'اكتب رسالة...','aria-label':'رسالة'});
  const sendBtn=el('button',{class:'btn',type:'button','aria-label':'إرسال'},'➤');
+ let pend=null;const pv=el('div',{class:'att-prev',hidden:''});const fin=el('input',{type:'file',accept:'image/*',hidden:''});
+ const attBtn=el('button',{class:'ic att',type:'button','aria-label':'إرفاق صورة',onclick:()=>fin.click()},'📎');
+ const setPend=u=>{pend=u;pv.hidden=!u;pv.replaceChildren(...(u?[el('img',{src:u,alt:''}),el('button',{class:'ic',type:'button',onclick:()=>setPend(null)},'✕')]:[]))};
+ fin.addEventListener('change',async()=>{const f=fin.files[0];fin.value='';if(!f)return;try{attBtn.disabled=true;const bl=await shrink(f);const r=await fetch('/api/chat-upload?group='+g.id+'&cid='+encodeURIComponent(getCid())+'&ext=jpg',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bl});const d=await r.json();if(!r.ok)throw new Error(d.error||'فشل الرفع');setPend(d.url)}catch(e){toast(e.message)}attBtn.disabled=false});
  const canPost=staff||(g.my==='ok'&&!g.announce);
- const comp=el('div',{class:'composer-bar'},rbar,canPost?el('div',{class:'cb-row'},inp,sendBtn):el('p',{class:'hint'},g.announce?'هذه المجموعة للإعلانات فقط.':(g.my==='ok'?'':'انضم للمجموعة لتتمكن من الكتابة.')));
- box.append(pin,feed,comp);
+ const comp=el('div',{class:'composer-bar'},rbar,canPost?el('div',{class:'cb-row'},attBtn,inp,sendBtn):el('p',{class:'hint'},g.announce?'هذه المجموعة للإعلانات فقط.':(g.my==='ok'?'':'انضم للمجموعة لتتمكن من الكتابة.')));
+ comp.prepend(pv,fin);box.append(pin,feed,comp);
  const setReply=m=>{replyTo=m;rbar.hidden=!m;rbar.replaceChildren(...(m?[el('span',{},'↩ '+m.author+': '+m.body.slice(0,60)),el('button',{class:'ic',type:'button',onclick:()=>setReply(null)},'✕')]:[]))};
  let sig='';
  const draw=async(first)=>{
@@ -1451,15 +1467,15 @@ async function openGroup(g){
     el('div',{class:'bub',onclick:ev=>{if(ev.target.closest('button'))return;acts.hidden=!acts.hidden}},
      m.mine?null:el('div',{class:'mn',style:'color:hsl('+hue(m.author)+' 55% 40%)'},m.author),
      m.reply?el('div',{class:'quote'},el('b',{},m.reply.author),' ',m.reply.body):null,
-     el('div',{class:'mb'},m.body),el('div',{class:'mt'},(m.pinned?'📌 ':'')+new Date(m.created_at).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})),
+     m.url&&/^\/f\/[0-9a-f]{24}\.(jpg|jpeg|png|webp)$/.test(m.url)?el('img',{class:'mimg',src:m.url,alt:'صورة',loading:'lazy',onclick:()=>window.open(m.url,'_blank')}):null,m.body==='📷'&&m.url?null:el('div',{class:'mb'},m.body),el('div',{class:'mt'},(m.pinned?'📌 ':'')+new Date(m.created_at).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})),
      reactBar(m,true),acts)));
   });
   if(near)feed.scrollTop=feed.scrollHeight;
  };
  const send=async()=>{
-  const t=inp.value.trim();if(!t)return;const n=staff?(state.user.name||'المشرف'):askName(false);if(!n)return;
+  const t=inp.value.trim();if(!t&&!pend)return;const n=staff?(state.user.name||'المشرف'):askName(false);if(!n)return;
   sendBtn.disabled=true;
-  try{await api('/api/community',{method:'POST',body:JSON.stringify({name:n,body:t,cid:getCid(),group:g.id,reply_to:replyTo?replyTo.id:null})});inp.value='';setReply(null);sig='';await draw(true)}
+  try{await api('/api/community',{method:'POST',body:JSON.stringify({name:n,body:t,cid:getCid(),group:g.id,reply_to:replyTo?replyTo.id:null,img:pend})});inp.value='';setPend(null);setReply(null);sig='';await draw(true)}
   catch(e){toast(e.message)}
   sendBtn.disabled=false;
  };
@@ -1467,6 +1483,30 @@ async function openGroup(g){
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
  await draw(true);
  chatTimer=setInterval(()=>{if(!document.hidden&&state.tab==='board'&&state.grp&&state.grp.id===g.id)draw(false)},5000);
+}
+/* ---- ضغط الصور قبل الرفع ---- */
+async function shrink(f){
+ const bm=await createImageBitmap(f);const k=Math.min(1,1280/Math.max(bm.width,bm.height));
+ const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('تعذّر قراءة الصورة')),'image/jpeg',.78));
+}
+/* ---- أدوات المذاكرة ---- */
+const TIPS=['ذاكر 25 دقيقة ثم ارتح 5: هذا أفضل من ساعتين متواصلتين.','اشرح الدرس بصوت عالٍ كأنك تعلّم زميلك، فما لا تستطيع شرحه لم تفهمه بعد.','راجع الدرس في اليوم نفسه ثم بعد 3 أيام ثم بعد أسبوع.','نم جيداً قبل الامتحان؛ النوم يثبّت المعلومة.','حل أسئلة سابقة بدل إعادة القراءة فقط.','ابدأ بالأصعب وأنت نشيط.','أغلق الإشعارات وقت المذاكرة.','دوّن ما لم تفهمه واسأل عنه في قسم الأسئلة.'];
+let pomo={t:null,left:1500,mode:'ركّز',run:false};
+function renderTools(){
+ const b=$('toolsBox');b.replaceChildren();
+ const days=store.get('zy_days',[]);let st=0;const set=new Set(days);for(let d=new Date();;d.setDate(d.getDate()-1)){if(set.has(localDay(d)))st++;else if(st||localDay(d)!==localDay())break;else continue}
+ const h=new Date().getHours(),gr=h<5?'🌙 سهرة موفقة':h<12?'☀️ صباح الخير':h<17?'🌤️ طاب يومك':'🌆 مساء الخير';
+ b.append(el('div',{class:'card'},el('h3',{},gr+(store.get('zy_name','')?'، '+store.get('zy_name',''):'')),el('p',{},'💡 '+TIPS[new Date().getDate()%TIPS.length]),el('p',{class:'hint'},'🔥 أيام المذاكرة المتتالية: '+st)));
+ const disp=el('div',{class:'pomo'},''),mm=el('div',{class:'hint'},'');
+ const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+ const draw=()=>{disp.textContent=fmt(pomo.left);mm.textContent=pomo.mode+(pomo.run?' · جارٍ':'')};
+ const stop=()=>{clearInterval(pomo.t);pomo.run=false};
+ const go=()=>{if(pomo.run)return;pomo.run=true;pomo.t=setInterval(()=>{pomo.left--;if(pomo.left<=0){stop();const w=pomo.mode==='ركّز';toast(w?'🎉 أحسنت! استرح 5 دقائق':'⏰ هيا نركّز');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}pomo.mode=w?'استراحة':'ركّز';pomo.left=w?300:1500;if(w)markDay()}if(state.tab==='tools')draw()},1000);draw()};
+ b.append(el('div',{class:'card'},el('h3',{},'⏱️ مؤقت التركيز'),disp,mm,el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:go},'ابدأ'),el('button',{class:'btn sec',type:'button',onclick:()=>{stop();draw()}},'إيقاف'),el('button',{class:'btn sec',type:'button',onclick:()=>{stop();pomo.mode='ركّز';pomo.left=1500;draw()}},'إعادة'))));draw();
+ const rows=el('div',{});const add=()=>rows.append(el('div',{class:'row gr'},el('input',{placeholder:'الدرجة',inputmode:'decimal','aria-label':'الدرجة'}),el('input',{placeholder:'من',inputmode:'decimal','aria-label':'الدرجة العظمى',value:'100'}),el('input',{placeholder:'الوزن %',inputmode:'decimal','aria-label':'الوزن',value:'20'})));add();add();
+ const out=el('p',{class:'hint'},'');
+ b.append(el('div',{class:'card'},el('h3',{},'🧮 حاسبة الدرجات'),el('p',{class:'hint'},'أدخل درجة كل اختبار وعظماها ووزنها، لتعرف نسبتك الحالية.'),rows,el('div',{class:'row'},el('button',{class:'btn sec',type:'button',onclick:add},'＋ إضافة'),el('button',{class:'btn',type:'button',onclick:()=>{let s=0,w=0;rows.querySelectorAll('.gr').forEach(r=>{const[a,m,x]=[...r.querySelectorAll('input')].map(i=>parseFloat(i.value));if(a>=0&&m>0&&x>0){s+=a/m*x;w+=x}});out.textContent=w?'نسبتك من المحسوب ('+w+'%): '+(s/w*100).toFixed(1)+'% — مجموع الدرجات: '+s.toFixed(1)+' من '+w:'أدخل أرقاماً صحيحة'}},'احسب')),out));
 }
 /* ---- ريلز ---- */
 state.reelPend=false;
@@ -1512,7 +1552,7 @@ function openBell(){
  (state.news||[]).slice(0,25).forEach(n=>l.append(el('div',{class:'ann'+(n.id>seen?' unread':'')},el('h4',{},(n.icon||'🆕')+' '+n.title),n.body?el('p',{},n.body):null,el('span',{class:'hint'},fmtD(n.created_at)))));
  if(!state.news||!state.news.length)l.append(el('p',{class:'soon'},'لا توجد إشعارات بعد. تظهر هنا تلقائياً عند إضافة محتوى أو موعد جديد.'));
  $('bellHint').textContent=('Notification' in window&&Notification.permission==='granted')?'تنبيهات الجهاز مفعّلة ✓ (تعمل ما دام الموقع مفتوحاً أو مثبّتاً).':'';
- $('bellPerm').hidden=('Notification' in window)&&Notification.permission==='granted';
+ $('bellPerm').hidden=('Notification' in window)&&Notification.permission==='granted'&&!!store.get('zy_push',0);
  const mx=(state.news||[]).reduce((a,n)=>Math.max(a,n.id),0);store.set('zy_news_seen',mx);setBell(0);
  $('bellDlg').showModal();
 }
@@ -1553,7 +1593,7 @@ $('bform').addEventListener('submit',async e=>{
  }catch(err){toast(err.message)}
 });
 
-const TABS=[{id:'home',em:'📚',t:'المواد'},{id:'board',em:'📰',t:'المنشورات'},{id:'reels',em:'🎬',t:'ريلز'},{id:'quiz',em:'🧠',t:'الاختبارات'},{id:'events',em:'📅',t:'المواعيد'},{id:'faq',em:'💬',t:'الأسئلة'},{id:'quran',em:'📖',t:'المصحف'},{id:'adhkar',em:'🕌',t:'الأذكار'},{id:'admin',em:'⚙️',t:'الإدارة'}];
+const TABS=[{id:'home',em:'📚',t:'المواد'},{id:'board',em:'📰',t:'المنشورات'},{id:'reels',em:'🎬',t:'ريلز'},{id:'quiz',em:'🧠',t:'الاختبارات'},{id:'events',em:'📅',t:'المواعيد'},{id:'faq',em:'💬',t:'الأسئلة'},{id:'quran',em:'📖',t:'المصحف'},{id:'adhkar',em:'🕌',t:'الأذكار'},{id:'tools',em:'🧰',t:'أدوات'},{id:'admin',em:'⚙️',t:'الإدارة'}];
 state.tab='home';state.inbox=0;state.events=[];state.qsurah=null;
 const viewEl=t=>t==='home'?$('v-home'):t==='admin'?$('admin'):$('v-'+t);
 function renderTabs(){
@@ -1854,25 +1894,39 @@ async function loadAdminExtras(){
   el('div',{class:'acts'},el('button',{class:'btn sm sec',type:'button',onclick:async()=>{try{await api('/api/quizzes/'+z.id,{method:'PATCH',body:JSON.stringify({published:!z.published})});loadAdminExtras()}catch(x){toast(x.message)}}},z.published?'إخفاء':'نشر'),
   el('button',{class:'btn sm danger',type:'button',onclick:async()=>{if(!await ask('حذف هذا الاختبار نهائياً؟'))return;try{await api('/api/quizzes/'+z.id,{method:'DELETE'});loadAdminExtras()}catch(x){toast(x.message)}}},'حذف')))))}catch{}
 }
-const TABVIEW={board:()=>{stopChat();renderBoard()},reels:()=>renderReels(),quiz:renderQuiz,events:renderEvents,faq:renderFaq,quran:renderQuran,adhkar:renderAdhkar,admin:()=>{loadInbox();loadAdminExtras();setupBform()}};
+const TABVIEW={tools:()=>renderTools(),board:()=>{stopChat();renderBoard()},reels:()=>renderReels(),quiz:renderQuiz,events:renderEvents,faq:renderFaq,quran:renderQuran,adhkar:renderAdhkar,admin:()=>{loadInbox();loadAdminExtras();setupBform()}};
 /* ---- تثبيت التطبيق ---- */
 let instEv=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
 $('instBtn').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('instBtn').hidden=true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+setTimeout(()=>{const s=$('splash');if(s){s.style.opacity=0;setTimeout(()=>s.remove(),500)}},1300);
 
 
 /* ---- التشغيل ---- */
 $('bellBtn').addEventListener('click',openBell);
 $('bellClose').addEventListener('click',()=>$('bellDlg').close());
-$('bellPerm').addEventListener('click',async()=>{if(!('Notification' in window)){toast('متصفحك لا يدعم التنبيهات');return}const r=await Notification.requestPermission();$('bellHint').textContent=r==='granted'?'تم التفعيل ✓ ستصلك تنبيهات الجديد ما دام الموقع مفتوحاً أو مثبّتاً.':'لم يُسمح بالتنبيهات من إعدادات المتصفح.'});
+async function enablePush(){
+ if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))throw new Error('متصفحك لا يدعم إشعارات الخلفية. على الآيفون ثبّت الموقع على الشاشة الرئيسية أولاً.');
+ const r=await Notification.requestPermission();if(r!=='granted')throw new Error('لم يُسمح بالتنبيهات من إعدادات المتصفح.');
+ const reg=await navigator.serviceWorker.ready,k=await api('/api/push/key');
+ const raw=atob(k.key.replace(/-/g,'+').replace(/_/g,'/')),u8=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8});
+ await api('/api/push/sub',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});store.set('zy_push',1);
+}
+$('bellPerm').addEventListener('click',async()=>{try{await enablePush();$('bellHint').textContent='تم التفعيل ✓ ستصلك الإشعارات حتى والموقع مغلق (خلال دقيقة تقريباً من النشر).';$('bellPerm').hidden=true}catch(e){$('bellHint').textContent=e.message}});
+if(store.get('zy_push',0)&&'serviceWorker' in navigator&&'PushManager' in window&&Notification.permission==='granted'){navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s)api('/api/push/sub',{method:'POST',body:JSON.stringify({endpoint:s.endpoint})}).catch(()=>{})}).catch(()=>{})}
 $('siteQr').addEventListener('click',()=>shareQR(location.origin+'/','منصة تعلّم'));
 $('vQr').addEventListener('click',()=>{if(viewing)shareQR(location.origin+'/#'+viewing.subject+'/'+encodeURIComponent(keyOf(viewing)),viewing.title||'')});
 $('qrClose').addEventListener('click',()=>$('qrDlg').close());
 $('qrCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(qrCur.url);toast('تم نسخ الرابط')}catch{toast(qrCur.url)}});
 $('qrShare').addEventListener('click',async()=>{try{if(navigator.share)await navigator.share({title:qrCur.title,url:qrCur.url});else{await navigator.clipboard.writeText(qrCur.url);toast('تم نسخ الرابط')}}catch{}});
 $('qrSave').addEventListener('click',()=>{const a=document.createElement('a');a.href=$('qrCv').toDataURL('image/png');a.download='barcode.png';a.click()});
-$('blkForm').addEventListener('submit',async e=>{e.preventDefault();$('blkHint').textContent='جارٍ القراءة والجدولة... قد يستغرق دقيقة';try{const r=await api('/api/bulk',{method:'POST',body:JSON.stringify({subject:$('blkSub').value,links:$('blkLinks').value,start:$('blkStart').value,every_hours:Number($('blkEvery').value),prefix:$('blkPre').value})});$('blkHint').textContent='تمت جدولة '+r.count+' درس من '+r.first.replace('T',' ')+' إلى '+r.last.replace('T',' ');e.target.reset();load()}catch(er){$('blkHint').textContent=er.message}});
+$('blkForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('blkHint'),pv=$('blkPrev');pv.replaceChildren();h.textContent='جارٍ القراءة... قد يستغرق دقيقة';
+ const body=dry=>JSON.stringify({subject:$('blkSub').value,links:$('blkLinks').value,start:$('blkStart').value,every_hours:Number($('blkEvery').value),prefix:$('blkPre').value,reverse:$('blkRev').checked,dry});
+ try{const r=await api('/api/bulk',{method:'POST',body:body(true)});h.textContent='وُجد '+r.items.length+' عنصر. راجع الترتيب والمواعيد ثم أكّد:';
+  pv.append(el('ol',{class:'prev'},...r.items.slice(0,40).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
+ catch(er){h.textContent=er.message}});
 async function boot(){
  route();
  try{Object.assign(caps,await api('/api/status'))}catch{}
