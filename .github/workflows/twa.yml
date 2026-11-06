@@ -36,6 +36,7 @@ jobs:
           unzip -q /tmp/cl.zip -d /tmp/cl && mv /tmp/cl/cmdline-tools $SDK/cmdline-tools/latest
           yes | $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK --licenses >/dev/null || true
           $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "platform-tools" "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          ln -s $SDK/cmdline-tools/latest $SDK/tools; ls $SDK; export ANDROID_HOME=$SDK ANDROID_SDK_ROOT=$SDK
           echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$SDK\"}" > ~/.bubblewrap/config.json
           mkdir -p twa && cp twa-manifest.json twa.keystore twa/ && cd twa
           bubblewrap update --skipVersionUpgrade < /dev/null || bubblewrap update < /dev/null
