@@ -338,6 +338,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 @media(prefers-reduced-motion:reduce){.bdg .b.on,#splash img,#splash b{animation:none}}
 .bi{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 44%,#26226b,#0b1020 72%);transition:opacity .35s;cursor:pointer;min-height:220px}.bi.out{opacity:0}
 .bl{text-align:center;color:#fff}.bl img{width:84px;height:84px;border-radius:20px;animation:spPop .7s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 24px rgba(99,102,241,.8))}.bl b{display:block;font-size:22px;margin-top:10px;animation:spUp .5s .45s both}.bl small{display:block;color:#a5b4fc;margin-top:4px;animation:spUp .5s .65s both}
+.lbr{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.15)}.lbr b{flex:1}.rc{direction:ltr;font-size:11px;word-break:break-all;flex:1;padding:6px;border-radius:8px;background:rgba(127,127,127,.15)}
 </style>
 </head>
 <body>
@@ -756,7 +757,7 @@ function card(m,i){
   el('div',{class:'row'},
    u?el('button',{class:'btn',type:'button',onclick:()=>openViewer(m)},emb&&emb.kind==='video'?'مشاهدة':'عرض المحتوى'):el('span',{class:'soon'},'يُتاح قريباً'),
    el('button',{class:'ic',type:'button','aria-pressed':String(fav),onclick:()=>{toggle(state.favs,'zy_fav',k);render()}},fav?'محفوظ':'حفظ'),
-   el('button',{class:'ic',type:'button','aria-pressed':String(dn),onclick:()=>{toggle(state.done,'zy_done',k);render()}},dn?'منجز':'إنجاز'),
+   el('button',{class:'ic',type:'button','aria-pressed':String(dn),onclick:()=>{toggle(state.done,'zy_done',k);syncXp();render()}},dn?'منجز':'إنجاز'),
    el('button',{class:'ic',type:'button',onclick:()=>copyLink(m)},'نسخ الرابط'))
  );
 }
@@ -831,7 +832,7 @@ function openViewer(m){
 $('viewer').addEventListener('close',()=>{$('vBody').replaceChildren()});
 $('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))$('viewer').close()});
 $('vClose').addEventListener('click',()=>$('viewer').close());
-$('vDone').addEventListener('click',()=>{if(!viewing)return;const was=state.done.has(keyOf(viewing)),lv0=gam().lv;toggle(state.done,'zy_done',keyOf(viewing));if(!was){confetti();const g=gam();if(g.lv>lv0)setTimeout(()=>{toast('🎖️ ترقّيت إلى المستوى '+g.lv+': '+g.name);confetti()},900)}$('vDone').textContent=state.done.has(keyOf(viewing))?'منجز (إلغاء)':'تعليم كمنجز';render()});
+$('vDone').addEventListener('click',()=>{if(!viewing)return;const was=state.done.has(keyOf(viewing)),lv0=gam().lv;toggle(state.done,'zy_done',keyOf(viewing));syncXp();if(!was){confetti();const g=gam();if(g.lv>lv0)setTimeout(()=>{toast('🎖️ ترقّيت إلى المستوى '+g.lv+': '+g.name);confetti()},900)}$('vDone').textContent=state.done.has(keyOf(viewing))?'منجز (إلغاء)':'تعليم كمنجز';render()});
 $('vCopy').addEventListener('click',()=>viewing&&copyLink(viewing));
 const getCid=()=>{let c=store.get('zy_cid',null);if(!c){c=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');store.set('zy_cid',c)}return c};
 async function likeIt(kind,id,btn){
@@ -1530,6 +1531,12 @@ function confetti(){
 /* عدّاد متصاعد للأرقام */
 function countUp(n){const to=parseInt(n.textContent,10);n._tok=(n._tok||0)+1;const tk=n._tok;if(!(to>0))return;const t0=performance.now();(function f(t){if(n._tok!==tk)return;const k=Math.min(1,(t-t0)/700),v=k<1?Math.round(to*(1-Math.pow(1-k,3))):to;n._w=String(v);n.textContent=n._w;if(k<1)requestAnimationFrame(f)})(t0)}
 ['stItems','stDone','stStreak'].forEach(id=>{const n=document.getElementById(id);if(n)new MutationObserver(()=>{if(n.textContent!==n._w)countUp(n)}).observe(n,{childList:true,characterData:true,subtree:true})});
+/* ---- مزامنة النقاط ولوحة الشرف ---- */
+let xpT=null;
+function syncXp(now){
+ clearTimeout(xpT);const run=async()=>{try{const nm=store.get('zy_name','');await api('/api/xp',{method:'POST',body:JSON.stringify({cid:getCid(),name:nm,done:[...state.done],days:store.get('zy_days',[]),pomo:store.get('zy_pomo',0),pub:store.get('zy_pub',1)?1:0})})}catch{}};
+ now?run():xpT=setTimeout(run,3000);
+}
 /* ---- أدوات المذاكرة ---- */
 const TIPS=['ذاكر 25 دقيقة ثم ارتح 5: هذا أفضل من ساعتين متواصلتين.','اشرح الدرس بصوت عالٍ كأنك تعلّم زميلك، فما لا تستطيع شرحه لم تفهمه بعد.','راجع الدرس في اليوم نفسه ثم بعد 3 أيام ثم بعد أسبوع.','نم جيداً قبل الامتحان؛ النوم يثبّت المعلومة.','حل أسئلة سابقة بدل إعادة القراءة فقط.','ابدأ بالأصعب وأنت نشيط.','أغلق الإشعارات وقت المذاكرة.','دوّن ما لم تفهمه واسأل عنه في قسم الأسئلة.'];
 let pomo={t:null,left:1500,mode:'ركّز',run:false};
@@ -1544,8 +1551,15 @@ function renderTools(){
  const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
  const draw=()=>{disp.textContent=fmt(pomo.left);mm.textContent=pomo.mode+(pomo.run?' · جارٍ':'')};
  const stop=()=>{clearInterval(pomo.t);pomo.run=false};
- const go=()=>{if(pomo.run)return;pomo.run=true;pomo.t=setInterval(()=>{pomo.left--;if(pomo.left<=0){stop();const w=pomo.mode==='ركّز';toast(w?'🎉 أحسنت! استرح 5 دقائق':'⏰ هيا نركّز');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}pomo.mode=w?'استراحة':'ركّز';pomo.left=w?300:1500;if(w){markDay();store.set('zy_pomo',store.get('zy_pomo',0)+1);confetti()}}if(state.tab==='tools')draw()},1000);draw()};
+ const go=()=>{if(pomo.run)return;pomo.run=true;pomo.t=setInterval(()=>{pomo.left--;if(pomo.left<=0){stop();const w=pomo.mode==='ركّز';toast(w?'🎉 أحسنت! استرح 5 دقائق':'⏰ هيا نركّز');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}pomo.mode=w?'استراحة':'ركّز';pomo.left=w?300:1500;if(w){markDay();store.set('zy_pomo',store.get('zy_pomo',0)+1);syncXp();confetti()}}if(state.tab==='tools')draw()},1000);draw()};
  b.append(el('div',{class:'card'},el('h3',{},'⏱️ مؤقت التركيز'),disp,mm,el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:go},'ابدأ'),el('button',{class:'btn sec',type:'button',onclick:()=>{stop();draw()}},'إيقاف'),el('button',{class:'btn sec',type:'button',onclick:()=>{stop();pomo.mode='ركّز';pomo.left=1500;draw()}},'إعادة'))));draw();
+ const lb=el('div',{class:'card'},el('h3',{},'🏆 لوحة الشرف'),el('p',{class:'hint'},'أعلى الطلاب نقاطاً. تظهر باسمك الذي كتبته فقط.'));const lbl=el('div',{});lb.append(lbl);
+ const pubc=el('input',{type:'checkbox',onchange:()=>{store.set('zy_pub',pubc.checked?1:0);syncXp(true)}});pubc.checked=!!store.get('zy_pub',1);
+ lb.append(el('label',{class:'hint'},pubc,' أظهر اسمي في اللوحة (يلزم أن تكتب اسمك)'));b.append(lb);
+ api('/api/leaderboard').then(r=>{lbl.replaceChildren(...(r.length?r.map((x,i)=>el('div',{class:'lbr'},el('span',{},['🥇','🥈','🥉'][i]||String(i+1)+'.'),el('b',{},x.name),el('span',{class:'hint'},x.xp+' نقطة'))):[el('p',{class:'soon'},'كن أول من يظهر هنا! اكتب اسمك وأنجز دروسك.')]))}).catch(()=>{});
+ syncXp(true);
+ const code=el('input',{placeholder:'الصق رمز الاستعادة هنا',dir:'ltr','aria-label':'رمز الاستعادة'});
+ b.append(el('div',{class:'card'},el('h3',{},'🔑 حفظ حسابي'),el('p',{class:'hint'},'نقاطك محفوظة على الخادم. لو غيّرت جهازك أو مسحت بيانات المتصفح، استعدها بهذا الرمز. احتفظ به ولا تشاركه.'),el('div',{class:'row'},el('code',{class:'rc'},getCid()),el('button',{class:'btn sec sm',type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(getCid());toast('تم النسخ')}catch{toast('انسخه يدوياً')}}},'نسخ')),el('div',{class:'row'},code,el('button',{class:'btn sm',type:'button',onclick:async()=>{const c=code.value.trim();try{const d=await api('/api/xp?cid='+encodeURIComponent(c));store.set('zy_cid',c);if(d.name)store.set('zy_name',d.name);store.set('zy_done',d.done);store.set('zy_days',d.days);store.set('zy_pomo',d.pomo);toast('تمت الاستعادة ✓');setTimeout(()=>location.reload(),600)}catch(e){toast(e.message)}}},'استعادة'))));
  const rows=el('div',{});const add=()=>rows.append(el('div',{class:'row gr'},el('input',{placeholder:'الدرجة',inputmode:'decimal','aria-label':'الدرجة'}),el('input',{placeholder:'من',inputmode:'decimal','aria-label':'الدرجة العظمى',value:'100'}),el('input',{placeholder:'الوزن %',inputmode:'decimal','aria-label':'الوزن',value:'20'})));add();add();
  const out=el('p',{class:'hint'},'');
  b.append(el('div',{class:'card'},el('h3',{},'🧮 حاسبة الدرجات'),el('p',{class:'hint'},'أدخل درجة كل اختبار وعظماها ووزنها، لتعرف نسبتك الحالية.'),rows,el('div',{class:'row'},el('button',{class:'btn sec',type:'button',onclick:add},'＋ إضافة'),el('button',{class:'btn',type:'button',onclick:()=>{let s=0,w=0;rows.querySelectorAll('.gr').forEach(r=>{const[a,m,x]=[...r.querySelectorAll('input')].map(i=>parseFloat(i.value));if(a>=0&&m>0&&x>0){s+=a/m*x;w+=x}});out.textContent=w?'نسبتك من المحسوب ('+w+'%): '+(s/w*100).toFixed(1)+'% — مجموع الدرجات: '+s.toFixed(1)+' من '+w:'أدخل أرقاماً صحيحة'}},'احسب')),out));

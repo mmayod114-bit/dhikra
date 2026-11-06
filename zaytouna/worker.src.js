@@ -74,6 +74,7 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
       q(`CREATE TABLE IF NOT EXISTS board_notes(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,name TEXT,body TEXT NOT NULL,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,created_at TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS xp(h TEXT PRIMARY KEY,name TEXT,xp INTEGER NOT NULL DEFAULT 0,data TEXT,pub INTEGER NOT NULL DEFAULT 1,updated_at TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS views(material_id INTEGER PRIMARY KEY,n INTEGER NOT NULL DEFAULT 0)`),
@@ -1240,6 +1241,38 @@ async function route(req, env) {
     const oh = new Headers({ 'Content-Type': /^video\//i.test(ct) ? ct : 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' });
     for (const k of ['Content-Length', 'Content-Range']) { const x = r.headers.get(k); if (x) oh.set(k, x); }
     return new Response(r.body, { status: r.status, headers: oh });
+  }
+  if (path === '/api/xp' && method === 'POST') {
+    const b = await readJson(req);
+    if (!CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
+    if ((await countKey(env, 'xp:' + ip, 10 * 60000)) >= 40) throw new V('محاولات كثيرة.', 429);
+    await tick(env, 'xp:' + ip);
+    const done = [...new Set((Array.isArray(b.done) ? b.done : []).map(x => String(x).slice(0, 48)))].slice(0, 600);
+    const days = [...new Set((Array.isArray(b.days) ? b.days : []).map(String).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))].slice(-120);
+    const pomo = Math.max(0, Math.min(500, Math.floor(Number(b.pomo) || 0)));
+    let name = String(b.name || '').trim().slice(0, 30), pub = b.pub ? 1 : 0;
+    if (name.length < 2 || /https?:\/\/|www\./i.test(name) || REEL_BAD.test(name)) { pub = 0; if (name.length < 2) name = ''; else if (REEL_BAD.test(name) || /https?:\/\/|www\./i.test(name)) name = ''; }
+    const h = await sha(String(b.cid)), old = await env.DB.prepare('SELECT data FROM xp WHERE h=?').bind(h).first();
+    let od = {}; try { od = old ? JSON.parse(old.data) : {}; } catch { od = {}; }
+    const md = [...new Set([...(od.done || []), ...done])].slice(0, 600), mdays = [...new Set([...(od.days || []), ...days])].sort().slice(-120), mp = Math.max(od.pomo || 0, pomo);
+    const xp = md.length * 10 + mdays.length * 5 + mp * 15;
+    await env.DB.prepare('INSERT INTO xp(h,name,xp,data,pub,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(h) DO UPDATE SET name=excluded.name,xp=excluded.xp,data=excluded.data,pub=excluded.pub,updated_at=excluded.updated_at').bind(h, name, xp, JSON.stringify({ done: md, days: mdays, pomo: mp }), pub, nowIso()).run();
+    const rank = ((await env.DB.prepare('SELECT COUNT(*) c FROM xp WHERE pub=1 AND xp>?').bind(xp).first()).c || 0) + 1;
+    return J({ xp, rank, done: md, days: mdays, pomo: mp });
+  }
+  if (path === '/api/xp' && method === 'GET') {
+    const cid = url.searchParams.get('cid') || '';
+    if (!CID_RE.test(cid)) throw new V('رمز غير صالح.');
+    if ((await countKey(env, 'xg:' + ip, 10 * 60000)) >= 20) throw new V('محاولات كثيرة.', 429);
+    await tick(env, 'xg:' + ip);
+    const r = await env.DB.prepare('SELECT * FROM xp WHERE h=?').bind(await sha(cid)).first();
+    if (!r) throw new V('لا توجد بيانات لهذا الرمز.', 404);
+    let d = {}; try { d = JSON.parse(r.data); } catch { /* */ }
+    return J({ name: r.name, xp: r.xp, pub: r.pub, done: d.done || [], days: d.days || [], pomo: d.pomo || 0 });
+  }
+  if (path === '/api/leaderboard' && method === 'GET') {
+    const rs = (await env.DB.prepare("SELECT name,xp FROM xp WHERE pub=1 AND name<>'' AND xp>0 ORDER BY xp DESC,updated_at ASC LIMIT 20").all()).results || [];
+    return J(rs, 200, { 'Cache-Control': 'public, max-age=30' });
   }
   if (path === '/api/bulk' && method === 'POST') {
     needAuth(user);
