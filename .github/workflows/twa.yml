@@ -1,0 +1,42 @@
+name: Build Android APK (TWA)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  twa:
+    runs-on: ubuntu-latest
+    env:
+      BUBBLEWRAP_KEYSTORE_PASSWORD: changeit
+      BUBBLEWRAP_KEY_PASSWORD: changeit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Signing key (created once, kept in the repo; sideload-only key)
+        working-directory: zaytouna/apk
+        run: |
+          if [ ! -f twa.keystore ]; then
+            keytool -genkeypair -v -keystore twa.keystore -alias twa -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass changeit -keypass changeit -dname "CN=Manasat Taallum, O=Zaytouna, C=LY"
+            git config user.name "apk-bot"; git config user.email "apk-bot@users.noreply.github.com"
+            git add twa.keystore && git commit -m "ci: add TWA signing key" && git push
+          fi
+          echo "SHA256 fingerprint:"
+          keytool -list -v -keystore twa.keystore -alias twa -storepass changeit | grep "SHA256:"
+      - name: Build TWA
+        working-directory: zaytouna/apk
+        run: |
+          npm i -g @bubblewrap/cli
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          mkdir -p twa && cp twa-manifest.json twa.keystore twa/ && cd twa
+          bubblewrap update --skipVersionUpgrade < /dev/null || bubblewrap update < /dev/null
+          bubblewrap build --skipPwaValidation < /dev/null
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manasat-taallum-twa
+          path: zaytouna/apk/twa/app-release-signed.apk
