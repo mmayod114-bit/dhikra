@@ -61,7 +61,7 @@ jobs:
             adb exec-out screencap -p > launch.png
             adb logcat -d > logcat.txt
             echo '=====LOG====='
-            grep -E 'FATAL|AndroidRuntime|zaytouna|TWA|Exception|crash|Displayed|Start proc|chrome' logcat.txt | head -60
+            grep -E 'FATAL|Caused by|TWA|Displayed|ActivityTaskManager: START|ActivityManager: Process com.zaytouna' logcat.txt | cut -c1-260 | head -40
             echo '=====FOCUS====='
             adb shell dumpsys window | grep -i mCurrentFocus
             echo '=====END====='
