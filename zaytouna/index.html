@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<style>html,body{background:#0b1020;margin:0}#splash{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:radial-gradient(circle at 50% 44%,#26226b,#0b1020 70%)}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="منصة تعلّم: محاضرات وملفات وأسئلة ومساعد دراسي لمواد القسم العام">
@@ -324,7 +325,7 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 .db iframe.vid{aspect-ratio:16/9;width:min(100%,calc((100vh - 230px)*1.7778));display:block;margin:0 auto;background:#000}
 .mimg{display:block;max-width:100%;max-height:260px;border-radius:12px;margin:2px 0 4px;cursor:zoom-in}
 .att-prev{display:flex;align-items:center;gap:8px;padding:6px}.att-prev video{height:56px;border-radius:8px}.att-prev img{height:56px;border-radius:8px}
-.cb-row .att{flex:none}.prev{font-size:13px;padding-inline-start:20px;margin:8px 0}.prev li{margin:3px 0}
+.cb-row .att{flex:none;width:42px;height:42px;border-radius:50%;align-self:center;display:grid;place-items:center;padding:0}.prev{font-size:13px;padding-inline-start:20px;margin:8px 0}.prev li{margin:3px 0}
 #splash{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:radial-gradient(circle at 50% 44%,#26226b,#0b1020 70%);transition:opacity .5s}
 #splash img{width:120px;height:120px;border-radius:28px;animation:spPop .8s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 30px rgba(99,102,241,.8))}
 #splash b{display:block;color:#fff;text-align:center;margin-top:14px;font-size:26px;animation:spUp .6s .5s both}
@@ -369,6 +370,17 @@ header{background-size:140% 140%,140% 140%,100% 100%;animation:flow 18s ease-in-
 
 html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard,.tile,.reel{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}@media(hover:hover){.card:hover,.bcard:hover,.tile:hover{transform:translateY(-3px)}}img{content-visibility:auto}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(127,127,127,.35);border-radius:8px}
+.chat-full{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;background:var(--bg);padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));animation:none!important}
+.chat-full .chat-h{flex:none;margin-bottom:6px}.chat-full .chat{flex:1;max-height:none;min-height:0;border-radius:20px;padding:14px 10px;gap:10px}
+.chat-full .composer-bar{position:static;flex:none;margin-top:6px;padding:6px;border-radius:26px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.chat-full .chat-pin{flex:none}.chat-full .cb-row textarea{border:0;background:transparent;box-shadow:none}
+.chat-full .cb-row .btn{background:linear-gradient(135deg,#4f46e5,#0d9488);color:#fff;border:0;box-shadow:0 6px 16px -6px rgba(79,70,229,.7)}
+.bub{border-radius:6px 20px 20px 20px;padding:9px 13px}
+.msg.me .bub{background:linear-gradient(135deg,#4f46e5,#0d9488);color:#fff;border:0;border-radius:20px 6px 20px 20px;box-shadow:0 8px 18px -10px rgba(79,70,229,.8)}
+.msg.me .bub .mt,.msg.me .bub .hint{color:#ffffffb8}.msg.me .quote{background:#ffffff26;color:#fff;border-color:#fff9}.msg.me .bub .ic{color:#fff;border-color:#fff6;background:#ffffff1f}
+.msg:not(.me) .bub{background:var(--card)}.mimg{border-radius:14px}
+
+.msg.me .bub{margin-inline-start:0}
 </style>
 </head>
 <body>
@@ -893,6 +905,7 @@ function zPlayer(o){
   if(o.audio){stage.append(el('div',{class:'zp-art'},el('img',{src:'/icon.svg',alt:''}),el('div',{class:'zp-eq'},el('i'),el('i'),el('i'),el('i'),el('i'))))}
   A={v,time:()=>v.currentTime||0,dur:()=>isFinite(v.duration)?v.duration:0,buf:()=>{try{return v.buffered.length&&v.duration?v.buffered.end(v.buffered.length-1)/v.duration:0}catch{return 0}},play:()=>v.play().catch(()=>{}),pause:()=>v.pause(),seek:t=>{v.currentTime=t},rate:r=>{v.playbackRate=r},mute:m=>{v.muted=m},kill:()=>{try{v.pause();v.removeAttribute('src');v.load()}catch{}}};
   v.addEventListener('loadedmetadata',()=>{dur=A.dur();ready()});v.addEventListener('play',()=>setP(true));v.addEventListener('pause',()=>{if(!v.ended)setP(false)});v.addEventListener('ended',done);
+  setTimeout(()=>{if(!dead&&!R.classList.contains('zp-ok'))fail()},9000);
   v.addEventListener('waiting',()=>spin.hidden=false);v.addEventListener('playing',()=>spin.hidden=true);v.addEventListener('canplay',()=>spin.hidden=true);v.addEventListener('error',()=>fail());
  }
  const api_destroy=()=>{if(dead)return;dead=true;clearInterval(tick);clearTimeout(hideT);document.removeEventListener('keydown',key);try{A&&A.kill()}catch{}};
@@ -1552,11 +1565,11 @@ async function showMembers(g){
 }
 /* ---- دردشة المجموعة (مثل واتساب) ---- */
 let chatTimer=null;
-function stopChat(){if(chatTimer){clearInterval(chatTimer);chatTimer=null}}
+function stopChat(){if(chatTimer){clearInterval(chatTimer);chatTimer=null}const b=$('bList');if(b&&b.classList.contains('chat-full')){b.classList.remove('chat-full');document.body.style.overflow=''}}
 const hue=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h};
 async function openGroup(g){
  state.grp=g;state.bk='groups';
- const box=$('bList');box.replaceChildren();stopChat();
+ const box=$('bList');box.replaceChildren();stopChat();box.classList.add('chat-full');document.body.style.overflow='hidden';
  const staff=isStaffU(),canRead=staff||g.privacy==='public'||g.my==='ok';
  box.append(el('div',{class:'chat-h'},
   el('button',{class:'ic',type:'button','aria-label':'رجوع',onclick:()=>{state.grp=null;stopChat();renderGroups()}},'→'),
@@ -2059,7 +2072,7 @@ let instEv=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
 $('instBtn').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('instBtn').hidden=true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-setTimeout(()=>{const s=$('splash');if(s){s.style.opacity=0;setTimeout(()=>s.remove(),500)}},1300);
+const hideSplash=()=>{const s=$('splash');if(s){s.style.opacity=0;setTimeout(()=>s.remove(),500)}};setTimeout(hideSplash,1200);
 
 
 /* ---- التشغيل ---- */

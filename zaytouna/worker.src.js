@@ -308,7 +308,7 @@ async function route(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
 
   if (path === '/.well-known/assetlinks.json') return new Response(JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.zaytouna.learn.twa', sha256_cert_fingerprints: ['DE:32:1E:DB:6B:97:52:C1:98:66:20:CA:4F:DA:AB:3D:7D:CE:2D:63:B6:DA:C4:87:3F:52:43:FE:2F:9E:00:E1'] } }]), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
-  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#f2f5fb', theme_color: '#312e81', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  if (path === '/manifest.webmanifest') return new Response(JSON.stringify({ name: 'منصة تعلّم', short_name: 'تعلّم', start_url: '/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#0b1020', theme_color: '#312e81', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
   if (path === '/icon.svg') return new Response("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"bg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#312e81\"/><stop offset=\".55\" stop-color=\"#4f46e5\"/><stop offset=\"1\" stop-color=\"#0d9488\"/></linearGradient><linearGradient id=\"gl\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff7c2\"/><stop offset=\"1\" stop-color=\"#fbbf24\"/></linearGradient><radialGradient id=\"hl\" cx=\".3\" cy=\".2\" r=\".9\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient></defs><rect width=\"512\" height=\"512\" rx=\"116\" fill=\"url(#bg)\"/><rect width=\"512\" height=\"512\" rx=\"116\" fill=\"url(#hl)\"/><g stroke=\"#fde68a\" stroke-width=\"14\" stroke-linecap=\"round\" opacity=\".95\"><path d=\"M256 52v34\"/><path d=\"M146 92l22 26\"/><path d=\"M366 92l-22 26\"/><path d=\"M92 176l32 10\"/><path d=\"M420 176l-32 10\"/></g><path d=\"M256 108c-58 0-100 42-100 94 0 34 17 58 38 78 12 12 18 24 18 40h88c0-16 6-28 18-40 21-20 38-44 38-78 0-52-42-94-100-94z\" fill=\"url(#gl)\"/><path d=\"M226 168c-22 8-36 28-36 50\" stroke=\"#fff\" stroke-opacity=\".7\" stroke-width=\"12\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"218\" y=\"330\" width=\"76\" height=\"14\" rx=\"7\" fill=\"#e2e8f0\"/><path d=\"M92 392c52-26 108-26 164 8 56-34 112-34 164-8v-32c-52-26-108-26-164 8-56-34-112-34-164-8z\" fill=\"#fff\"/><path d=\"M256 400v-32\" stroke=\"#4f46e5\" stroke-width=\"8\" stroke-linecap=\"round\"/></svg>", { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
   if (path === '/icon-192.png') return new Response(Uint8Array.from(atob([
     'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAACXBIWXMAAAAAAAAAAQCEeRdzAAADAFBMVEUAAAAZhpkjfqQxdbQx',
@@ -1242,8 +1242,17 @@ async function route(req, env) {
     const did = m[1];
     if (!await env.DB.prepare('SELECT 1 x FROM materials WHERE published=1 AND url LIKE ? LIMIT 1').bind('%' + did + '%').first()) throw new V('غير موجود.', 404);
     const hd = new Headers(); const rg = req.headers.get('Range'); if (rg) hd.set('Range', rg);
-    const r = await fetch('https://drive.usercontent.google.com/download?id=' + did + '&export=download&confirm=t', { headers: hd, redirect: 'follow' });
-    const ct = r.headers.get('Content-Type') || '';
+    let r = await fetch('https://drive.usercontent.google.com/download?id=' + did + '&export=download&confirm=t', { headers: hd, redirect: 'follow' });
+    let ct = r.headers.get('Content-Type') || '';
+    if (r.ok && /text\/html/i.test(ct)) {
+      const html = await r.text(), fa = html.match(/<form[^>]*action="([^"]+)"/);
+      if (fa) {
+        const q = new URLSearchParams(); let mm; const re = /<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g;
+        while ((mm = re.exec(html))) q.set(mm[1], mm[2]);
+        r = await fetch(fa[1].replace(/&amp;/g, '&') + (fa[1].includes('?') ? '&' : '?') + q.toString(), { headers: hd, redirect: 'follow' });
+        ct = r.headers.get('Content-Type') || '';
+      }
+    }
     if ((!r.ok && r.status !== 206) || /text\/html/i.test(ct)) { try { r.body && r.body.cancel(); } catch (e) { /* */ } throw new V('تعذّر تشغيل الملف من درايف.', 502); }
     const oh = new Headers({ 'Content-Type': /^video\//i.test(ct) ? ct : 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' });
     for (const k of ['Content-Length', 'Content-Range']) { const x = r.headers.get(k); if (x) oh.set(k, x); }
