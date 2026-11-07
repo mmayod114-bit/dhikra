@@ -452,6 +452,31 @@ body{background:var(--bg)}
 body.focus .layout>nav.subjects,body.focus #tiles,body.focus #anns,body.focus .pinfo~*:empty{display:none!important}
 body.focus .layout{grid-template-columns:1fr!important}
 .stool .pgb{height:10px;border-radius:99px;background:var(--olive-l);overflow:hidden;margin:8px 0}.stool .pgb i{display:block;height:100%;background:linear-gradient(90deg,var(--olive),var(--gold));transition:width .4s}.nums{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.num{padding:8px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.num.on{background:var(--olive);color:#fff}.ck{display:block;padding:6px 0}
+
+/* ===== شرائط سفلية لكل عالم ===== */
+nav.tabs[data-w=quran]{background:linear-gradient(180deg,#0b5d46,#073d2e)!important;border-top:3px solid #c79a2a!important;border-radius:26px 26px 0 0!important}
+nav.tabs[data-w=quran] #tabsIn button{color:#e9dcb0!important}nav.tabs[data-w=quran] #tabsIn button[aria-current=true]{background:#c79a2a!important;color:#073d2e!important;border-radius:16px 16px 4px 4px!important}
+nav.tabs[data-w=sunnah]{background:#fbf8ef!important;border-top:1px solid #d9b46a!important;border-radius:0!important}
+nav.tabs[data-w=sunnah] #tabsIn button{color:#12383f!important;border-radius:0!important;background:transparent!important}nav.tabs[data-w=sunnah] #tabsIn button[aria-current=true]{box-shadow:inset 0 -3px 0 #1f6f78!important;font-weight:800}
+nav.tabs[data-w=study]{background:#fff!important;margin:0 10px 10px!important;border-radius:22px!important;box-shadow:0 14px 40px -10px #1d2f6f88!important;border:0!important}
+nav.tabs[data-w=study] #tabsIn button[aria-current=true]{background:linear-gradient(135deg,#3b5bdb,#1d2f6f)!important;color:#fff!important;border-radius:16px!important}
+nav.tabs[data-w=montage]{background:rgba(20,16,35,.82)!important;border-top:1px solid #8e44ec!important;box-shadow:0 -8px 30px -6px #8e44ec88!important}
+nav.tabs[data-w=montage] #tabsIn button{color:#b9a8e0!important}nav.tabs[data-w=montage] #tabsIn button[aria-current=true]{color:#fff!important;text-shadow:0 0 12px #d76d77;background:linear-gradient(135deg,#8e44ec55,#d76d7755)!important;border-radius:14px!important;box-shadow:0 0 18px #8e44ec88!important}
+nav.tabs[data-w=fun]{background:linear-gradient(90deg,#f7971e,#e8590c,#c2255c)!important;margin:0 10px 10px!important;border-radius:30px!important;border:0!important;box-shadow:0 12px 30px -8px #c2255c99!important}
+nav.tabs[data-w=fun] #tabsIn button{color:#fff!important}nav.tabs[data-w=fun] #tabsIn button[aria-current=true]{background:#fff!important;color:#c2255c!important;border-radius:22px!important;transform:translateY(-6px) scale(1.08);box-shadow:0 8px 16px -6px #0006!important}
+nav.tabs[data-w] #tabsIn button{transition:transform .25s cubic-bezier(.3,1.6,.5,1),background .2s}
+/* رؤوس الأقسام */
+.shero{position:relative;border-radius:28px;color:#fff;padding:26px 16px;margin:6px 0 12px;overflow:hidden}.shero h2,.shero p{color:#fff}
+body[data-sec=quran] .shero{background:radial-gradient(circle at 80% 0,#c79a2a66,transparent 50%),linear-gradient(150deg,#0b5d46,#13795b)}
+body[data-sec=quran] .shero::after{content:"✦ ❖ ✦";position:absolute;bottom:6px;left:0;right:0;text-align:center;letter-spacing:10px;color:#e9dcb0;opacity:.7;font-size:13px}
+body[data-sec=sunnah] .shero{background:linear-gradient(150deg,#12383f,#1f6f78);border-bottom:5px solid #d9b46a;border-radius:6px 6px 28px 28px}
+body[data-sec=study] .shero{background:linear-gradient(135deg,#1d2f6f,#3b5bdb);text-align:start;justify-items:start}
+body[data-sec=montage] .shero{background:linear-gradient(135deg,#0d0b16,#3a1c71 70%,#d76d77);box-shadow:inset 0 0 0 1px #8e44ec88,0 0 30px -6px #8e44ec88}
+body[data-sec=fun] .shero{background:linear-gradient(135deg,#f7971e,#e8590c 55%,#c2255c);border-radius:40px}
+body[data-sec=quran] .pitem{border-radius:26px;border:1px solid #c79a2a66}body[data-sec=sunnah] .pitem{border-radius:6px;border-inline-start:5px solid #1f6f78}body[data-sec=study] .pitem{border-radius:14px}
+body[data-sec=montage] .pitem{border-radius:16px;border:1px solid #8e44ec55;box-shadow:0 0 18px -8px #8e44ec}body[data-sec=fun] .pitem{border-radius:30px;border:2px dashed #e8590c66}
+body[data-sec=montage] .pn{background:linear-gradient(135deg,#8e44ec,#d76d77);color:#fff}body[data-sec=fun] .pn{background:#e8590c;color:#fff;border-radius:50%}
+#v-hub .vt{display:none}
 </style>
 </head>
 <body>
@@ -1838,7 +1863,7 @@ function hubGo(a,b){hubStack.push([a,b]);try{history.pushState({z:1},'')}catch{}
 window.addEventListener('popstate',()=>{if(state.focus){leaveFocus(true);return}if(state.tab==='hub'&&hubStack.length){hubStack.pop();const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}});
 function hubBack(){return el('button',{class:'hback',type:'button',onclick:()=>history.back()},'→ رجوع')}
 const SECI={quran:'﷽',sunnah:'❝',study:'🎓',montage:'🎞',fun:'🧩'};
-function setSec(k){document.body.dataset.sec=k||''}
+function setSec(k){state.world=k||'';document.body.dataset.sec=k||'';renderTabs()}
 async function renderHub(sec,sub){
  const box=$('hubBox');state.sec=null;state.focus=false;document.body.classList.remove('focus');$('v-hub').classList.add('on');
  let ps=state.ps;if(!ps){box.replaceChildren(el('div',{class:'card sk'}));try{ps=state.ps=await api('/api/portal/places')}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}}
@@ -1943,8 +1968,14 @@ $('bform').addEventListener('submit',async e=>{
 const TABS=[{id:'hub',em:'🧭',t:'الأقسام'},{id:'home',em:'📚',t:'المواد'},{id:'board',em:'📰',t:'المنشورات'},{id:'reels',em:'🎬',t:'ريلز'},{id:'quiz',em:'🧠',t:'الاختبارات'},{id:'events',em:'📅',t:'المواعيد'},{id:'faq',em:'💬',t:'الأسئلة'},{id:'quran',em:'📖',t:'المصحف'},{id:'adhkar',em:'🕌',t:'الأذكار'},{id:'tools',em:'🧰',t:'أدوات'},{id:'admin',em:'⚙️',t:'الإدارة'}];
 state.tab='home';state.inbox=0;state.events=[];state.qsurah=null;
 const viewEl=t=>t==='home'?$('v-home'):t==='admin'?$('admin'):$('v-'+t);
+const WB={quran:[['hub','🧭','الأقسام'],['list','📖','القراءات'],['reels','🎬','ريلز'],['board','🤝','المجتمع'],['tools','🧰','أدوات']],sunnah:[['hub','🧭','الأقسام'],['list','📚','الكتب'],['reels','🎬','ريلز'],['board','🤝','المجتمع'],['adhkar','🕌','الأذكار']],study:[['hub','🧭','الأقسام'],['list','🎓','الجامعات'],['events','📅','المواعيد'],['quiz','🧠','اختبارات'],['tools','🧰','أدوات']],montage:[['hub','🧭','الأقسام'],['list','🎞','الدروس'],['reels','🎬','ريلز'],['board','🖼','مشاريع'],['tools','🧰','أدوات']],fun:[['hub','🧭','الأقسام'],['games','🧩','ألعاب'],['reels','🎬','ريلز'],['quiz','🧠','أسئلة'],['board','🤝','المجتمع']]};
+function worldGo(id){const w=state.world;if(id==='hub'){setSec('');setTab('hub');renderHub();return}
+ if(id==='list'){state.focus=false;document.body.classList.remove('focus');document.querySelectorAll('.fbar').forEach(x=>x.remove());setTab('hub',{noHash:true});renderHub(w);return}
+ if(id==='games'){setTab('hub',{noHash:true});hubGames({k:'fun'});return}
+ state.focus=false;document.body.classList.remove('focus');setTab(id)}
 function renderTabs(){
- const box=$('tabsIn');box.replaceChildren();
+ const box=$('tabsIn');box.replaceChildren();const w=state.world&&WB[state.world];box.parentElement.dataset.w=w?state.world:'';
+ if(w){w.forEach(([id,em,t])=>{const cur=id==='list'||id==='games'?(state.tab==='hub'||state.tab==='home')&&id!=='hub':id==='hub'?state.tab==='hub'&&!document.querySelector('.hhero')&&false:state.tab===id;box.append(el('button',{type:'button','aria-current':String(cur),onclick:()=>worldGo(id)},el('span',{class:'em'},em),el('span',{},t)))});return}
  TABS.forEach(x=>{
   if(x.id==='admin'&&!manageable().length)return;
   box.append(el('button',{type:'button','aria-current':String(state.tab===x.id),onclick:()=>setTab(x.id)},el('span',{class:'em'},x.em),el('span',{},x.t),x.id==='admin'&&state.inbox?el('span',{class:'bd'},state.inbox):null));
@@ -1952,7 +1983,7 @@ function renderTabs(){
 }
 function setTab(t,o={}){
  if(!TABS.some(x=>x.id===t)||(t==='admin'&&!manageable().length))t='home';
- if(t!=='hub'&&!(t==='home'&&state.focus))document.body.dataset.sec='';const changed=state.tab!==t;state.tab=t;
+ const changed=state.tab!==t;state.tab=t;
  TABS.forEach(x=>{const v=viewEl(x.id);if(v)v.classList.toggle('on',x.id===t)});
  renderTabs();setTimeout(hintTabs,50);
  if(!o.noHash)history.replaceState(null,'',t==='home'?(state.view==='favs'?'#favs':'#'+state.subject):'#'+t);
