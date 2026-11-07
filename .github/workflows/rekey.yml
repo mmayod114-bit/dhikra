@@ -17,7 +17,6 @@ jobs:
         run: |
           test -n "$NEW" || { echo "Add the KS_PASS secret first"; exit 1; }
           keytool -storepasswd -keystore twa.keystore -storepass changeit -new "$NEW"
-          keytool -keypasswd -keystore twa.keystore -alias twa -storepass "$NEW" -keypass changeit -new "$NEW"
           keytool -list -v -keystore twa.keystore -alias twa -storepass "$NEW" | grep "SHA256:"
           git config user.name apk-bot; git config user.email apk-bot@users.noreply.github.com
           git add twa.keystore; git commit -m "ci: re-encrypt signing key"; git push
