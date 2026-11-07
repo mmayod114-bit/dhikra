@@ -519,8 +519,9 @@ async function route(req, env) {
   const user = await currentUser(req, env);
   const ip = req.headers.get('CF-Connecting-IP') || '0';
   let m;
-  const maintOn = ((await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first()) || {}).v === '1';
-  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  const mrow = await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first();
+  const maintOn = mrow ? mrow.v === '1' : env.OPEN_DEFAULT !== '1';
+  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
   if (path === '/api/portal' && method === 'POST') {
     const b = await readJson(req), name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 30), code = String(b.code || '').trim().slice(0, 20);
     if (name.length < 2) throw new V('اكتب اسمك (حرفان على الأقل).');
