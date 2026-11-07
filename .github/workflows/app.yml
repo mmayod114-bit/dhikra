@@ -35,7 +35,7 @@ jobs:
           cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/zipalign -p 4 app/build/outputs/apk/release/app-release-unsigned.apk ../app-aligned.apk
-          $BT/apksigner sign --ks ../twa.keystore --ks-pass pass:changeit --key-pass pass:changeit --out ../manasat-taallum.apk ../app-aligned.apk
+          $BT/apksigner sign --ks ../twa.keystore --ks-pass pass:${{ secrets.KS_PASS || 'changeit' }} --key-pass pass:${{ secrets.KS_PASS || 'changeit' }} --out ../manasat-taallum.apk ../app-aligned.apk
           $BT/apksigner verify --print-certs ../manasat-taallum.apk | head -3
       - name: Enable KVM
         run: |
