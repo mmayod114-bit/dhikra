@@ -1069,7 +1069,7 @@ async function route(req, env) {
   const newCode = () => rnd(5);
   if (path === '/api/groups' && method === 'GET') {
     const cid = url.searchParams.get('cid') || '', code = url.searchParams.get('code') || '', staff = isStaff(user);
-    const rs = (await env.DB.prepare("SELECT g.*,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id AND m.status='ok') n,(SELECT COUNT(*) FROM board b WHERE b.group_id=g.id) posts FROM groups g ORDER BY g.id DESC LIMIT 100").all()).results;
+    const rs = (await env.DB.prepare("SELECT g.*,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id AND m.status='ok') n,(SELECT COUNT(*) FROM board b WHERE b.group_id=g.id) posts FROM groups g WHERE g.descr IS NULL OR g.descr NOT LIKE 'room:%' OR g.id=? ORDER BY g.id DESC LIMIT 100").bind(Number(url.searchParams.get('show')) || 0).all()).results;
     const out = [];
     for (const g of rs) {
       const st = await memStatus(g.id, cid);

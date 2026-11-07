@@ -1551,7 +1551,7 @@ async function joinGroup(g,code){
 async function renderGroups(){
  const box=$('bList');box.replaceChildren(el('div',{class:'card sk'}));
  const dg=state.deepG;
- let gs=[];try{gs=await api('/api/groups?cid='+getCid()+(dg&&dg.code?'&code='+dg.code:''))}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}
+ let gs=[];try{gs=await api('/api/groups?cid='+getCid()+(dg&&dg.code?'&code='+dg.code:'')+(dg?'&show='+dg.id:''))}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}
  box.replaceChildren();
  if(dg){state.deepG=null;const g=gs.find(x=>x.id===dg.id);if(g){history.replaceState(null,'','#board');
   if(!g.my&&!isStaffU()){try{if(await joinGroup(g,dg.code))return renderGroups()}catch(er){toast(er.message)}}
