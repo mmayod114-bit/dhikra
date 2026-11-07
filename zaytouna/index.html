@@ -799,7 +799,9 @@ function render(){
 }
 function renderNav(pub){
  const nav=$('subjects');nav.replaceChildren();
+ nav.append(el('button',{type:'button',onclick:()=>setTab('hub')},el('span',{},'→ الأقسام')));
  SUBJECTS.forEach(s=>{
+  if(state.sec&&s.sec!==state.sec)return;
   const n=pub.filter(m=>m.subject===s.id).length;
   nav.append(el('button',{type:'button','aria-current':String(state.view==='subject'&&s.id===state.subject),onclick:()=>go('subject',s.id)},el('span',{},s.name),el('span',{class:'cnt'},n)));
  });
@@ -1774,10 +1776,10 @@ async function renderHub(sec){
  const s=ps.find(x=>x.k===sec);
  box.append(hubBack(()=>renderHub()),el('h3',{},s.i+' '+s.n),el('div',{class:'rgrid'},...s.c.map(p=>el('button',{class:'rtile',type:'button',onclick:()=>openPlace(p,s)},el('b',{},p.n)))));
 }
-async function openPlace(p,s){
+function openPlace(p,s){
  if(p.k==='tab:games')return hubGames(s);
  if(p.k.startsWith('tab:'))return setTab(p.k.slice(4));
- try{const r=await api('/api/portal/room',{method:'POST',body:JSON.stringify({key:p.k})});state.deepG={id:r.id,code:''};state.bk='groups';state.tab='board';setTab('board')}catch(e){toast(e.message)}
+ state.sec=s.k;state.subject=p.k;state.view='subject';setTab('home');render&&render();
 }
 function hubGames(s){
  const box=$('hubBox');box.replaceChildren(hubBack(()=>renderHub(s.k)),el('h3',{},'ألعاب مصغرة'));
@@ -2188,13 +2190,14 @@ $('blkForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('b
   pv.append(el('ol',{class:'prev'},...r.items.slice(0,40).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
  catch(er){h.textContent=er.message}});
 async function boot(){
+ try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{if(p.k.startsWith('tab:'))return;const x=SUBJECTS.find(y=>y.id===p.k);if(x)x.sec=s.k;else SUBJECTS.push({id:p.k,name:p.n,sec:s.k})}))}catch{}
  route();
  try{Object.assign(caps,await api('/api/status'))}catch{}
  $('aiBtn').hidden=!caps.ai;$('vAi').hidden=!caps.ai;
  if(!caps.files){$('fFile').disabled=true;$('upHint').textContent='رفع الملفات غير مفعّل بعد، استخدم الرابط.'}
  try{state.user=(await api('/api/me')).user||null}catch{state.user=null}
  applyUser();
- if(!state.user&&!location.hash.startsWith('#invite=')&&!caps.maint){const pn=await portalGate();if(pn&&!location.hash)setTab('hub')}
+ if(!state.user&&!location.hash.startsWith('#invite=')&&!caps.maint){const pn=await portalGate();if(pn&&!location.hash)setTab('hub')}else if(!location.hash&&!location.search)setTab('hub')
  if(caps.maint&&!(state.user&&state.user.role==='admin')){document.body.append(el('div',{class:'maint'},el('div',{},el('div',{class:'mi'},'🛠'),el('h2',{},'المنصة تحت الصيانة'),el('p',{},'نعمل على تحسينها، نعود قريباً بإذن الله.'),el('button',{class:'ic',type:'button',onclick:()=>openAuth('login')},'دخول المشرف'))));return}
  const m=location.hash.match(/^#invite=([0-9a-f]{64})$/);
  if(m){
