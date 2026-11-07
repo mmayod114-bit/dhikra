@@ -795,7 +795,7 @@ function render(){
  $('stSub').textContent=SUBJECTS.length;
  $('stItems').textContent=pub.filter(m=>m.subject!=='library').length;$('stStreak').textContent=streak();
  $('stDone').textContent=pub.filter(m=>state.done.has(keyOf(m))).length;
- renderNav(pub);renderTiles(pub);renderAnns();renderList(pub);renderAdmin();renderTabs();renderSoon();renderResume();
+ renderNav(pub);renderTiles(pub);renderAnns();renderList(pub);{document.querySelectorAll('.pinfo').forEach(x=>x.remove());const cs=SUBJECTS.find(x=>x.id===state.subject);if(state.view==='subject'&&cs&&cs.d&&$('list'))$('list').before(el('div',{class:'card pinfo'},el('b',{},cs.name),el('p',{class:'hint'},cs.d)))}renderAdmin();renderTabs();renderSoon();renderResume();
 }
 function renderNav(pub){
  const nav=$('subjects');nav.replaceChildren();
@@ -2190,7 +2190,7 @@ $('blkForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('b
   pv.append(el('ol',{class:'prev'},...r.items.slice(0,40).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
  catch(er){h.textContent=er.message}});
 async function boot(){
- try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{if(p.k.startsWith('tab:'))return;const x=SUBJECTS.find(y=>y.id===p.k);if(x)x.sec=s.k;else SUBJECTS.push({id:p.k,name:p.n,sec:s.k})}))}catch{}
+ try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{if(p.k.startsWith('tab:'))return;const x=SUBJECTS.find(y=>y.id===p.k);if(x){x.sec=s.k;x.d=p.d}else SUBJECTS.push({id:p.k,name:p.n,sec:s.k,d:p.d})}))}catch{}
  route();
  try{Object.assign(caps,await api('/api/status'))}catch{}
  $('aiBtn').hidden=!caps.ai;$('vAi').hidden=!caps.ai;
