@@ -59,6 +59,11 @@ jobs:
             sleep 20
             adb exec-out screencap -p > launch.png
             adb logcat -d > logcat.txt
+            echo '=====LOG====='
+            grep -E 'FATAL|AndroidRuntime|zaytouna|TWA|Exception|crash|Displayed|Start proc|chrome' logcat.txt | head -60
+            echo '=====FOCUS====='
+            adb shell dumpsys window | grep -i mCurrentFocus
+            echo '=====END====='
             adb shell dumpsys window | grep -i "mCurrentFocus" > focus.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
