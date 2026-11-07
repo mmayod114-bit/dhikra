@@ -72,6 +72,7 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,icon TEXT,descr TEXT,created_by TEXT,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
       q(`CREATE TABLE IF NOT EXISTS portal(name TEXT PRIMARY KEY,code TEXT NOT NULL,cid TEXT,created_at TEXT,last_at TEXT,section TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS join_req(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,role TEXT,contact TEXT,message TEXT,created_at TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reel_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,reel_id INTEGER NOT NULL,cid TEXT,name TEXT,body TEXT,created_at INTEGER)`),
       q(`CREATE INDEX IF NOT EXISTS idx_rc ON reel_comments(reel_id)`),
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
@@ -92,7 +93,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_mat_pub ON materials(published,subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(pub,xp)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
       try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_board_group ON board(group_id,id)').run(); } catch (e) { /* */ }
@@ -196,13 +197,13 @@ function reelEmbed(u) {
   return null;
 }
 const PLACES = [
-  { k: 'quran', n: 'تعليم القرآن الكريم وحفظه', i: '📖', c: [['q.nafi', 'قراءة نافع (قالون وورش)'], ['q.kathir', 'قراءة ابن كثير (البزي وقنبل)'], ['q.amr', 'قراءة أبي عمرو (الدوري والسوسي)'], ['q.amir', 'قراءة ابن عامر (هشام وابن ذكوان)'], ['q.asim', 'قراءة عاصم (شعبة وحفص)'], ['q.hamza', 'قراءة حمزة (خلف وخلاد)'], ['q.kisai', 'قراءة الكسائي (الدوري وأبو الحارث)'], ['q.hifz', 'حلقات الحفظ والمراجعة'], ['q.tajweed', 'أحكام التجويد'], ['q.gen', 'مجلس عام للقرآن']] },
-  { k: 'sunnah', n: 'تعلّم السنة النبوية', i: '🕌', c: [['s.bukhari', 'صحيح البخاري'], ['s.muslim', 'صحيح مسلم'], ['s.abudawud', 'سنن أبي داود'], ['s.tirmidhi', 'سنن الترمذي'], ['s.nasai', 'سنن النسائي'], ['s.ibnmajah', 'سنن ابن ماجه'], ['s.muwatta', 'موطأ مالك'], ['s.ahmad', 'مسند أحمد'], ['s.nawawi', 'الأربعون النووية'], ['s.riyad', 'رياض الصالحين'], ['s.gen', 'مجلس عام للسنة']] },
+  { k: 'quran', n: 'تعليم القرآن الكريم وحفظه', i: '📖', c: [['q.nafi', 'قراءة نافع (قالون وورش)'], ['q.kathir', 'قراءة ابن كثير (البزي وقنبل)'], ['q.amr', 'قراءة أبي عمرو (الدوري والسوسي)'], ['q.amir', 'قراءة ابن عامر (هشام وابن ذكوان)'], ['q.asim', 'قراءة عاصم (شعبة وحفص)'], ['q.hamza', 'قراءة حمزة (خلف وخلاد)'], ['q.kisai', 'قراءة الكسائي (الدوري وأبو الحارث)'], ['q.hifz', 'حلقات الحفظ والمراجعة'], ['q.tajweed', 'أحكام التجويد'], ['q.audio', 'مكتبة التلاوات الصوتية (تنزيل)'], ['q.gen', 'مجلس عام للقرآن']] },
+  { k: 'sunnah', n: 'تعلّم السنة النبوية', i: '🕌', c: [['s.bukhari', 'صحيح البخاري'], ['s.muslim', 'صحيح مسلم'], ['s.abudawud', 'سنن أبي داود'], ['s.tirmidhi', 'سنن الترمذي'], ['s.nasai', 'سنن النسائي'], ['s.ibnmajah', 'سنن ابن ماجه'], ['s.muwatta', 'موطأ مالك'], ['s.ahmad', 'مسند أحمد'], ['s.nawawi', 'الأربعون النووية'], ['s.riyad', 'رياض الصالحين'], ['s.audio', 'مكتبة الأحاديث الصوتية (تنزيل)'], ['s.gen', 'مجلس عام للسنة']] },
   { k: 'study', n: 'الفصول الدراسية (تعليم أكاديمي)', i: '🎓', c: [['u.zeitouna', 'جامعة الزيتونة', [['e1','اللغة الإنجليزية (E1)'],['arabic1','اللغة العربية 1'],['computing','مقدمة في الحاسب'],['math1','الرياضيات 1'],['physics1','الفيزياء 1'],['stats','الإحصاء']]], ['u.azhar', 'جامعة الأزهر'], ['u.cairo', 'جامعة القاهرة'], ['u.ainshams', 'جامعة عين شمس'], ['u.alex', 'جامعة الإسكندرية'], ['u.ksu', 'جامعة الملك سعود'], ['u.uqu', 'جامعة أم القرى'], ['u.iu', 'الجامعة الإسلامية بالمدينة'], ['u.imam', 'جامعة الإمام محمد بن سعود'], ['u.kuwait', 'جامعة الكويت'], ['u.qatar', 'جامعة قطر'], ['u.uae', 'جامعة الإمارات'], ['u.baghdad', 'جامعة بغداد'], ['u.damascus', 'جامعة دمشق'], ['u.jordan', 'الجامعة الأردنية'], ['u.lebanon', 'الجامعة اللبنانية'], ['u.mohamed5', 'جامعة محمد الخامس'], ['u.qarawiyyin', 'جامعة القرويين'], ['u.algiers', 'جامعة الجزائر'], ['u.zaytuna', 'جامعة الزيتونة (تونس)'], ['u.manar', 'جامعة تونس المنار'], ['u.tripoli', 'جامعة طرابلس'], ['u.benghazi', 'جامعة بنغازي'], ['u.qaboos', 'جامعة السلطان قابوس'], ['u.khartoum', 'جامعة الخرطوم'], ['u.sanaa', 'جامعة صنعاء'], ['u.nouakchott', 'جامعة نواكشوط'], ['f.1', 'الفصل الجامعي الأول'], ['f.2', 'الفصل الجامعي الثاني'], ['f.3', 'الفصل الجامعي الثالث'], ['f.4', 'الفصل الجامعي الرابع'], ['f.5', 'الفصل الجامعي الخامس'], ['f.6', 'الفصل الجامعي السادس'], ['f.7', 'الفصل الجامعي السابع'], ['f.8', 'الفصل الجامعي الثامن'], ['h.1', 'ثانوي: الصف الأول'], ['h.2', 'ثانوي: الصف الثاني'], ['h.3', 'ثانوي: الصف الثالث'], ['m.1', 'إعدادي: الصف الأول'], ['m.2', 'إعدادي: الصف الثاني'], ['m.3', 'إعدادي: الصف الثالث'], ['p.1', 'ابتدائي: الصف الأول'], ['p.2', 'ابتدائي: الصف الثاني'], ['p.3', 'ابتدائي: الصف الثالث'], ['p.4', 'ابتدائي: الصف الرابع'], ['p.5', 'ابتدائي: الصف الخامس'], ['p.6', 'ابتدائي: الصف السادس']] },
   { k: 'montage', n: 'تعلّم المونتاج (دون موسيقى)', i: '🎞', c: [['v.basics', 'أساسيات المونتاج'], ['v.cut', 'القص والترتيب والإيقاع'], ['v.text', 'النصوص والعناوين'], ['v.trans', 'الانتقالات والحركة'], ['v.color', 'تصحيح الألوان'], ['v.voice', 'تنقية الصوت البشري'], ['v.sfx', 'المؤثرات الصوتية (غير موسيقية)'], ['v.mobile', 'المونتاج بالجوال'], ['v.export', 'التصدير والنشر'], ['v.share', 'مشاريع المتعلمين']] },
   { k: 'fun', n: 'رفّه عن نفسك', i: '🧩', c: [['tab:games', 'ألعاب مصغرة'], ['tab:reels', 'ريلز نظيف'], ['tab:quiz', 'أسئلة واختبارات'], ['x.puzzles', 'ألغاز وأحاجي'], ['x.facts', 'معلومات ومعالم وطبيعة'], ['x.talk', 'مجلس الترفيه الهادف']] }
 ];
-const PLACE_INFO = {"q.nafi": "الإمام نافع بن عبد الرحمن المدني (ت 169هـ). راوياه: قالون وورش. ضع هنا تلاوات وشروحاً لهذه القراءة بروايتيها.", "q.kathir": "الإمام عبد الله بن كثير المكي (ت 120هـ). راوياه: البزي وقنبل.", "q.amr": "الإمام أبو عمرو بن العلاء البصري (ت 154هـ). راوياه: الدوري والسوسي.", "q.amir": "الإمام عبد الله بن عامر الشامي (ت 118هـ). راوياه: هشام وابن ذكوان.", "q.asim": "الإمام عاصم بن أبي النجود الكوفي (ت 127هـ). راوياه: شعبة وحفص، ورواية حفص هي الأشهر اليوم.", "q.hamza": "الإمام حمزة بن حبيب الكوفي (ت 156هـ). راوياه: خلف وخلاد.", "q.kisai": "الإمام علي بن حمزة الكسائي الكوفي (ت 189هـ). راوياه: الدوري وأبو الحارث.", "q.hifz": "خطط الحفظ والمراجعة اليومية، وحلقات التسميع.", "q.tajweed": "شروح أحكام التجويد: النون الساكنة والتنوين، المدود، والقلقلة وغيرها.", "s.bukhari": "الجامع الصحيح للإمام محمد بن إسماعيل البخاري (ت 256هـ).", "s.muslim": "صحيح الإمام مسلم بن الحجاج النيسابوري (ت 261هـ).", "s.abudawud": "سنن الإمام أبي داود السجستاني (ت 275هـ).", "s.tirmidhi": "جامع الإمام أبي عيسى الترمذي (ت 279هـ).", "s.nasai": "سنن الإمام أحمد بن شعيب النسائي (ت 303هـ).", "s.ibnmajah": "سنن الإمام محمد بن يزيد ابن ماجه (ت 273هـ).", "s.muwatta": "موطأ الإمام مالك بن أنس (ت 179هـ).", "s.ahmad": "مسند الإمام أحمد بن حنبل (ت 241هـ).", "s.nawawi": "الأربعون النووية للإمام يحيى بن شرف النووي (ت 676هـ).", "s.riyad": "رياض الصالحين للإمام النووي (ت 676هـ).", "v.basics": "تعرّف على واجهة المونتاج، والمسار الزمني، واستيراد المقاطع وحفظ المشروع.", "v.cut": "القص والتقسيم، وضبط إيقاع المقاطع، وحذف الفراغات.", "v.text": "إضافة العناوين والترجمة، واختيار الخطوط العربية، وتنسيق النص.", "v.trans": "الانتقالات والتكبير والتصغير وحركة الكاميرا.", "v.color": "ضبط السطوع والتباين والألوان وتوحيد مظهر المقاطع.", "v.voice": "تنقية الصوت البشري وإزالة الضجيج وضبط مستوى الصوت.", "v.sfx": "مؤثرات صوتية غير موسيقية متزامنة مع الصورة، بلا موسيقى.", "v.mobile": "المونتاج بتطبيقات الجوال خطوة بخطوة.", "v.export": "اختيار الأبعاد والجودة، وتصدير الفيديو، ونشره.", "v.share": "شارك مشروعك ليراه المتعلمون ويعلّقوا عليه."};
+const PLACE_INFO = {"q.nafi": "الإمام نافع بن عبد الرحمن المدني (ت 169هـ). راوياه: قالون وورش. ضع هنا تلاوات وشروحاً لهذه القراءة بروايتيها.", "q.kathir": "الإمام عبد الله بن كثير المكي (ت 120هـ). راوياه: البزي وقنبل.", "q.amr": "الإمام أبو عمرو بن العلاء البصري (ت 154هـ). راوياه: الدوري والسوسي.", "q.amir": "الإمام عبد الله بن عامر الشامي (ت 118هـ). راوياه: هشام وابن ذكوان.", "q.asim": "الإمام عاصم بن أبي النجود الكوفي (ت 127هـ). راوياه: شعبة وحفص، ورواية حفص هي الأشهر اليوم.", "q.hamza": "الإمام حمزة بن حبيب الكوفي (ت 156هـ). راوياه: خلف وخلاد.", "q.kisai": "الإمام علي بن حمزة الكسائي الكوفي (ت 189هـ). راوياه: الدوري وأبو الحارث.", "q.hifz": "خطط الحفظ والمراجعة اليومية، وحلقات التسميع.", "q.audio":"تلاوات وشروح صوتية يمكنك تنزيلها والاستماع إليها دون إنترنت.","s.audio":"أحاديث وشروح صوتية يمكنك تنزيلها والاستماع إليها دون إنترنت.","q.tajweed": "شروح أحكام التجويد: النون الساكنة والتنوين، المدود، والقلقلة وغيرها.", "s.bukhari": "الجامع الصحيح للإمام محمد بن إسماعيل البخاري (ت 256هـ).", "s.muslim": "صحيح الإمام مسلم بن الحجاج النيسابوري (ت 261هـ).", "s.abudawud": "سنن الإمام أبي داود السجستاني (ت 275هـ).", "s.tirmidhi": "جامع الإمام أبي عيسى الترمذي (ت 279هـ).", "s.nasai": "سنن الإمام أحمد بن شعيب النسائي (ت 303هـ).", "s.ibnmajah": "سنن الإمام محمد بن يزيد ابن ماجه (ت 273هـ).", "s.muwatta": "موطأ الإمام مالك بن أنس (ت 179هـ).", "s.ahmad": "مسند الإمام أحمد بن حنبل (ت 241هـ).", "s.nawawi": "الأربعون النووية للإمام يحيى بن شرف النووي (ت 676هـ).", "s.riyad": "رياض الصالحين للإمام النووي (ت 676هـ).", "v.basics": "تعرّف على واجهة المونتاج، والمسار الزمني، واستيراد المقاطع وحفظ المشروع.", "v.cut": "القص والتقسيم، وضبط إيقاع المقاطع، وحذف الفراغات.", "v.text": "إضافة العناوين والترجمة، واختيار الخطوط العربية، وتنسيق النص.", "v.trans": "الانتقالات والتكبير والتصغير وحركة الكاميرا.", "v.color": "ضبط السطوع والتباين والألوان وتوحيد مظهر المقاطع.", "v.voice": "تنقية الصوت البشري وإزالة الضجيج وضبط مستوى الصوت.", "v.sfx": "مؤثرات صوتية غير موسيقية متزامنة مع الصورة، بلا موسيقى.", "v.mobile": "المونتاج بتطبيقات الجوال خطوة بخطوة.", "v.export": "اختيار الأبعاد والجودة، وتصدير الفيديو، ونشره.", "v.share": "شارك مشروعك ليراه المتعلمون ويعلّقوا عليه."};
 const PLACE_MAP = Object.fromEntries(PLACES.flatMap(s => s.c.flatMap(x => x[2] ? x[2] : x[0].startsWith('tab:') ? [] : [[x[0], x[1]]])));
 for (const k of Object.keys(PLACE_MAP)) if (!SUBJECTS.includes(k)) SUBJECTS.push(k);
 const BOARD_KINDS = ['post', 'schedule', 'news'];
@@ -537,7 +538,7 @@ async function route(req, env) {
   }
   if (path === '/api/portal/users' && method === 'GET') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
-    return J((await env.DB.prepare('SELECT name,code,created_at,last_at FROM portal ORDER BY created_at DESC LIMIT 500').all()).results);
+    return J((await env.DB.prepare('SELECT name,code,created_at,last_at,verified FROM portal ORDER BY created_at DESC LIMIT 500').all()).results);
   }
   if (path === '/api/portal/places' && method === 'GET') return J(PLACES.map(s => ({ k: s.k, n: s.n, i: s.i, c: s.c.map(x => ({ k: x[0], n: x[1], d: PLACE_INFO[x[0]] || '', sub: x[2] ? x[2].map(y => ({ k: y[0], n: y[1] })) : undefined })) })));
   if (path === '/api/portal/room' && method === 'POST') {
@@ -546,6 +547,30 @@ async function route(req, env) {
     let g = await env.DB.prepare('SELECT id FROM groups WHERE descr=?').bind('room:' + key).first();
     if (!g) { const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce) VALUES(?,?,?,?,?,?,?,0)').bind(nm, '🏷', 'room:' + key, 'system', nowIso(), 'public', rnd(5)).run(); g = { id: r.meta.last_row_id }; }
     return J({ id: g.id });
+  }
+  if (path === '/api/portal/verified' && method === 'GET') return J((await env.DB.prepare('SELECT name FROM portal WHERE verified=1').all()).results.map(r => r.name));
+  if (path === '/api/portal/verify' && method === 'POST') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    const b = await readJson(req);
+    await env.DB.prepare('UPDATE portal SET verified=? WHERE name=?').bind(b.on ? 1 : 0, String(b.name || '')).run();
+    return J({ ok: true });
+  }
+  if (path === '/api/join' && method === 'POST') {
+    const b = await readJson(req), c = x => String(x || '').trim(), name = c(b.name).slice(0, 60), role = b.role === 'assistant' ? 'assistant' : 'doctor', contact = c(b.contact).slice(0, 100), msg = c(b.message).slice(0, 800);
+    if (name.length < 3 || contact.length < 5 || msg.length < 10) throw new V('اكتب الاسم ووسيلة تواصل ورسالة (10 أحرف على الأقل).');
+    if ((await countKey(env, 'jr:' + ip, 3600000)) >= 3) throw new V('أرسلت كثيراً. حاول لاحقاً.', 429);
+    await tick(env, 'jr:' + ip);
+    await env.DB.prepare('INSERT INTO join_req(name,role,contact,message,created_at) VALUES(?,?,?,?,?)').bind(name, role, contact, msg, nowIso()).run();
+    return J({ ok: true }, 201);
+  }
+  if (path === '/api/join' && method === 'GET') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    return J((await env.DB.prepare('SELECT * FROM join_req ORDER BY id DESC LIMIT 200').all()).results);
+  }
+  if ((m = path.match(/^\/api\/join\/(\d+)$/)) && method === 'DELETE') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    await env.DB.prepare('DELETE FROM join_req WHERE id=?').bind(Number(m[1])).run();
+    return J({ ok: true });
   }
   if (path === '/api/maint' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
@@ -1397,17 +1422,18 @@ async function route(req, env) {
           const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
           for (const en of xml.split('<entry>').slice(1)) { const vid = (en.match(/<yt:videoId>([\w-]{11})/) || [])[1], tt = (en.match(/<title>([^<]*)<\/title>/) || [])[1]; if (vid && !seen.has(vid)) seen.set(vid, dec(tt)); }
         } catch (e) { /* يُتجاهل */ }
-        if (!seen.size) {
+        if (seen.size >= 14 || !seen.size) {
           try {
             const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: { 'Accept-Language': 'ar,en', 'User-Agent': 'Mozilla/5.0' } })).text();
             let mm; const re = /"videoRenderer":\{"videoId":"([\w-]{11})"|"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g;
-            while ((mm = re.exec(html)) && seen.size < 40) if (!seen.has(mm[1] || mm[2])) seen.set(mm[1] || mm[2], '');
+            for (const ch of html.split('"playlistVideoRenderer":{"videoId":"').slice(1)) { const vid = ch.slice(0, 11), tm = ch.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/); if (/^[\w-]{11}$/.test(vid) && seen.size < 100) { let t0 = ''; try { t0 = tm ? JSON.parse('"' + tm[1] + '"') : ''; } catch (e) { /* */ } if (!seen.has(vid)) seen.set(vid, t0); else if (!seen.get(vid) && t0) seen.set(vid, t0); } }
+            if (!seen.size) while ((mm = re.exec(html)) && seen.size < 100) if (!seen.has(mm[1] || mm[2])) seen.set(mm[1] || mm[2], '');
           } catch (e) { /* يُتجاهل */ }
         }
         for (const [v, t] of seen) items.push({ url: 'https://www.youtube.com/watch?v=' + v, title: t });
       } else items.push({ url: x.href });
     }
-    items = items.slice(0, 40);
+    items = items.slice(0, 100);
     if (!items.length) throw new V('لم أجد روابط صالحة. إن كانت قائمة تشغيل لم أتمكن من قراءتها، الصق روابط الفيديوهات واحداً في كل سطر.');
     let i = 0;
     for (const it of items) {

@@ -16,7 +16,7 @@ jobs:
         working-directory: zaytouna/apk
         run: |
           npm init -y >/dev/null
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           mkdir -p www && echo '<!doctype html><meta charset=utf-8><body style="background:#0b1020">' > www/index.html
           cat > capacitor.config.json <<'JSON'
           {"appId":"com.zaytouna.learn.twa","appName":"منصة تعلّم","webDir":"www","backgroundColor":"#0b1020","server":{"url":"https://zaytouna-platform.lymwyd265.workers.dev","cleartext":false,"allowNavigation":["zaytouna-platform.lymwyd265.workers.dev","www.youtube-nocookie.com","www.youtube.com","t.me","www.instagram.com","www.tiktok.com","www.facebook.com"]},"android":{"allowMixedContent":false,"backgroundColor":"#0b1020"}}
@@ -31,6 +31,73 @@ jobs:
           sed -i 's#@drawable/splash#\#0b1020#' $S
           sed -i '/<style name="AppTheme.NoActionBar"/a <item name="android:statusBarColor">#0b1020</item><item name="android:navigationBarColor">#0b1020</item><item name="android:windowBackground">#0b1020</item>' $S
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          J=android/app/src/main/java/com/zaytouna/learn/twa; mkdir -p $J
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><application#' $M
+          sed -i '0,/dependencies {/s//dependencies {\n    implementation "androidx.work:work-runtime:2.9.0"/' android/app/build.gradle
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/ic_stat.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"/></vector>
+          XML
+          cat > $J/MainActivity.java <<'JAVA'
+          package com.zaytouna.learn.twa;
+          import android.Manifest;
+          import android.os.Build;
+          import android.os.Bundle;
+          import androidx.work.*;
+          import java.util.concurrent.TimeUnit;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle b) {
+              super.onCreate(b);
+              if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 77);
+              PeriodicWorkRequest w = new PeriodicWorkRequest.Builder(NewsWorker.class, 15, TimeUnit.MINUTES)
+                .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build();
+              WorkManager.getInstance(this).enqueueUniquePeriodicWork("news", ExistingPeriodicWorkPolicy.KEEP, w);
+            }
+          }
+          JAVA
+          cat > $J/NewsWorker.java <<'JAVA'
+          package com.zaytouna.learn.twa;
+          import android.app.*;
+          import android.content.*;
+          import android.os.Build;
+          import androidx.annotation.NonNull;
+          import androidx.core.app.NotificationCompat;
+          import androidx.work.*;
+          import java.io.*;
+          import java.net.*;
+          import org.json.*;
+          public class NewsWorker extends Worker {
+            public NewsWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
+            @NonNull @Override public Result doWork() {
+              try {
+                HttpURLConnection c = (HttpURLConnection) new URL("https://zaytouna-platform.lymwyd265.workers.dev/api/board?kind=news").openConnection();
+                c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                if (c.getResponseCode() != 200) return Result.success();
+                BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder(); String l; while ((l = r.readLine()) != null) sb.append(l);
+                JSONArray a = new JSONArray(sb.toString());
+                if (a.length() == 0) return Result.success();
+                JSONObject o = a.getJSONObject(0); long id = o.getLong("id");
+                SharedPreferences sp = getApplicationContext().getSharedPreferences("n", 0);
+                long last = sp.getLong("last", -1);
+                if (last < 0) { sp.edit().putLong("last", id).apply(); return Result.success(); }
+                if (id > last) {
+                  Context x = getApplicationContext();
+                  NotificationManager nm = (NotificationManager) x.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("news", "أخبار المنصة", NotificationManager.IMPORTANCE_HIGH));
+                  String t = o.optString("title", "منصة تعلّم"), b = o.optString("body", "");
+                  if (b.length() > 300) b = b.substring(0, 300);
+                  PendingIntent pi = PendingIntent.getActivity(x, 0, new Intent(x, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                  nm.notify(1, new NotificationCompat.Builder(x, "news").setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(b)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(b)).setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build());
+                  sp.edit().putLong("last", id).apply();
+                }
+              } catch (Exception e) { return Result.success(); }
+              return Result.success();
+            }
+          }
+          JAVA
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)

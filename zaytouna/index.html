@@ -477,6 +477,13 @@ body[data-sec=quran] .pitem{border-radius:26px;border:1px solid #c79a2a66}body[d
 body[data-sec=montage] .pitem{border-radius:16px;border:1px solid #8e44ec55;box-shadow:0 0 18px -8px #8e44ec}body[data-sec=fun] .pitem{border-radius:30px;border:2px dashed #e8590c66}
 body[data-sec=montage] .pn{background:linear-gradient(135deg,#8e44ec,#d76d77);color:#fff}body[data-sec=fun] .pn{background:#e8590c;color:#fff;border-radius:50%}
 #v-hub .vt{display:none}
+
+/* أداء وسلاسة */
+header,nav.tabs,.fbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bcard,.card,.pitem,.rtile{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.view{animation:vin .26s cubic-bezier(.2,.8,.2,1)}@keyframes vin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pitem,.hcard,.btn{will-change:auto}
+@media (prefers-reduced-motion:reduce){.view{animation:none}}
 </style>
 </head>
 <body>
@@ -665,7 +672,7 @@ body[data-sec=montage] .pn{background:linear-gradient(135deg,#8e44ec,#d76d77);co
 
   <div id="maintBox" hidden class="card" style="margin-top:14px"><b>وضع الصيانة</b> <span class="hint">يمنع الجميع عدا المشرف الأساسي</span> <button class="btn sec sm" id="maintBtn" type="button">...</button></div>
 
-  <div id="portalBox" hidden class="card" style="margin-top:14px"><div class="mhead"><h4>حسابات الدخول (الاسم والرمز)</h4><button class="btn sec sm" id="portalBtn" type="button">عرض</button></div><div class="mlist" id="portalList"></div></div>
+  <div id="portalBox" hidden class="card" style="margin-top:14px"><div class="mhead"><h4>حسابات الدخول (الاسم والرمز)</h4><button class="btn sec sm" id="portalBtn" type="button">عرض الحسابات</button> <button class="btn sec sm" id="joinBtn" type="button">طلبات الانضمام</button></div><div class="mlist" id="portalList"></div></div>
 
   <div id="auditBox" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
    <div class="mhead"><h4>سجل النشاط</h4><button class="btn sec sm" id="auditBtn" type="button">عرض / تحديث آخر 200 عملية</button></div>
@@ -1275,7 +1282,7 @@ let uEditing=null;
 function renderUsers(){
  const ok=isAdmin();
  $('usersBox').hidden=!ok;$('auditBox').hidden=!ok;
- {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;$('portalBox').hidden=!adm;$('portalBtn').onclick=async()=>{try{const us=await api('/api/portal/users');$('portalList').replaceChildren(...(us.length?us.map(u=>el('div',{class:'mrow'},el('b',{},u.name),el('span',{dir:'ltr'},u.code),el('span',{class:'hint'},(u.last_at||'').slice(0,10)))):[el('p',{class:'soon'},'لا حسابات بعد.')]))}catch(e){toast(e.message)}};if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
+ {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;$('portalBox').hidden=!adm;$('joinBtn').onclick=async()=>{try{const js=await api('/api/join');$('portalList').replaceChildren(...(js.length?js.map(j=>el('div',{class:'card'},el('b',{},j.name+' — '+(j.role==='assistant'?'مساعد':'دكتور')),el('p',{dir:'auto'},j.contact),el('p',{},j.message),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/join/'+j.id,{method:'DELETE'});$('joinBtn').click()}},'حذف الطلب'))):[el('p',{class:'soon'},'لا طلبات.')]))}catch(e){toast(e.message)}};$('portalBtn').onclick=async()=>{try{const us=await api('/api/portal/users');$('portalList').replaceChildren(...(us.length?us.map(u=>el('div',{class:'mrow'},el('b',{},u.name+(u.verified?' ✔':'')),el('span',{dir:'ltr'},u.code),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/portal/verify',{method:'POST',body:JSON.stringify({name:u.name,on:!u.verified})});VER[u.verified?'delete':'add'](u.name);$('portalBtn').click()}},u.verified?'إلغاء التوثيق':'توثيق'),el('span',{class:'hint'},(u.last_at||'').slice(0,10)))):[el('p',{class:'soon'},'لا حسابات بعد.')]))}catch(e){toast(e.message)}};if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
  if(!ok)return;
  const sb=$('uSubs');
  if(!sb.childElementCount)SUBJECTS.forEach(s=>sb.append(el('label',{},el('input',{type:'checkbox',value:s.id}),' '+s.name)));
@@ -1716,7 +1723,7 @@ async function openGroup(g){
     (m.mine||m.manage)?el('button',{class:'ic',type:'button',onclick:async()=>{if(!confirm('حذف الرسالة؟'))return;try{await api('/api/community/'+m.id,{method:'DELETE',body:JSON.stringify({cid:getCid()})});sig='';draw()}catch(e){toast(e.message)}}},'حذف'):null);
    feed.append(el('div',{class:'msg'+(m.mine?' me':'')},
     el('div',{class:'bub',onclick:ev=>{if(ev.target.closest('button'))return;acts.hidden=!acts.hidden}},
-     m.mine?null:el('div',{class:'mn',style:'color:hsl('+hue(m.author)+' 55% 40%)'},m.author),
+     m.mine?null:el('div',{class:'mn',style:'color:hsl('+hue(m.author)+' 55% 40%)'},m.author+(VER.has(m.author)?' ✔':'')),
      m.reply?el('div',{class:'quote'},el('b',{},m.reply.author),' ',m.reply.body):null,
      m.url&&m.body==='🎤'&&/^\/f\/[0-9a-f]{24}\.(mp4|webm|ogg)$/.test(m.url)?el('audio',{class:'mvoice',src:m.url,controls:'',preload:'metadata'}):m.url&&m.body==='📄'&&/^\/f\/[0-9a-f]{24}\.pdf$/.test(m.url)?el('a',{class:'mfile',href:m.url,target:'_blank',rel:'noopener'},'📄 فتح ملف PDF'):m.url&&/^\/f\/[0-9a-f]{24}\.(mp4|webm)$/.test(m.url)?el('video',{class:'mimg',src:m.url,controls:'',playsinline:'',preload:'metadata'}):m.url&&/^\/f\/[0-9a-f]{24}\.(jpg|jpeg|png|webp)$/.test(m.url)?el('img',{class:'mimg',src:m.url,alt:'صورة',loading:'lazy',onclick:()=>window.open(m.url,'_blank')}):null,(m.body==='📷'||m.body==='🎬'||m.body==='🎤'||m.body==='📄')&&m.url?null:el('div',{class:'mb'},m.body),el('div',{class:'mt'},(m.pinned?'📌 ':'')+new Date(m.created_at).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})),
      reactBar(m,true),acts)));
@@ -1841,7 +1848,7 @@ function portalGate(){
   const saved=store.get('zy_portal',null);if(saved&&saved.name)return res(saved.name);
   const n=el('input',{placeholder:'اسمك',maxlength:'30',autocomplete:'username','aria-label':'الاسم'}),c=el('input',{placeholder:'رمز سري (4 أحرف أو أرقام على الأقل)',maxlength:'20',type:'password',autocomplete:'new-password','aria-label':'الرمز السري'}),h=el('p',{class:'hint'},'احفظ رمزك لتدخل به من أي جهاز. لا تستخدم كلمة مرور حساباتك الحقيقية هنا.');
   const go=async e=>{e.preventDefault();try{const r=await api('/api/portal',{method:'POST',body:JSON.stringify({name:n.value,code:c.value,cid:getCid()})});store.set('zy_portal',{name:r.name});store.set('zy_name',r.name);g.remove();res(r.name)}catch(er){h.textContent=er.message;h.style.color='#ff8a8a'}};
-  const g=el('div',{class:'maint gate'},el('form',{class:'card',style:'max-width:360px;width:100%;display:grid;gap:10px;text-align:center',onsubmit:go},el('img',{src:'/icon.svg',alt:'',style:'width:72px;margin:auto'}),el('h2',{},'أهلاً بك في منصة تعلّم'),n,c,el('button',{class:'btn',type:'submit'},'دخول / إنشاء حساب'),h,el('button',{class:'ic',type:'button',onclick:()=>{g.remove();res('')}},'دخول المشرفين والدكاترة')));
+  const g=el('div',{class:'maint gate'},el('form',{class:'card',style:'max-width:360px;width:100%;display:grid;gap:10px;text-align:center',onsubmit:go},el('img',{src:'/icon.svg',alt:'',style:'width:72px;margin:auto'}),el('h2',{},'أهلاً بك في منصة تعلّم'),n,c,el('button',{class:'btn',type:'submit'},'دخول / إنشاء حساب'),h,el('button',{class:'ic',type:'button',onclick:()=>{g.remove();res('')}},'دخول المشرفين والدكاترة'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')));
   document.body.append(g);
  });
 }
@@ -1858,6 +1865,8 @@ function secTools(sec,key){
   return el('div',{class:'card stool'},el('h4',{},'سجلّ المذاكرة'),lab,el('div',{class:'row'},el('button',{class:'btn sm',type:'button',onclick:()=>{v.h+=1;sv(k,v);draw()}},'+ ساعة'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{v.h=Math.max(0,v.h-1);sv(k,v);draw()}},'− ساعة')))}
  return null;
 }
+const VER=new Set();api('/api/portal/verified').then(a=>a.forEach(x=>VER.add(x))).catch(()=>{});
+function joinForm(){const f=el('form',{class:'card',style:'max-width:380px;width:100%;display:grid;gap:8px',onsubmit:async e=>{e.preventDefault();try{await api('/api/join',{method:'POST',body:JSON.stringify({name:n.value,role:r.value,contact:c.value,message:m.value})});ov.remove();toast('وصل طلبك، سنتواصل معك إن شاء الله.')}catch(er){h.textContent=er.message}}}),n=el('input',{placeholder:'الاسم الكامل',maxlength:'60',required:''}),r=el('select',{},el('option',{value:'doctor'},'دكتور / أستاذ'),el('option',{value:'assistant'},'مساعد')),c=el('input',{placeholder:'وسيلة تواصل (هاتف أو بريد)',maxlength:'100',required:''}),m=el('textarea',{placeholder:'رسالتك: التخصص، والمواد التي تودّ تدريسها...',rows:'5',maxlength:'800',required:''}),h=el('p',{class:'hint'},'');f.append(el('h3',{},'طلب الانضمام للمنصة'),n,r,c,m,el('button',{class:'btn',type:'submit'},'إرسال الطلب'),h,el('button',{class:'ic',type:'button',onclick:()=>ov.remove()},'إغلاق'));const ov=el('div',{class:'maint',style:'z-index:400;overflow:auto'},f);document.body.append(ov)}
 const hubStack=[];
 function hubGo(a,b){hubStack.push([a,b]);try{history.pushState({z:1},'')}catch{}renderHub(a,b)}
 window.addEventListener('popstate',()=>{if(state.focus){leaveFocus(true);return}if(state.tab==='hub'&&hubStack.length){hubStack.pop();const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}});
@@ -1868,7 +1877,7 @@ async function renderHub(sec,sub){
  const box=$('hubBox');state.sec=null;state.focus=false;document.body.classList.remove('focus');$('v-hub').classList.add('on');
  let ps=state.ps;if(!ps){box.replaceChildren(el('div',{class:'card sk'}));try{ps=state.ps=await api('/api/portal/places')}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}}
  box.replaceChildren();setSec(sec||'');
- if(!sec){box.append(el('div',{class:'hhero'},el('img',{src:'/icon.svg',alt:'',width:'64',height:'64'}),el('h2',{},'أهلاً '+(myName()||'')),el('p',{},'اختر عالمك')),el('div',{class:'hgrid'},...ps.map(s=>el('button',{class:'hcard',type:'button','data-s':s.k,onclick:()=>hubGo(s.k)},el('span',{class:'hi'},SECI[s.k]||s.i),el('b',{},s.n),el('small',{},s.c.length+' مكاناً')))));return}
+ if(!sec){box.append(el('div',{class:'hhero'},el('img',{src:'/icon.svg',alt:'',width:'64',height:'64'}),el('h2',{},'أهلاً '+(myName()||'')),el('p',{},'اختر عالمك'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')),el('div',{class:'hgrid'},...ps.map(s=>el('button',{class:'hcard',type:'button','data-s':s.k,onclick:()=>hubGo(s.k)},el('span',{class:'hi'},SECI[s.k]||s.i),el('b',{},s.n),el('small',{},s.c.length+' مكاناً')))));return}
  const s=ps.find(x=>x.k===sec);let items=s.c,title=s.n;
  if(sub){const p=s.c.find(x=>x.k===sub);items=p.sub;title=p.n}
  box.append(hubBack(),el('div',{class:'shero'},el('span',{class:'hi'},SECI[sec]||s.i),el('h2',{},title),el('p',{},items.length+' مكاناً')),el('div',{class:'plist'},...items.map((p,i)=>el('button',{class:'pitem',type:'button',onclick:()=>p.sub?hubGo(sec,p.k):openPlace(p,s)},el('span',{class:'pn'},String(i+1)),el('span',{class:'pt'},el('b',{},p.n),p.d?el('small',{},p.d.slice(0,70)):null),el('span',{class:'pa'},'‹')))));
@@ -2278,6 +2287,17 @@ let instEv=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
 $('instBtn').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('instBtn').hidden=true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+/* زر الرجوع في تطبيق الأندرويد */
+(function(){const cap=window.Capacitor,App=cap&&cap.Plugins&&cap.Plugins.App;if(!App||!App.addListener)return;let last=0;
+ App.addListener('backButton',()=>{
+  const rv=document.querySelector('.rv .rx2');if(rv){rv.click();return}
+  const dl=[...document.querySelectorAll('dialog[open]')].pop();if(dl){dl.close();return}
+  const ov=document.querySelector('.maint:not(.gate)');if(ov&&ov.querySelector('form')){ov.remove();return}
+  if(state.focus||hubStack.length){history.back();return}
+  if(state.tab!=='hub'){setSec('');setTab('hub');renderHub();return}
+  const n=Date.now();if(n-last<2000){if(confirm('هل أنت متأكد من الخروج الآن؟'))App.exitApp();last=0}else{last=n;toast('اضغط مرة أخرى للخروج')}
+ })})();
+
 const hideSplash=()=>{const s=$('splash');if(s){s.style.opacity=0;setTimeout(()=>s.remove(),500)}};setTimeout(hideSplash,1200);
 
 
@@ -2303,7 +2323,7 @@ $('qrSave').addEventListener('click',()=>{const a=document.createElement('a');a.
 $('blkForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('blkHint'),pv=$('blkPrev');pv.replaceChildren();h.textContent='جارٍ القراءة... قد يستغرق دقيقة';
  const body=dry=>JSON.stringify({subject:$('blkSub').value,links:$('blkLinks').value,start:$('blkStart').value,every_hours:Number($('blkEvery').value),prefix:$('blkPre').value,reverse:$('blkRev').checked,dry});
  try{const r=await api('/api/bulk',{method:'POST',body:body(true)});h.textContent='وُجد '+r.items.length+' عنصر. راجع الترتيب والمواعيد ثم أكّد:';
-  pv.append(el('ol',{class:'prev'},...r.items.slice(0,40).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
+  pv.append(el('ol',{class:'prev'},...r.items.slice(0,100).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
  catch(er){h.textContent=er.message}});
 async function boot(){
  try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{const reg=(k,n,d)=>{const x=SUBJECTS.find(y=>y.id===k);if(x){x.sec=s.k;x.d=d}else SUBJECTS.push({id:k,name:n,sec:s.k,d:d})};if(p.sub)p.sub.forEach(q=>reg(q.k,q.n,''));else if(!p.k.startsWith('tab:'))reg(p.k,p.n,p.d)}))}catch{}
