@@ -1,22 +1,21 @@
-name: schedule
+name: Publish scheduled items to the platform
 on:
-  schedule:
-    - cron: '0 3 * * *'
+  push:
+    paths: ['zaytouna/schedule/*.json']
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
-  run:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: run queue (dry-run unless repo variable LIVE_SCHEDULING=1)
+      - name: Send every schedule file (duplicates are skipped by the server)
         env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          LIVE: ${{ vars.LIVE_SCHEDULING }}
-        run: python3 tools/queue_runner.py
-      - name: save queue state
+          TOKEN: ${{ secrets.PLATFORM_TOKEN }}
         run: |
-          git config user.name "queue-bot"; git config user.email "bot@users.noreply.github.com"
-          git add queue/queue.json; git commit -m "queue state" || echo none
-          git pull --rebase origin main && git push || true
+          test -n "$TOKEN" || { echo "Add the PLATFORM_TOKEN secret first"; exit 1; }
+          shopt -s nullglob
+          for f in zaytouna/schedule/*.json; do
+            echo "== $f"
+            curl -sS -X POST https://zaytouna-platform.lymwyd265.workers.dev/api/ci/schedule \
+              -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @"$f"; echo
+          done

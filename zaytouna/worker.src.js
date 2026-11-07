@@ -523,7 +523,7 @@ async function route(req, env) {
   let m;
   const mrow = await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first();
   const maintOn = mrow ? mrow.v === '1' : env.OPEN_DEFAULT !== '1';
-  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup', '/api/ci/schedule'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
   if (path === '/api/portal' && method === 'POST') {
     const b = await readJson(req), name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 30), code = String(b.code || '').trim().slice(0, 20);
     if (name.length < 2) throw new V('اكتب اسمك (حرفان على الأقل).');
@@ -571,6 +571,26 @@ async function route(req, env) {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
     await env.DB.prepare('DELETE FROM join_req WHERE id=?').bind(Number(m[1])).run();
     return J({ ok: true });
+  }
+  if (path === '/api/ci/token' && method === 'POST') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    const tk = rnd(32);
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('ci_tok',?)").bind(await sha(tk)).run();
+    return J({ token: tk });
+  }
+  if (path === '/api/ci/schedule' && method === 'POST') {
+    const au = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), row = await env.DB.prepare("SELECT v FROM meta WHERE k='ci_tok'").first();
+    if (!au || !row || row.v !== await sha(au)) throw new V('غير مصرّح.', 401);
+    const b = await readJson(req), out = { added: 0, skipped: 0 };
+    for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 200)) {
+      let ok = SUBJECTS.includes(it.subject) && TYPES.includes(it.type || 'video'), u; try { u = new URL(String(it.url || '')); } catch (e) { ok = false; }
+      if (!ok || !/^https?:$/.test(u.protocol)) { out.skipped++; continue; }
+      if (await env.DB.prepare('SELECT id FROM materials WHERE subject=? AND url=?').bind(it.subject, u.href).first()) { out.skipped++; continue; }
+      const pa = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(it.publish_at || '')) ? it.publish_at : null;
+      await env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from) VALUES(?,?,?,?,?,?,0,1,?,?,?,?)').bind(it.subject, it.type || 'video', String(it.title || '').slice(0, 150), String(it.description || '').slice(0, 500), u.href, null, nowIso(), nowIso(), 'github', pa).run();
+      out.added++;
+    }
+    return J(out);
   }
   if (path === '/api/maint' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);

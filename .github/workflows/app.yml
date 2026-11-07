@@ -53,6 +53,21 @@ jobs:
               PeriodicWorkRequest w = new PeriodicWorkRequest.Builder(NewsWorker.class, 15, TimeUnit.MINUTES)
                 .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build();
               WorkManager.getInstance(this).enqueueUniquePeriodicWork("news", ExistingPeriodicWorkPolicy.KEEP, w);
+              getBridge().getWebView().addJavascriptInterface(new Object() {
+                @android.webkit.JavascriptInterface public boolean enabled() { return androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
+                @android.webkit.JavascriptInterface public void request() {
+                  runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 77);
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                      if (!androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled()) {
+                        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(i);
+                      }
+                    }, 2500);
+                  });
+                }
+              }, "ZNative");
             }
           }
           JAVA

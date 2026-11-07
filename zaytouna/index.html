@@ -672,7 +672,7 @@ header,nav.tabs,.fbar{backdrop-filter:none!important;-webkit-backdrop-filter:non
 
   <div id="maintBox" hidden class="card" style="margin-top:14px"><b>وضع الصيانة</b> <span class="hint">يمنع الجميع عدا المشرف الأساسي</span> <button class="btn sec sm" id="maintBtn" type="button">...</button></div>
 
-  <div id="portalBox" hidden class="card" style="margin-top:14px"><div class="mhead"><h4>حسابات الدخول (الاسم والرمز)</h4><button class="btn sec sm" id="portalBtn" type="button">عرض الحسابات</button> <button class="btn sec sm" id="joinBtn" type="button">طلبات الانضمام</button></div><div class="mlist" id="portalList"></div></div>
+  <div id="portalBox" hidden class="card" style="margin-top:14px"><div class="mhead"><h4>حسابات الدخول (الاسم والرمز)</h4><button class="btn sec sm" id="portalBtn" type="button">عرض الحسابات</button> <button class="btn sec sm" id="joinBtn" type="button">طلبات الانضمام</button> <button class="btn sec sm" id="ciBtn" type="button">مفتاح ربط GitHub</button></div><div class="mlist" id="portalList"></div></div>
 
   <div id="auditBox" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
    <div class="mhead"><h4>سجل النشاط</h4><button class="btn sec sm" id="auditBtn" type="button">عرض / تحديث آخر 200 عملية</button></div>
@@ -831,12 +831,14 @@ function embedInfo(u,m){
 function isAdmin(){return !!state.user&&state.user.role==='admin'}
 function manageable(){return isAdmin()?SUBJECTS:SUBJECTS.filter(s=>state.user&&state.user.subjects.includes(s.id))}
 
+const _gc=new Map(),_gw=/^\/api\/(materials|portal\/places|events|announcements)(\?|$)/;
 async function api(url,opts={}){
+ const get=!opts.method||opts.method==='GET';if(get&&_gw.test(url)){const c=_gc.get(url);if(c&&Date.now()-c.t<20000)return c.d}else if(!get)_gc.clear();
  const h=Object.assign({'Content-Type':'application/json'},opts.headers||{});
  const r=await fetch(url,Object.assign({},opts,{headers:h}));
  if(!r.ok){let m='تعذّر تنفيذ الطلب ('+r.status+')';try{const j=await r.json();if(j&&(j.error||j.message))m=j.error||j.message}catch{}throw new Error(m)}
  if(r.status===204)return null;
- try{return await r.json()}catch{return null}
+ try{const d=await r.json();if(get&&_gw.test(url))_gc.set(url,{t:Date.now(),d});return d}catch{return null}
 }
 const asList=d=>Array.isArray(d)?d:(d&&(d.items||d.materials||d.announcements||d.data))||[];
 
@@ -1282,7 +1284,7 @@ let uEditing=null;
 function renderUsers(){
  const ok=isAdmin();
  $('usersBox').hidden=!ok;$('auditBox').hidden=!ok;
- {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;$('portalBox').hidden=!adm;$('joinBtn').onclick=async()=>{try{const js=await api('/api/join');$('portalList').replaceChildren(...(js.length?js.map(j=>el('div',{class:'card'},el('b',{},j.name+' — '+(j.role==='assistant'?'مساعد':'دكتور')),el('p',{dir:'auto'},j.contact),el('p',{},j.message),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/join/'+j.id,{method:'DELETE'});$('joinBtn').click()}},'حذف الطلب'))):[el('p',{class:'soon'},'لا طلبات.')]))}catch(e){toast(e.message)}};$('portalBtn').onclick=async()=>{try{const us=await api('/api/portal/users');$('portalList').replaceChildren(...(us.length?us.map(u=>el('div',{class:'mrow'},el('b',{},u.name+(u.verified?' ✔':'')),el('span',{dir:'ltr'},u.code),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/portal/verify',{method:'POST',body:JSON.stringify({name:u.name,on:!u.verified})});VER[u.verified?'delete':'add'](u.name);$('portalBtn').click()}},u.verified?'إلغاء التوثيق':'توثيق'),el('span',{class:'hint'},(u.last_at||'').slice(0,10)))):[el('p',{class:'soon'},'لا حسابات بعد.')]))}catch(e){toast(e.message)}};if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
+ {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;$('portalBox').hidden=!adm;$('ciBtn').onclick=async()=>{if(!confirm('إنشاء مفتاح جديد يلغي القديم. يظهر مرة واحدة فقط، انسخه وضعه في GitHub باسم PLATFORM_TOKEN. متابعة؟'))return;try{const r=await api('/api/ci/token',{method:'POST'});$('portalList').replaceChildren(el('div',{class:'card'},el('b',{},'المفتاح (انسخه الآن):'),el('input',{value:r.token,readonly:'',dir:'ltr',onclick:e=>e.target.select()})))}catch(e){toast(e.message)}};$('joinBtn').onclick=async()=>{try{const js=await api('/api/join');$('portalList').replaceChildren(...(js.length?js.map(j=>el('div',{class:'card'},el('b',{},j.name+' — '+(j.role==='assistant'?'مساعد':'دكتور')),el('p',{dir:'auto'},j.contact),el('p',{},j.message),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/join/'+j.id,{method:'DELETE'});$('joinBtn').click()}},'حذف الطلب'))):[el('p',{class:'soon'},'لا طلبات.')]))}catch(e){toast(e.message)}};$('portalBtn').onclick=async()=>{try{const us=await api('/api/portal/users');$('portalList').replaceChildren(...(us.length?us.map(u=>el('div',{class:'mrow'},el('b',{},u.name+(u.verified?' ✔':'')),el('span',{dir:'ltr'},u.code),el('button',{class:'ic',type:'button',onclick:async()=>{await api('/api/portal/verify',{method:'POST',body:JSON.stringify({name:u.name,on:!u.verified})});VER[u.verified?'delete':'add'](u.name);$('portalBtn').click()}},u.verified?'إلغاء التوثيق':'توثيق'),el('span',{class:'hint'},(u.last_at||'').slice(0,10)))):[el('p',{class:'soon'},'لا حسابات بعد.')]))}catch(e){toast(e.message)}};if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
  if(!ok)return;
  const sb=$('uSubs');
  if(!sb.childElementCount)SUBJECTS.forEach(s=>sb.append(el('label',{},el('input',{type:'checkbox',value:s.id}),' '+s.name)));
@@ -2312,7 +2314,8 @@ async function enablePush(){
  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8});
  await api('/api/push/sub',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});store.set('zy_push',1);
 }
-$('bellPerm').addEventListener('click',async()=>{try{await enablePush();$('bellHint').textContent='تم التفعيل ✓ ستصلك الإشعارات حتى والموقع مغلق (خلال دقيقة تقريباً من النشر).';$('bellPerm').hidden=true}catch(e){$('bellHint').textContent=e.message}});
+$('bellBtn').addEventListener('click',()=>{if(!window.ZNative)return;setTimeout(()=>{const on=ZNative.enabled();$('bellPerm').hidden=on;$('bellPerm').textContent='تفعيل إشعارات التطبيق';$('bellHint').textContent=on?'الإشعارات مفعّلة ✓ تصلك أخبار المنصة والتطبيق مغلق (كل 15 دقيقة تقريباً).':'فعّل الإشعارات لتصلك أخبار المنصة والتطبيق مغلق.'},50)});
+$('bellPerm').addEventListener('click',async()=>{if(window.ZNative){ZNative.request();$('bellHint').textContent='اسمح بالإشعارات من النافذة، أو من إعدادات التطبيق التي ستُفتح.';setTimeout(()=>{if(ZNative.enabled()){$('bellPerm').hidden=true;$('bellHint').textContent='تم التفعيل ✓'}},3000);return}try{await enablePush();$('bellHint').textContent='تم التفعيل ✓ ستصلك الإشعارات حتى والموقع مغلق (خلال دقيقة تقريباً من النشر).';$('bellPerm').hidden=true}catch(e){$('bellHint').textContent=e.message}});
 if(store.get('zy_push',0)&&'serviceWorker' in navigator&&'PushManager' in window&&Notification.permission==='granted'){navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s)api('/api/push/sub',{method:'POST',body:JSON.stringify({endpoint:s.endpoint})}).catch(()=>{})}).catch(()=>{})}
 $('siteQr').addEventListener('click',()=>shareQR(location.origin+'/','منصة تعلّم'));
 $('vQr').addEventListener('click',()=>{if(viewing)shareQR(location.origin+'/#'+viewing.subject+'/'+encodeURIComponent(keyOf(viewing)),viewing.title||'')});
