@@ -73,6 +73,7 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
       q(`CREATE TABLE IF NOT EXISTS portal(name TEXT PRIMARY KEY,code TEXT NOT NULL,cid TEXT,created_at TEXT,last_at TEXT,section TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS join_req(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,role TEXT,contact TEXT,message TEXT,created_at TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS follows(who TEXT NOT NULL,target TEXT NOT NULL,PRIMARY KEY(who,target))`),
       q(`CREATE TABLE IF NOT EXISTS reel_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,reel_id INTEGER NOT NULL,cid TEXT,name TEXT,body TEXT,created_at INTEGER)`),
       q(`CREATE INDEX IF NOT EXISTS idx_rc ON reel_comments(reel_id)`),
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
@@ -591,6 +592,19 @@ async function route(req, env) {
       out.added++;
     }
     return J(out);
+  }
+  if (path === '/api/follow' && method === 'POST') {
+    const b = await readJson(req), cid = String(b.cid || ''), tg = String(b.target || '').trim().slice(0, 30);
+    if (!/^[0-9a-f]{16,64}$/.test(cid) || tg.length < 2) throw new V('اكتب اسمك أولاً.');
+    const who = await sha(cid);
+    if (b.on) await env.DB.prepare('INSERT OR IGNORE INTO follows(who,target) VALUES(?,?)').bind(who, tg).run();
+    else await env.DB.prepare('DELETE FROM follows WHERE who=? AND target=?').bind(who, tg).run();
+    return J({ ok: true });
+  }
+  if (path === '/api/follows' && method === 'GET') {
+    const cid = String(url.searchParams.get('cid') || ''), mine = /^[0-9a-f]{16,64}$/.test(cid) ? (await env.DB.prepare('SELECT target FROM follows WHERE who=?').bind(await sha(cid)).all()).results.map(r => r.target) : [];
+    const counts = {}; for (const r of (await env.DB.prepare('SELECT target,COUNT(*) n FROM follows GROUP BY target ORDER BY n DESC LIMIT 200').all()).results) counts[r.target] = r.n;
+    return J({ mine, counts });
   }
   if (path === '/api/maint' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
