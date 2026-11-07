@@ -82,11 +82,17 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,actor TEXT,role TEXT,action TEXT,subject TEXT,detail TEXT,ok INTEGER NOT NULL DEFAULT 1)`),
       q(`CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT NOT NULL,at TEXT NOT NULL)`),
       q(`CREATE INDEX IF NOT EXISTS idx_materials_subject ON materials(subject)`),
-      q(`CREATE INDEX IF NOT EXISTS idx_attempts_key ON attempts(key,at)`)
+      q(`CREATE INDEX IF NOT EXISTS idx_attempts_key ON attempts(key,at)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_board_kind ON board(kind,subject,id)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_bcom_post ON board_comments(post_id)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_gm_cid ON group_members(cid)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_mat_pub ON materials(published,subject)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(pub,xp)`)
     ]).then(async () => {
       for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
+      try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_board_group ON board(group_id,id)').run(); } catch (e) { /* */ }
     }).catch(e => { ready = null; throw e; });
   }
   return ready;
@@ -295,7 +301,7 @@ const PAGE_HEADERS = {
   'Cache-Control': 'no-cache',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com https://t.me; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com https://t.me; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
 async function route(req, env) {
