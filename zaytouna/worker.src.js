@@ -1237,7 +1237,7 @@ async function route(req, env) {
   }
   if (path === '/api/reels' && method === 'POST') {
     const b = await readJson(req), title = String(b.title || '').trim().slice(0, 100), name = String(b.name || '').trim().slice(0, 30);
-    const e = reelEmbed(String(b.url || '').trim());
+    const fm = String(b.file || '').match(/^\/f\/[0-9a-f]{24}\.(mp4|webm)$/), e = fm ? { platform: 'file', url: b.file, embed: b.file } : reelEmbed(String(b.url || '').trim());
     if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube Shorts وTikTok وInstagram Reels وFacebook Reels وTelegram.');
     if (REEL_BAD.test(title + ' ' + name)) throw new V('لا يمكن نشر هذا المحتوى. اختر محتوى نظيفاً ومفيداً.');
     const staff = isStaff(user);
@@ -1300,11 +1300,16 @@ async function route(req, env) {
   }
   if (path === '/api/chat-upload' && method === 'POST') {
     const gid = Number(url.searchParams.get('group')), cidQ = url.searchParams.get('cid') || '';
+    const isReel = url.searchParams.get('reel') === '1', ext = String(url.searchParams.get('ext') || '').toLowerCase();
+    if (isReel) {
+      if (!['mp4', 'webm'].includes(ext)) throw new V('الريل فيديو mp4 أو webm فقط.');
+      if (!isStaff(user) && !/^[0-9a-f]{16,64}$/.test(cidQ)) throw new V('اكتب اسمك أولاً.');
+    } else {
     const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(gid).first();
     if (!g) throw new V('المجموعة غير موجودة.', 404);
     if (!isStaff(user) && (await memStatus(gid, cidQ)) !== 'ok') throw new V('انضم للمجموعة أولاً.', 403);
     if (g.announce && !isStaff(user)) throw new V('هذه المجموعة للإعلانات فقط.', 403);
-    const ext = String(url.searchParams.get('ext') || '').toLowerCase();
+    }
     const vid = ['mp4', 'webm', 'pdf', 'ogg'].includes(ext), lim = vid ? MAX_D1 : 2 * 1048576;
     const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46], webm: [0x1a, 0x45, 0xdf, 0xa3], ogg: [0x4f, 0x67, 0x67, 0x53], pdf: [0x25, 0x50, 0x44, 0x46], mp4: [] }[ext];
     if (!mg) throw new V('المسموح: صور أو فيديو قصير أو صوت أو PDF.');
