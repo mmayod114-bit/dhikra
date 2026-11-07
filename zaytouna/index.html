@@ -451,6 +451,7 @@ body{background:var(--bg)}
 .fbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 0;background:var(--bg)}.fbar b{font-size:16px}
 body.focus .layout>nav.subjects,body.focus #tiles,body.focus #anns,body.focus .pinfo~*:empty{display:none!important}
 body.focus .layout{grid-template-columns:1fr!important}
+.stool .pgb{height:10px;border-radius:99px;background:var(--olive-l);overflow:hidden;margin:8px 0}.stool .pgb i{display:block;height:100%;background:linear-gradient(90deg,var(--olive),var(--gold));transition:width .4s}.nums{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.num{padding:8px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.num.on{background:var(--olive);color:#fff}.ck{display:block;padding:6px 0}
 </style>
 </head>
 <body>
@@ -673,7 +674,7 @@ body.focus .layout{grid-template-columns:1fr!important}
   <button class="btn sec" id="vShare" type="button">مشاركة</button>
   <button class="btn sec" id="vCopy" type="button">نسخ الرابط</button>
   <button class="btn sec" id="vQr" type="button">📱 باركود</button>
-  <a class="btn" id="vOpen" target="_blank" rel="noopener noreferrer">فتح في صفحة جديدة</a>
+  <a class="btn" id="vOpen" target="_blank" rel="noopener noreferrer">ملء الشاشة</a>
  </div>
 </dialog>
 
@@ -938,10 +939,10 @@ function zPlayer(o){
  const bar=el('div',{class:'zp-pg'},el('i',{class:'b'}),el('i',{class:'f'}),el('i',{class:'k'})),tm=el('span',{class:'zp-t'},'0:00 / 0:00');
  const mk=(h,l,f)=>{const b=el('button',{class:'zp-b',type:'button','aria-label':l,onclick:e=>{e.stopPropagation();f()}});b.innerHTML=h;return b};
  const rng=()=>{const lo=o.start||0,hi=o.end!=null?(dur?Math.min(o.end,dur):o.end):dur;return[lo,Math.max(lo+1,hi)]};
- let A=null,dur=0,playing=false,ended=false,vis=true,hideT=null,dead=false,lastSave=0,rates=[1,1.25,1.5,1.75,2,.75],ri=0,muted=false,scrub=false;
+ let ccOn=false,land=true;let A=null,dur=0,playing=false,ended=false,vis=true,hideT=null,dead=false,lastSave=0,rates=[1,1.25,1.5,1.75,2,.75],ri=0,muted=false,scrub=false;
  const pb=mk(ZI.play,'تشغيل',()=>toggle()),spd=el('button',{class:'zp-b zp-sp',type:'button',onclick:e=>{e.stopPropagation();ri=(ri+1)%rates.length;A.rate(rates[ri]);spd.textContent=rates[ri]+'×';poke()}},'1×'),
-  mb=mk(ZI.vol,'كتم',()=>{muted=!muted;A.mute(muted);mb.innerHTML=muted?ZI.mute:ZI.vol;poke()}),fb=mk(ZI.fs,'ملء الشاشة',()=>fsT());
- const ctl=el('div',{class:'zp-ctl'},bar,el('div',{class:'zp-row'},pb,mk(ZI.back,'رجوع 10 ثوانٍ',()=>sk(-10)),mk(ZI.fwd,'تقديم 10 ثوانٍ',()=>sk(10)),tm,el('span',{class:'grow'}),spd,mb,fb));
+  mb=mk(ZI.vol,'كتم',()=>{muted=!muted;A.mute(muted);mb.innerHTML=muted?ZI.mute:ZI.vol;poke()}),fb=mk(ZI.fs,'ملء الشاشة',()=>fsT()),ob=mk('⟳','تدوير الشاشة',()=>orT()),ccb=o.cc&&o.ytId?mk('ترجمة','ترجمة عربية',()=>{ccOn=!ccOn;A&&A.cc&&A.cc(ccOn);ccb.style.opacity=ccOn?1:.6;poke()}):null;
+ const ctl=el('div',{class:'zp-ctl'},bar,el('div',{class:'zp-row'},pb,mk(ZI.back,'رجوع 10 ثوانٍ',()=>sk(-10)),mk(ZI.fwd,'تقديم 10 ثوانٍ',()=>sk(10)),tm,el('span',{class:'grow'}),spd,ccb,mb,ob,fb));
  R.append(stage,shield,top,spin,rip,big,ctl,endv);
  const show=()=>{vis=true;R.classList.add('zp-v');clearTimeout(hideT);if(playing&&!scrub)hideT=setTimeout(()=>{vis=false;R.classList.remove('zp-v')},3200)};
  const poke=show;
@@ -950,6 +951,7 @@ function zPlayer(o){
  const sk=d=>{if(!A)return;const[lo,hi]=rng(),t=Math.max(lo,Math.min(hi-.3,A.time()+d));A.seek(t);ended=false;endv.hidden=true;rip.textContent=(d>0?'+':'−')+Math.abs(d);rip.className='zp-rip go '+(d>0?'r':'l');setTimeout(()=>rip.className='zp-rip',500);show();ui()};
  const fsT=()=>{const f=document.fullscreenElement||document.webkitFullscreenElement;if(f||R.classList.contains('zp-fs')){document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen&&document.webkitExitFullscreen();R.classList.remove('zp-fs');return}
   const r=R.requestFullscreen||R.webkitRequestFullscreen;if(r){try{const p=r.call(R);p&&p.catch&&p.catch(()=>R.classList.add('zp-fs'))}catch{R.classList.add('zp-fs')}}else if(A&&A.v&&A.v.webkitEnterFullscreen)A.v.webkitEnterFullscreen();else R.classList.add('zp-fs')};
+ const orT=async()=>{const isF=document.fullscreenElement||document.webkitFullscreenElement;if(!isF&&!R.classList.contains('zp-fs'))fsT();await new Promise(r=>setTimeout(r,250));try{await screen.orientation.lock(land?'landscape':'portrait');land=!land}catch{toast('جهازك لا يسمح بتدوير الشاشة من هنا. استخدم قفل التدوير في الهاتف.')}};
  const ui=()=>{if(!A||dead)return;const t=A.time();dur=A.dur()||dur;const[lo,hi]=rng(),sp=hi-lo,p=Math.max(0,Math.min(1,(t-lo)/sp));if(playing&&dur&&t<lo-1)A.seek(lo);if(!scrub){bar.querySelector('.f').style.width=p*100+'%';bar.querySelector('.k').style.left=p*100+'%'}bar.querySelector('.b').style.width=(A.buf()*100)+'%';tm.textContent=zfmt(Math.max(0,t-lo))+' / '+zfmt(sp);
   if(o.end!=null&&t>=o.end-.3&&playing){A.pause();done()}
   const n=Date.now();if(o.key&&playing&&n-lastSave>5000&&dur>60){lastSave=n;store.set('zy_pos_'+o.key,Math.floor(t))}};
@@ -975,7 +977,7 @@ function zPlayer(o){
  if(o.ytId){
   const host=el('div');stage.append(host);spin.hidden=false;
   loadYT().then(()=>{if(dead)return;const pl=new YT.Player(host,{host:'https://www.youtube-nocookie.com',videoId:o.ytId,playerVars:{controls:0,disablekb:1,fs:0,modestbranding:1,rel:0,iv_load_policy:3,playsinline:1,cc_load_policy:0,origin:location.origin},
-   events:{onReady:()=>{A={time:()=>pl.getCurrentTime()||0,dur:()=>pl.getDuration()||0,buf:()=>pl.getVideoLoadedFraction()||0,play:()=>pl.playVideo(),pause:()=>pl.pauseVideo(),seek:t=>pl.seekTo(t,true),rate:r=>pl.setPlaybackRate(r),mute:m=>m?pl.mute():pl.unMute(),kill:()=>{try{pl.destroy()}catch{}}};dur=A.dur();ready()},
+   events:{onReady:()=>{A={time:()=>pl.getCurrentTime()||0,dur:()=>pl.getDuration()||0,buf:()=>pl.getVideoLoadedFraction()||0,play:()=>pl.playVideo(),pause:()=>pl.pauseVideo(),seek:t=>pl.seekTo(t,true),rate:r=>pl.setPlaybackRate(r),mute:m=>m?pl.mute():pl.unMute(),cc:on=>{try{if(on){pl.loadModule('captions');pl.setOption('captions','track',{translationLanguage:'ar'})}else pl.unloadModule('captions')}catch{}},kill:()=>{try{pl.destroy()}catch{}}};dur=A.dur();ready()},
     onStateChange:e=>{const s=e.data;if(s===1){spin.hidden=true;setP(true)}else if(s===2)setP(false);else if(s===3)spin.hidden=false;else if(s===0){spin.hidden=true;try{pl.pauseVideo()}catch{}done()}if(s!==3&&s!==-1)spin.hidden=true},
     onError:()=>fail()}})}).catch(fail);
  }else{
@@ -988,7 +990,7 @@ function zPlayer(o){
  }
  const api_destroy=()=>{if(dead)return;dead=true;clearInterval(tick);clearTimeout(hideT);document.removeEventListener('keydown',key);try{A&&A.kill()}catch{}};
  R.classList.add('zp-v');
- return{root:R,play:()=>{if(A&&!dead)A.play()},destroy:()=>{api_destroy();R.remove()}};
+ return{root:R,fs:fsT,play:()=>{if(A&&!dead)A.play()},destroy:()=>{api_destroy();R.remove()}};
 }
 function zpKill(){if(zpCur){zpCur.destroy();zpCur=null}}
 
@@ -1006,13 +1008,13 @@ function openViewer(m){
  if(emb&&emb.kind==='vfile'){const vd=el('video',{src:emb.src,controls:'',class:'up',playsinline:'',preload:'metadata',controlsList:'nodownload'});vd.addEventListener('ended',()=>brandAnim('out'));if(drvFb)vd.addEventListener('error',()=>{body.replaceChildren(el('iframe',{src:drvFb.src,title:m.title||'',class:'vid',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}),el('p',{class:'hint'},'تعذّر المشغّل المدمج لهذا الملف، فُتح مشغّل درايف. تأكد أن الملف مشارك «لأي شخص لديه الرابط».'))},{once:true});body.replaceChildren(vd,el('div',{class:'spd'},el('span',{},'السرعة:'),...[0.75,1,1.25,1.5,2].map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(x===1),onclick:ev=>{vd.playbackRate=x;ev.target.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===ev.target)))}},x+'×'))))}
  if(emb&&emb.kind==='dl'){body.replaceChildren(el('p',{class:'soon'},'هذا ملف للتنزيل. اضغط «تنزيل الملف».'),el('a',{class:'btn',href:emb.src+'?dl=1'},'تنزيل الملف'))}
  zpKill();
- const mountZ=(opts,fbn)=>{const z=zPlayer({...opts,title:m.title||'',key:keyOf(m),onEnd:()=>brandAnim('out'),onFail:()=>{zpCur=null;if(fbn)body.replaceChildren(fbn);else body.replaceChildren(el('p',{class:'soon'},'تعذّر تشغيل الملف. جرّب «فتح في صفحة جديدة».'))}});zpCur=z;body.replaceChildren(z.root)};
- if(emb&&emb.kind==='video'&&/youtube-nocookie\.com\/embed\//.test(emb.src)){const yid=emb.src.match(/embed\/([\w-]+)/)[1],fbn=body.firstChild;mountZ({ytId:yid,start:m.clip_start,end:m.clip_end},fbn)}
+ const mountZ=(opts,fbn)=>{const z=zPlayer({...opts,title:m.title||'',key:keyOf(m),onEnd:()=>brandAnim('out'),onFail:()=>{zpCur=null;if(fbn)body.replaceChildren(fbn);else body.replaceChildren(el('p',{class:'soon'},'تعذّر تشغيل الملف. جرّب «ملء الشاشة».'))}});zpCur=z;body.replaceChildren(z.root)};
+ if(emb&&emb.kind==='video'&&/youtube-nocookie\.com\/embed\//.test(emb.src)){const yid=emb.src.match(/embed\/([\w-]+)/)[1],fbn=body.firstChild;mountZ({ytId:yid,start:m.clip_start,end:m.clip_end,cc:/#cc\b/.test(m.url||'')},fbn)}
  else if(emb&&emb.kind==='vfile'){const fbn=drvFb?el('iframe',{src:drvFb.src,title:m.title||'',class:'vid',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}):null;mountZ({src:emb.src.split('#')[0],start:m.clip_start,end:m.clip_end},fbn)}
  else if(emb&&emb.kind==='audio'){mountZ({src:emb.src,audio:true},null)}
  if(emb&&emb.src.includes('drive.google.com')&&!drvFb)body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🦁 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
   loadQ(m);
- $('vOpen').href=u||'#';
+ $('vOpen').href=u||'#';$('vOpen').onclick=e=>{const t=zpCur?zpCur.root:$('vBody');const rq=t.requestFullscreen||t.webkitRequestFullscreen;if(rq){e.preventDefault();try{const p=rq.call(t);p&&p.catch&&p.catch(()=>{})}catch{}}};
  $('vDone').textContent=state.done.has(keyOf(m))?'منجز (إلغاء)':'تعليم كمنجز';
  markDay();store.set('zy_last',{id:keyOf(m)});
  if(m.id!=null&&!seenV.has(m.id)){seenV.add(m.id);store.set('zy_seen',[...seenV]);api('/api/view',{method:'POST',body:JSON.stringify({material:m.id})}).catch(()=>{})}
@@ -1818,6 +1820,19 @@ function portalGate(){
   document.body.append(g);
  });
 }
+
+function secTools(sec,key){
+ const ld=(k,d)=>store.get('zy_'+k,d),sv=(k,v)=>store.set('zy_'+k,v);
+ if(sec==='quran'){let n=ld('hifz_'+key,0);const bar=el('i',{}),lab=el('b',{}),draw=()=>{bar.style.width=Math.min(100,n/604*100)+'%';lab.textContent='محفوظ: '+n+' من 604 صفحة'},st=d=>()=>{n=Math.max(0,Math.min(604,n+d));sv('hifz_'+key,n);draw();if(d>0)try{gam&&gam('page')}catch{}};draw();
+  return el('div',{class:'card stool'},el('h4',{},'متتبّع الحفظ'),lab,el('div',{class:'pgb'},bar),el('div',{class:'row'},el('button',{class:'btn sm',type:'button',onclick:st(1)},'+ صفحة'),el('button',{class:'btn sm sec',type:'button',onclick:st(5)},'+ 5'),el('button',{class:'btn sm sec',type:'button',onclick:st(-1)},'− صفحة')),el('p',{class:'hint'},'تقدمك محفوظ في جهازك.'))}
+ if(sec==='sunnah'){const k='nw_'+key,set=new Set(ld(k,[])),lab=el('b',{}),draw=()=>{lab.textContent='أنجزتَ '+set.size+' من 42'};draw();
+  return el('div',{class:'card stool'},el('h4',{},'سجلّ الحفظ والمراجعة'),lab,el('p',{class:'hint'},'علّم رقم الحديث بعد حفظه.'),el('div',{class:'nums'},...Array.from({length:42},(_,i)=>{const b=el('button',{type:'button',class:'num'+(set.has(i+1)?' on':'')},String(i+1));b.onclick=()=>{set.has(i+1)?set.delete(i+1):set.add(i+1);b.classList.toggle('on');sv(k,[...set]);draw()};return b})))}
+ if(sec==='montage'){const items=['القصّ واضح بلا فراغات','النص مقروء ومراجَع إملائياً','الصوت البشري واضح وبلا ضجيج','المؤثرات غير موسيقية ومتزامنة','الألوان متناسقة','الأبعاد والجودة مناسبة للمنصة'],k='mt_'+key,set=new Set(ld(k,[]));
+  return el('div',{class:'card stool'},el('h4',{},'قائمة مراجعة قبل النشر'),...items.map((t,i)=>{const c=el('input',{type:'checkbox'});c.checked=set.has(i);c.onchange=()=>{c.checked?set.add(i):set.delete(i);sv(k,[...set])};return el('label',{class:'ck'},c,' '+t)}))}
+ if(sec==='study'){const k='st_'+key,v=ld(k,{h:0});const lab=el('b',{});const draw=()=>lab.textContent='ساعات المذاكرة المسجلة: '+v.h;draw();
+  return el('div',{class:'card stool'},el('h4',{},'سجلّ المذاكرة'),lab,el('div',{class:'row'},el('button',{class:'btn sm',type:'button',onclick:()=>{v.h+=1;sv(k,v);draw()}},'+ ساعة'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{v.h=Math.max(0,v.h-1);sv(k,v);draw()}},'− ساعة')))}
+ return null;
+}
 const hubStack=[];
 function hubGo(a,b){hubStack.push([a,b]);try{history.pushState({z:1},'')}catch{}renderHub(a,b)}
 window.addEventListener('popstate',()=>{if(state.focus){leaveFocus(true);return}if(state.tab==='hub'&&hubStack.length){hubStack.pop();const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}});
@@ -1840,6 +1855,7 @@ function openPlace(p,s){
  state.sec=s.k;state.subject=p.k;state.view='subject';state.focus=true;document.body.classList.add('focus');setSec(s.k);try{history.pushState({z:2},'')}catch{}
  setTab('home',{noHash:true});render();document.querySelectorAll('.fbar').forEach(x=>x.remove());
  $('v-home').prepend(el('div',{class:'fbar'},el('button',{class:'hback',type:'button',onclick:()=>history.back()},'→ رجوع'),el('b',{},(SUBJECTS.find(x=>x.id===p.k)||{}).name||p.n)));
+ {const t=secTools(s.k,p.k);if(t)document.querySelector('.fbar').after(t)}
 }
 function hubGames(s){
  const box=$('hubBox');box.replaceChildren(hubBack(),el('div',{class:'shero'},el('span',{class:'hi'},'🧩'),el('h2',{},'ألعاب مصغرة')));
