@@ -10,7 +10,7 @@ const MAX_D1 = 8 * 1024 * 1024;    // التخزين داخل القاعدة ع�
 const CHUNK = 500000;
 const LIB = 'library'; // المصحف والمكتبة (للمشرف العام فقط)
 const EVENT_KINDS = ['exam', 'assignment', 'lecture', 'notice'];
-const FILE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain; charset=utf-8', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm' };
+const FILE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain; charset=utf-8', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm', m4a: 'audio/mp4', ogg: 'audio/ogg' };
 const FILE_URL = /^\/f\/([0-9a-f]{24}\.[a-z0-9]{2,5})$/;
 const AI_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash', '@cf/moonshotai/kimi-k2.6'];
 function aiText(o) {
@@ -71,6 +71,8 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS board_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,parent_id INTEGER,name TEXT,body TEXT NOT NULL,doctor INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,icon TEXT,descr TEXT,created_by TEXT,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
+      q(`CREATE TABLE IF NOT EXISTS reel_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,reel_id INTEGER NOT NULL,cid TEXT,name TEXT,body TEXT,created_at INTEGER)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_rc ON reel_comments(reel_id)`),
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
       q(`CREATE TABLE IF NOT EXISTS board_notes(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,name TEXT,body TEXT NOT NULL,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,created_at TEXT)`),
@@ -189,6 +191,7 @@ function reelEmbed(u) {
   if (h === 'tiktok.com' && (mm = x.pathname.match(/\/video\/(\d{8,25})/))) return { platform: 'tiktok', url: x.origin + x.pathname, embed: 'https://www.tiktok.com/embed/v2/' + mm[1] };
   if (h === 'instagram.com' && (mm = x.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p)\/([\w-]{5,20})/))) return { platform: 'instagram', url: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/', embed: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/embed' };
   if ((h === 'facebook.com' || h === 'fb.watch') && (h === 'fb.watch' || /^\/(reel|watch|[\w.]+\/videos)/.test(x.pathname))) return { platform: 'facebook', url: x.href, embed: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(x.href) };
+  if ((h === 't.me' || h === 'telegram.me') && (mm = x.pathname.match(/^\/(?:s\/)?([A-Za-z]\w{3,31})\/(\d{1,10})/))) return { platform: 'telegram', url: 'https://t.me/' + mm[1] + '/' + mm[2], embed: 'https://t.me/' + mm[1] + '/' + mm[2] + '?embed=1&mode=tme' };
   return null;
 }
 const BOARD_KINDS = ['post', 'schedule', 'news'];
@@ -1112,8 +1115,9 @@ async function route(req, env) {
     }
     if (staffPost) name = user.name || 'المشرف';
     if (name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
-    const imgm = String(b.img || '').match(FILE_URL); const img = imgm && /\.(jpg|jpeg|png|webp|mp4|webm)$/.test(imgm[1]) ? '/f/' + imgm[1] : null;
-    if (img && !body) body = /\.(mp4|webm)$/.test(img) ? '🎬' : '📷';
+    const imgm = String(b.img || '').match(FILE_URL); const img = imgm && /\.(jpg|jpeg|png|webp|mp4|webm|pdf|ogg)$/.test(imgm[1]) ? '/f/' + imgm[1] : null;
+    if (img && b.voice && /\.(mp4|webm|ogg)$/.test(img)) body = '🎤';
+    else if (img && !body) body = /\.pdf$/.test(img) ? '📄' : /\.(mp4|webm)$/.test(img) ? '🎬' : '📷';
     if (body.length < 2 && !img || body.length > 1000) throw new V('اكتب منشوراً من 2 إلى 1000 حرف.');
     if (/https?:\/\/|www\./i.test(body + ' ' + name) && !staffPost) throw new V('لا يُسمح بالروابط في منشورات الطلاب.');
     let reply = null;
@@ -1180,12 +1184,17 @@ async function route(req, env) {
     const staff = isStaff(user), pend = url.searchParams.get('pending') && staff;
     const rs = (await env.DB.prepare('SELECT * FROM reels WHERE status=? ORDER BY id DESC LIMIT 60').bind(pend ? 'pending' : 'ok').all()).results;
     const pc = staff ? (await env.DB.prepare("SELECT COUNT(*) c FROM reels WHERE status='pending'").first()).c : 0;
-    return J({ pending: pc, items: rs.map(r => ({ id: r.id, platform: r.platform, embed: r.embed, url: r.url, title: r.title || '', author: r.author_name || '', status: r.status, manage: staff })) });
+    const ids = rs.map(r => r.id), inl = ids.join(',') || '0', cid0 = String(url.searchParams.get('cid') || '');
+    const lk = {}, cm = {}, mine = {};
+    for (const r of (await env.DB.prepare(`SELECT target,COUNT(*) n FROM reacts WHERE kind='reel' AND target IN (${inl}) GROUP BY target`).all()).results) lk[r.target] = r.n;
+    for (const r of (await env.DB.prepare(`SELECT reel_id,COUNT(*) n FROM reel_comments WHERE reel_id IN (${inl}) GROUP BY reel_id`).all()).results) cm[r.reel_id] = r.n;
+    if (CID_RE.test(cid0)) for (const r of (await env.DB.prepare(`SELECT target FROM reacts WHERE kind='reel' AND who=? AND target IN (${inl})`).bind(await sha(cid0)).all()).results) mine[r.target] = 1;
+    return J({ pending: pc, items: rs.map(r => ({ id: r.id, platform: r.platform, embed: r.embed, url: r.url, title: r.title || '', author: r.author_name || '', status: r.status, manage: staff, likes: lk[r.id] || 0, comments: cm[r.id] || 0, liked: !!mine[r.id] })) });
   }
   if (path === '/api/reels' && method === 'POST') {
     const b = await readJson(req), title = String(b.title || '').trim().slice(0, 100), name = String(b.name || '').trim().slice(0, 30);
     const e = reelEmbed(String(b.url || '').trim());
-    if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube Shorts وTikTok وInstagram Reels وFacebook Reels.');
+    if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube Shorts وTikTok وInstagram Reels وFacebook Reels وTelegram.');
     if (REEL_BAD.test(title + ' ' + name)) throw new V('لا يمكن نشر هذا المحتوى. اختر محتوى نظيفاً ومفيداً.');
     const staff = isStaff(user);
     if (!staff) {
@@ -1196,13 +1205,43 @@ async function route(req, env) {
     const r = await env.DB.prepare('INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(e.url, e.platform, e.embed, title, staff ? user.name || 'المشرف' : name, staff ? user.email : 'c:' + await sha(String(b.cid)), staff ? 'ok' : 'pending', nowIso()).run();
     return J({ id: r.meta.last_row_id, status: staff ? 'ok' : 'pending' }, 201);
   }
+  if ((m = path.match(/^\/api\/reels\/(\d+)\/like$/)) && method === 'POST') {
+    const b = await readJson(req), id = Number(m[1]);
+    if (!CID_RE.test(String(b.cid || ''))) throw new V('اكتب اسمك أولاً.');
+    if (!(await env.DB.prepare("SELECT id FROM reels WHERE id=? AND status='ok'").bind(id).first())) throw new V('غير موجود.', 404);
+    const who = await sha(String(b.cid)), ex = await env.DB.prepare("SELECT 1 x FROM reacts WHERE kind='reel' AND target=? AND who=?").bind(id, who).first();
+    if (ex) await env.DB.prepare("DELETE FROM reacts WHERE kind='reel' AND target=? AND who=?").bind(id, who).run();
+    else await env.DB.prepare("INSERT OR REPLACE INTO reacts(kind,target,who,emoji) VALUES('reel',?,?,'❤')").bind(id, who).run();
+    const n = (await env.DB.prepare("SELECT COUNT(*) c FROM reacts WHERE kind='reel' AND target=?").bind(id).first()).c;
+    return J({ liked: !ex, likes: n });
+  }
+  if ((m = path.match(/^\/api\/reels\/(\d+)\/comments$/)) && method === 'GET') {
+    const rs = (await env.DB.prepare('SELECT id,name,body,created_at,cid FROM reel_comments WHERE reel_id=? ORDER BY id DESC LIMIT 100').bind(Number(m[1])).all()).results, staff = isStaff(user), c0 = String(url.searchParams.get('cid') || '');
+    return J(rs.map(r => ({ id: r.id, name: r.name || '', body: r.body || '', at: r.created_at, mine: !!c0 && r.cid === c0, del: staff || (!!c0 && r.cid === c0) })));
+  }
+  if ((m = path.match(/^\/api\/reels\/(\d+)\/comments$/)) && method === 'POST') {
+    const b = await readJson(req), id = Number(m[1]), body = String(b.body || '').trim().slice(0, 300), name = String(b.name || '').trim().slice(0, 30);
+    if (!CID_RE.test(String(b.cid || '')) || name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
+    if (!body) throw new V('اكتب تعليقاً.');
+    if (REEL_BAD.test(body + ' ' + name)) throw new V('لا يمكن نشر هذا التعليق.');
+    if (!(await env.DB.prepare("SELECT id FROM reels WHERE id=? AND status='ok'").bind(id).first())) throw new V('غير موجود.', 404);
+    if ((await countKey(env, 'rc:' + b.cid, 60000)) >= 6) throw new V('أرسلت كثيراً، انتظر قليلاً.', 429);
+    await tick(env, 'rc:' + b.cid);
+    const r = await env.DB.prepare('INSERT INTO reel_comments(reel_id,cid,name,body,created_at) VALUES(?,?,?,?,?)').bind(id, String(b.cid), name, body, Date.now()).run();
+    return J({ id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/reels\/(\d+)\/comments\/(\d+)$/)) && method === 'DELETE') {
+    const b = await readJson(req).catch(() => ({})), c = await env.DB.prepare('SELECT cid FROM reel_comments WHERE id=? AND reel_id=?').bind(Number(m[2]), Number(m[1])).first();
+    if (c && (isStaff(user) || (b.cid && c.cid === String(b.cid)))) await env.DB.prepare('DELETE FROM reel_comments WHERE id=?').bind(Number(m[2])).run();
+    return J({ ok: true });
+  }
   if ((m = path.match(/^\/api\/reels\/(\d+)$/)) && (method === 'PATCH' || method === 'DELETE')) {
     const b = await readJson(req).catch(() => ({})), r = await env.DB.prepare('SELECT * FROM reels WHERE id=?').bind(Number(m[1])).first();
     if (!r) throw new V('غير موجود.', 404);
     const own = CID_RE.test(String(b.cid || '')) && r.author === 'c:' + await sha(String(b.cid));
     if (method === 'PATCH') { if (!isStaff(user)) throw new V('للدكتور أو المشرف فقط.', 403); await env.DB.prepare("UPDATE reels SET status='ok' WHERE id=?").bind(r.id).run(); return J({ ok: true }); }
     if (!isStaff(user) && !own) throw new V('لا تملك صلاحية.', 403);
-    await env.DB.prepare('DELETE FROM reels WHERE id=?').bind(r.id).run();
+    await env.DB.batch([env.DB.prepare('DELETE FROM reels WHERE id=?').bind(r.id), env.DB.prepare('DELETE FROM reel_comments WHERE reel_id=?').bind(r.id), env.DB.prepare("DELETE FROM reacts WHERE kind='reel' AND target=?").bind(r.id)]);
     return J({ ok: true });
   }
   /* جدولة قائمة تشغيل / فيديوهات دفعة واحدة */
@@ -1222,12 +1261,12 @@ async function route(req, env) {
     if (!isStaff(user) && (await memStatus(gid, cidQ)) !== 'ok') throw new V('انضم للمجموعة أولاً.', 403);
     if (g.announce && !isStaff(user)) throw new V('هذه المجموعة للإعلانات فقط.', 403);
     const ext = String(url.searchParams.get('ext') || '').toLowerCase();
-    const vid = ext === 'mp4' || ext === 'webm', lim = vid ? MAX_D1 : 2 * 1048576;
-    const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46], webm: [0x1a, 0x45, 0xdf, 0xa3], mp4: [] }[ext];
-    if (!mg) throw new V('المسموح: صور (jpg/png/webp) أو فيديو قصير (mp4/webm).');
+    const vid = ['mp4', 'webm', 'pdf', 'ogg'].includes(ext), lim = vid ? MAX_D1 : 2 * 1048576;
+    const mg = { jpg: [0xff, 0xd8, 0xff], jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46], webm: [0x1a, 0x45, 0xdf, 0xa3], ogg: [0x4f, 0x67, 0x67, 0x53], pdf: [0x25, 0x50, 0x44, 0x46], mp4: [] }[ext];
+    if (!mg) throw new V('المسموح: صور أو فيديو قصير أو صوت أو PDF.');
     if ((await countKey(env, 'cu:' + ip, 10 * 60000)) >= 20) throw new V('رفعت كثيراً. حاول بعد قليل.', 429);
     const clen = Number(req.headers.get('Content-Length') || 0);
-    if (clen > lim) throw new V(vid ? 'الفيديو كبير (الحد 8 ميغابايت).' : 'الصورة كبيرة (الحد 2 ميغابايت).', 413);
+    if (clen > lim) throw new V(vid ? 'الملف كبير (الحد 8 ميغابايت).' : 'الصورة كبيرة (الحد 2 ميغابايت).', 413);
     const buf = new Uint8Array(await req.arrayBuffer());
     if (!buf.length || buf.length > lim) throw new V('حجم الملف غير صالح.', 413);
     if (ext === 'mp4' ? String.fromCharCode(...buf.subarray(4, 8)) !== 'ftyp' : !mg.every((x, i) => buf[i] === x)) throw new V('الملف غير صالح.');
