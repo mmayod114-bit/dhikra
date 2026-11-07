@@ -1,0 +1,72 @@
+name: Build Android App (WebView, no browser bar)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Build signed APK (same package + same key as the TWA build, so it updates over it)
+        working-directory: zaytouna/apk
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir -p www && echo '<!doctype html><meta charset=utf-8><body style="background:#0b1020">' > www/index.html
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.zaytouna.learn.twa","appName":"منصة تعلّم","webDir":"www","backgroundColor":"#0b1020","server":{"url":"https://zaytouna-platform.lymwyd265.workers.dev","cleartext":false,"allowNavigation":["zaytouna-platform.lymwyd265.workers.dev","www.youtube-nocookie.com","www.youtube.com","t.me","www.instagram.com","www.tiktok.com","www.facebook.com"]},"android":{"allowMixedContent":false,"backgroundColor":"#0b1020"}}
+          JSON
+          npx cap add android
+          for d in android/app/src/main/res/mipmap-*; do
+            case $d in *anydpi*) rm -rf "$d" ;; *) cp icon.png "$d/ic_launcher.png"; cp icon.png "$d/ic_launcher_round.png"; cp icon.png "$d/ic_launcher_foreground.png" ;; esac
+          done
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><application#' $M
+          S=android/app/src/main/res/values/styles.xml
+          sed -i 's#@drawable/splash#\#0b1020#' $S
+          sed -i '/<style name="AppTheme.NoActionBar"/a <item name="android:statusBarColor">#0b1020</item><item name="android:navigationBarColor">#0b1020</item><item name="android:windowBackground">#0b1020</item>' $S
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p 4 app/build/outputs/apk/release/app-release-unsigned.apk ../app-aligned.apk
+          $BT/apksigner sign --ks ../twa.keystore --ks-pass pass:changeit --key-pass pass:changeit --out ../manasat-taallum.apk ../app-aligned.apk
+          $BT/apksigner verify --print-certs ../manasat-taallum.apk | head -3
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Launch test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r zaytouna/apk/manasat-taallum.apk
+            adb logcat -c
+            adb shell monkey -p com.zaytouna.learn.twa -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb exec-out screencap -p > launch.png
+            adb logcat -d > logcat.txt
+            echo '=====LOG====='
+            grep -E 'FATAL|Caused by|Capacitor|Displayed' logcat.txt | cut -c1-240 | head -30
+            echo '=====FOCUS====='
+            adb shell dumpsys window | grep -i mCurrentFocus
+            echo '=====END====='
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-debug-app
+          path: |
+            launch.png
+            logcat.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manasat-taallum-app
+          path: zaytouna/apk/manasat-taallum.apk
