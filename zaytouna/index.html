@@ -1783,7 +1783,7 @@ function openPlace(p,s){
 }
 function hubGames(s){
  const box=$('hubBox');box.replaceChildren(hubBack(()=>renderHub(s.k)),el('h3',{},'ألعاب مصغرة'));
- const area=el('div',{class:'card'});box.append(el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:memGame},'لعبة الذاكرة'),el('button',{class:'btn',type:'button',onclick:mathGame},'أسرع حساب')),area);
+ const area=el('div',{class:'card'});box.append(el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:memGame},'لعبة الذاكرة'),el('button',{class:'btn',type:'button',onclick:mathGame},'أسرع حساب'),el('button',{class:'btn',type:'button',onclick:numGame},'رتّب الأرقام'),el('button',{class:'btn',type:'button',onclick:simonGame},'تذكّر الألوان')),area);
  function memGame(){
   const sy=['●','▲','■','★','✚','◆','⬣','◐'],cs=[...sy,...sy].sort(()=>Math.random()-.5);let a=null,lock=false,ok=0,mv=0;
   const info=el('p',{class:'hint'},'حركات: 0'),grid=el('div',{class:'mem'},...cs.map(x=>{const b=el('button',{class:'memc',type:'button'},'؟');b.onclick=()=>{if(lock||b.dataset.o)return;b.textContent=x;b.dataset.o='1';if(!a){a=b;return}mv++;info.textContent='حركات: '+mv;if(a.textContent===x){ok++;a=null;if(ok===8){info.textContent='أحسنت! أنهيتها في '+mv+' حركة';try{gam&&gam('game')}catch{}}}else{lock=true;const p=a;a=null;setTimeout(()=>{p.textContent=b.textContent='؟';delete p.dataset.o;delete b.dataset.o;lock=false},700)}};return b}));
@@ -1792,6 +1792,15 @@ function hubGames(s){
   let sc=0,t=30,ans=0;const q=el('h2',{style:'text-align:center'}),inp=el('input',{type:'number',inputmode:'numeric',placeholder:'الجواب'}),inf=el('p',{class:'hint'},''),nx=()=>{const x=2+Math.floor(Math.random()*12),y=2+Math.floor(Math.random()*12),op=['+','−','×'][Math.floor(Math.random()*3)];ans=op==='+'?x+y:op==='−'?x-y:x*y;q.textContent=x+' '+op+' '+y+' = ؟';inp.value=''};
   const tm=setInterval(()=>{if(!area.isConnected){clearInterval(tm);return}t--;inf.textContent='الوقت: '+t+' | النقاط: '+sc;if(t<=0){clearInterval(tm);q.textContent='انتهى الوقت: '+sc+' نقطة';inp.disabled=true}},1000);
   inp.addEventListener('input',()=>{if(Number(inp.value)===ans&&inp.value!==''){sc++;nx()}});nx();area.replaceChildren(q,inp,inf);inp.focus()}
+ function numGame(){
+  const ns=[...Array(16).keys()].map(x=>x+1).sort(()=>Math.random()-.5);let nx=1,t0=Date.now();const info=el('p',{class:'hint'},'اضغط الأرقام من 1 إلى 16 بالترتيب');
+  const grid=el('div',{class:'mem'},...ns.map(n=>{const b=el('button',{class:'memc',type:'button'},String(n));b.onclick=()=>{if(n!==nx)return;b.disabled=true;b.style.opacity='.3';nx++;if(nx>16)info.textContent='أحسنت! '+((Date.now()-t0)/1000).toFixed(1)+' ثانية'};return b}));area.replaceChildren(info,grid)}
+ function simonGame(){
+  const cols=['#e53935','#1e88e5','#43a047','#fdd835'];let seq=[],at=0,busy=true;const info=el('p',{class:'hint'},'شاهد التسلسل ثم كرّره');
+  const bs=cols.map((c,i)=>{const b=el('button',{class:'memc',type:'button','aria-label':'لون '+(i+1),style:'background:'+c});b.onclick=()=>{if(busy)return;flash(i);if(seq[at]!==i){info.textContent='انتهت اللعبة. وصلت إلى المستوى '+seq.length;busy=true;return}at++;if(at===seq.length){busy=true;setTimeout(round,700)}};return b});
+  const flash=i=>{bs[i].style.filter='brightness(2)';setTimeout(()=>bs[i].style.filter='',280)};
+  const round=()=>{seq.push(Math.floor(Math.random()*4));at=0;busy=true;info.textContent='المستوى '+seq.length;seq.forEach((s,k)=>setTimeout(()=>{if(area.isConnected)flash(s)},600*(k+1)));setTimeout(()=>{busy=false},600*seq.length+300)};
+  area.replaceChildren(info,el('div',{class:'mem',style:'grid-template-columns:repeat(2,1fr)'},...bs));round()}
  memGame();
 }
 /* ---- مركز الإشعارات ---- */
