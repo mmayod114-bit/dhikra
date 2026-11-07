@@ -401,6 +401,7 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard
 .rcf{display:flex;gap:8px}.rcf input{flex:1}
 .mic.rec{background:#c0243a;color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.6}}.mvoice{width:100%;min-width:200px;max-width:260px;height:40px}.mfile{display:inline-block;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.12);color:inherit;text-decoration:none}
 .maint{position:fixed;inset:0;z-index:300;background:#0b1020;color:#fff;display:grid;place-items:center;text-align:center;padding:24px}.maint .mi{font-size:56px}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:320px;margin:auto}.memc{aspect-ratio:1;font-size:26px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}.gate{z-index:250}
 </style>
 </head>
 <body>
@@ -470,6 +471,7 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard
   <div class="tools" id="faqTools"><input id="faqQ" type="search" placeholder="ابحث في الأسئلة والأجوبة..." aria-label="بحث"><select id="faqSub" aria-label="المادة"></select><button class="btn sec" id="faqPrint" type="button">طباعة</button></div><div id="faqBody"></div></section>
  <section class="view vpad" id="v-board"><h2 class="vt">📰 المنشورات والأخبار والجداول</h2><p class="vs">منشورات الدكاترة والمساعدين، والأخبار الجديدة، والجداول الدراسية وجداول الامتحانات.</p><div class="chips" id="bKinds"></div><div class="tools"><select id="bSub" aria-label="المادة"></select></div><div id="bList"></div></section>
  <section class="view vpad" id="v-tools"><h2 class="vt">🧰 أدوات المذاكرة</h2><p class="vs">مؤقت تركيز، حاسبة معدل، ونصيحة اليوم.</p><div id="toolsBox"></div></section>
+ <section class="view vpad" id="v-hub"><h2 class="vt">🧭 الأقسام</h2><div id="hubBox"></div></section>
  <section class="view vpad" id="v-reels"><h2 class="vt">🎬 ريلز</h2><p class="vs">مقاطع قصيرة نظيفة ومفيدة. شاركنا مقطعاً من YouTube Shorts أو TikTok أو Instagram أو Facebook، ويظهر بعد مراجعة المشرف.</p><div id="reelsBox"></div></section>
  <section class="view vpad" id="v-quran"><h2 class="vt">📖 المصحف والمكتبة</h2><p class="vs">ملفات المصحف وغيرها يضعها المشرف هنا بصيغة PDF.</p><div id="quranBody"></div></section>
  <section class="view vpad" id="v-adhkar"><h2 class="vt">🕌 الأذكار والمسبحة والمواقيت</h2><p class="vs">أذكار الصباح والمساء وغيرها بعدّاد، ومسبحة، ومواقيت الصلاة.</p><div class="chips" id="adhChips"></div><div id="adhkarBody"></div></section>
@@ -587,6 +589,8 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard
   </div>
 
   <div id="maintBox" hidden class="card" style="margin-top:14px"><b>وضع الصيانة</b> <span class="hint">يمنع الجميع عدا المشرف الأساسي</span> <button class="btn sec sm" id="maintBtn" type="button">...</button></div>
+
+  <div id="portalBox" hidden class="card" style="margin-top:14px"><div class="mhead"><h4>حسابات الدخول (الاسم والرمز)</h4><button class="btn sec sm" id="portalBtn" type="button">عرض</button></div><div class="mlist" id="portalList"></div></div>
 
   <div id="auditBox" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
    <div class="mhead"><h4>سجل النشاط</h4><button class="btn sec sm" id="auditBtn" type="button">عرض / تحديث آخر 200 عملية</button></div>
@@ -1193,7 +1197,7 @@ let uEditing=null;
 function renderUsers(){
  const ok=isAdmin();
  $('usersBox').hidden=!ok;$('auditBox').hidden=!ok;
- {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
+ {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;$('portalBox').hidden=!adm;$('portalBtn').onclick=async()=>{try{const us=await api('/api/portal/users');$('portalList').replaceChildren(...(us.length?us.map(u=>el('div',{class:'mrow'},el('b',{},u.name),el('span',{dir:'ltr'},u.code),el('span',{class:'hint'},(u.last_at||'').slice(0,10)))):[el('p',{class:'soon'},'لا حسابات بعد.')]))}catch(e){toast(e.message)}};if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
  if(!ok)return;
  const sb=$('uSubs');
  if(!sb.childElementCount)SUBJECTS.forEach(s=>sb.append(el('label',{},el('input',{type:'checkbox',value:s.id}),' '+s.name)));
@@ -1750,6 +1754,44 @@ async function renderReels(){
  if(!d.items.length){box.append(el('p',{class:'soon'},state.reelPend?'لا شيء بانتظار المراجعة.':'لا توجد ريلز بعد.'));return}
  box.append(el('div',{class:'rgrid'},...d.items.map((r,i)=>el('button',{class:'rtile',type:'button',onclick:()=>openReels(d.items,i,renderReels)},el('small',{},RPL[r.platform]||''),el('b',{},r.title||'ريل'),el('span',{class:'hint'},(r.author?r.author+' · ':'')+'♥ '+r.likes+'  💬 '+r.comments)))));
 }
+
+/* ---- بوابة الدخول والأقسام ---- */
+function portalGate(){
+ return new Promise(res=>{
+  const saved=store.get('zy_portal',null);if(saved&&saved.name)return res(saved.name);
+  const n=el('input',{placeholder:'اسمك',maxlength:'30',autocomplete:'username','aria-label':'الاسم'}),c=el('input',{placeholder:'رمز سري (4 أحرف أو أرقام على الأقل)',maxlength:'20',type:'password',autocomplete:'new-password','aria-label':'الرمز السري'}),h=el('p',{class:'hint'},'احفظ رمزك لتدخل به من أي جهاز. لا تستخدم كلمة مرور حساباتك الحقيقية هنا.');
+  const go=async e=>{e.preventDefault();try{const r=await api('/api/portal',{method:'POST',body:JSON.stringify({name:n.value,code:c.value,cid:getCid()})});store.set('zy_portal',{name:r.name});store.set('zy_name',r.name);g.remove();res(r.name)}catch(er){h.textContent=er.message;h.style.color='#ff8a8a'}};
+  const g=el('div',{class:'maint gate'},el('form',{class:'card',style:'max-width:360px;width:100%;display:grid;gap:10px;text-align:center',onsubmit:go},el('img',{src:'/icon.svg',alt:'',style:'width:72px;margin:auto'}),el('h2',{},'أهلاً بك في منصة تعلّم'),n,c,el('button',{class:'btn',type:'submit'},'دخول / إنشاء حساب'),h,el('button',{class:'ic',type:'button',onclick:()=>{g.remove();res('')}},'دخول المشرفين والدكاترة')));
+  document.body.append(g);
+ });
+}
+function hubBack(f){return el('button',{class:'ic',type:'button',onclick:f},'→ رجوع')}
+async function renderHub(sec){
+ const box=$('hubBox');box.replaceChildren(el('div',{class:'card sk'}));
+ let ps;try{ps=await api('/api/portal/places')}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}
+ box.replaceChildren();
+ if(!sec){box.append(el('p',{class:'vs'},'أهلاً '+(myName()||'')+'، اختر قسماً:'),el('div',{class:'rgrid'},...ps.map(s=>el('button',{class:'rtile',type:'button',onclick:()=>renderHub(s.k)},el('span',{style:'font-size:30px'},s.i),el('b',{},s.n),el('small',{},s.c.length+' مكاناً')))));return}
+ const s=ps.find(x=>x.k===sec);
+ box.append(hubBack(()=>renderHub()),el('h3',{},s.i+' '+s.n),el('div',{class:'rgrid'},...s.c.map(p=>el('button',{class:'rtile',type:'button',onclick:()=>openPlace(p,s)},el('b',{},p.n)))));
+}
+async function openPlace(p,s){
+ if(p.k==='tab:games')return hubGames(s);
+ if(p.k.startsWith('tab:'))return setTab(p.k.slice(4));
+ try{const r=await api('/api/portal/room',{method:'POST',body:JSON.stringify({key:p.k})});state.deepG={id:r.id,code:''};state.bk='groups';state.tab='board';setTab('board')}catch(e){toast(e.message)}
+}
+function hubGames(s){
+ const box=$('hubBox');box.replaceChildren(hubBack(()=>renderHub(s.k)),el('h3',{},'ألعاب مصغرة'));
+ const area=el('div',{class:'card'});box.append(el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:memGame},'لعبة الذاكرة'),el('button',{class:'btn',type:'button',onclick:mathGame},'أسرع حساب')),area);
+ function memGame(){
+  const sy=['●','▲','■','★','✚','◆','⬣','◐'],cs=[...sy,...sy].sort(()=>Math.random()-.5);let a=null,lock=false,ok=0,mv=0;
+  const info=el('p',{class:'hint'},'حركات: 0'),grid=el('div',{class:'mem'},...cs.map(x=>{const b=el('button',{class:'memc',type:'button'},'؟');b.onclick=()=>{if(lock||b.dataset.o)return;b.textContent=x;b.dataset.o='1';if(!a){a=b;return}mv++;info.textContent='حركات: '+mv;if(a.textContent===x){ok++;a=null;if(ok===8){info.textContent='أحسنت! أنهيتها في '+mv+' حركة';try{gam&&gam('game')}catch{}}}else{lock=true;const p=a;a=null;setTimeout(()=>{p.textContent=b.textContent='؟';delete p.dataset.o;delete b.dataset.o;lock=false},700)}};return b}));
+  area.replaceChildren(info,grid)}
+ function mathGame(){
+  let sc=0,t=30,ans=0;const q=el('h2',{style:'text-align:center'}),inp=el('input',{type:'number',inputmode:'numeric',placeholder:'الجواب'}),inf=el('p',{class:'hint'},''),nx=()=>{const x=2+Math.floor(Math.random()*12),y=2+Math.floor(Math.random()*12),op=['+','−','×'][Math.floor(Math.random()*3)];ans=op==='+'?x+y:op==='−'?x-y:x*y;q.textContent=x+' '+op+' '+y+' = ؟';inp.value=''};
+  const tm=setInterval(()=>{if(!area.isConnected){clearInterval(tm);return}t--;inf.textContent='الوقت: '+t+' | النقاط: '+sc;if(t<=0){clearInterval(tm);q.textContent='انتهى الوقت: '+sc+' نقطة';inp.disabled=true}},1000);
+  inp.addEventListener('input',()=>{if(Number(inp.value)===ans&&inp.value!==''){sc++;nx()}});nx();area.replaceChildren(q,inp,inf);inp.focus()}
+ memGame();
+}
 /* ---- مركز الإشعارات ---- */
 state.news=[];
 function setBell(n){const b=$('bellN');b.hidden=!n;b.textContent=n;$('bellBtn').classList.toggle('ring',n>0);document.title=(n?'('+n+') ':'')+'منصة تعلّم 💡'}
@@ -1811,7 +1853,7 @@ $('bform').addEventListener('submit',async e=>{
  }catch(err){toast(err.message)}
 });
 
-const TABS=[{id:'home',em:'📚',t:'المواد'},{id:'board',em:'📰',t:'المنشورات'},{id:'reels',em:'🎬',t:'ريلز'},{id:'quiz',em:'🧠',t:'الاختبارات'},{id:'events',em:'📅',t:'المواعيد'},{id:'faq',em:'💬',t:'الأسئلة'},{id:'quran',em:'📖',t:'المصحف'},{id:'adhkar',em:'🕌',t:'الأذكار'},{id:'tools',em:'🧰',t:'أدوات'},{id:'admin',em:'⚙️',t:'الإدارة'}];
+const TABS=[{id:'hub',em:'🧭',t:'الأقسام'},{id:'home',em:'📚',t:'المواد'},{id:'board',em:'📰',t:'المنشورات'},{id:'reels',em:'🎬',t:'ريلز'},{id:'quiz',em:'🧠',t:'الاختبارات'},{id:'events',em:'📅',t:'المواعيد'},{id:'faq',em:'💬',t:'الأسئلة'},{id:'quran',em:'📖',t:'المصحف'},{id:'adhkar',em:'🕌',t:'الأذكار'},{id:'tools',em:'🧰',t:'أدوات'},{id:'admin',em:'⚙️',t:'الإدارة'}];
 state.tab='home';state.inbox=0;state.events=[];state.qsurah=null;
 const viewEl=t=>t==='home'?$('v-home'):t==='admin'?$('admin'):$('v-'+t);
 function renderTabs(){
@@ -2112,7 +2154,7 @@ async function loadAdminExtras(){
   el('div',{class:'acts'},el('button',{class:'btn sm sec',type:'button',onclick:async()=>{try{await api('/api/quizzes/'+z.id,{method:'PATCH',body:JSON.stringify({published:!z.published})});loadAdminExtras()}catch(x){toast(x.message)}}},z.published?'إخفاء':'نشر'),
   el('button',{class:'btn sm danger',type:'button',onclick:async()=>{if(!await ask('حذف هذا الاختبار نهائياً؟'))return;try{await api('/api/quizzes/'+z.id,{method:'DELETE'});loadAdminExtras()}catch(x){toast(x.message)}}},'حذف')))))}catch{}
 }
-const TABVIEW={tools:()=>renderTools(),board:()=>{stopChat();renderBoard()},reels:()=>renderReels(),quiz:renderQuiz,events:renderEvents,faq:renderFaq,quran:renderQuran,adhkar:renderAdhkar,admin:()=>{loadInbox();loadAdminExtras();setupBform()}};
+const TABVIEW={hub:()=>renderHub(),tools:()=>renderTools(),board:()=>{stopChat();renderBoard()},reels:()=>renderReels(),quiz:renderQuiz,events:renderEvents,faq:renderFaq,quran:renderQuran,adhkar:renderAdhkar,admin:()=>{loadInbox();loadAdminExtras();setupBform()}};
 /* ---- تثبيت التطبيق ---- */
 let instEv=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
@@ -2152,6 +2194,7 @@ async function boot(){
  if(!caps.files){$('fFile').disabled=true;$('upHint').textContent='رفع الملفات غير مفعّل بعد، استخدم الرابط.'}
  try{state.user=(await api('/api/me')).user||null}catch{state.user=null}
  applyUser();
+ if(!state.user&&!location.hash.startsWith('#invite=')&&!caps.maint){const pn=await portalGate();if(pn&&!location.hash)setTab('hub')}
  if(caps.maint&&!(state.user&&state.user.role==='admin')){document.body.append(el('div',{class:'maint'},el('div',{},el('div',{class:'mi'},'🛠'),el('h2',{},'المنصة تحت الصيانة'),el('p',{},'نعمل على تحسينها، نعود قريباً بإذن الله.'),el('button',{class:'ic',type:'button',onclick:()=>openAuth('login')},'دخول المشرف'))));return}
  const m=location.hash.match(/^#invite=([0-9a-f]{64})$/);
  if(m){

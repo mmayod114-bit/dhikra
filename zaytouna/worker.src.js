@@ -71,6 +71,7 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS board_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,post_id INTEGER NOT NULL,parent_id INTEGER,name TEXT,body TEXT NOT NULL,doctor INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,icon TEXT,descr TEXT,created_by TEXT,created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER NOT NULL,cid TEXT NOT NULL,name TEXT,joined_at TEXT NOT NULL,PRIMARY KEY(group_id,cid))`),
+      q(`CREATE TABLE IF NOT EXISTS portal(name TEXT PRIMARY KEY,code TEXT NOT NULL,cid TEXT,created_at TEXT,last_at TEXT,section TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reel_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,reel_id INTEGER NOT NULL,cid TEXT,name TEXT,body TEXT,created_at INTEGER)`),
       q(`CREATE INDEX IF NOT EXISTS idx_rc ON reel_comments(reel_id)`),
       q(`CREATE TABLE IF NOT EXISTS reacts(kind TEXT NOT NULL,target INTEGER NOT NULL,who TEXT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(kind,target,who))`),
@@ -194,6 +195,14 @@ function reelEmbed(u) {
   if ((h === 't.me' || h === 'telegram.me') && (mm = x.pathname.match(/^\/(?:s\/)?([A-Za-z]\w{3,31})\/(\d{1,10})/))) return { platform: 'telegram', url: 'https://t.me/' + mm[1] + '/' + mm[2], embed: 'https://t.me/' + mm[1] + '/' + mm[2] + '?embed=1&mode=tme' };
   return null;
 }
+const PLACES = [
+  { k: 'quran', n: 'تعليم القرآن الكريم وحفظه', i: '📖', c: [['q.nafi', 'قراءة نافع (قالون وورش)'], ['q.kathir', 'قراءة ابن كثير (البزي وقنبل)'], ['q.amr', 'قراءة أبي عمرو (الدوري والسوسي)'], ['q.amir', 'قراءة ابن عامر (هشام وابن ذكوان)'], ['q.asim', 'قراءة عاصم (شعبة وحفص)'], ['q.hamza', 'قراءة حمزة (خلف وخلاد)'], ['q.kisai', 'قراءة الكسائي (الدوري وأبو الحارث)'], ['q.hifz', 'حلقات الحفظ والمراجعة'], ['q.tajweed', 'أحكام التجويد'], ['q.gen', 'مجلس عام للقرآن']] },
+  { k: 'sunnah', n: 'تعلّم السنة النبوية', i: '🕌', c: [['s.bukhari', 'صحيح البخاري'], ['s.muslim', 'صحيح مسلم'], ['s.abudawud', 'سنن أبي داود'], ['s.tirmidhi', 'سنن الترمذي'], ['s.nasai', 'سنن النسائي'], ['s.ibnmajah', 'سنن ابن ماجه'], ['s.muwatta', 'موطأ مالك'], ['s.ahmad', 'مسند أحمد'], ['s.nawawi', 'الأربعون النووية'], ['s.riyad', 'رياض الصالحين'], ['s.gen', 'مجلس عام للسنة']] },
+  { k: 'study', n: 'الفصول الدراسية (تعليم أكاديمي)', i: '🎓', c: [['tab:home', 'المواد الدراسية (القسم العام)'], ['u.azhar', 'جامعة الأزهر'], ['u.cairo', 'جامعة القاهرة'], ['u.ainshams', 'جامعة عين شمس'], ['u.alex', 'جامعة الإسكندرية'], ['u.ksu', 'جامعة الملك سعود'], ['u.uqu', 'جامعة أم القرى'], ['u.iu', 'الجامعة الإسلامية بالمدينة'], ['u.imam', 'جامعة الإمام محمد بن سعود'], ['u.kuwait', 'جامعة الكويت'], ['u.qatar', 'جامعة قطر'], ['u.uae', 'جامعة الإمارات'], ['u.baghdad', 'جامعة بغداد'], ['u.damascus', 'جامعة دمشق'], ['u.jordan', 'الجامعة الأردنية'], ['u.lebanon', 'الجامعة اللبنانية'], ['u.mohamed5', 'جامعة محمد الخامس'], ['u.qarawiyyin', 'جامعة القرويين'], ['u.algiers', 'جامعة الجزائر'], ['u.zaytuna', 'جامعة الزيتونة (تونس)'], ['u.manar', 'جامعة تونس المنار'], ['u.tripoli', 'جامعة طرابلس'], ['u.benghazi', 'جامعة بنغازي'], ['u.qaboos', 'جامعة السلطان قابوس'], ['u.khartoum', 'جامعة الخرطوم'], ['u.sanaa', 'جامعة صنعاء'], ['u.nouakchott', 'جامعة نواكشوط'], ['f.1', 'الفصل الجامعي الأول'], ['f.2', 'الفصل الجامعي الثاني'], ['f.3', 'الفصل الجامعي الثالث'], ['f.4', 'الفصل الجامعي الرابع'], ['f.5', 'الفصل الجامعي الخامس'], ['f.6', 'الفصل الجامعي السادس'], ['f.7', 'الفصل الجامعي السابع'], ['f.8', 'الفصل الجامعي الثامن'], ['h.1', 'ثانوي: الصف الأول'], ['h.2', 'ثانوي: الصف الثاني'], ['h.3', 'ثانوي: الصف الثالث'], ['m.1', 'إعدادي: الصف الأول'], ['m.2', 'إعدادي: الصف الثاني'], ['m.3', 'إعدادي: الصف الثالث'], ['p.1', 'ابتدائي: الصف الأول'], ['p.2', 'ابتدائي: الصف الثاني'], ['p.3', 'ابتدائي: الصف الثالث'], ['p.4', 'ابتدائي: الصف الرابع'], ['p.5', 'ابتدائي: الصف الخامس'], ['p.6', 'ابتدائي: الصف السادس']] },
+  { k: 'montage', n: 'تعلّم المونتاج (دون موسيقى)', i: '🎞', c: [['v.basics', 'أساسيات المونتاج'], ['v.cut', 'القص والترتيب والإيقاع'], ['v.text', 'النصوص والعناوين'], ['v.trans', 'الانتقالات والحركة'], ['v.color', 'تصحيح الألوان'], ['v.voice', 'تنقية الصوت البشري'], ['v.sfx', 'المؤثرات الصوتية (غير موسيقية)'], ['v.mobile', 'المونتاج بالجوال'], ['v.export', 'التصدير والنشر'], ['v.share', 'مشاريع المتعلمين']] },
+  { k: 'fun', n: 'رفّه عن نفسك', i: '🧩', c: [['tab:games', 'ألعاب مصغرة'], ['tab:reels', 'ريلز نظيف'], ['tab:quiz', 'أسئلة واختبارات'], ['x.puzzles', 'ألغاز وأحاجي'], ['x.facts', 'معلومات ومعالم وطبيعة'], ['x.talk', 'مجلس الترفيه الهادف']] }
+];
+const PLACE_MAP = Object.fromEntries(PLACES.flatMap(s => s.c.filter(x => !x[0].startsWith('tab:')).map(x => [x[0], x[1]])));
 const BOARD_KINDS = ['post', 'schedule', 'news'];
 const canManage = (u, subject) => !!u && (u.role === 'admin' || (subject !== LIB && u.subjects.includes(subject)));
 const atMs = t => Date.parse(t + ':00+02:00'); // توقيت ليبيا
@@ -511,6 +520,30 @@ async function route(req, env) {
   let m;
   const maintOn = ((await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first()) || {}).v === '1';
   if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  if (path === '/api/portal' && method === 'POST') {
+    const b = await readJson(req), name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 30), code = String(b.code || '').trim().slice(0, 20);
+    if (name.length < 2) throw new V('اكتب اسمك (حرفان على الأقل).');
+    if (code.length < 4) throw new V('الرمز السري 4 أحرف أو أرقام على الأقل.');
+    if (/https?:\/\/|www\./i.test(name)) throw new V('اسم غير صالح.');
+    if ((await countKey(env, 'pl:' + ip, 10 * 60000)) >= 15) throw new V('محاولات كثيرة. حاول بعد قليل.', 429);
+    await tick(env, 'pl:' + ip);
+    const ex = await env.DB.prepare('SELECT * FROM portal WHERE name=?').bind(name).first();
+    if (ex) { if (!safeEq(ex.code, code)) throw new V('هذا الاسم مستخدم برمز مختلف. جرّب اسماً آخر أو الرمز الصحيح.', 403); await env.DB.prepare('UPDATE portal SET last_at=? WHERE name=?').bind(nowIso(), name).run(); return J({ ok: true, name, fresh: false }); }
+    await env.DB.prepare('INSERT INTO portal(name,code,cid,created_at,last_at) VALUES(?,?,?,?,?)').bind(name, code, /^[0-9a-f]{16,64}$/.test(String(b.cid || '')) ? String(b.cid) : null, nowIso(), nowIso()).run();
+    return J({ ok: true, name, fresh: true }, 201);
+  }
+  if (path === '/api/portal/users' && method === 'GET') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    return J((await env.DB.prepare('SELECT name,code,created_at,last_at FROM portal ORDER BY created_at DESC LIMIT 500').all()).results);
+  }
+  if (path === '/api/portal/places' && method === 'GET') return J(PLACES.map(s => ({ k: s.k, n: s.n, i: s.i, c: s.c.map(x => ({ k: x[0], n: x[1] })) })));
+  if (path === '/api/portal/room' && method === 'POST') {
+    const b = await readJson(req), key = String(b.key || ''), nm = PLACE_MAP[key];
+    if (!nm) throw new V('مكان غير معروف.', 404);
+    let g = await env.DB.prepare('SELECT id FROM groups WHERE descr=?').bind('room:' + key).first();
+    if (!g) { const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce) VALUES(?,?,?,?,?,?,?,0)').bind(nm, '🏷', 'room:' + key, 'system', nowIso(), 'public', rnd(5)).run(); g = { id: r.meta.last_row_id }; }
+    return J({ id: g.id });
+  }
   if (path === '/api/maint' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
     const b = await readJson(req);
