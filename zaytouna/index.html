@@ -400,6 +400,7 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard
 .rcl{overflow-y:auto;display:grid;gap:8px;align-content:start;min-height:80px}.rc{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rc span{flex:1}
 .rcf{display:flex;gap:8px}.rcf input{flex:1}
 .mic.rec{background:#c0243a;color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.6}}.mvoice{width:100%;min-width:200px;max-width:260px;height:40px}.mfile{display:inline-block;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.12);color:inherit;text-decoration:none}
+.maint{position:fixed;inset:0;z-index:300;background:#0b1020;color:#fff;display:grid;place-items:center;text-align:center;padding:24px}.maint .mi{font-size:56px}
 </style>
 </head>
 <body>
@@ -584,6 +585,8 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}.card,.bcard
    <div id="inviteOut" class="hint"></div>
    <div class="mlist" id="uList"></div>
   </div>
+
+  <div id="maintBox" hidden class="card" style="margin-top:14px"><b>وضع الصيانة</b> <span class="hint">يمنع الجميع عدا المشرف الأساسي</span> <button class="btn sec sm" id="maintBtn" type="button">...</button></div>
 
   <div id="auditBox" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
    <div class="mhead"><h4>سجل النشاط</h4><button class="btn sec sm" id="auditBtn" type="button">عرض / تحديث آخر 200 عملية</button></div>
@@ -1190,6 +1193,7 @@ let uEditing=null;
 function renderUsers(){
  const ok=isAdmin();
  $('usersBox').hidden=!ok;$('auditBox').hidden=!ok;
+ {const adm=!!state.user&&state.user.role==='admin';$('maintBox').hidden=!adm;if(adm){document.querySelectorAll('.maint').forEach(x=>x.remove());const b=$('maintBtn');b.textContent=caps.maint?'إيقاف الصيانة':'تفعيل الصيانة';b.onclick=async()=>{try{const r=await api('/api/maint',{method:'POST',body:JSON.stringify({on:!caps.maint})});caps.maint=r.on;b.textContent=r.on?'إيقاف الصيانة':'تفعيل الصيانة';toast(r.on?'الصيانة مفعّلة: لا يدخل إلا أنت':'عادت المنصة للجميع')}catch(e){toast(e.message)}}}}
  if(!ok)return;
  const sb=$('uSubs');
  if(!sb.childElementCount)SUBJECTS.forEach(s=>sb.append(el('label',{},el('input',{type:'checkbox',value:s.id}),' '+s.name)));
@@ -2148,6 +2152,7 @@ async function boot(){
  if(!caps.files){$('fFile').disabled=true;$('upHint').textContent='رفع الملفات غير مفعّل بعد، استخدم الرابط.'}
  try{state.user=(await api('/api/me')).user||null}catch{state.user=null}
  applyUser();
+ if(caps.maint&&!(state.user&&state.user.role==='admin')){document.body.append(el('div',{class:'maint'},el('div',{},el('div',{class:'mi'},'🛠'),el('h2',{},'المنصة تحت الصيانة'),el('p',{},'نعمل على تحسينها، نعود قريباً بإذن الله.'),el('button',{class:'ic',type:'button',onclick:()=>openAuth('login')},'دخول المشرف'))));return}
  const m=location.hash.match(/^#invite=([0-9a-f]{64})$/);
  if(m){
   inviteToken=m[1];

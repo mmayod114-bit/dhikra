@@ -509,11 +509,19 @@ async function route(req, env) {
   const user = await currentUser(req, env);
   const ip = req.headers.get('CF-Connecting-IP') || '0';
   let m;
+  const maintOn = ((await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first()) || {}).v === '1';
+  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  if (path === '/api/maint' && method === 'POST') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    const b = await readJson(req);
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('maint',?)").bind(b.on ? '1' : '0').run();
+    return J({ on: !!b.on });
+  }
 
   /* حالة النظام والحساب الحالي */
   if (path === '/api/status' && method === 'GET') {
     const c = await env.DB.prepare('SELECT COUNT(*) c FROM users').first();
-    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!env.AI });
+    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!env.AI, maint: maintOn });
   }
   if (path === '/api/me' && method === 'GET') return J({ user: user ? pubUser(user) : null });
 
