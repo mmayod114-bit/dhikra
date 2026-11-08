@@ -12,8 +12,13 @@ async function list(lid) {
       let ti = ''; try { ti = t ? JSON.parse('"' + t[1] + '"') : ''; } catch {}
       if (/^[\w-]{11}$/.test(id) && !m.has(id)) m.set(id, ti);
     }
-  } catch {}
-  if (!m.size) try {
+    if (!m.size) {
+      const ids = [...new Set([...html.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)].map(x => x[1]))];
+      console.log('html', html.length, 'pvr', html.split('playlistVideoRenderer').length - 1, 'ids', ids.length, /consent/i.test(html.slice(0, 3000)) ? 'CONSENT' : '');
+      for (const id of ids) if (m.size < 100) m.set(id, '');
+    }
+  } catch (e) { console.log('err', e.message); }
+  if (m.size < 16) try {
     const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: H })).text();
     for (const e of xml.split('<entry>').slice(1)) { const id = (e.match(/<yt:videoId>([\w-]{11})/) || [])[1], t = (e.match(/<title>([^<]*)<\/title>/) || [])[1]; if (id) m.set(id, t || ''); }
   } catch {}
