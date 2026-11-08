@@ -3426,6 +3426,8 @@ const PAGE_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://www.instagram.com https://t.me; media-src 'self' https:; img-src 'self' data:; connect-src 'self' https://api.aladhan.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
+function tsec(v) { if (v == null || v === '') return null; if (typeof v === 'number') return v >= 0 && v < 86400 ? Math.floor(v) : null; const p = String(v).trim().split(':').map(Number); if (p.some(x => !Number.isFinite(x) || x < 0) || p.length > 3) return null; return p.reduce((a, x) => a * 60 + x, 0); }
+
 async function route(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
 
@@ -3695,7 +3697,7 @@ async function route(req, env) {
       if (!ok || !/^https?:$/.test(u.protocol)) { out.skipped++; continue; }
       if (await env.DB.prepare('SELECT id FROM materials WHERE subject=? AND url=?').bind(it.subject, u.href).first()) { out.skipped++; continue; }
       const pa = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(it.publish_at || '')) ? it.publish_at : null;
-      await env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from) VALUES(?,?,?,?,?,?,0,1,?,?,?,?)').bind(it.subject, it.type || 'video', String(it.title || '').slice(0, 150), String(it.description || '').slice(0, 500), u.href, null, nowIso(), nowIso(), 'github', pa).run();
+      await env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from,clip_start,clip_end) VALUES(?,?,?,?,?,?,?,1,?,?,?,?,?,?)').bind(it.subject, it.type || 'video', String(it.title || '').slice(0, 150), String(it.description || '').slice(0, 500), u.href, Number.isInteger(it.week) && it.week > 0 && it.week < 60 ? it.week : null, it.pinned ? 1 : 0, nowIso(), nowIso(), 'github', pa, tsec(it.from), tsec(it.to)).run();
       out.added++;
     }
     return J(out);
