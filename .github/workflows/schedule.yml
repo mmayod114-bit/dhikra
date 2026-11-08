@@ -13,8 +13,9 @@ jobs:
           TOKEN: ${{ secrets.PLATFORM_TOKEN }}
         run: |
           test -n "$TOKEN" || { echo "Add the PLATFORM_TOKEN secret first"; exit 1; }
+          node zaytouna/schedule/expand.mjs
           shopt -s nullglob
-          for f in zaytouna/schedule/*.json; do
+          for f in /tmp/sched/*.json; do
             echo "== $f"
             curl -sS -X POST https://zaytouna-platform.lymwyd265.workers.dev/api/ci/schedule \
               -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @"$f"; echo
