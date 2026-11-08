@@ -538,6 +538,20 @@ nav.tabs #tabsIn button .em{font-size:21px!important;display:block;transition:tr
 nav.tabs #tabsIn button:active{transform:scale(.94)}
 nav.tabs #tabsIn button[aria-current=true]::after{content:"";position:absolute;bottom:2px;left:50%;width:14px;height:3px;margin-left:-7px;border-radius:3px;background:var(--gold,#e6c36a)}
 nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(1.12)}
+.xov{position:fixed;inset:0;z-index:300;background:var(--bg,#0b1020);display:flex;flex-direction:column;overflow:auto;animation:zin .18s}
+.xhd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #8884;position:sticky;top:0;background:inherit;z-index:2}
+.xbody{padding:12px 14px 40px;display:grid;gap:10px;max-width:760px;width:100%;margin:0 auto}
+.xbody input,.xbody textarea{width:100%;padding:10px;border-radius:12px;border:1px solid #8886;background:var(--card,#fff);color:inherit;font:inherit}
+.xwrap{position:relative;height:52vh;border-radius:14px;overflow:hidden;border:1px solid #c9a94a;background:#fffdf5}
+.xcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.xgl{position:absolute;inset:0;padding:14px;font:30px/2 serif;color:#0002;pointer-events:none;overflow:hidden;direction:rtl;white-space:pre-wrap}
+.xcv{background:transparent}.xtb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xsw{width:30px;height:30px;border-radius:50%;border:2px solid #fff8}
+.xtxt{display:flex;flex-wrap:wrap;gap:6px;font-size:22px;line-height:2}
+.xw{background:none;border:0;color:inherit;font:inherit;padding:0 2px;border-radius:6px}.xw.h{background:#8883;color:#8886}
+.xclk{font-size:44px;font-variant-numeric:tabular-nums}
+.xn{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#8881}.xn.s{background:#e6c36a33}.xt{font-weight:800;color:#c9a94a}
+.xdue{display:flex;gap:6px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1909,6 +1923,59 @@ function portalGate(){
  });
 }
 
+/* ===== أدوات إضافية: لوح الكتابة، الحفظ بالإخفاء، ملاحظات المحاضرة، المؤقّت ===== */
+function xOv(title,body,onClose){const ov=el('div',{class:'xov'},el('div',{class:'xhd'},el('b',{},title),el('button',{class:'ic',type:'button','aria-label':'إغلاق',onclick:()=>{try{onClose&&onClose()}catch{}ov.remove()}},'✕')),body);document.body.append(ov);return ov}
+function xSave(blob,name){try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}}catch{}const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
+function xBoard(){
+ const cv=el('canvas',{class:'xcv'}),guide=el('textarea',{class:'xg',placeholder:'اكتب هنا النص الذي تريد التدرّب على كتابته (من مصحفك)، ويظهر باهتاً خلف لوحك لتتبّعه.',rows:'2'});
+ let col='#1b1b1b',sz=4,er=false,dr=false,px=0,py=0,hist=[];const cx=cv.getContext('2d');
+ const fit=()=>{const r=cv.getBoundingClientRect(),s=window.devicePixelRatio||1,im=hist.length?hist[hist.length-1]:null;cv.width=r.width*s;cv.height=r.height*s;cx.scale(s,s);cx.lineCap='round';cx.lineJoin='round';cx.fillStyle='#fffdf5';cx.fillRect(0,0,r.width,r.height);if(im)cx.putImageData(im,0,0)};
+ const snap=()=>{hist.push(cx.getImageData(0,0,cv.width,cv.height));if(hist.length>25)hist.shift()};
+ const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);snap();dr=true;[px,py]=pos(e)};
+ cv.onpointermove=e=>{if(!dr)return;const[x,y]=pos(e);cx.strokeStyle=er?'#fffdf5':col;cx.lineWidth=er?sz*4:sz;cx.beginPath();cx.moveTo(px,py);cx.lineTo(x,y);cx.stroke();px=x;py=y};
+ cv.onpointerup=cv.onpointercancel=()=>{dr=false};
+ const cols=['#1b1b1b','#1d4ed8','#15803d','#b91c1c','#a16207'],sw=cols.map(c=>el('button',{class:'xsw',type:'button','aria-label':'لون',style:'background:'+c,onclick:()=>{col=c;er=false}}));
+ const gl=el('div',{class:'xgl'}),upd=()=>{gl.textContent=guide.value};guide.oninput=upd;
+ const body=el('div',{class:'xbody'},guide,el('div',{class:'xwrap'},gl,cv),el('div',{class:'xtb'},...sw,el('input',{type:'range',min:'2',max:'14',value:'4','aria-label':'السماكة',oninput:e=>{sz=+e.target.value}}),el('button',{class:'btn sm sec',type:'button',onclick:()=>{er=!er}},'ممحاة'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{const h=hist.pop();if(h)cx.putImageData(h,0,0)}},'تراجع'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{snap();fit();hist.pop()}},'مسح'),el('button',{class:'btn sm',type:'button',onclick:()=>cv.toBlob(b=>xSave(b,'لوحي.png'))},'حفظ')));
+ xOv('لوح الكتابة',body);setTimeout(fit,50);
+}
+function xHide(){
+ const SK='zy_hifz_items',items=store.get(SK,[]),DAY=864e5,steps=[1,3,7,14,30,60];
+ const ta=el('textarea',{rows:'4',placeholder:'ألصق هنا النص الذي تحفظه (من مصحفك أو كتابك)، ثم اضغط «ابدأ».'}),nm=el('input',{placeholder:'اسم المقطع (مثلاً: الصفحة 5)',maxlength:'40'}),out=el('div',{class:'xtxt'}),lv=el('input',{type:'range',min:'0',max:'100',step:'25',value:'50','aria-label':'نسبة الإخفاء'}),cnt=el('b',{},'0'),due=el('div',{class:'xdue'});
+ let words=[],hid=[],n=0,cur=null;
+ const mk=()=>{words=ta.value.trim().split(/\s+/).filter(Boolean);const p=+lv.value/100;let s=7;hid=words.map((_,i)=>{s=(s*9301+49297)%233280;return s/233280<p});draw()};
+ const draw=()=>{out.replaceChildren(...words.map((w,i)=>{const b=el('button',{type:'button',class:'xw'+(hid[i]?' h':'')},hid[i]?'▁▁▁':w);b.onclick=()=>{hid[i]=!hid[i];b.className='xw'+(hid[i]?' h':'');b.textContent=hid[i]?'▁▁▁':w};return b}))};
+ const lst=()=>{const t=Date.now(),d=items.filter(x=>x.next<=t);due.replaceChildren(el('h4',{},d.length?'للمراجعة اليوم':'لا مراجعات مستحقة'),...d.map(x=>el('button',{class:'btn sm sec',type:'button',onclick:()=>{ta.value=x.text;nm.value=x.name;cur=x;mk()}},x.name)),items.length?el('p',{class:'hint'},'المقاطع المحفوظة: '+items.length):null)};
+ const save=()=>{if(!ta.value.trim())return;const name=nm.value.trim()||'مقطع '+(items.length+1);let x=cur&&items.includes(cur)?cur:null;if(!x){x={name,text:ta.value,lvl:0};items.push(x)}x.text=ta.value;x.lvl=Math.min(steps.length-1,(x.lvl||0)+1);x.next=Date.now()+steps[x.lvl]*DAY;store.set(SK,items);toast('حُفظ. المراجعة القادمة بعد '+steps[x.lvl]+' يوم.');lst()};
+ const body=el('div',{class:'xbody'},nm,ta,el('div',{class:'row'},el('label',{},'الإخفاء '),lv,el('button',{class:'btn sm',type:'button',onclick:mk},'ابدأ')),out,el('div',{class:'row'},el('button',{class:'btn sm sec',type:'button',onclick:()=>{cnt.textContent=++n;try{navigator.vibrate&&navigator.vibrate(20)}catch{}}},'تكرار +1'),el('span',{},'التكرارات: '),cnt,el('button',{class:'btn sm',type:'button',onclick:save},'حفظتُه ✔ جدولة المراجعة')),due);
+ lst();xOv('الحفظ بالإخفاء والمراجعة',body);
+}
+function xNotes(){
+ const SK='zy_lnotes',all=store.get(SK,[]);let t0=0,tm=null,rec=null,chunks=[],stream=null,notes=[];
+ const clock=el('b',{class:'xclk'},'00:00'),fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'),list=el('div',{class:'xnl'}),ti=el('input',{placeholder:'عنوان المحاضرة',maxlength:'60'}),inp=el('input',{placeholder:'اكتب ملاحظة ثم أضف',maxlength:'300'});
+ const show=()=>list.replaceChildren(...notes.map((n,i)=>el('div',{class:'xn'+(n.star?' s':'')},el('span',{class:'xt'},fmt(n.t)),el('span',{},n.x),el('button',{class:'ic',type:'button','aria-label':'نجمة',onclick:()=>{n.star=!n.star;show()}},n.star?'★':'☆'),el('button',{class:'ic',type:'button','aria-label':'حذف',onclick:()=>{notes.splice(i,1);show()}},'✕'))));
+ const add=()=>{const x=inp.value.trim();if(!x)return;notes.push({t:t0?Math.floor((Date.now()-t0)/1e3):0,x,star:false});inp.value='';show()};
+ const stop=()=>{clearInterval(tm);tm=null;if(rec&&rec.state!=='inactive')rec.stop();else if(stream)stream.getTracks().forEach(t=>t.stop())};
+ const start=async mode=>{if(tm)return;try{if(mode==='screen'){if(!navigator.mediaDevices.getDisplayMedia)throw 0;stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true})}else if(mode==='mic')stream=await navigator.mediaDevices.getUserMedia({audio:true});if(stream){rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());stream=null;const b=new Blob(chunks,{type:rec.mimeType||'video/webm'});xSave(b,'محاضرة.'+(mode==='screen'?'webm':'ogg'))};rec.start(1000)}}catch(e){toast(mode==='screen'?'جهازك لا يدعم تسجيل الشاشة هنا. جرّب التسجيل الصوتي أو متصفح الحاسوب.':'تعذّر الوصول للميكروفون.');return}t0=Date.now();tm=setInterval(()=>clock.textContent=fmt(Math.floor((Date.now()-t0)/1e3)),500)};
+ const saveN=()=>{if(!notes.length)return;all.unshift({ti:ti.value||'محاضرة',d:new Date().toLocaleDateString('ar'),notes});store.set(SK,all.slice(0,30));toast('حُفظت الملاحظات في جهازك.')};
+ const txt=()=>(ti.value||'محاضرة')+'\n'+notes.map(n=>(n.star?'★ ':'')+fmt(n.t)+'  '+n.x).join('\n');
+ const body=el('div',{class:'xbody'},ti,el('div',{class:'row'},clock,el('button',{class:'btn sm',type:'button',onclick:()=>start('')},'ابدأ المؤقت'),el('button',{class:'btn sm sec',type:'button',onclick:()=>start('mic')},'+ تسجيل صوتي'),el('button',{class:'btn sm sec',type:'button',onclick:()=>start('screen')},'+ تسجيل الشاشة'),el('button',{class:'btn sm sec',type:'button',onclick:stop},'إيقاف')),el('form',{class:'row',onsubmit:e=>{e.preventDefault();add()}},inp,el('button',{class:'btn sm',type:'submit'},'أضف')),list,el('div',{class:'row'},el('button',{class:'btn sm',type:'button',onclick:saveN},'حفظ'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{try{navigator.share?navigator.share({text:txt()}):(navigator.clipboard.writeText(txt()),toast('نُسخت الملاحظات'))}catch{}}},'مشاركة/نسخ')),all.length?el('details',{},el('summary',{},'ملاحظات سابقة ('+all.length+')'),...all.map(a=>el('p',{class:'hint'},a.d+' · '+a.ti+' · '+a.notes.length+' ملاحظة'))):null);
+ xOv('ملاحظات المحاضرة',body,stop);
+}
+function xPomo(){
+ let sec=1500,tm=null,mode='تركيز';const d=el('b',{class:'xclk'},'25:00'),f=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'),lab=el('p',{},mode);
+ const go=()=>{if(tm){clearInterval(tm);tm=null;return}tm=setInterval(()=>{d.textContent=f(--sec);if(sec<=0){mode=mode==='تركيز'?'استراحة':'تركيز';sec=mode==='تركيز'?1500:300;lab.textContent=mode;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}toast('انتهى الوقت: '+mode)}},1e3)};
+ xOv('مؤقّت التركيز',el('div',{class:'xbody',style:'text-align:center'},lab,d,el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:go},'ابدأ / إيقاف'),el('button',{class:'btn sec',type:'button',onclick:()=>{sec=1500;mode='تركيز';lab.textContent=mode;d.textContent='25:00'}},'إعادة'))),()=>clearInterval(tm));
+}
+function extraTools(sec){
+ const B=(t,f)=>el('button',{class:'btn sm',type:'button',onclick:f},t),L=[];
+ if(sec==='quran')L.push(B('✍ لوح الكتابة',xBoard),B('🧠 الحفظ بالإخفاء',xHide));
+ if(sec==='sunnah')L.push(B('🧠 الحفظ بالإخفاء',xHide));
+ if(sec==='study')L.push(B('📝 ملاحظات المحاضرة',xNotes),B('⏱ مؤقّت التركيز',xPomo),B('✍ لوح الكتابة',xBoard));
+ return L.length?el('div',{class:'card stool xt'},el('h4',{},'أدوات مساعدة'),el('div',{class:'row',style:'flex-wrap:wrap;gap:8px'},...L)):null;
+}
+
 function secTools(sec,key){
  const ld=(k,d)=>store.get('zy_'+k,d),sv=(k,v)=>store.set('zy_'+k,v);
  if(sec==='quran'){let n=ld('hifz_'+key,0);const bar=el('i',{}),lab=el('b',{}),draw=()=>{bar.style.width=Math.min(100,n/604*100)+'%';lab.textContent='محفوظ: '+n+' من 604 صفحة'},st=d=>()=>{n=Math.max(0,Math.min(604,n+d));sv('hifz_'+key,n);draw();if(d>0)try{gam&&gam('page')}catch{}};draw();
@@ -1946,7 +2013,7 @@ function openPlace(p,s){
  state.sec=s.k;state.subject=p.k;state.view='subject';state.focus=true;document.body.classList.add('focus');setSec(s.k);try{history.pushState({z:2},'')}catch{}
  setTab('home',{noHash:true});render();document.querySelectorAll('.fbar').forEach(x=>x.remove());
  $('v-home').prepend(el('div',{class:'fbar'},el('button',{class:'hback',type:'button',onclick:()=>history.back()},'→ رجوع'),el('b',{},(SUBJECTS.find(x=>x.id===p.k)||{}).name||p.n)));
- {const t=secTools(s.k,p.k);if(t)document.querySelector('.fbar').after(t)}
+ {const t=secTools(s.k,p.k),x=extraTools(s.k);if(x)document.querySelector('.fbar').after(x);if(t)document.querySelector('.fbar').after(t)}
 }
 function hubGames(s){
  const box=$('hubBox');box.replaceChildren(hubBack(),el('div',{class:'shero'},el('span',{class:'hi'},'🧩'),el('h2',{},'ألعاب مصغرة')));
