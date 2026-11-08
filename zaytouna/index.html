@@ -1857,7 +1857,7 @@ function renderTools(){
 }
 /* ---- ريلز ---- */
 state.reelPend=false;
-const RPL={file:'فيديو من المنصة',youtube:'YouTube',tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook',telegram:'Telegram'};
+const RPL={file:'فيديو من المنصة',youtube:'YouTube',tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook',telegram:'Telegram',vimeo:'Vimeo'};
 const reelSrc=r=>{if(r.platform==='youtube'){const id=(r.embed.match(/embed\/([\w-]+)/)||[])[1];return 'https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&rel=0&autoplay=1&loop=1&playlist='+id}return r.embed};
 function openReels(items,i0,onClose){
  const ov=el('div',{class:'rv',role:'dialog','aria-label':'ريلز'}),old=document.body.style.overflow;document.body.style.overflow='hidden';

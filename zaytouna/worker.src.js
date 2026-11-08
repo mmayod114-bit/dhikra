@@ -193,9 +193,18 @@ function reelEmbed(u) {
   }
   if (h === 'tiktok.com' && (mm = x.pathname.match(/\/video\/(\d{8,25})/))) return { platform: 'tiktok', url: x.origin + x.pathname, embed: 'https://www.tiktok.com/embed/v2/' + mm[1] };
   if (h === 'instagram.com' && (mm = x.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p)\/([\w-]{5,20})/))) return { platform: 'instagram', url: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/', embed: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/embed' };
-  if ((h === 'facebook.com' || h === 'fb.watch') && (h === 'fb.watch' || /^\/(reel|watch|[\w.]+\/videos)/.test(x.pathname))) return { platform: 'facebook', url: x.href, embed: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(x.href) };
+  if ((h === 'facebook.com' || h === 'fb.watch') && (h === 'fb.watch' || /^\/(reel|watch|share|[\w.]+\/videos)/.test(x.pathname))) return { platform: 'facebook', url: x.href, embed: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(x.href) };
+  if (h === 'vimeo.com' && (mm = x.pathname.match(/^\/(\d{6,12})/))) return { platform: 'vimeo', url: 'https://vimeo.com/' + mm[1], embed: 'https://player.vimeo.com/video/' + mm[1] + '?playsinline=1' };
   if ((h === 't.me' || h === 'telegram.me') && (mm = x.pathname.match(/^\/(?:s\/)?([A-Za-z]\w{3,31})\/(\d{1,10})/))) return { platform: 'telegram', url: 'https://t.me/' + mm[1] + '/' + mm[2], embed: 'https://t.me/' + mm[1] + '/' + mm[2] + '?embed=1&mode=tme' };
   return null;
+}
+async function reelResolve(u) {
+  let x; try { x = new URL(u); } catch { return u; }
+  const h = x.hostname.replace(/^(www|m)\./, '');
+  if (x.protocol === 'https:' && (h === 'vm.tiktok.com' || h === 'vt.tiktok.com' || (h === 'tiktok.com' && /^\/t\//.test(x.pathname)))) {
+    try { const r = await fetch(x.href, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0' } }); const l = r.headers.get('location'); if (l) return l; } catch (e) { /* يُتجاهل */ }
+  }
+  return u;
 }
 const PLACES = [
   { k: 'quran', n: 'تعليم القرآن الكريم وحفظه', i: '📖', c: [['q.nafi', 'قراءة نافع (قالون وورش)'], ['q.kathir', 'قراءة ابن كثير (البزي وقنبل)'], ['q.amr', 'قراءة أبي عمرو (الدوري والسوسي)'], ['q.amir', 'قراءة ابن عامر (هشام وابن ذكوان)'], ['q.asim', 'قراءة عاصم (شعبة وحفص)'], ['q.hamza', 'قراءة حمزة (خلف وخلاد)'], ['q.kisai', 'قراءة الكسائي (الدوري وأبو الحارث)'], ['q.hifz', 'حلقات الحفظ والمراجعة'], ['q.tajweed', 'أحكام التجويد'], ['q.audio', 'مكتبة التلاوات الصوتية (تنزيل)'], ['q.gen', 'مجلس عام للقرآن']] },
@@ -1299,8 +1308,8 @@ async function route(req, env) {
   }
   if (path === '/api/reels' && method === 'POST') {
     const b = await readJson(req), title = String(b.title || '').trim().slice(0, 100), name = String(b.name || '').trim().slice(0, 30);
-    const fm = String(b.file || '').match(/^\/f\/[0-9a-f]{24}\.(mp4|webm)$/), e = fm ? { platform: 'file', url: b.file, embed: b.file } : reelEmbed(String(b.url || '').trim());
-    if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube Shorts وTikTok وInstagram Reels وFacebook Reels وTelegram.');
+    const fm = String(b.file || '').match(/^\/f\/[0-9a-f]{24}\.(mp4|webm)$/), e = fm ? { platform: 'file', url: b.file, embed: b.file } : reelEmbed(await reelResolve(String(b.url || '').trim()));
+    if (!e) throw new V('الرابط غير مدعوم. المسموح: YouTube وTikTok وInstagram وFacebook وVimeo وTelegram، أو ارفع الفيديو من جهازك.');
     if (REEL_BAD.test(title + ' ' + name)) throw new V('لا يمكن نشر هذا المحتوى. اختر محتوى نظيفاً ومفيداً.');
     const staff = isStaff(user);
     if (!staff) {
