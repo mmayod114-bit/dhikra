@@ -82,6 +82,8 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS xp(h TEXT PRIMARY KEY,name TEXT,xp INTEGER NOT NULL DEFAULT 0,data TEXT,pub INTEGER NOT NULL DEFAULT 1,updated_at TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY AUTOINCREMENT,author_name TEXT,author TEXT,body TEXT,bg INTEGER NOT NULL DEFAULT 0,img TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
+      q(`CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER NOT NULL,who TEXT NOT NULL,PRIMARY KEY(story_id,who))`),
       q(`CREATE TABLE IF NOT EXISTS views(material_id INTEGER PRIMARY KEY,n INTEGER NOT NULL DEFAULT 0)`),
       q(`CREATE INDEX IF NOT EXISTS idx_questions_material ON questions(material_id)`),
       q(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,actor TEXT,role TEXT,action TEXT,subject TEXT,detail TEXT,ok INTEGER NOT NULL DEFAULT 1)`),
@@ -1377,11 +1379,41 @@ async function route(req, env) {
     await env.DB.prepare('INSERT OR IGNORE INTO push_subs(endpoint,created_at) VALUES(?,?)').bind(x.href, nowIso()).run();
     return J({ ok: true }, 201);
   }
+  if (path === '/api/stories' && method === 'GET') {
+    const cid = url.searchParams.get('cid') || '', me = CID_RE.test(cid) ? await sha(cid) : '', staff = isStaff(user), since = new Date(Date.now() - 864e5).toISOString();
+    const rs = (await env.DB.prepare(`SELECT s.*,(SELECT COUNT(*) FROM story_views v WHERE v.story_id=s.id) n FROM stories s WHERE s.created_at>? AND (s.status='ok' OR ?=1 OR s.author=?) ORDER BY s.id ASC LIMIT 200`).bind(since, staff ? 1 : 0, me ? 'c:' + me : '-').all()).results;
+    const seen = new Set(me ? (await env.DB.prepare('SELECT story_id FROM story_views WHERE who=?').bind(me).all()).results.map(r => r.story_id) : []);
+    return J(rs.map(r => ({ id: r.id, author: r.author_name, body: r.body || '', bg: r.bg, img: r.img || '', status: r.status, views: staff ? r.n : undefined, seen: seen.has(r.id), mine: !!me && r.author === 'c:' + me, manage: staff, at: r.created_at })));
+  }
+  if (path === '/api/stories' && method === 'POST') {
+    const b = await readJson(req), body = String(b.body || '').trim().slice(0, 280), name = String(b.name || '').trim().slice(0, 30), staff = isStaff(user), img = /^\/f\/[0-9a-f]{24}\.(jpg|jpeg|png|webp)$/.test(String(b.img || '')) ? b.img : null;
+    if (!body && !img) throw new V('اكتب نصاً أو أضف صورة.');
+    if (REEL_BAD.test(body + ' ' + name)) throw new V('لا يمكن نشر هذا المحتوى. اختر محتوى نظيفاً ومفيداً.');
+    if (!staff) {
+      if (!CID_RE.test(String(b.cid || '')) || name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
+      if ((await countKey(env, 'st:' + ip, 3600000)) >= 5) throw new V('أرسلت كثيراً. حاول لاحقاً.', 429);
+      await tick(env, 'st:' + ip);
+    }
+    const r = await env.DB.prepare('INSERT INTO stories(author_name,author,body,bg,img,status,created_at) VALUES(?,?,?,?,?,?,?)').bind(staff ? user.name || 'المشرف' : name, staff ? user.email : 'c:' + await sha(String(b.cid)), body, Math.max(0, Math.min(7, Number(b.bg) || 0)), img, staff ? 'ok' : 'pending', nowIso()).run();
+    return J({ id: r.meta.last_row_id, status: staff ? 'ok' : 'pending' }, 201);
+  }
+  if ((m = path.match(/^\/api\/stories\/(\d+)\/view$/)) && method === 'POST') {
+    const b = await readJson(req), cid = String(b.cid || ''); if (CID_RE.test(cid)) await env.DB.prepare('INSERT OR IGNORE INTO story_views(story_id,who) VALUES(?,?)').bind(Number(m[1]), await sha(cid)).run();
+    return J({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/stories\/(\d+)$/)) && (method === 'PATCH' || method === 'DELETE')) {
+    const id = Number(m[1]), b = await readJson(req).catch(() => ({})), st = await env.DB.prepare('SELECT * FROM stories WHERE id=?').bind(id).first();
+    if (!st) throw new V('غير موجودة.', 404);
+    const own = CID_RE.test(String(b.cid || '')) && st.author === 'c:' + await sha(String(b.cid));
+    if (!isStaff(user) && !(own && method === 'DELETE')) throw new V('غير مسموح.', 403);
+    if (method === 'PATCH') await env.DB.prepare("UPDATE stories SET status='ok' WHERE id=?").bind(id).run(); else { await env.DB.prepare('DELETE FROM stories WHERE id=?').bind(id).run(); await env.DB.prepare('DELETE FROM story_views WHERE story_id=?').bind(id).run(); }
+    return J({ ok: true });
+  }
   if (path === '/api/chat-upload' && method === 'POST') {
     const gid = Number(url.searchParams.get('group')), cidQ = url.searchParams.get('cid') || '';
-    const isReel = url.searchParams.get('reel') === '1', ext = String(url.searchParams.get('ext') || '').toLowerCase();
+    const isStory = url.searchParams.get('story') === '1', isReel = isStory || url.searchParams.get('reel') === '1', ext = String(url.searchParams.get('ext') || '').toLowerCase();
     if (isReel) {
-      if (!['mp4', 'webm'].includes(ext)) throw new V('الريل فيديو mp4 أو webm فقط.');
+      if (isStory ? !['jpg', 'jpeg', 'png', 'webp'].includes(ext) : !['mp4', 'webm'].includes(ext)) throw new V(isStory ? 'القصة صورة jpg أو png أو webp فقط.' : 'الريل فيديو mp4 أو webm فقط.');
       if (!isStaff(user) && !/^[0-9a-f]{16,64}$/.test(cidQ)) throw new V('اكتب اسمك أولاً.');
     } else {
     const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(gid).first();
