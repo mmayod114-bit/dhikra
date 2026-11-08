@@ -559,6 +559,10 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
 .rprof .rav,.rprof b{cursor:pointer}
 .rfr .zp{width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}.rfr .zp video,.rfr .zp iframe{object-fit:contain}
 .mn .vb,.rc .vb,.lbr .vb,.rprof .vb,.tag .vb,.rinfo .vb,.rbd .vb{width:15px;height:15px;font-size:10px;margin-inline-start:4px}
+.sochead{display:flex;align-items:center;gap:10px;margin-bottom:8px}.soav{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;flex:none}
+.sonm{display:grid;line-height:1.3}.sonm small{opacity:.6;font-size:12px}.ctop.soc .cic,.ctop.soc .tags{display:none}.ctop.soc h3{font-size:17px}
+.bcard .row{border-top:1px solid #8883;padding-top:8px;margin-top:8px}
+.xsb{position:fixed;left:14px;bottom:92px;z-index:60;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#e6c36a,#b8902f);color:#1a1405;font-size:20px;box-shadow:0 8px 20px -6px #000a}
 </style>
 </head>
 <body>
@@ -1627,10 +1631,17 @@ async function renderBoardBase(){
   rs.forEach(p=>box.append(boardCard(p)));
  }catch(e){box.replaceChildren(el('p',{class:'err'},e.message))}
 }
+function ago(t){try{const s=(Date.now()-new Date(t).getTime())/1e3;if(s<60)return 'الآن';if(s<3600)return 'منذ '+Math.floor(s/60)+' دقيقة';if(s<86400)return 'منذ '+Math.floor(s/3600)+' ساعة';if(s<604800)return 'منذ '+Math.floor(s/86400)+' يوم';return fmtD(t)}catch{return ''}}
+function xSearch(){
+ const inp=el('input',{type:'search',placeholder:'ابحث في كل المواد والدروس...',autofocus:'','aria-label':'بحث'}),res=el('div',{class:'xnl'});
+ const run=()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.replaceChildren(el('p',{class:'hint'},'اكتب حرفين على الأقل.'));return}const r=(state.items||[]).filter(m=>m.published!==false&&((m.title||'')+' '+(m.description||'')).toLowerCase().includes(q)).slice(0,40);res.replaceChildren(...(r.length?r.map(m=>el('button',{class:'xn',type:'button',style:'text-align:start;width:100%',onclick:()=>{ov.remove();try{openViewer(m)}catch(e){toast('تعذّر الفتح')}}},el('span',{},m.title||'مادة'),el('small',{class:'hint'},subName(m.subject)))):[el('p',{class:'soon'},'لا نتائج.')]))};
+ inp.oninput=run;const ov=xOv('بحث شامل',el('div',{class:'xbody'},inp,res));setTimeout(()=>inp.focus(),80);
+}
 function boardCard(p){
  const u=safeUrl(p.url||''),x=SUBJ[p.subject]||{ic:p.kind==='community'?'🧑‍🎓':'📌',c:p.kind==='community'?'#6d5dfc':'#4a5d23'},cm=el('div',{class:'cms',hidden:''});
  const c=el('article',{class:'card bcard'+(p.pinned?' pin':''),style:'--ac:'+x.c},
-  el('div',{class:'ctop'},el('div',{class:'cic'},p.icon||x.ic),el('div',{},el('h3',{},p.title),el('div',{class:'tags'},p.kind==='community'?null:(p.subject?el('span',{class:'tag'},subName(p.subject)):el('span',{class:'tag'},'عام')),p.author?el('span',{class:'tag gray'},p.author,vb(p.author)):null,el('span',{class:'tag gray'},fmtD(p.created_at)),p.pinned?el('span',{class:'tag gold'},'مثبّت'):null,p.scheduled?el('span',{class:'tag gold'},'مجدول'):null))),
+  (p.kind==='post'||p.kind==='community')&&p.author?el('div',{class:'sochead'},el('span',{class:'soav',style:'background:hsl('+hue(p.author)+' 55% 45%)'},p.author.trim().charAt(0)),el('div',{class:'sonm'},el('b',{},p.author,vb(p.author)),el('small',{},ago(p.created_at)+(p.subject?' · '+subName(p.subject):'')))):null,
+  el('div',{class:'ctop'+((p.kind==='post'||p.kind==='community')&&p.author?' soc':'')},el('div',{class:'cic'},p.icon||x.ic),el('div',{},el('h3',{},p.title),el('div',{class:'tags'},p.kind==='community'?null:(p.subject?el('span',{class:'tag'},subName(p.subject)):el('span',{class:'tag'},'عام')),p.author?el('span',{class:'tag gray'},p.author,vb(p.author)):null,el('span',{class:'tag gray'},fmtD(p.created_at)),p.pinned?el('span',{class:'tag gold'},'مثبّت'):null,p.scheduled?el('span',{class:'tag gold'},'مجدول'):null))),
   p.body?el('p',{class:'bbody'},p.body):null,
   el('div',{class:'row'},
    u&&/\.(mp4|webm)(\?|#|$)/i.test(u)?el('video',{class:'pvid',src:u,controls:'',playsinline:'',preload:'metadata'}):null,
@@ -2489,5 +2500,5 @@ async function boot(){
 boot().then(()=>{route();applyTab();renderTabs()});
 </script>
 <script>(function(){try{var b=document.getElementById('tabsIn');if(!b)return;function f(){var a=b.querySelector('[aria-current=true]');if(a){var l=a.offsetLeft-(b.clientWidth-a.offsetWidth)/2;b.scrollTo({left:l,behavior:'smooth'})}}
-new MutationObserver(function(){requestAnimationFrame(f)}).observe(b,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});f()}catch(e){}})()</script></body>
+new MutationObserver(function(){requestAnimationFrame(f)}).observe(b,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});f()}catch(e){}})()</script><script>(function(){try{var b=document.createElement('button');b.className='xsb';b.type='button';b.setAttribute('aria-label','بحث');b.textContent='🔍';b.onclick=function(){xSearch()};document.body.append(b)}catch(e){}})()</script></body>
 </html>
