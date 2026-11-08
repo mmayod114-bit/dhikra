@@ -2,7 +2,7 @@
 import fs from 'fs';
 const dir = 'zaytouna/schedule', out = '/tmp/sched';
 fs.mkdirSync(out, { recursive: true });
-const H = { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ar,en' };
+const H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36', 'Cookie': 'SOCS=CAI; CONSENT=YES+1', 'Accept-Language': 'ar,en' };
 async function list(lid) {
   const m = new Map();
   try {
