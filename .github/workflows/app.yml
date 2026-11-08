@@ -18,8 +18,14 @@ jobs:
           npm init -y >/dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           mkdir -p www && echo '<!doctype html><meta charset=utf-8><body style="background:#0b1020">' > www/index.html
+          cat > www/offline.html <<'HTML'
+          <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منصة تعلّم</title>
+          <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 0,#1d2b12,#0b1020 70%);color:#fff;font-family:sans-serif;text-align:center;padding:24px">
+          <div><div style="font-size:54px">📡</div><h2>لا يوجد اتصال بالإنترنت</h2><p style="opacity:.75">تأكد من الشبكة ثم حاول مرة أخرى.</p>
+          <button onclick="location.href='https://zaytouna-platform.lymwyd265.workers.dev'" style="margin-top:12px;padding:12px 28px;border:0;border-radius:14px;background:linear-gradient(135deg,#c79a2a,#e8c25a);color:#0b1020;font-weight:700;font-size:16px">إعادة المحاولة</button></div></body></html>
+          HTML
           cat > capacitor.config.json <<'JSON'
-          {"appId":"com.zaytouna.learn.twa","appName":"منصة تعلّم","webDir":"www","backgroundColor":"#0b1020","server":{"url":"https://zaytouna-platform.lymwyd265.workers.dev","cleartext":false,"allowNavigation":["zaytouna-platform.lymwyd265.workers.dev","www.youtube-nocookie.com","www.youtube.com","t.me","www.instagram.com","www.tiktok.com","www.facebook.com"]},"android":{"allowMixedContent":false,"backgroundColor":"#0b1020"}}
+          {"appId":"com.zaytouna.learn.twa","appName":"منصة تعلّم","webDir":"www","backgroundColor":"#0b1020","server":{"errorPath":"offline.html","url":"https://zaytouna-platform.lymwyd265.workers.dev","cleartext":false,"allowNavigation":["zaytouna-platform.lymwyd265.workers.dev","www.youtube-nocookie.com","www.youtube.com","t.me","www.instagram.com","www.tiktok.com","www.facebook.com"]},"android":{"allowMixedContent":false,"backgroundColor":"#0b1020"}}
           JSON
           npx cap add android
           for d in android/app/src/main/res/mipmap-*; do
@@ -71,6 +77,15 @@ jobs:
             }
           }
           JAVA
+          cat > $J/ReadReceiver.java <<'JAVA'
+          package com.zaytouna.learn.twa;
+          import android.app.NotificationManager;
+          import android.content.*;
+          public class ReadReceiver extends BroadcastReceiver {
+            @Override public void onReceive(Context c, Intent i) { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(1); }
+          }
+          JAVA
+          sed -i 's#</application>#<receiver android:name=".ReadReceiver" android:exported="false"/></application>#' $M
           cat > $J/NewsWorker.java <<'JAVA'
           package com.zaytouna.learn.twa;
           import android.app.*;
@@ -105,7 +120,7 @@ jobs:
                   if (b.length() > 300) b = b.substring(0, 300);
                   PendingIntent pi = PendingIntent.getActivity(x, 0, new Intent(x, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                   nm.notify(1, new NotificationCompat.Builder(x, "news").setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(b)
-                    .setStyle(new NotificationCompat.BigTextStyle().bigText(b)).setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build());
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(b)).setContentIntent(pi).addAction(0, "فتح", pi).addAction(0, "تمييز كمقروء", PendingIntent.getBroadcast(x, 1, new Intent(x, ReadReceiver.class), PendingIntent.FLAG_IMMUTABLE)).setColor(0xFFC79A2A).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build());
                   sp.edit().putLong("last", id).apply();
                 }
               } catch (Exception e) { return Result.success(); }
