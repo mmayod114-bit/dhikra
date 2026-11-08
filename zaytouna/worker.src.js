@@ -561,11 +561,19 @@ async function route(req, env) {
     if (!g) { const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce) VALUES(?,?,?,?,?,?,?,0)').bind(nm, '🏷', 'room:' + key, 'system', nowIso(), 'public', rnd(5)).run(); g = { id: r.meta.last_row_id }; }
     return J({ id: g.id });
   }
-  if (path === '/api/portal/verified' && method === 'GET') return J((await env.DB.prepare('SELECT name FROM portal WHERE verified=1').all()).results.map(r => r.name));
+  if (path === '/api/portal/verified' && method === 'GET') {
+    const xr = await env.DB.prepare("SELECT v FROM meta WHERE k='ver_extra'").first(); let ex = []; try { ex = JSON.parse(xr ? xr.v : '[]'); } catch (e) { /* */ }
+    const ad = (await env.DB.prepare("SELECT name FROM users WHERE role='admin'").all()).results.map(r => r.name).filter(Boolean);
+    return J([...new Set([...(await env.DB.prepare('SELECT name FROM portal WHERE verified=1').all()).results.map(r => r.name), ...ex, ...ad, 'المشرف'])]);
+  }
   if (path === '/api/portal/verify' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
     const b = await readJson(req);
-    await env.DB.prepare('UPDATE portal SET verified=? WHERE name=?').bind(b.on ? 1 : 0, String(b.name || '')).run();
+    const nm = String(b.name || '').trim().slice(0, 30); if (nm.length < 2) throw new V('اكتب الاسم.');
+    await env.DB.prepare('UPDATE portal SET verified=? WHERE name=?').bind(b.on ? 1 : 0, nm).run();
+    const xr = await env.DB.prepare("SELECT v FROM meta WHERE k='ver_extra'").first(); let ex = []; try { ex = JSON.parse(xr ? xr.v : '[]'); } catch (e) { /* */ }
+    ex = ex.filter(x => x !== nm); if (b.on) ex.push(nm);
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('ver_extra',?)").bind(JSON.stringify(ex.slice(-200))).run();
     return J({ ok: true });
   }
   if (path === '/api/join' && method === 'POST') {
