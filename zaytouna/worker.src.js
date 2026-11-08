@@ -191,7 +191,7 @@ function reelEmbed(u) {
     else if (x.pathname === '/watch') id = x.searchParams.get('v');
     if (id && /^[\w-]{6,20}$/.test(id)) return { platform: 'youtube', url: 'https://www.youtube.com/shorts/' + id, embed: 'https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0' };
   }
-  if (h === 'tiktok.com' && (mm = x.pathname.match(/\/video\/(\d{8,25})/))) return { platform: 'tiktok', url: x.origin + x.pathname, embed: 'https://www.tiktok.com/embed/v2/' + mm[1] };
+  if (h === 'tiktok.com' && (mm = x.pathname.match(/\/video\/(\d{8,25})/))) return { platform: 'tiktok', url: x.origin + x.pathname, embed: 'https://www.tiktok.com/player/v1/' + mm[1] + '?rel=0&description=0&music_info=0&native_context_menu=0&closed_caption=0' };
   if (h === 'instagram.com' && (mm = x.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p)\/([\w-]{5,20})/))) return { platform: 'instagram', url: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/', embed: 'https://www.instagram.com/' + (mm[1] === 'p' ? 'p' : 'reel') + '/' + mm[2] + '/embed' };
   if ((h === 'facebook.com' || h === 'fb.watch') && (h === 'fb.watch' || /^\/(reel|watch|share|[\w.]+\/videos)/.test(x.pathname))) return { platform: 'facebook', url: x.href, embed: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(x.href) };
   if (h === 'vimeo.com' && (mm = x.pathname.match(/^\/(\d{6,12})/))) return { platform: 'vimeo', url: 'https://vimeo.com/' + mm[1], embed: 'https://player.vimeo.com/video/' + mm[1] + '?playsinline=1' };
