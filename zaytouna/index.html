@@ -517,6 +517,19 @@ nav.tabs #tabsIn button .em{font-size:20px!important;line-height:1}
 .rprof{display:flex;align-items:center;gap:8px}.rav{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--olive),var(--gold));color:#fff;font-weight:800;box-shadow:0 0 0 2px #fff}
 .rfol{border:1px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;cursor:pointer}.rfol.on{background:#fff3;border-color:#fff6}
 .rtt{display:block;margin-top:6px;font-weight:600;opacity:.95}
+/* perf: خفّة الحركة */
+header{animation:none!important;background-size:100% 100%!important}
+.hcard::after{display:none!important;animation:none!important}
+.card.sk{animation-duration:2s}
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.tile .ti,.tile .ti img,#splash img,.bl img{filter:none!important}
+@keyframes zin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card,.pitem,.hcard,.tile,.rtile{contain:layout paint;box-shadow:0 1px 3px rgba(0,0,0,.14)!important}
+.card,.pitem,.mrow,.msg{content-visibility:auto;contain-intrinsic-size:auto 90px}
+html{scroll-behavior:auto;-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:contain}
+.card,.pitem,.hcard,.btn,.tile,nav.tabs button{transition-duration:.12s!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
