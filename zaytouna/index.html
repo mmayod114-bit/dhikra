@@ -569,6 +569,7 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
 .stx{position:absolute;top:22px;left:12px;z-index:3;color:#fff}.stmain{flex:1;display:grid;place-items:center;padding:30px;text-align:center;color:#fff;font:700 26px/1.8 system-ui;white-space:pre-wrap;text-shadow:0 2px 8px #0008;cursor:pointer}
 .stft{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px 22px;color:#fff;font-size:13px;flex-wrap:wrap}
 .stpv{min-height:180px;border-radius:16px;display:grid;place-items:center;padding:16px;color:#fff;font:700 20px/1.7 system-ui;text-align:center;white-space:pre-wrap}
+.xtb input[type=range]{accent-color:#c9a94a;flex:1;min-width:90px}.xgl{z-index:0}.xcv{z-index:1}
 </style>
 </head>
 <body>
@@ -1990,15 +1991,15 @@ function xSave(blob,name){try{const f=new File([blob],name,{type:blob.type});if(
 function xBoard(){
  const cv=el('canvas',{class:'xcv'}),guide=el('textarea',{class:'xg',placeholder:'اكتب هنا النص الذي تريد التدرّب على كتابته (من مصحفك)، ويظهر باهتاً خلف لوحك لتتبّعه.',rows:'2'});
  let col='#1b1b1b',sz=4,er=false,dr=false,px=0,py=0,hist=[];const cx=cv.getContext('2d');
- const fit=()=>{const r=cv.getBoundingClientRect(),s=window.devicePixelRatio||1,im=hist.length?hist[hist.length-1]:null;cv.width=r.width*s;cv.height=r.height*s;cx.scale(s,s);cx.lineCap='round';cx.lineJoin='round';cx.fillStyle='#fffdf5';cx.fillRect(0,0,r.width,r.height);if(im)cx.putImageData(im,0,0)};
+ const fit=()=>{const r=cv.getBoundingClientRect(),s=window.devicePixelRatio||1,im=hist.length?hist[hist.length-1]:null;cv.width=r.width*s;cv.height=r.height*s;cx.scale(s,s);cx.lineCap='round';cx.lineJoin='round';if(im)cx.putImageData(im,0,0)};
  const snap=()=>{hist.push(cx.getImageData(0,0,cv.width,cv.height));if(hist.length>25)hist.shift()};
  const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);snap();dr=true;[px,py]=pos(e)};
- cv.onpointermove=e=>{if(!dr)return;const[x,y]=pos(e);cx.strokeStyle=er?'#fffdf5':col;cx.lineWidth=er?sz*4:sz;cx.beginPath();cx.moveTo(px,py);cx.lineTo(x,y);cx.stroke();px=x;py=y};
+ cv.onpointermove=e=>{if(!dr)return;const[x,y]=pos(e);cx.globalCompositeOperation=er?'destination-out':'source-over';cx.strokeStyle=col;cx.lineWidth=er?sz*4:sz;cx.beginPath();cx.moveTo(px,py);cx.lineTo(x,y);cx.stroke();px=x;py=y};
  cv.onpointerup=cv.onpointercancel=()=>{dr=false};
  const cols=['#1b1b1b','#1d4ed8','#15803d','#b91c1c','#a16207'],sw=cols.map(c=>el('button',{class:'xsw',type:'button','aria-label':'لون',style:'background:'+c,onclick:()=>{col=c;er=false}}));
  const gl=el('div',{class:'xgl'}),upd=()=>{gl.textContent=guide.value};guide.oninput=upd;
- const body=el('div',{class:'xbody'},guide,el('div',{class:'xwrap'},gl,cv),el('div',{class:'xtb'},...sw,el('input',{type:'range',min:'2',max:'14',value:'4','aria-label':'السماكة',oninput:e=>{sz=+e.target.value}}),el('button',{class:'btn sm sec',type:'button',onclick:()=>{er=!er}},'ممحاة'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{const h=hist.pop();if(h)cx.putImageData(h,0,0)}},'تراجع'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{snap();fit();hist.pop()}},'مسح'),el('button',{class:'btn sm',type:'button',onclick:()=>cv.toBlob(b=>xSave(b,'لوحي.png'))},'حفظ')));
+ const body=el('div',{class:'xbody'},guide,el('div',{class:'xwrap'},gl,cv),el('div',{class:'xtb'},...sw,el('input',{type:'range',min:'2',max:'14',value:'4','aria-label':'السماكة',oninput:e=>{sz=+e.target.value}}),el('button',{class:'btn sm sec',type:'button',onclick:()=>{er=!er}},'ممحاة'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{const h=hist.pop();if(h)cx.putImageData(h,0,0)}},'تراجع'),el('button',{class:'btn sm sec',type:'button',onclick:()=>{snap();cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore()}},'مسح'),el('button',{class:'btn sm',type:'button',onclick:()=>{const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const c2=o.getContext('2d');c2.fillStyle='#fffdf5';c2.fillRect(0,0,o.width,o.height);c2.drawImage(cv,0,0);o.toBlob(b=>xSave(b,'لوحي.png'))}},'حفظ')));
  xOv('لوح الكتابة',body);setTimeout(fit,50);
 }
 function xHide(){
