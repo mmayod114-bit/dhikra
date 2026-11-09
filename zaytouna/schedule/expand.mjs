@@ -50,7 +50,7 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.json'))) {
     if (lid && /youtube\.com$/.test(u.hostname.replace(/^www\./, '')) && !u.searchParams.get('v')) {
       const vs = await list(lid);
       console.log(f, lid, vs.length, 'videos');
-      if (!vs.length) { items.push(it); continue; }
+      if (!vs.length) { console.log('EMPTY', lid); continue; }
       vs.slice(0, 300).forEach(([id, t], i) => items.push({ ...it, url: 'https://www.youtube.com/watch?v=' + id, title: t || (it.title + ' - ' + (i + 1)) }));
     } else items.push(it);
   }
