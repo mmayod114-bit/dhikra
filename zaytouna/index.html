@@ -807,6 +807,7 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
   <div id="aiLog" class="mlist" style="max-height:45vh;overflow:auto"></div>
   <form id="aiForm" class="form" style="margin-top:10px">
    <div class="full"><textarea id="aiQ" rows="2" maxlength="600" required placeholder="اسأل عن شرح فكرة أو خطوات حل مسألة..." aria-label="سؤالك للمساعد"></textarea></div>
+   <div class="full row" id="aiMedia" hidden><button class="btn sec sm" id="aiImgB" type="button" aria-label="إرفاق صورة">📷 صورة</button><button class="btn sec sm" id="aiMicB" type="button" aria-label="تسجيل صوتي" hidden>🎙 صوت</button><input id="aiImgF" type="file" accept="image/*" hidden><span id="aiPrev" class="hint"></span></div>
    <div class="full row"><button class="btn" id="aiSend" type="submit">إرسال</button><span class="hint">للدراسة فقط، وقد يخطئ أحياناً، فراجع الدكتور عند الشك.</span></div>
   </form>
  </div>
@@ -1540,16 +1541,22 @@ function openAi(sid,m){
 $('aiBtn').addEventListener('click',()=>openAi(state.view==='subject'?state.subject:(viewing?viewing.subject:state.subject),null));
 $('vAi').addEventListener('click',()=>viewing&&openAi(viewing.subject,viewing));
 $('aiClose').addEventListener('click',()=>$('aiDlg').close());
+const AIM={img:[],aud:'',rec:null};
+function aiPrev(){$('aiPrev').textContent=(AIM.img.length?'📷 '+AIM.img.length+' ':'')+(AIM.aud?'🎙 مسجّل ':'')}
+function aiShrink(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const s=Math.min(1,1024/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.78))};im.onerror=()=>no(new Error('صورة غير صالحة'));im.src=u})}
+$('aiImgB').addEventListener('click',()=>$('aiImgF').click());
+$('aiImgF').addEventListener('change',async()=>{const f=$('aiImgF').files[0];$('aiImgF').value='';if(!f)return;try{const d=await aiShrink(f);if(d.length>650000)throw new Error('الصورة كبيرة، جرّب صورة أصغر.');AIM.img=[...AIM.img,d].slice(-2);aiPrev()}catch(e){toast(e.message)}});
+$('aiMicB').addEventListener('click',async()=>{const b=$('aiMicB');if(AIM.rec){AIM.rec.stop();return}try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(st),ch=[];AIM.rec=mr;b.textContent='⏹ إيقاف';mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());AIM.rec=null;b.textContent='🎙 صوت';const bl=new Blob(ch,{type:mr.mimeType||'audio/webm'});if(bl.size>900000){toast('التسجيل طويل، اجعله أقصر من دقيقة.');return}const fr=new FileReader();fr.onload=()=>{AIM.aud=fr.result;aiPrev()};fr.readAsDataURL(bl)};mr.start();setTimeout(()=>{if(AIM.rec)AIM.rec.stop()},60000)}catch{toast('تعذّر الوصول للميكروفون.')}});
 $('aiForm').addEventListener('submit',async e=>{
  e.preventDefault();
- const q=$('aiQ').value.trim();if(!q)return;
- const log=$('aiLog'),send=$('aiSend');
- log.append(el('div',{class:'bub u'},q));
+ const q=$('aiQ').value.trim();if(!q&&!AIM.img.length&&!AIM.aud)return;
+ const log=$('aiLog'),send=$('aiSend'),imgs=AIM.img,aud=AIM.aud;AIM.img=[];AIM.aud='';aiPrev();
+ log.append(el('div',{class:'bub u'},...imgs.map(s=>el('img',{src:s,style:'max-width:120px;border-radius:8px;display:block;margin-bottom:6px'})),aud?'🎙 رسالة صوتية ':'',q));
  const wait=el('div',{class:'bub a'},'يكتب...');log.append(wait);log.scrollTop=log.scrollHeight;
  $('aiQ').value='';send.disabled=true;
  try{
-  const r=await api('/api/ai',{method:'POST',body:JSON.stringify({subject:ai.sub,material:ai.mat,question:q,history:ai.hist})});
-  wait.textContent=r.answer;ai.hist.push({role:'user',content:q},{role:'assistant',content:r.answer});ai.hist=ai.hist.slice(-6);
+  const r=await api('/api/ai',{method:'POST',body:JSON.stringify({subject:ai.sub,material:ai.mat,question:q,history:ai.hist,images:imgs,audio:aud})});
+  wait.textContent=r.answer;ai.hist.push({role:'user',content:q||'(مرفق)'},{role:'assistant',content:r.answer});ai.hist=ai.hist.slice(-6);
  }catch(err){wait.textContent=err.message}
  send.disabled=false;log.scrollTop=log.scrollHeight;
 });
@@ -2574,7 +2581,7 @@ async function boot(){
  try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{const reg=(k,n,d)=>{const x=SUBJECTS.find(y=>y.id===k);if(x){x.sec=s.k;x.d=d}else SUBJECTS.push({id:k,name:n,sec:s.k,d:d})};if(p.sub)p.sub.forEach(q=>reg(q.k,q.n,''));else if(!p.k.startsWith('tab:'))reg(p.k,p.n,p.d)}))}catch{}
  route();
  try{Object.assign(caps,await api('/api/status'))}catch{}
- $('aiBtn').hidden=!caps.ai;$('vAi').hidden=!caps.ai;
+ $('aiBtn').hidden=!caps.ai;$('aiMedia').hidden=!caps.aiMedia;$('aiMicB').hidden=!caps.aiAudio;$('vAi').hidden=!caps.ai;
  if(!caps.files){$('fFile').disabled=true;$('upHint').textContent='رفع الملفات غير مفعّل بعد، استخدم الرابط.'}
  try{state.user=(await api('/api/me')).user||null}catch{state.user=null}
  applyUser();

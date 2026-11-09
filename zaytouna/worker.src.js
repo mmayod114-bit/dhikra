@@ -19,6 +19,46 @@ function aiText(o) {
   const c = o.choices && o.choices[0] && o.choices[0].message;
   return String(o.response || o.result || (c && (c.content || '')) || '').trim();
 }
+
+/* ===== مزوّدو الذكاء الاصطناعي المجانيون مع التبديل التلقائي (بدون ChatGPT/OpenAI) ===== */
+const AI_BAN = /openai|gpt|chatgpt|o1-|o3-|o4-/i;
+const AI_GEMINI = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+const AI_GROQ = { text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], vision: ['meta-llama/llama-4-scout-17b-16e-instruct'] };
+const AI_OR = { text: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free', 'deepseek/deepseek-chat-v3-0324:free'], vision: ['google/gemma-3-27b-it:free', 'meta-llama/llama-3.2-11b-vision-instruct:free'] };
+const AI_CF_VISION = '@cf/meta/llama-3.2-11b-vision-instruct';
+async function aiCooling(env, id) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind('aicool:' + id).first(); return !!r && Number(r.v) > Date.now(); }
+async function aiCool(env, id, err) { const ms = /quota|daily|exhaust|billing|credit|insufficient|402|limit: 0/i.test(err) ? 6 * 3600e3 : /429|rate|busy|overload|503/i.test(err) ? 10 * 60e3 : 3 * 60e3; await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)").bind('aicool:' + id, String(Date.now() + ms)).run(); }
+function aiProviders(env, hasImg, hasAud) {
+  const P = [];
+  const oa = (url, key, models, extra) => async (m, msgs, img) => {
+    const body = { model: m, messages: msgs.map((x, i) => (img.length && i === msgs.length - 1) ? { role: x.role, content: [{ type: 'text', text: x.content }, ...img.map(u => ({ type: 'image_url', image_url: { url: u } }))] } : x), max_tokens: 700, temperature: 0.4 };
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, ...(extra || {}) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(r.status + ' ' + JSON.stringify(j).slice(0, 160)); return aiText(j);
+  };
+  const gem = env.GEMINI_API_KEY ? async (m, msgs, img, aud) => {
+    const sys = msgs[0].content, rest = msgs.slice(1);
+    const contents = rest.map((x, i) => { const parts = [{ text: x.content }]; if (i === rest.length - 1) { for (const u of img) { const mm = u.match(/^data:([^;]+);base64,(.*)$/); if (mm) parts.push({ inline_data: { mime_type: mm[1], data: mm[2] } }); } if (aud) { const mm = aud.match(/^data:([^;]+);base64,(.*)$/); if (mm) parts.push({ inline_data: { mime_type: mm[1].split(';')[0], data: mm[2] } }); } } return { role: x.role === 'assistant' ? 'model' : 'user', parts }; });
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { maxOutputTokens: 800, temperature: 0.4 } }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(r.status + ' ' + JSON.stringify(j).slice(0, 160));
+    return ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
+  } : null;
+  const cf = env.AI ? async (m, msgs, img) => aiText(await env.AI.run(m, { messages: img.length ? msgs.map((x, i) => i === msgs.length - 1 ? { role: x.role, content: [{ type: 'text', text: x.content }, ...img.map(u => ({ type: 'image_url', image_url: { url: u } }))] } : x) : msgs, max_tokens: 700, temperature: 0.4 })) : null;
+  const gq = env.GROQ_API_KEY ? oa('https://api.groq.com/openai/v1/chat/completions', env.GROQ_API_KEY) : null;
+  const orr = env.OPENROUTER_API_KEY ? oa('https://openrouter.ai/api/v1/chat/completions', env.OPENROUTER_API_KEY, null, { 'X-Title': 'Manasat Taallum' }) : null;
+  if (hasAud) { if (gem) AI_GEMINI.forEach(m => P.push({ id: 'gemini:' + m, m, run: gem })); return P; }
+  if (hasImg) {
+    if (gem) AI_GEMINI.forEach(m => P.push({ id: 'gemini:' + m, m, run: gem }));
+    if (gq) AI_GROQ.vision.forEach(m => P.push({ id: 'groq:' + m, m, run: gq }));
+    if (cf) P.push({ id: 'cf:vision', m: AI_CF_VISION, run: cf });
+    if (orr) AI_OR.vision.forEach(m => P.push({ id: 'or:' + m, m, run: orr }));
+  } else {
+    if (cf) AI_MODELS.forEach(m => P.push({ id: 'cf:' + m, m, run: cf }));
+    if (gem) AI_GEMINI.forEach(m => P.push({ id: 'gemini:' + m, m, run: gem }));
+    if (gq) AI_GROQ.text.forEach(m => P.push({ id: 'groq:' + m, m, run: gq }));
+    if (orr) AI_OR.text.forEach(m => P.push({ id: 'or:' + m, m, run: orr }));
+  }
+  return P.filter(p => !AI_BAN.test(p.m));
+}
 const AI_DAILY_CAP = 150;   // حد يومي عام لحماية الحصة المجانية
 const AI_IP_HOURLY = 20;    // حد لكل جهاز في الساعة
 const SESSION_DAYS = 7;
@@ -224,9 +264,9 @@ const atMs = t => Date.parse(t + ':00+02:00'); // توقيت ليبيا
 const isLive = r => !!r.published && (!r.show_from || Date.now() >= atMs(r.show_from)) && (!r.show_until || Date.now() <= atMs(r.show_until));
 
 /* ---------- التحقق من المدخلات ---------- */
-async function readJson(req) {
+async function readJson(req, max = 60000) {
   const t = await req.text();
-  if (t.length > 60000) throw new V('الطلب كبير جداً.', 413);
+  if (t.length > max) throw new V('الطلب كبير جداً.', 413);
   try { const o = JSON.parse(t || '{}'); return (o && typeof o === 'object') ? o : {}; }
   catch { throw new V('صيغة الطلب غير صحيحة.'); }
 }
@@ -649,7 +689,7 @@ async function route(req, env) {
   /* حالة النظام والحساب الحالي */
   if (path === '/api/status' && method === 'GET') {
     const c = await env.DB.prepare('SELECT COUNT(*) c FROM users').first();
-    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!env.AI, maint: maintOn });
+    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!(env.AI || env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY), aiMedia: !!(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.AI), aiAudio: !!env.GEMINI_API_KEY, maint: maintOn });
   }
   if (path === '/api/me' && method === 'GET') return J({ user: user ? pubUser(user) : null });
 
@@ -1120,11 +1160,13 @@ async function route(req, env) {
 
   /* المساعد الذكي (للدراسة فقط) */
   if (path === '/api/ai' && method === 'POST') {
-    if (!env.AI) throw new V('المساعد الذكي غير مفعّل بعد.', 501);
-    const b = await readJson(req);
+    if (!env.AI && !env.GEMINI_API_KEY && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY) throw new V('المساعد الذكي غير مفعّل بعد.', 501);
+    const b = await readJson(req, 1800000);
     const subject = SUBJECTS.includes(b.subject) ? b.subject : '';
     const question = String(b.question || '').trim();
-    if (question.length < 2 || question.length > 600) throw new V('اكتب سؤالاً من 2 إلى 600 حرف.');
+    const imgs = (Array.isArray(b.images) ? b.images : []).slice(0, 2).filter(u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u) && u.length < 700000);
+    const aud = typeof b.audio === 'string' && /^data:audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)(;[^,]*)?;base64,[A-Za-z0-9+\/=]+$/.test(b.audio) && b.audio.length < 1500000 ? b.audio : '';
+    if ((question.length < 2 && !imgs.length && !aud) || question.length > 600) throw new V('اكتب سؤالاً من 2 إلى 600 حرف.');
     if ((await countKey(env, 'a:' + ip, 3600000)) >= AI_IP_HOURLY) throw new V('وصلت للحد المسموح هذه الساعة. حاول لاحقاً.', 429);
     if ((await countKey(env, 'a:all', 864e5)) >= AI_DAILY_CAP) throw new V('بلغ المساعد حدّه اليومي. جرّب غداً أو اسأل دكتور المادة.', 429);
     await tick(env, 'a:' + ip, 'a:all');
@@ -1146,15 +1188,16 @@ async function route(req, env) {
     for (const h of hist) {
       if (h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string') messages.push({ role: h.role, content: h.content.slice(0, 700) });
     }
-    messages.push({ role: 'user', content: question });
-    let answer = '', lastErr = '';
-    for (const m of AI_MODELS) {
-      try { answer = aiText(await env.AI.run(m, { messages, max_tokens: 700, temperature: 0.4 })).trim(); if (answer) break; }
-      catch (e) { lastErr = String((e && e.message) || e); console.error('ai', m, lastErr); }
+    messages.push({ role: 'user', content: (question || (aud ? 'استمع إلى المقطع الصوتي المرفق وأجب عنه.' : 'اشرح محتوى الصورة المرفقة دراسياً.')) + ((imgs.length || aud) ? '\n(ملاحظة: إن لم يكن المرفق دراسياً أو كان غير لائق فاعتذر بلطف ولا تصفه.)' : '') });
+    let answer = '', lastErr = '', used = '';
+    for (const p of aiProviders(env, imgs.length > 0, !!aud)) {
+      if (await aiCooling(env, p.id)) continue;
+      try { answer = String(await p.run(p.m, messages, imgs, aud) || '').trim(); if (answer) { used = p.id.split(':')[0]; break; } }
+      catch (e) { lastErr = String((e && e.message) || e); console.error('ai', p.id, lastErr); await aiCool(env, p.id, lastErr); }
     }
     if (!answer && lastErr) throw new V('تعذّر الحصول على إجابة: ' + lastErr.slice(0, 200), 503);
     if (!answer) throw new V('لم يصل رد. أعد صياغة السؤال.', 502);
-    return J({ answer });
+    return J({ answer, via: used });
   }
 
   /* المجتمع والمجموعات (حساب بالاسم فقط) */
