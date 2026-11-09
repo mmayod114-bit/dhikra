@@ -12,6 +12,15 @@ async function list(lid) {
       let ti = ''; try { ti = t ? JSON.parse('"' + t[1] + '"') : ''; } catch {}
       if (/^[\w-]{11}$/.test(id) && !m.has(id)) m.set(id, ti);
     }
+    try {
+      const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
+      let tok = (html.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1];
+      for (let k = 0; key && tok && k < 6 && m.size < 300; k++) {
+        const j = await (await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver || '2.20240101.00.00', hl: 'ar' } }, continuation: tok }) })).text();
+        let c = 0; for (const ch of j.split('"playlistVideoRenderer":{"videoId":"').slice(1)) { const id = ch.slice(0, 11), t = ch.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/); let ti = ''; try { ti = t ? JSON.parse('"' + t[1] + '"') : ''; } catch {} if (/^[\w-]{11}$/.test(id) && !m.has(id)) { m.set(id, ti); c++; } }
+        tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1]; if (!c) break;
+      }
+    } catch (e) { console.log('cont err', e.message); }
     if (!m.size) {
       const ids = [...new Set([...html.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)].map(x => x[1]))];
       console.log('html', html.length, 'pvr', html.split('playlistVideoRenderer').length - 1, 'ids', ids.length, /consent/i.test(html.slice(0, 3000)) ? 'CONSENT' : '');
@@ -33,7 +42,7 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.json'))) {
       const vs = await list(lid);
       console.log(f, lid, vs.length, 'videos');
       if (!vs.length) { items.push(it); continue; }
-      vs.slice(0, 100).forEach(([id, t], i) => items.push({ ...it, url: 'https://www.youtube.com/watch?v=' + id, title: t || (it.title + ' - ' + (i + 1)) }));
+      vs.slice(0, 300).forEach(([id, t], i) => items.push({ ...it, url: 'https://www.youtube.com/watch?v=' + id, title: t || (it.title + ' - ' + (i + 1)) }));
     } else items.push(it);
   }
   fs.writeFileSync(out + '/' + f, JSON.stringify({ items }));
