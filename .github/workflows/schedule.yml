@@ -20,3 +20,8 @@ jobs:
             curl -sS -X POST https://zaytouna-platform.lymwyd265.workers.dev/api/ci/schedule \
               -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @"$f"; echo
           done
+          for f in zaytouna/schedule/ops/*.json; do
+            echo "== op $f"
+            curl -sS -X POST https://zaytouna-platform.lymwyd265.workers.dev/api/ci/renumber \
+              -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @"$f"; echo
+          done

@@ -538,7 +538,7 @@ async function route(req, env) {
   let m;
   const mrow = await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first();
   const maintOn = mrow ? mrow.v === '1' : env.OPEN_DEFAULT !== '1';
-  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup', '/api/ci/schedule', '/privacy'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup', '/api/ci/schedule', '/api/ci/renumber', '/privacy'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
   if (path === '/api/portal' && method === 'POST') {
     const b = await readJson(req), name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 30), code = String(b.code || '').trim().slice(0, 20);
     if (name.length < 2) throw new V('اكتب اسمك (حرفان على الأقل).');
@@ -600,6 +600,16 @@ async function route(req, env) {
     const tk = rnd(32);
     await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('ci_tok',?)").bind(await sha(tk)).run();
     return J({ token: tk });
+  }
+  if (path === '/api/ci/renumber' && method === 'POST') {
+    const au = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), row = await env.DB.prepare("SELECT v FROM meta WHERE k='ci_tok'").first();
+    if (!au || !row || row.v !== await sha(au)) throw new V('غير مصرّح.', 401);
+    const b = await readJson(req), sub = String(b.subject || ''), pre = String(b.prefix || '').slice(0, 100);
+    if (!SUBJECTS.includes(sub) || pre.length < 3) throw new V('بيانات غير صالحة.');
+    const rs = (await env.DB.prepare('SELECT id,title FROM materials WHERE subject=? ORDER BY id ASC').bind(sub).all()).results.filter(r => r.title.startsWith(pre + ' - ') && /^\d+$/.test(r.title.slice(pre.length + 3)));
+    let k = Math.max(0, Number(b.start) || 1) , c = 0;
+    for (const r of rs) { const t = pre + ' - ' + k++; if (t !== r.title) { await env.DB.prepare('UPDATE materials SET title=? WHERE id=?').bind(t, r.id).run(); c++; } }
+    return J({ renumbered: rs.length, changed: c });
   }
   if (path === '/api/ci/schedule' && method === 'POST') {
     const au = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), row = await env.DB.prepare("SELECT v FROM meta WHERE k='ci_tok'").first();
