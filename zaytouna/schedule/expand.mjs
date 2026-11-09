@@ -14,11 +14,12 @@ async function list(lid) {
     }
     try {
       const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
-      let tok = (html.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1];
+      let tok = (html.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1]; console.log('key', !!key, 'tok', !!tok);
       for (let k = 0; key && tok && k < 6 && m.size < 300; k++) {
         const j = await (await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver || '2.20240101.00.00', hl: 'ar' } }, continuation: tok }) })).text();
-        let c = 0; for (const ch of j.split('"playlistVideoRenderer":{"videoId":"').slice(1)) { const id = ch.slice(0, 11), t = ch.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/); let ti = ''; try { ti = t ? JSON.parse('"' + t[1] + '"') : ''; } catch {} if (/^[\w-]{11}$/.test(id) && !m.has(id)) { m.set(id, ti); c++; } }
-        tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1]; if (!c) break;
+        let c = 0; for (const x of j.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)) { if (!m.has(x[1])) { m.set(x[1], ''); c++; } }
+        console.log('cont', k, c, !!(j.match(/"token":"/)));
+        tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || j.match(/"token":"([^"]{40,})"/) || [])[1]; if (!c) break;
       }
     } catch (e) { console.log('cont err', e.message); }
     if (!m.size) {
