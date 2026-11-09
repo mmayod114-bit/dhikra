@@ -64,7 +64,7 @@ jobs:
                 @android.webkit.JavascriptInterface public void notify(String t, String b, long id) {
                   try {
                     android.content.Context x = MainActivity.this;
-                    android.app.NotificationManager nm = (android.app.NotificationManager) x.getSystemService(Context.NOTIFICATION_SERVICE);
+                    android.app.NotificationManager nm = (android.app.NotificationManager) x.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
                     if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new android.app.NotificationChannel("news", "أخبار المنصة", android.app.NotificationManager.IMPORTANCE_HIGH));
                     android.app.PendingIntent pi = android.app.PendingIntent.getActivity(x, 0, new android.content.Intent(x, MainActivity.class), android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
                     if (b != null && b.length() > 300) b = b.substring(0, 300);
