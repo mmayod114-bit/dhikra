@@ -14,7 +14,7 @@ async function list(lid) {
     }
     try {
       const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
-      let tok = (html.match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1]; console.log('key', !!key, 'tok', !!tok);
+      let tok = ([...html.matchAll(/"continuationCommand":\{"token":"([^"]+)"/g)].pop() || [])[1]; console.log('key', !!key, 'tok', !!tok);
       for (let k = 0; key && tok && k < 6 && m.size < 300; k++) {
         const j = await (await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver || '2.20240101.00.00', hl: 'ar' } }, continuation: tok }) })).text();
         let c = 0; for (const x of j.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)) { if (!m.has(x[1])) { m.set(x[1], ''); c++; } }
