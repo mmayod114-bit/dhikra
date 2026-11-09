@@ -22,6 +22,7 @@ async function list(lid) {
         tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || j.match(/"token":"([^"]{40,})"/) || [])[1]; if (!c) break;
       }
     } catch (e) { console.log('cont err', e.message); }
+    console.log('title', lid, ((html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || '').slice(0, 90));
     if (!m.size) {
       const ids = [...new Set([...html.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)].map(x => x[1]))];
       console.log('html', html.length, 'pvr', html.split('playlistVideoRenderer').length - 1, 'ids', ids.length, /consent/i.test(html.slice(0, 3000)) ? 'CONSENT' : '');
