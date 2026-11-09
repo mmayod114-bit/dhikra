@@ -121,6 +121,9 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,created_at TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS xp(h TEXT PRIMARY KEY,name TEXT,xp INTEGER NOT NULL DEFAULT 0,data TEXT,pub INTEGER NOT NULL DEFAULT 1,updated_at TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS lib(id INTEGER PRIMARY KEY AUTOINCREMENT,cat TEXT NOT NULL,title TEXT NOT NULL,author TEXT,descr TEXT,url TEXT NOT NULL,tag TEXT,featured INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,created_by TEXT)`),
+      q(`CREATE TABLE IF NOT EXISTS dm(id INTEGER PRIMARY KEY AUTOINCREMENT,tid TEXT NOT NULL,tname TEXT,to_k TEXT NOT NULL,from_staff INTEGER NOT NULL DEFAULT 0,sender TEXT,body TEXT NOT NULL,at TEXT NOT NULL,seen INTEGER NOT NULL DEFAULT 0)`),
+      q(`CREATE INDEX IF NOT EXISTS idx_dm_t ON dm(tid,to_k)`),
       q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY AUTOINCREMENT,author_name TEXT,author TEXT,body TEXT,bg INTEGER NOT NULL DEFAULT 0,img TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER NOT NULL,who TEXT NOT NULL,PRIMARY KEY(story_id,who))`),
@@ -136,7 +139,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_mat_pub ON materials(published,subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(pub,xp)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN dl TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN dl TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'", 'ALTER TABLE groups ADD COLUMN pw_hash TEXT', 'ALTER TABLE groups ADD COLUMN pw_salt TEXT']) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
       try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_board_group ON board(group_id,id)').run(); } catch (e) { /* */ }
@@ -1213,7 +1216,7 @@ async function route(req, env) {
       const st = await memStatus(g.id, cid);
       const visible = g.privacy !== 'invite' || staff || !!st || (code && code === g.code);
       if (!visible) continue;
-      out.push({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', privacy: g.privacy || 'public', announce: !!g.announce, members: g.n, posts: g.posts, my: st, manage: staff, admin: !!user && user.role === 'admin', code: staff || user && user.role === 'admin' ? g.code || '' : undefined });
+      out.push({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', privacy: g.privacy || 'public', announce: !!g.announce, pw: g.privacy === 'password', members: g.n, posts: g.posts, my: st, manage: staff, admin: !!user && user.role === 'admin', code: staff || user && user.role === 'admin' ? g.code || '' : undefined });
     }
     return J(out);
   }
@@ -1223,8 +1226,9 @@ async function route(req, env) {
     const b = await readJson(req), name = String(b.name || '').trim(), descr = String(b.descr || '').trim(), icon = String(b.icon || '').trim();
     if (name.length < 2 || name.length > 60) throw new V('اسم المجموعة من 2 إلى 60 حرفاً.');
     if (descr.length > 300 || icon.length > 8) throw new V('بيانات المجموعة غير صالحة.');
-    const privacy = ['public', 'private', 'invite'].includes(b.privacy) ? b.privacy : 'public';
-    const r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce) VALUES(?,?,?,?,?,?,?,?)').bind(name, icon || null, descr, user.email, nowIso(), privacy, newCode(), b.announce ? 1 : 0).run();
+    const privacy = ['public', 'private', 'invite', 'password'].includes(b.privacy) ? b.privacy : 'public', pw = String(b.password || '');
+    if (privacy === 'password' && (pw.length < 4 || pw.length > 40)) throw new V('كلمة سر المجموعة من 4 إلى 40 حرفاً.');
+    const salt = rnd(8), r = await env.DB.prepare('INSERT INTO groups(name,icon,descr,created_by,created_at,privacy,code,announce,pw_hash,pw_salt) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(name, icon || null, descr, user.email, nowIso(), privacy, newCode(), b.announce ? 1 : 0, privacy === 'password' ? await hashPw(pw, salt) : null, privacy === 'password' ? salt : null).run();
     await log(env, user, 'create_group', '', name);
     return J({ id: r.meta.last_row_id }, 201);
   }
@@ -1237,8 +1241,11 @@ async function route(req, env) {
       const b = await readJson(req);
       const name = 'name' in b ? String(b.name || '').trim() : g.name, descr = 'descr' in b ? String(b.descr || '').trim() : g.descr || '', icon = 'icon' in b ? String(b.icon || '').trim() : g.icon || '';
       if (name.length < 2 || name.length > 60 || descr.length > 300 || icon.length > 8) throw new V('بيانات غير صالحة.');
-      const privacy = ['public', 'private', 'invite'].includes(b.privacy) ? b.privacy : g.privacy;
-      await env.DB.prepare('UPDATE groups SET name=?,descr=?,icon=?,privacy=?,announce=?,code=? WHERE id=?').bind(name, descr, icon || null, privacy, 'announce' in b ? (b.announce ? 1 : 0) : g.announce, b.newCode ? newCode() : g.code, id).run();
+      const privacy = ['public', 'private', 'invite', 'password'].includes(b.privacy) ? b.privacy : g.privacy, pw = String(b.password || '');
+      let ph = g.pw_hash, ps = g.pw_salt;
+      if (pw) { if (pw.length < 4 || pw.length > 40) throw new V('كلمة سر المجموعة من 4 إلى 40 حرفاً.'); ps = rnd(8); ph = await hashPw(pw, ps); }
+      if (privacy === 'password' && !ph) throw new V('اكتب كلمة سر للمجموعة.');
+      await env.DB.prepare('UPDATE groups SET name=?,descr=?,icon=?,privacy=?,announce=?,code=?,pw_hash=?,pw_salt=? WHERE id=?').bind(name, descr, icon || null, privacy, 'announce' in b ? (b.announce ? 1 : 0) : g.announce, b.newCode ? newCode() : g.code, ph, ps, id).run();
       await log(env, user, 'edit_group', '', name + ' / ' + privacy);
       return J({ ok: true });
     }
@@ -1260,6 +1267,14 @@ async function route(req, env) {
       if (g.privacy === 'invite' && String(b.code || '') !== g.code) throw new V('هذه المجموعة بدعوة فقط. استخدم الرابط أو الرمز من المشرف.', 403);
       if ((await countKey(env, 'gj:' + ip, 3600000)) >= 30) throw new V('محاولات كثيرة. حاول لاحقاً.', 429);
       await tick(env, 'gj:' + ip);
+      if (g.privacy === 'password') {
+        const ex0 = await env.DB.prepare('SELECT status FROM group_members WHERE group_id=? AND cid=?').bind(id, who).first();
+        if (!(ex0 && ex0.status === 'ok')) {
+          if ((await countKey(env, 'gp:' + ip, 3600000)) >= 10) throw new V('محاولات كثيرة. حاول بعد قليل.', 429);
+          await tick(env, 'gp:' + ip);
+          if (!g.pw_hash || !safeEq(await hashPw(String(b.password || ''), g.pw_salt || ''), g.pw_hash)) throw new V('كلمة سر المجموعة غير صحيحة.', 403);
+        }
+      }
       status = g.privacy === 'private' ? 'pending' : 'ok';
       const ex = await env.DB.prepare('SELECT status FROM group_members WHERE group_id=? AND cid=?').bind(id, who).first();
       if (ex && ex.status === 'ok') status = 'ok';
@@ -1442,6 +1457,87 @@ async function route(req, env) {
     for (const c of (await env.DB.prepare('SELECT c.id,c.name,c.body,r.title FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=? AND c.id>? AND c.cid!=? ORDER BY c.id LIMIT 5').bind(me, n('c'), cid).all()).results) out.push({ t: 'c', id: c.id, title: (c.name || 'أحدهم') + ' علّق على ريلك', body: String(c.body || '').slice(0, 120) });
     const mx = async (tb, w) => { const x = await env.DB.prepare('SELECT MAX(id) m FROM ' + tb + w).bind(me).first(); return x && x.m || 0 };
     return J({ items: out, base: { s: await mx('stories', ' WHERE author=?'), r: await mx('reels', ' WHERE author=?'), c: (await env.DB.prepare('SELECT MAX(c.id) m FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=?').bind(me).first() || {}).m || 0 } });
+  }
+  /* ===== المكتبة ===== */
+  const LIB_CATS = ['كتاب', 'شيت', 'ملخص', 'خريطة ذهنية', 'نماذج اختبارات', 'مرجع', 'بحث', 'أخرى'];
+  if (path === '/api/lib' && method === 'GET') {
+    const rs = (await env.DB.prepare('SELECT id,cat,title,author,descr,url,tag,featured,created_at FROM lib ORDER BY featured DESC,id DESC LIMIT 500').all()).results;
+    return J({ items: rs, cats: LIB_CATS, manage: isStaff(user) });
+  }
+  if (path === '/api/lib' && method === 'POST') {
+    needAuth(user); if (!isStaff(user)) throw new V('الإضافة للمشرف أو الدكتور.', 403);
+    const b = await readJson(req), t = k => String(b[k] || '').trim(), title = t('title').slice(0, 120), url2 = t('url');
+    if (!LIB_CATS.includes(b.cat)) throw new V('التصنيف غير صالح.');
+    if (title.length < 3) throw new V('اكتب عنواناً (3 أحرف على الأقل).');
+    if (!/^(https:\/\/[^\s]{4,500}|\/f\/[0-9a-f]{24}\.[a-z0-9]{2,5})$/i.test(url2)) throw new V('الرابط يجب أن يبدأ بـ https:// أو يكون ملفاً مرفوعاً.');
+    if (REEL_BAD.test(title + ' ' + t('descr') + ' ' + t('author'))) throw new V('لا يمكن نشر هذا المحتوى.');
+    const r = await env.DB.prepare('INSERT INTO lib(cat,title,author,descr,url,tag,featured,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)').bind(b.cat, title, t('author').slice(0, 80), t('descr').slice(0, 400), url2, t('tag').slice(0, 30), b.featured ? 1 : 0, nowIso(), user.email).run();
+    await log(env, user, 'lib_add', '', title);
+    return J({ id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/lib\/(\d+)$/)) && (method === 'DELETE' || method === 'PATCH')) {
+    needAuth(user); if (!isStaff(user)) throw new V('غير مسموح.', 403);
+    const id = Number(m[1]);
+    if (method === 'DELETE') await env.DB.prepare('DELETE FROM lib WHERE id=?').bind(id).run();
+    else { const b = await readJson(req); await env.DB.prepare('UPDATE lib SET featured=? WHERE id=?').bind(b.featured ? 1 : 0, id).run(); }
+    return J({ ok: true });
+  }
+  /* ===== المراسلة ===== */
+  const staffKey = async e => (await sha('dm:' + e)).slice(0, 12);
+  const mainStaff = async () => (await env.DB.prepare("SELECT email,name FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1").first()) || null;
+  if (path === '/api/dm/staff' && method === 'GET') {
+    const mn = await mainStaff(), rs = (await env.DB.prepare("SELECT email,name,role FROM users WHERE role IN ('admin','doctor') AND active=1 ORDER BY id LIMIT 40").all()).results, out = [];
+    for (const u of rs) out.push({ k: await staffKey(u.email), name: u.name || 'المشرف', main: !!mn && u.email === mn.email });
+    out.sort((a, b) => b.main - a.main);
+    return J(out);
+  }
+  if (path === '/api/dm' && method === 'GET') {
+    const cid = url.searchParams.get('cid') || '', to = url.searchParams.get('to') || '';
+    if (!CID_RE.test(cid)) return J({ unread: 0, items: [] });
+    const tid = await sha(cid);
+    if (!to) return J({ unread: (await env.DB.prepare('SELECT COUNT(*) c FROM dm WHERE tid=? AND from_staff=1 AND seen=0').bind(tid).first()).c });
+    const rs = (await env.DB.prepare('SELECT id,from_staff,sender,body,at FROM dm WHERE tid=? AND to_k=? ORDER BY id DESC LIMIT 100').bind(tid, to).all()).results.reverse();
+    await env.DB.prepare('UPDATE dm SET seen=1 WHERE tid=? AND to_k=? AND from_staff=1').bind(tid, to).run();
+    return J({ items: rs });
+  }
+  if (path === '/api/dm/threads' && method === 'GET') {
+    needAuth(user); if (!isStaff(user)) throw new V('غير مسموح.', 403);
+    const mn = await mainStaff(), mk = await staffKey(user.email), all = !!mn && mn.email === user.email;
+    const rs = (await env.DB.prepare('SELECT tid,to_k,MAX(tname) tname,MAX(id) last,SUM(CASE WHEN from_staff=0 AND seen=0 THEN 1 ELSE 0 END) unread FROM dm WHERE (?=1 OR to_k=?) GROUP BY tid,to_k ORDER BY last DESC LIMIT 100').bind(all ? 1 : 0, mk).all()).results;
+    const out = [];
+    for (const r of rs) { const l = await env.DB.prepare('SELECT body,at FROM dm WHERE id=?').bind(r.last).first(); out.push({ tid: r.tid, to: r.to_k, name: r.tname || 'طالب', unread: r.unread || 0, body: String(l && l.body || '').slice(0, 80), at: l && l.at }); }
+    return J({ items: out, unread: out.reduce((a, x) => a + x.unread, 0), all });
+  }
+  if (path === '/api/dm/thread' && method === 'GET') {
+    needAuth(user); if (!isStaff(user)) throw new V('غير مسموح.', 403);
+    const tid = url.searchParams.get('tid') || '', to = url.searchParams.get('to') || '', mn = await mainStaff();
+    if (!/^[0-9a-f]{64}$/.test(tid) || !/^[0-9a-f]{12}$/.test(to)) throw new V('طلب غير صالح.');
+    if (!(mn && mn.email === user.email) && to !== await staffKey(user.email)) throw new V('غير مسموح.', 403);
+    const rs = (await env.DB.prepare('SELECT id,from_staff,sender,body,at FROM dm WHERE tid=? AND to_k=? ORDER BY id DESC LIMIT 100').bind(tid, to).all()).results.reverse();
+    await env.DB.prepare('UPDATE dm SET seen=1 WHERE tid=? AND to_k=? AND from_staff=0').bind(tid, to).run();
+    return J({ items: rs });
+  }
+  if (path === '/api/dm' && method === 'POST') {
+    const b = await readJson(req), body = String(b.body || '').trim().slice(0, 1000), to = String(b.to || '');
+    if (!body) throw new V('اكتب رسالة.');
+    if (REEL_BAD.test(body)) throw new V('لا يمكن إرسال هذا المحتوى.');
+    if (!/^[0-9a-f]{12}$/.test(to)) throw new V('اختر المشرف.');
+    if (isStaff(user) && b.tid) {
+      const tid = String(b.tid), mn = await mainStaff();
+      if (!/^[0-9a-f]{64}$/.test(tid)) throw new V('طلب غير صالح.');
+      if (!(mn && mn.email === user.email) && to !== await staffKey(user.email)) throw new V('غير مسموح.', 403);
+      await env.DB.prepare('INSERT INTO dm(tid,tname,to_k,from_staff,sender,body,at,seen) VALUES(?,?,?,1,?,?,?,0)').bind(tid, '', to, user.name || 'المشرف', body, nowIso()).run();
+      return J({ ok: true }, 201);
+    }
+    const name = String(b.name || '').trim().slice(0, 30);
+    if (!CID_RE.test(String(b.cid || '')) || name.length < 2) throw new V('اكتب اسمك أولاً (حرفان على الأقل).');
+    if ((await countKey(env, 'dm:' + ip, 3600000)) >= 30) throw new V('أرسلت كثيراً. حاول لاحقاً.', 429);
+    await tick(env, 'dm:' + ip);
+    const ok = (await env.DB.prepare("SELECT email FROM users WHERE role IN ('admin','doctor') AND active=1").all()).results;
+    let found = false; for (const u of ok) if (await staffKey(u.email) === to) found = true;
+    if (!found) throw new V('المشرف غير موجود.', 404);
+    await env.DB.prepare('INSERT INTO dm(tid,tname,to_k,from_staff,sender,body,at,seen) VALUES(?,?,?,0,?,?,?,0)').bind(await sha(String(b.cid)), name, to, name, body, nowIso()).run();
+    return J({ ok: true }, 201);
   }
   if (path === '/api/stories' && method === 'GET') {
     const cid = url.searchParams.get('cid') || '', me = CID_RE.test(cid) ? await sha(cid) : '', staff = isStaff(user), since = new Date(Date.now() - 864e5).toISOString();

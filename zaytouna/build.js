@@ -1,5 +1,11 @@
 const fs = require('fs');
-const html = fs.readFileSync('index.html', 'utf8');
+let html = fs.readFileSync('index.html', 'utf8');
+// توافق مع متصفحات أندرويد القديمة: تحويل السكربتات إلى ES2017 (إن توفر esbuild)
+try {
+  const es = require('esbuild');
+  html = html.replace(/<script>([\s\S]*?)<\/script>/g, (all, code) => '<script>' + es.transformSync(code, { target: 'es2017' }).code.replace(/<\/script/gi, '<\\/script') + '</script>');
+  console.log('es2017 ok');
+} catch (e) { console.log('esbuild skipped', String(e.message).slice(0, 80)); }
 const src = fs.readFileSync('worker.src.js', 'utf8');
 if (!src.includes('__HTML__')) { console.error('placeholder missing'); process.exit(1); }
 // نقسّم الصفحة إلى سطور قصيرة حتى لا يثقل محرر Cloudflare على الهاتف
