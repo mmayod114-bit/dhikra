@@ -28,6 +28,13 @@ async function list(lid) {
       for (const id of ids) if (m.size < 100) m.set(id, '');
     }
   } catch (e) { console.log('err', e.message); }
+  if (m.size) try {
+    const first = [...m.keys()][0], w = await (await fetch('https://www.youtube.com/watch?v=' + first + '&list=' + lid, { headers: H })).text();
+    const pm = new Map();
+    for (const ch of w.split('"playlistPanelVideoRenderer":{').slice(1)) { const id = (ch.match(/"videoId":"([\w-]{11})"/) || [])[1], t = ch.match(/"title":\{"(?:simpleText":"((?:[^"\\]|\\.)*)"|accessibility)/); let ti = ''; try { ti = t && t[1] ? JSON.parse('"' + t[1] + '"') : ''; } catch {} if (id && !pm.has(id)) pm.set(id, ti); }
+    console.log('panel', pm.size);
+    if (pm.size > m.size) { const old = new Map(m); m.clear(); for (const [id, t] of pm) m.set(id, t || old.get(id) || ''); }
+  } catch (e) { console.log('panel err', e.message); }
   if (m.size < 16) try {
     const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: H })).text();
     for (const e of xml.split('<entry>').slice(1)) { const id = (e.match(/<yt:videoId>([\w-]{11})/) || [])[1], t = (e.match(/<title>([^<]*)<\/title>/) || [])[1]; if (id) m.set(id, t || ''); }
