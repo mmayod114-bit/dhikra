@@ -664,6 +664,7 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
    <div><label for="fWeek">رقم الأسبوع</label><input id="fWeek" type="number" min="1" max="30"></div>
    <div><label for="fFrom">يظهر للطلاب من (اختياري)</label><input id="fFrom" type="datetime-local"></div>
    <div><label for="fUntil">يختفي عنهم بعد (اختياري)</label><input id="fUntil" type="datetime-local"></div>
+   <div><label for="fDl">رابط تنزيل مصرّح به (اختياري): ضع هنا رابطاً مباشراً يسمح صاحب المحتوى بتنزيله، أو ملفاً لك، فيظهر زر «تنزيل» للطلاب</label><input id="fDl" type="url" dir="ltr" placeholder="https://..."></div>
    <div><label for="fCs">بداية مقطع الفيديو المعروض (اختياري)</label><input id="fCs" placeholder="مثال 2:30" dir="ltr" inputmode="numeric"></div>
    <div><label for="fCe">نهاية المقطع (اختياري)</label><input id="fCe" placeholder="مثال 15:00" dir="ltr" inputmode="numeric"></div>
    <div class="chk"><label><input type="checkbox" id="fPin"> تثبيت في الأعلى</label><label><input type="checkbox" id="fPub" checked> نشر الآن</label></div>
@@ -1196,7 +1197,7 @@ tdraw();
 function fillForm(o){
  $('fSub').value=o.subject||$('fSub').value;$('fType').value=o.type||'lecture';
  $('fTitle').value=o.title||'';$('fDesc').value=o.description||'';$('fUrl').value=o.url||'';
- $('fWeek').value=o.week||'';$('fFrom').value=o.show_from||'';$('fUntil').value=o.show_until||'';$('fCs').value=fmtClip(o.clip_start);$('fCe').value=fmtClip(o.clip_end);$('fIcon').value=o.icon||'';$('fPin').checked=!!o.pinned;$('fPub').checked=o.published!==false;
+ $('fWeek').value=o.week||'';$('fFrom').value=o.show_from||'';$('fUntil').value=o.show_until||'';$('fDl').value=o.dl||'';$('fCs').value=fmtClip(o.clip_start);$('fCe').value=fmtClip(o.clip_end);$('fIcon').value=o.icon||'';$('fPin').checked=!!o.pinned;$('fPub').checked=o.published!==false;
  urlHint();gapsDraw();
 }
 function fmtClip(n){if(n==null||n==='')return'';const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
@@ -1213,7 +1214,7 @@ function gapsDraw(){
 }
 function formBody(){
  const url=$('fUrl').value.trim();
- return{subject:$('fSub').value,type:$('fType').value,title:$('fTitle').value.trim(),description:$('fDesc').value.trim(),url:url||null,week:$('fWeek').value?Number($('fWeek').value):null,pinned:$('fPin').checked,published:$('fPub').checked,show_from:$('fFrom').value||null,show_until:$('fUntil').value||null,clip_start:parseClip($('fCs').value),clip_end:parseClip($('fCe').value),icon:$('fIcon').value};
+ return{dl:$('fDl').value.trim(),subject:$('fSub').value,type:$('fType').value,title:$('fTitle').value.trim(),description:$('fDesc').value.trim(),url:url||null,week:$('fWeek').value?Number($('fWeek').value):null,pinned:$('fPin').checked,published:$('fPub').checked,show_from:$('fFrom').value||null,show_until:$('fUntil').value||null,clip_start:parseClip($('fCs').value),clip_end:parseClip($('fCe').value),icon:$('fIcon').value};
 }
 function startEdit(m){
  state.editing=m;fillForm(m);
@@ -1646,7 +1647,8 @@ function matMenu(m,k,u,emb){
  const A=(t,f)=>L.push(el('button',{type:'button',class:'xsi',onclick:()=>{sh.remove();f()}},t));
  A('🔗 نسخ الرابط',()=>copyLink(m));
  if(navigator.share)A('📤 مشاركة',()=>navigator.share({title:m.title||'',url:src||location.href}).catch(()=>{}));
- if(own)A('⬇ تنزيل الملف',()=>{const a=el('a',{href:u,download:m.title||'ملف'});document.body.append(a);a.click();a.remove()});
+ if(m.dl)A('⬇ تنزيل (مصرّح به من صاحب المحتوى)',()=>{const a=el('a',{href:m.dl,download:m.title||'ملف',target:'_blank',rel:'noopener'});document.body.append(a);a.click();a.remove()});
+ else if(own)A('⬇ تنزيل الملف',()=>{const a=el('a',{href:u,download:m.title||'ملف'});document.body.append(a);a.click();a.remove()});
  else if(src)A('⬇ تنزيل (عبر تطبيق المصدر)',()=>{toast('يُفتح المصدر لتنزيله بميزة التنزيل الرسمية فيه');window.open(src,'_blank','noopener')});
  if(src&&!own)A('↗ فتح في المصدر',()=>window.open(src,'_blank','noopener'));
  A('✅ '+(state.done.has(k)?'إلغاء الإنجاز':'تمييز كمنجز'),()=>{toggle(state.done,'zy_done',k);syncXp();render()});

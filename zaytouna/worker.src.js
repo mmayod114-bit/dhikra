@@ -96,7 +96,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_mat_pub ON materials(published,subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(pub,xp)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN dl TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'"]) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
       try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_board_group ON board(group_id,id)').run(); } catch (e) { /* */ }
@@ -277,6 +277,7 @@ function cleanMaterial(b, partial) {
     }
   }
   if (o.show_from && o.show_until && atMs(o.show_from) >= atMs(o.show_until)) throw new V('وقت بداية الظهور يجب أن يسبق وقت النهاية.');
+  if (!partial || has('dl')) { const d = String(b.dl || '').trim(); if (!d) o.dl = null; else { let x; try { x = new URL(d); } catch (e) { throw new V('رابط التنزيل غير صالح.'); } if (x.protocol !== 'https:') throw new V('رابط التنزيل يجب أن يبدأ بـ https.'); o.dl = x.href.slice(0, 500); } }
   for (const k of ['clip_start', 'clip_end']) {
     if (!partial || has(k)) {
       if (b[k] == null || b[k] === '') o[k] = null;
@@ -292,7 +293,7 @@ function cleanMaterial(b, partial) {
 const b64 = u8 => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
 const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 const outMaterial = (r, by) => {
-  const o = { id: r.id, subject: r.subject, type: r.type, title: r.title, description: r.description || '', url: r.url || null, week: r.week, pinned: !!r.pinned, published: !!r.published, created_at: r.created_at, show_from: r.show_from || null, show_until: r.show_until || null, clip_start: r.clip_start == null ? null : r.clip_start, clip_end: r.clip_end == null ? null : r.clip_end, likes: r.likes || 0 };
+  const o = { id: r.id, subject: r.subject, type: r.type, title: r.title, description: r.description || '', url: r.url || null, week: r.week, pinned: !!r.pinned, published: !!r.published, created_at: r.created_at, show_from: r.show_from || null, show_until: r.show_until || null, clip_start: r.clip_start == null ? null : r.clip_start, clip_end: r.clip_end == null ? null : r.clip_end, likes: r.likes || 0, dl: r.dl || null };
   o.icon = r.icon || '';
   if (by) { o.created_by = r.created_by; o.views = r.views || 0; }
   return o;
@@ -620,7 +621,7 @@ async function route(req, env) {
       if (!ok || !/^https?:$/.test(u.protocol)) { out.skipped++; continue; }
       if (await env.DB.prepare('SELECT id FROM materials WHERE subject=? AND url=?').bind(it.subject, u.href).first()) { out.skipped++; continue; }
       const pa = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(it.publish_at || '')) ? it.publish_at : null;
-      await env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from,clip_start,clip_end) VALUES(?,?,?,?,?,?,?,1,?,?,?,?,?,?)').bind(it.subject, it.type || 'video', String(it.title || '').slice(0, 150), String(it.description || '').slice(0, 500), u.href, Number.isInteger(it.week) && it.week > 0 && it.week < 60 ? it.week : null, it.pinned ? 1 : 0, nowIso(), nowIso(), 'github', pa, tsec(it.from), tsec(it.to)).run();
+      await env.DB.prepare('INSERT INTO materials(subject,type,title,description,url,week,pinned,published,created_at,updated_at,created_by,show_from,clip_start,clip_end,dl) VALUES(?,?,?,?,?,?,?,1,?,?,?,?,?,?,?)').bind(it.subject, it.type || 'video', String(it.title || '').slice(0, 150), String(it.description || '').slice(0, 500), u.href, Number.isInteger(it.week) && it.week > 0 && it.week < 60 ? it.week : null, it.pinned ? 1 : 0, nowIso(), nowIso(), 'github', pa, tsec(it.from), tsec(it.to), /^https:\/\//.test(String(it.download || '')) ? String(it.download).slice(0, 500) : null).run();
       out.added++;
     }
     return J(out);
