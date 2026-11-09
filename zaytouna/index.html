@@ -2077,8 +2077,19 @@ function xPomo(){
  const go=()=>{if(tm){clearInterval(tm);tm=null;return}tm=setInterval(()=>{d.textContent=f(--sec);if(sec<=0){mode=mode==='تركيز'?'استراحة':'تركيز';sec=mode==='تركيز'?1500:300;lab.textContent=mode;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}toast('انتهى الوقت: '+mode);xConf()}},1e3)};
  xOv('مؤقّت التركيز',el('div',{class:'xbody',style:'text-align:center'},lab,d,el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:go},'ابدأ / إيقاف'),el('button',{class:'btn sec',type:'button',onclick:()=>{sec=1500;mode='تركيز';lab.textContent=mode;d.textContent='25:00'}},'إعادة'))),()=>clearInterval(tm));
 }
+/* ===== أدوات المسلم: المواقيت، القبلة، المسبحة ===== */
+const PCITIES={'طرابلس':[32.8872,13.1913],'بنغازي':[32.1167,20.0667],'مصراتة':[32.3754,15.0925],'سبها':[27.0377,14.4283],'الزاوية':[32.7522,12.7278],'البيضاء':[32.7627,21.7551],'طبرق':[32.0836,23.9764],'سرت':[31.2089,16.5887],'زليتن':[32.4674,14.5687],'الخمس':[32.6486,14.2619],'غريان':[32.1722,13.0203],'درنة':[32.7648,22.6367],'أجدابيا':[30.7554,20.2263]};
+function xQibla(){
+ const city=store.get('zy_city','طرابلس'),[la,ln]=PCITIES[city]||PCITIES['طرابلس'],R=Math.PI/180,k=[21.4225,39.8262],dl=(k[1]-ln)*R;
+ const br=((Math.atan2(Math.sin(dl)*Math.cos(k[0]*R),Math.cos(la*R)*Math.sin(k[0]*R)-Math.sin(la*R)*Math.cos(k[0]*R)*Math.cos(dl))/R)+360)%360;
+ const ar=el('div',{style:'width:160px;height:160px;margin:10px auto;border-radius:50%;border:3px solid #c9a94a;display:grid;place-items:center;font-size:64px;transition:transform .2s'},'⬆'),inf=el('p',{style:'text-align:center'},'اتجاه القبلة من '+city+': '+Math.round(br)+'° من الشمال (باتجاه عقارب الساعة)');
+ let h=null;const on=e=>{const a=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.absolute&&e.alpha!=null?360-e.alpha:null);if(a==null)return;h=a;ar.style.transform='rotate('+(br-a)+'deg)'};
+ const en=()=>{try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{});addEventListener('deviceorientationabsolute',on,true);addEventListener('deviceorientation',on,true)}catch{}};en();ar.style.transform='rotate('+br+'deg)';
+ xOv('اتجاه القبلة',el('div',{class:'xbody'},inf,ar,el('p',{class:'hint'},'السهم يشير للقبلة عند توفر مستشعر البوصلة في هاتفك. وإن لم يتحرك، فوجّه أعلى الهاتف نحو الشمال ثم أدر جسمك بزاوية '+Math.round(br)+'° يميناً. للتأكد من الدقة قارن بعلامة القبلة في مسجد قريب.')),()=>{removeEventListener('deviceorientationabsolute',on,true);removeEventListener('deviceorientation',on,true)});
+}
 function extraTools(sec){
  const B=(t,f)=>el('button',{class:'btn sm',type:'button',onclick:f},t),L=[];
+ if(sec==='quran'||sec==='sunnah')L.push(B('🧭 اتجاه القبلة',xQibla));
  if(sec==='quran')L.push(B('✍ لوح الكتابة',xBoard),B('🧠 الحفظ بالإخفاء',xHide));
  if(sec==='sunnah')L.push(B('🧠 الحفظ بالإخفاء',xHide));
  if(sec==='study')L.push(B('📝 ملاحظات المحاضرة',xNotes),B('⏱ مؤقّت التركيز',xPomo),B('✍ لوح الكتابة',xBoard));
