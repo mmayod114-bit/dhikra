@@ -1379,6 +1379,16 @@ async function route(req, env) {
     await env.DB.prepare('INSERT OR IGNORE INTO push_subs(endpoint,created_at) VALUES(?,?)').bind(x.href, nowIso()).run();
     return J({ ok: true }, 201);
   }
+  if (path === '/api/my/notices' && method === 'GET') {
+    const cid = url.searchParams.get('cid') || '';
+    if (!CID_RE.test(cid)) return J({ items: [] });
+    const me = 'c:' + await sha(cid), n = k => Math.max(0, Number(url.searchParams.get(k)) || 0), out = [];
+    for (const s of (await env.DB.prepare("SELECT id,body FROM stories WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('s')).all()).results) out.push({ t: 's', id: s.id, title: 'تمت الموافقة على قصتك', body: String(s.body || 'قصتك ظاهرة الآن لمدة 24 ساعة.').slice(0, 120) });
+    for (const r of (await env.DB.prepare("SELECT id,title FROM reels WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('r')).all()).results) out.push({ t: 'r', id: r.id, title: 'تمت الموافقة على ريلك', body: String(r.title || '').slice(0, 120) });
+    for (const c of (await env.DB.prepare('SELECT c.id,c.name,c.body,r.title FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=? AND c.id>? AND c.cid!=? ORDER BY c.id LIMIT 5').bind(me, n('c'), cid).all()).results) out.push({ t: 'c', id: c.id, title: (c.name || 'أحدهم') + ' علّق على ريلك', body: String(c.body || '').slice(0, 120) });
+    const mx = async (tb, w) => { const x = await env.DB.prepare('SELECT MAX(id) m FROM ' + tb + w).bind(me).first(); return x && x.m || 0 };
+    return J({ items: out, base: { s: await mx('stories', ' WHERE author=?'), r: await mx('reels', ' WHERE author=?'), c: (await env.DB.prepare('SELECT MAX(c.id) m FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=?').bind(me).first() || {}).m || 0 } });
+  }
   if (path === '/api/stories' && method === 'GET') {
     const cid = url.searchParams.get('cid') || '', me = CID_RE.test(cid) ? await sha(cid) : '', staff = isStaff(user), since = new Date(Date.now() - 864e5).toISOString();
     const rs = (await env.DB.prepare(`SELECT s.*,(SELECT COUNT(*) FROM story_views v WHERE v.story_id=s.id) n FROM stories s WHERE s.created_at>? AND (s.status='ok' OR ?=1 OR s.author=?) ORDER BY s.id ASC LIMIT 200`).bind(since, staff ? 1 : 0, me ? 'c:' + me : '-').all()).results;

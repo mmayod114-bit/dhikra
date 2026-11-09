@@ -3357,7 +3357,17 @@ const HTML = [
   "m(K,a[0].id);return}a.filter(function(x){return x.id>last}).reverse().slice(-3).forEach(function(x){",
   "ZNative.notify(x.title||'منصة تعلّم',(x.body||'').slice(0,200),x.id)});if(a[0].id>last)localStorage.",
   "setItem(K,a[0].id)}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,4000)}catch(e){}})(",
-  ")</script></body>\n</html>\n"
+  ")</script><script>(function(){try{var L=function(k){return Number(localStorage.getItem(k)||0)},first",
+  "=localStorage.getItem('zy_nt')===null;function poll(){if(document.hidden)return;var cid=null;try{cid",
+  "=getCid()}catch(e){}if(!cid)return;fetch('/api/my/notices?cid='+encodeURIComponent(cid)+'&s='+L('zy_",
+  "ns')+'&r='+L('zy_nr')+'&c='+L('zy_nc'),{credentials:'same-origin'}).then(function(r){return r.ok?r.j",
+  "son():null}).then(function(d){if(!d)return;var b=d.base||{};if(first||localStorage.getItem('zy_nt')=",
+  "==null){localStorage.setItem('zy_nt','1');first=false;localStorage.setItem('zy_ns',b.s||0);localStor",
+  "age.setItem('zy_nr',b.r||0);localStorage.setItem('zy_nc',b.c||0);return}(d.items||[]).forEach(functi",
+  "on(x){var k={s:'zy_ns',r:'zy_nr',c:'zy_nc'}[x.t];localStorage.setItem(k,Math.max(L(k),x.id));if(wind",
+  "ow.ZNative&&ZNative.notify&&ZNative.enabled())ZNative.notify(x.title,x.body,x.id+(x.t==='s'?1e6:x.t=",
+  "=='r'?2e6:3e6));else if(typeof toast==='function')toast(x.title)})}).catch(function(){})}setInterval",
+  "(poll,45000);setTimeout(poll,6000)}catch(e){}})()</script></body>\n</html>\n"
 ].join('');
 
 const SUBJECTS = ['e1', 'arabic1', 'computing', 'math1', 'physics1', 'stats'];
@@ -4737,6 +4747,16 @@ async function route(req, env) {
     await tick(env, 'ps:' + ip);
     await env.DB.prepare('INSERT OR IGNORE INTO push_subs(endpoint,created_at) VALUES(?,?)').bind(x.href, nowIso()).run();
     return J({ ok: true }, 201);
+  }
+  if (path === '/api/my/notices' && method === 'GET') {
+    const cid = url.searchParams.get('cid') || '';
+    if (!CID_RE.test(cid)) return J({ items: [] });
+    const me = 'c:' + await sha(cid), n = k => Math.max(0, Number(url.searchParams.get(k)) || 0), out = [];
+    for (const s of (await env.DB.prepare("SELECT id,body FROM stories WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('s')).all()).results) out.push({ t: 's', id: s.id, title: 'تمت الموافقة على قصتك', body: String(s.body || 'قصتك ظاهرة الآن لمدة 24 ساعة.').slice(0, 120) });
+    for (const r of (await env.DB.prepare("SELECT id,title FROM reels WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('r')).all()).results) out.push({ t: 'r', id: r.id, title: 'تمت الموافقة على ريلك', body: String(r.title || '').slice(0, 120) });
+    for (const c of (await env.DB.prepare('SELECT c.id,c.name,c.body,r.title FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=? AND c.id>? AND c.cid!=? ORDER BY c.id LIMIT 5').bind(me, n('c'), cid).all()).results) out.push({ t: 'c', id: c.id, title: (c.name || 'أحدهم') + ' علّق على ريلك', body: String(c.body || '').slice(0, 120) });
+    const mx = async (tb, w) => { const x = await env.DB.prepare('SELECT MAX(id) m FROM ' + tb + w).bind(me).first(); return x && x.m || 0 };
+    return J({ items: out, base: { s: await mx('stories', ' WHERE author=?'), r: await mx('reels', ' WHERE author=?'), c: (await env.DB.prepare('SELECT MAX(c.id) m FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=?').bind(me).first() || {}).m || 0 } });
   }
   if (path === '/api/stories' && method === 'GET') {
     const cid = url.searchParams.get('cid') || '', me = CID_RE.test(cid) ? await sha(cid) : '', staff = isStaff(user), since = new Date(Date.now() - 864e5).toISOString();
