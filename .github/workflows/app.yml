@@ -61,6 +61,18 @@ jobs:
               WorkManager.getInstance(this).enqueueUniquePeriodicWork("news", ExistingPeriodicWorkPolicy.KEEP, w);
               getBridge().getWebView().addJavascriptInterface(new Object() {
                 @android.webkit.JavascriptInterface public boolean enabled() { return androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
+                @android.webkit.JavascriptInterface public void notify(String t, String b, long id) {
+                  try {
+                    android.content.Context x = MainActivity.this;
+                    android.app.NotificationManager nm = (android.app.NotificationManager) x.getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new android.app.NotificationChannel("news", "أخبار المنصة", android.app.NotificationManager.IMPORTANCE_HIGH));
+                    android.app.PendingIntent pi = android.app.PendingIntent.getActivity(x, 0, new android.content.Intent(x, MainActivity.class), android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                    if (b != null && b.length() > 300) b = b.substring(0, 300);
+                    nm.notify((int) (id % 100000) + 10, new androidx.core.app.NotificationCompat.Builder(x, "news").setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(b).setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(b)).setAutoCancel(true).setContentIntent(pi).setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL).build());
+                    android.content.SharedPreferences sp = x.getSharedPreferences("n", 0);
+                    if (id > sp.getLong("last", -1)) sp.edit().putLong("last", id).apply();
+                  } catch (Exception e) { }
+                }
                 @android.webkit.JavascriptInterface public void request() {
                   runOnUiThread(() -> {
                     if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 77);

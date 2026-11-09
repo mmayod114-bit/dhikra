@@ -3350,7 +3350,14 @@ const HTML = [
   "childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});f()}catch(e){}})()</s",
   "cript><script>(function(){try{var b=document.createElement('button');b.className='xsb';b.type='butto",
   "n';b.setAttribute('aria-label','بحث');b.textContent='🔍';b.onclick=function(){xSearch()};document.bod",
-  "y.append(b)}catch(e){}})()</script></body>\n</html>\n"
+  "y.append(b)}catch(e){}})()</script><script>(function(){try{if(!window.ZNative||!ZNative.notify)retur",
+  "n;var K='zy_news_last';function poll(){if(document.hidden||!ZNative.enabled())return;fetch('/api/boa",
+  "rd?kind=news',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():[]}).then(function(",
+  "a){if(!a||!a.length)return;var last=Number(localStorage.getItem(K)||0);if(!last){localStorage.setIte",
+  "m(K,a[0].id);return}a.filter(function(x){return x.id>last}).reverse().slice(-3).forEach(function(x){",
+  "ZNative.notify(x.title||'منصة تعلّم',(x.body||'').slice(0,200),x.id)});if(a[0].id>last)localStorage.",
+  "setItem(K,a[0].id)}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,4000)}catch(e){}})(",
+  ")</script></body>\n</html>\n"
 ].join('');
 
 const SUBJECTS = ['e1', 'arabic1', 'computing', 'math1', 'physics1', 'stats'];
