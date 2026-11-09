@@ -54,5 +54,5 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.json'))) {
       vs.slice(0, 300).forEach(([id, t], i) => items.push({ ...it, url: 'https://www.youtube.com/watch?v=' + id, title: t || (it.title + ' - ' + (i + 1)) }));
     } else items.push(it);
   }
-  fs.writeFileSync(out + '/' + f, JSON.stringify({ items }));
+  for (let k = 0; k < Math.max(1, Math.ceil(items.length / 150)); k++) fs.writeFileSync(out + '/' + f.replace(/\.json$/, '') + '.p' + k + '.json', JSON.stringify({ items: items.slice(k * 150, k * 150 + 150) }));
 }
