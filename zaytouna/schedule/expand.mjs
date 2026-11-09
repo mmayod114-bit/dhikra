@@ -18,7 +18,7 @@ async function list(lid) {
       for (let k = 0; key && tok && k < 6 && m.size < 300; k++) {
         const j = await (await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver || '2.20240101.00.00', hl: 'ar' } }, continuation: tok }) })).text();
         let c = 0; for (const x of j.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)) { if (!m.has(x[1])) { m.set(x[1], ''); c++; } }
-        console.log('cont', k, c, !!(j.match(/"token":"/)));
+        console.log('cont', k, c, j.length, j.slice(0, 160).replace(/\s+/g, ' '));
         tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || j.match(/"token":"([^"]{40,})"/) || [])[1]; if (!c) break;
       }
     } catch (e) { console.log('cont err', e.message); }
