@@ -572,6 +572,7 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
 .xtb input[type=range]{accent-color:#c9a94a;flex:1;min-width:90px}.xgl{z-index:0}.xcv{z-index:1}
 .stc .vb{width:14px;height:14px;font-size:9px;margin-inline-start:2px}.stc small{display:flex;align-items:center;justify-content:center}
 .xsheet{position:fixed;inset:0;z-index:350;background:#0008;display:flex;align-items:flex-end;animation:zin .15s}.xsc{width:100%;max-width:560px;margin:0 auto;background:var(--card,#fff);color:inherit;border-radius:20px 20px 0 0;padding:14px 12px 22px;display:grid;gap:4px}.xsc>b{padding:4px 8px 10px;opacity:.8}.xsi{text-align:start;padding:13px 12px;border:0;background:none;color:inherit;font:inherit;border-radius:12px}.xsi:active{background:#8883}
+.xtoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:14px;z-index:600;font-size:14px}.xsb2{bottom:146px!important}
 </style>
 </head>
 <body>
@@ -1641,12 +1642,41 @@ async function renderBoardBase(){
   rs.forEach(p=>box.append(boardCard(p)));
  }catch(e){box.replaceChildren(el('p',{class:'err'},e.message))}
 }
+/* ===== التنزيل داخل التطبيق (للمحتوى المستضاف أو المصرّح به) ===== */
+const OFFK='zy_offidx';
+function offIdx(){try{return JSON.parse(localStorage.getItem(OFFK)||'[]')}catch{return[]}}
+function offSet(a){try{localStorage.setItem(OFFK,JSON.stringify(a))}catch{}}
+const offAbs=u=>{try{return new URL(u,location.href).href}catch{return u}};
+async function offSave(m,u,onp){
+ u=offAbs(u);const r=await fetch(u,{mode:'cors'});if(!r.ok)throw new Error('تعذّر التنزيل');
+ const len=+r.headers.get('content-length')||0,rd=r.body&&r.body.getReader?r.body.getReader():null,ch=[];let got=0;
+ if(rd){for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp&&onp(len?Math.round(got*100/len):-1)}}else{ch.push(new Uint8Array(await r.arrayBuffer()));got=ch[0].length}
+ const type=r.headers.get('content-type')||'application/octet-stream',blob=new Blob(ch,{type});
+ const c=await caches.open('zy-off');await c.put(u,new Response(blob,{headers:{'Content-Type':type,'Content-Length':String(got)}}));
+ const a=offIdx().filter(x=>x.url!==u);a.unshift({url:u,title:m.title||'ملف',size:got,type,at:Date.now()});offSet(a);
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+}
+async function offPlay(it){
+ try{const c=await caches.open('zy-off'),r=await c.match(it.url);if(!r){toast('النسخة غير موجودة');return}const b=await r.blob(),src=URL.createObjectURL(b),t=it.type||b.type||'';
+  const med=/^audio\//.test(t)?el('audio',{src,controls:'',autoplay:'',style:'width:100%'}):/^video\//.test(t)?el('video',{src,controls:'',autoplay:'',playsinline:'',style:'width:100%;max-height:70vh;background:#000'}):null;
+  if(med)xOv(it.title,el('div',{class:'xbody'},med),()=>URL.revokeObjectURL(src));
+  else{const a=el('a',{href:src,download:it.title,target:'_blank'});document.body.append(a);a.click();a.remove()}}catch(e){toast('تعذّر التشغيل')}
+}
+async function offDel(url){try{await(await caches.open('zy-off')).delete(url)}catch{}offSet(offIdx().filter(x=>x.url!==url))}
+const mb=n=>(n/1048576).toFixed(1)+' م.ب';
+function xDownloads(){
+ const body=el('div',{class:'xbody'}),draw=()=>{const a=offIdx();body.replaceChildren(el('p',{class:'hint'},a.length?'المحفوظ في جهازك: '+a.length+' ملف · '+mb(a.reduce((s,x)=>s+x.size,0))+' · يعمل بدون إنترنت':'لا توجد تنزيلات بعد. من قائمة ⋮ في أي مادة اختر «حفظ داخل التطبيق».'),...a.map(x=>el('div',{class:'xn'},el('span',{style:'flex:1'},x.title,el('small',{class:'hint'},' · '+mb(x.size))),el('button',{class:'btn sm',type:'button',onclick:()=>offPlay(x)},'▶ تشغيل'),el('button',{class:'ic',type:'button','aria-label':'حذف',onclick:async()=>{await offDel(x.url);draw()}},'🗑'))))};
+ draw();xOv('تنزيلاتي (بدون إنترنت)',body);
+}
 function matMenu(m,k,u,emb){
  const own=u&&(u.startsWith('/f/')||u.startsWith(location.origin+'/f/')),src=u&&/^https?:/.test(u)?u:'';
  const sh=el('div',{class:'xsheet',onclick:e=>{if(e.target===sh)sh.remove()}}),L=[];
  const A=(t,f)=>L.push(el('button',{type:'button',class:'xsi',onclick:()=>{sh.remove();f()}},t));
  A('🔗 نسخ الرابط',()=>copyLink(m));
  if(navigator.share)A('📤 مشاركة',()=>navigator.share({title:m.title||'',url:src||location.href}).catch(()=>{}));
+ {const tg=own?u:m.dl?m.dl:'',ab=tg&&offAbs(tg),sv=ab&&offIdx().find(x=>x.url===ab);
+  if(tg&&!sv)A('📥 حفظ داخل التطبيق (بدون إنترنت)',async()=>{const t=el('div',{class:'xtoast'},'جارٍ الحفظ 0%');document.body.append(t);try{await offSave(m,tg,p=>{t.textContent=p<0?'جارٍ الحفظ...':'جارٍ الحفظ '+p+'%'});toast('حُفظ. تجده في «تنزيلاتي» ويعمل بدون إنترنت.')}catch(e){toast('المصدر لا يسمح بالحفظ داخل التطبيق. استخدم «تنزيل» لحفظه كملف.')}t.remove()});
+  if(sv){A('▶ تشغيل بدون إنترنت',()=>offPlay(sv));A('🗑 حذف النسخة المحفوظة',async()=>{await offDel(ab);toast('حُذفت النسخة')})}}
  if(m.dl)A('⬇ تنزيل (مصرّح به من صاحب المحتوى)',()=>{const a=el('a',{href:m.dl,download:m.title||'ملف',target:'_blank',rel:'noopener'});document.body.append(a);a.click();a.remove()});
  else if(own)A('⬇ تنزيل الملف',()=>{const a=el('a',{href:u,download:m.title||'ملف'});document.body.append(a);a.click();a.remove()});
  else if(src)A('⬇ تنزيل (عبر تطبيق المصدر)',()=>{toast('يُفتح المصدر لتنزيله بميزة التنزيل الرسمية فيه');window.open(src,'_blank','noopener')});
@@ -2552,5 +2582,5 @@ async function boot(){
 boot().then(()=>{route();applyTab();renderTabs()});
 </script>
 <script>(function(){try{var b=document.getElementById('tabsIn');if(!b)return;function f(){var a=b.querySelector('[aria-current=true]');if(a){var l=a.offsetLeft-(b.clientWidth-a.offsetWidth)/2;b.scrollTo({left:l,behavior:'smooth'})}}
-new MutationObserver(function(){requestAnimationFrame(f)}).observe(b,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});f()}catch(e){}})()</script><script>(function(){try{var b=document.createElement('button');b.className='xsb';b.type='button';b.setAttribute('aria-label','بحث');b.textContent='🔍';b.onclick=function(){xSearch()};document.body.append(b)}catch(e){}})()</script><script>(function(){try{if(!window.ZNative||!ZNative.notify)return;var K='zy_news_last';function poll(){if(document.hidden||!ZNative.enabled())return;fetch('/api/board?kind=news',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():[]}).then(function(a){if(!a||!a.length)return;var last=Number(localStorage.getItem(K)||0);if(!last){localStorage.setItem(K,a[0].id);return}a.filter(function(x){return x.id>last}).reverse().slice(-3).forEach(function(x){ZNative.notify(x.title||'منصة تعلّم',(x.body||'').slice(0,200),x.id)});if(a[0].id>last)localStorage.setItem(K,a[0].id)}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,4000)}catch(e){}})()</script><script>(function(){try{var L=function(k){return Number(localStorage.getItem(k)||0)},first=localStorage.getItem('zy_nt')===null;function poll(){if(document.hidden)return;var cid=null;try{cid=getCid()}catch(e){}if(!cid)return;fetch('/api/my/notices?cid='+encodeURIComponent(cid)+'&s='+L('zy_ns')+'&r='+L('zy_nr')+'&c='+L('zy_nc'),{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var b=d.base||{};if(first||localStorage.getItem('zy_nt')===null){localStorage.setItem('zy_nt','1');first=false;localStorage.setItem('zy_ns',b.s||0);localStorage.setItem('zy_nr',b.r||0);localStorage.setItem('zy_nc',b.c||0);return}(d.items||[]).forEach(function(x){var k={s:'zy_ns',r:'zy_nr',c:'zy_nc'}[x.t];localStorage.setItem(k,Math.max(L(k),x.id));if(window.ZNative&&ZNative.notify&&ZNative.enabled())ZNative.notify(x.title,x.body,x.id+(x.t==='s'?1e6:x.t==='r'?2e6:3e6));else if(typeof toast==='function')toast(x.title)})}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,6000)}catch(e){}})()</script></body>
+new MutationObserver(function(){requestAnimationFrame(f)}).observe(b,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});f()}catch(e){}})()</script><script>(function(){try{var b=document.createElement('button');b.className='xsb';b.type='button';b.setAttribute('aria-label','بحث');b.textContent='🔍';b.onclick=function(){xSearch()};document.body.append(b)}catch(e){}})()</script><script>(function(){try{if(!window.ZNative||!ZNative.notify)return;var K='zy_news_last';function poll(){if(document.hidden||!ZNative.enabled())return;fetch('/api/board?kind=news',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():[]}).then(function(a){if(!a||!a.length)return;var last=Number(localStorage.getItem(K)||0);if(!last){localStorage.setItem(K,a[0].id);return}a.filter(function(x){return x.id>last}).reverse().slice(-3).forEach(function(x){ZNative.notify(x.title||'منصة تعلّم',(x.body||'').slice(0,200),x.id)});if(a[0].id>last)localStorage.setItem(K,a[0].id)}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,4000)}catch(e){}})()</script><script>(function(){try{var L=function(k){return Number(localStorage.getItem(k)||0)},first=localStorage.getItem('zy_nt')===null;function poll(){if(document.hidden)return;var cid=null;try{cid=getCid()}catch(e){}if(!cid)return;fetch('/api/my/notices?cid='+encodeURIComponent(cid)+'&s='+L('zy_ns')+'&r='+L('zy_nr')+'&c='+L('zy_nc'),{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var b=d.base||{};if(first||localStorage.getItem('zy_nt')===null){localStorage.setItem('zy_nt','1');first=false;localStorage.setItem('zy_ns',b.s||0);localStorage.setItem('zy_nr',b.r||0);localStorage.setItem('zy_nc',b.c||0);return}(d.items||[]).forEach(function(x){var k={s:'zy_ns',r:'zy_nr',c:'zy_nc'}[x.t];localStorage.setItem(k,Math.max(L(k),x.id));if(window.ZNative&&ZNative.notify&&ZNative.enabled())ZNative.notify(x.title,x.body,x.id+(x.t==='s'?1e6:x.t==='r'?2e6:3e6));else if(typeof toast==='function')toast(x.title)})}).catch(function(){})}setInterval(poll,45000);setTimeout(poll,6000)}catch(e){}})()</script><script>(function(){try{var b=document.createElement('button');b.className='xsb xsb2';b.type='button';b.setAttribute('aria-label','تنزيلاتي');b.textContent='📥';b.onclick=function(){xDownloads()};document.body.append(b)}catch(e){}})()</script></body>
 </html>
