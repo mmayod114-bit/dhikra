@@ -12,6 +12,7 @@ html[data-skin=sea]{--bg:#eef7f6;--card:#fff;--ink:#0b2e2b;--mut:#4f7773;--line:
 html[data-skin=rose]{--bg:#fbf1f4;--card:#fff;--ink:#3a1822;--mut:#8a5a68;--line:#f0d7df;--olive:#be4b73;--olive-d:#8e2c50;--olive-l:#fadbe5;--link:#8e2c50}
 html[data-skin=amoled]{--bg:#000;--card:#0c0c0c;--line:#232323;--olive-l:#161a0e}html[data-skin=amoled] body{background:#000}
 html[data-skin=night]{--bg:#0b1230;--card:#131c44;--line:#243061;--ink:#e8ecff;--mut:#9aa6cf;--olive:#7da2ff;--olive-d:#a9c1ff;--olive-l:#1a2658;--link:#a9c1ff}html[data-skin=night] body{background:#0b1230}
+.avb{font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}.avb.on{background:#16a34a22;color:#15803d}.avb.off{background:#f59e0b22;color:#b45309}[data-theme=dark] .avb.on{color:#4ade80}[data-theme=dark] .avb.off{color:#fbbf24}
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -617,7 +618,6 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
    <div class="stat"><b id="stStreak">0</b><span>أيام متتالية 🔥</span></div>
   </div>
   <div class="tiles" id="tiles"></div>
-  <div class="xq" id="xq"></div>
  </section>
 
  <div class="layout">
@@ -949,6 +949,7 @@ async function load(){
  state.loading=true;state.error='';render();
  try{state.items=asList(await api(API.materials+(manageable().length?'?all=1':'')))}
  catch(e){state.items=[];state.error=e.message}
+ if(state.tab==='hub'&&typeof hubStack!=='undefined'){const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}
  try{state.anns=asList(await api(API.announcements))}catch{state.anns=[]}
  state.loading=false;render();
  if(manageable().length)loadInbox();
@@ -2132,6 +2133,9 @@ const FOL=new Set();api('/api/follows?cid='+getCid()).then(r=>r.mine.forEach(x=>
 const VER=new Set();api('/api/portal/verified').then(a=>a.forEach(x=>VER.add(x))).catch(()=>{});
 function joinForm(){const f=el('form',{class:'card',style:'max-width:380px;width:100%;display:grid;gap:8px',onsubmit:async e=>{e.preventDefault();try{await api('/api/join',{method:'POST',body:JSON.stringify({name:n.value,role:r.value,contact:c.value,message:m.value})});ov.remove();toast('وصل طلبك، سنتواصل معك إن شاء الله.')}catch(er){h.textContent=er.message}}}),n=el('input',{placeholder:'الاسم الكامل',maxlength:'60',required:''}),r=el('select',{},el('option',{value:'doctor'},'دكتور / أستاذ'),el('option',{value:'assistant'},'مساعد')),c=el('input',{placeholder:'وسيلة تواصل (هاتف أو بريد)',maxlength:'100',required:''}),m=el('textarea',{placeholder:'رسالتك: التخصص، والمواد التي تودّ تدريسها...',rows:'5',maxlength:'800',required:''}),h=el('p',{class:'hint'},'');f.append(el('h3',{},'طلب الانضمام للمنصة'),n,r,c,m,el('button',{class:'btn',type:'submit'},'إرسال الطلب'),h,el('button',{class:'ic',type:'button',onclick:()=>ov.remove()},'إغلاق'));const ov=el('div',{class:'maint',style:'z-index:400;overflow:auto'},f);document.body.append(ov)}
 const hubStack=[];
+function avail(p){if(p.k&&String(p.k).startsWith('tab:'))return null;if(!state.items)return null;if(p.sub)return p.sub.some(x=>avail(x));return state.items.some(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0)}
+function avBadge(p){const a=avail(p);if(a===null)return null;const n=p.sub?0:state.items.filter(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0).length;return el('span',{class:'avb '+(a?'on':'off')},a?'متاح'+(n?' · '+n:''):'قريباً')}
+function xqBar(){setTimeout(dmBadge,50);return el('div',{class:'xq'},el('button',{class:'xqb',type:'button',onclick:xLib},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:xDM},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
 function hubGo(a,b){hubStack.push([a,b]);try{history.pushState({z:1},'')}catch{}renderHub(a,b)}
 window.addEventListener('popstate',()=>{if(state.focus){leaveFocus(true);return}if(state.tab==='hub'&&hubStack.length){hubStack.pop();const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}});
 function hubBack(){return el('button',{class:'hback',type:'button',onclick:()=>history.back()},'→ رجوع')}
@@ -2141,10 +2145,10 @@ async function renderHub(sec,sub){
  const box=$('hubBox');state.sec=null;state.focus=false;document.body.classList.remove('focus');$('v-hub').classList.add('on');
  let ps=state.ps;if(!ps){box.replaceChildren(el('div',{class:'card sk'}));try{ps=state.ps=await api('/api/portal/places')}catch(e){box.replaceChildren(el('p',{class:'err'},e.message));return}}
  box.replaceChildren();setSec(sec||'');
- if(!sec){queueMicrotask(()=>{const h=box.querySelector('.hhero');if(h&&!box.querySelector('.stbar'))h.after(storiesStrip())});box.append(el('div',{class:'hhero'},el('img',{src:'/icon.svg',alt:'',width:'64',height:'64'}),el('h2',{},'أهلاً '+(myName()||'')),el('p',{},'اختر عالمك'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')),el('div',{class:'hgrid'},...ps.map(s=>el('button',{class:'hcard',type:'button','data-s':s.k,onclick:()=>hubGo(s.k)},el('span',{class:'hi'},SECI[s.k]||s.i),el('b',{},s.n),el('small',{},s.c.length+' مكاناً')))));return}
+ if(!sec){queueMicrotask(()=>{const h=box.querySelector('.hhero');if(h&&!box.querySelector('.stbar'))h.after(storiesStrip())});box.append(el('div',{class:'hhero'},el('img',{src:'/icon.svg',alt:'',width:'64',height:'64'}),el('h2',{},'أهلاً '+(myName()||'')),el('p',{},'اختر عالمك'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')),xqBar(),el('div',{class:'hgrid'},...ps.map(s=>{const L=s.c.filter(p=>avail(p)!==null),A=L.filter(p=>avail(p)).length;return el('button',{class:'hcard',type:'button','data-s':s.k,onclick:()=>hubGo(s.k)},el('span',{class:'hi'},SECI[s.k]||s.i),el('b',{},s.n),el('small',{},s.c.length+' مكاناً'+(L.length&&state.items?' · '+A+' متاح':'')))})));return}
  const s=ps.find(x=>x.k===sec);let items=s.c,title=s.n;
  if(sub){const p=s.c.find(x=>x.k===sub);items=p.sub;title=p.n}
- box.append(hubBack(),el('div',{class:'shero'},el('span',{class:'hi'},SECI[sec]||s.i),el('h2',{},title),el('p',{},items.length+' مكاناً')),el('div',{class:'plist'},...items.map((p,i)=>el('button',{class:'pitem',type:'button',onclick:()=>p.sub?hubGo(sec,p.k):openPlace(p,s)},el('span',{class:'pn'},String(i+1)),el('span',{class:'pt'},el('b',{},p.n),p.d?el('small',{},p.d.slice(0,70)):null),el('span',{class:'pa'},'‹')))));
+ box.append(hubBack(),el('div',{class:'shero'},el('span',{class:'hi'},SECI[sec]||s.i),el('h2',{},title),el('p',{},items.length+' مكاناً')),el('div',{class:'plist'},...items.map((p,i)=>el('button',{class:'pitem',type:'button',onclick:()=>p.sub?hubGo(sec,p.k):openPlace(p,s)},el('span',{class:'pn'},String(i+1)),el('span',{class:'pt'},el('b',{},p.n),p.d?el('small',{},p.d.slice(0,70)):null),avBadge(p),el('span',{class:'pa'},'‹')))));
 }
 function leaveFocus(fromPop){state.focus=false;document.body.classList.remove('focus');document.querySelectorAll('.fbar').forEach(x=>x.remove());setTab('hub',{noHash:true});const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}
 function openPlace(p,s){
@@ -2660,8 +2664,6 @@ async function xDM(){
 async function dmBadge(){try{let n=0;if(isStaffU())n=(await api('/api/dm/threads')).unread;else n=(await api('/api/dm?cid='+getCid())).unread;const b=document.getElementById('dmB');if(b){b.dataset.n=n;b.textContent='💌 المراسلة'+(n?' ('+n+')':'')}}catch(e){}}
 function xInit(){
  try{setSkin(store.get('zy_skin','default'));const fs=store.get('zy_fs',100);if(fs!==100)document.documentElement.style.fontSize=fs+'%'}catch(e){}
- const q=document.getElementById('xq');if(!q)return;
- q.replaceChildren(el('button',{class:'xqb',type:'button',onclick:xLib},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:xDM},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'));
  dmBadge();setInterval(()=>{if(!document.hidden)dmBadge()},60000)}
 boot().then(()=>{route();applyTab();renderTabs();xInit()});
 </script>
