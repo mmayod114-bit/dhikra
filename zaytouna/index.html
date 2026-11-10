@@ -748,6 +748,18 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
    </form>
   </div>
 
+
+  <div id="rlBox" style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
+   <h4>جدولة ريلز دفعة واحدة</h4>
+   <p class="hint">الصق روابط ريلز (واحد في كل سطر) أو رابط قائمة Shorts في YouTube. يظهر كل ريل في موعده تلقائياً.</p>
+   <form id="rlForm" class="form">
+    <div class="full"><textarea id="rlLinks" rows="4" required placeholder="https://www.youtube.com/shorts/..." aria-label="الروابط" dir="ltr"></textarea></div>
+    <div><label for="rlStart">يبدأ الظهور</label><input id="rlStart" type="datetime-local" required></div>
+    <div><label for="rlEvery">كل كم</label><select id="rlEvery"><option value="0">كلها معاً</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24" selected>يوم</option><option value="48">يومان</option></select></div>
+    <div class="full"><label><input type="checkbox" id="rlRev"> اعكس الترتيب</label></div>
+    <div class="full"><button class="btn" type="submit">معاينة الجدولة</button><div class="hint" id="rlHint"></div><div id="rlPrev"></div></div>
+   </form>
+  </div>
   <div id="annAdmin" hidden style="margin-top:20px;border-top:1px solid var(--line);padding-top:6px">
    <h4>الإعلانات (للمشرف العام)</h4>
    <form id="aform" class="form">
@@ -2135,7 +2147,7 @@ function joinForm(){const f=el('form',{class:'card',style:'max-width:380px;width
 const hubStack=[];
 function avail(p){if(p.k&&String(p.k).startsWith('tab:'))return null;if(!state.items)return null;if(p.sub)return p.sub.some(x=>avail(x));return state.items.some(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0)}
 function avBadge(p){const a=avail(p);if(a===null)return null;const n=p.sub?0:state.items.filter(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0).length;return el('span',{class:'avb '+(a?'on':'off')},a?'متاح'+(n?' · '+n:''):'قريباً')}
-function xqBar(){setTimeout(dmBadge,50);return el('div',{class:'xq'},el('button',{class:'xqb',type:'button',onclick:xLib},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:xDM},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
+function xqBar(){setTimeout(dmBadge,50);const ls=store.get('zy_last',null),lm=ls&&state.items&&state.items.find(x=>keyOf(x)===ls.k);return el('div',{class:'xq'},lm?el('button',{class:'xqb',type:'button',style:'flex-basis:100%;background:var(--olive);color:#fff',onclick:()=>openViewer(lm)},'▶ تابع من حيث توقفت: '+String(lm.title||'').slice(0,40)):null,el('button',{class:'xqb',type:'button',onclick:xLib},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:xDM},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
 function hubGo(a,b){hubStack.push([a,b]);try{history.pushState({z:1},'')}catch{}renderHub(a,b)}
 window.addEventListener('popstate',()=>{if(state.focus){leaveFocus(true);return}if(state.tab==='hub'&&hubStack.length){hubStack.pop();const t=hubStack[hubStack.length-1]||[];renderHub(t[0],t[1])}});
 function hubBack(){return el('button',{class:'hback',type:'button',onclick:()=>history.back()},'→ رجوع')}
@@ -2592,7 +2604,12 @@ $('qrSave').addEventListener('click',()=>{const a=document.createElement('a');a.
 $('blkForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('blkHint'),pv=$('blkPrev');pv.replaceChildren();h.textContent='جارٍ القراءة... قد يستغرق دقيقة';
  const body=dry=>JSON.stringify({subject:$('blkSub').value,links:$('blkLinks').value,start:$('blkStart').value,every_hours:Number($('blkEvery').value),prefix:$('blkPre').value,reverse:$('blkRev').checked,dry});
  try{const r=await api('/api/bulk',{method:'POST',body:body(true)});h.textContent='وُجد '+r.items.length+' عنصر. راجع الترتيب والمواعيد ثم أكّد:';
-  pv.append(el('ol',{class:'prev'},...r.items.slice(0,100).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
+  pv.append(el('ol',{class:'prev'},...r.items.slice(0,300).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' درس من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren();load()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
+ catch(er){h.textContent=er.message}});
+$('rlForm').addEventListener('submit',async e=>{e.preventDefault();const h=$('rlHint'),pv=$('rlPrev');pv.replaceChildren();h.textContent='جارٍ القراءة... قد يستغرق دقيقة';
+ const body=dry=>JSON.stringify({links:$('rlLinks').value,start:$('rlStart').value,every_hours:Number($('rlEvery').value),reverse:$('rlRev').checked,dry});
+ try{const r=await api('/api/reels/bulk',{method:'POST',body:body(true)});h.textContent='وُجد '+r.items.length+' ريل. راجع ثم أكّد:';
+  pv.append(el('ol',{class:'prev'},...r.items.slice(0,200).map(x=>el('li',{},x.title+' — '+x.when.replace('T',' ')))),el('button',{class:'btn',type:'button',onclick:async()=>{try{h.textContent='جارٍ الجدولة...';const d=await api('/api/reels/bulk',{method:'POST',body:body(false)});h.textContent='تمت جدولة '+d.count+' ريل من '+d.first.replace('T',' ')+' إلى '+d.last.replace('T',' ');pv.replaceChildren()}catch(er){h.textContent=er.message}}},'تأكيد الجدولة'))}
  catch(er){h.textContent=er.message}});
 async function boot(){
  try{const ps=await api('/api/portal/places');ps.forEach(s=>s.c.forEach(p=>{const reg=(k,n,d)=>{const x=SUBJECTS.find(y=>y.id===k);if(x){x.sec=s.k;x.d=d}else SUBJECTS.push({id:k,name:n,sec:s.k,d:d})};if(p.sub)p.sub.forEach(q=>reg(q.k,q.n,''));else if(!p.k.startsWith('tab:'))reg(p.k,p.n,p.d)}))}catch{}
@@ -2662,6 +2679,7 @@ async function xDM(){
   body.replaceChildren(el('p',{class:'vs'},'اختر المشرف الذي تريد مراسلته:'),...(st.length?st.map(s=>el('button',{type:'button',class:'card dmrow',onclick:()=>chat(s.k,'',s.name)},el('b',{},(s.main?'⭐ ':'')+s.name),el('div',{class:'hint'},s.main?'المشرف الأساسي':'مشرف'))):[el('p',{class:'soon'},'لا يوجد مشرفون حالياً.')]))};
  home()}
 async function dmBadge(){try{let n=0;if(isStaffU())n=(await api('/api/dm/threads')).unread;else n=(await api('/api/dm?cid='+getCid())).unread;const b=document.getElementById('dmB');if(b){b.dataset.n=n;b.textContent='💌 المراسلة'+(n?' ('+n+')':'')}}catch(e){}}
+const _ovw=openViewer;openViewer=function(m){try{store.set('zy_last',{k:keyOf(m)})}catch(e){}return _ovw.apply(this,arguments)};
 function xInit(){
  try{setSkin(store.get('zy_skin','default'));const fs=store.get('zy_fs',100);if(fs!==100)document.documentElement.style.fontSize=fs+'%'}catch(e){}
  dmBadge();setInterval(()=>{if(!document.hidden)dmBadge()},60000)}

@@ -59,6 +59,40 @@ function aiProviders(env, hasImg, hasAud) {
   }
   return P.filter(p => !AI_BAN.test(p.m));
 }
+const YT_H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36', 'Cookie': 'SOCS=CAI; CONSENT=YES+1', 'Accept-Language': 'ar,en' };
+const ytDec = t => String(t || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const ytJs = s => { try { return JSON.parse('"' + s + '"'); } catch (e) { return ''; } };
+/* قراءة قائمة تشغيل كاملة بترتيبها الظاهر (صفحة القائمة، ثم المتابعة، ثم لوحة المشاهدة، ثم RSS) */
+async function ytPlaylist(lid) {
+  const m = new Map();
+  try {
+    const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: YT_H })).text();
+    for (const ch of html.split('"playlistVideoRenderer":{"videoId":"').slice(1)) {
+      const id = ch.slice(0, 11), t = ch.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/);
+      if (/^[\w-]{11}$/.test(id) && !m.has(id)) m.set(id, t ? ytJs(t[1]) : '');
+    }
+    try {
+      const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
+      let tok = ([...html.matchAll(/"continuationCommand":\{"token":"([^"]+)"/g)].pop() || [])[1];
+      for (let k = 0; key && tok && k < 4 && m.size < 400; k++) {
+        const j = await (await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...YT_H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver || '2.20240101.00.00', hl: 'ar' } }, continuation: tok }) })).text();
+        let c = 0; for (const x of j.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)) if (!m.has(x[1])) { m.set(x[1], ''); c++; }
+        tok = (j.match(/"continuationCommand":\{"token":"([^"]+)"/) || j.match(/"token":"([^"]{40,})"/) || [])[1]; if (!c) break;
+      }
+    } catch (e) { /* يُتجاهل */ }
+    if (!m.size) for (const x of html.matchAll(/"(?:videoId|contentId)":"([\w-]{11})"/g)) if (m.size < 100 && !m.has(x[1])) m.set(x[1], '');
+  } catch (e) { /* يُتجاهل */ }
+  if (m.size) try {
+    const w = await (await fetch('https://www.youtube.com/watch?v=' + [...m.keys()][0] + '&list=' + lid, { headers: YT_H })).text(), pm = new Map();
+    for (const ch of w.split('"playlistPanelVideoRenderer":{').slice(1)) { const id = (ch.match(/"videoId":"([\w-]{11})"/) || [])[1], t = ch.match(/"title":\{"(?:simpleText":"((?:[^"\\]|\\.)*)"|accessibility)/); if (id && !pm.has(id)) pm.set(id, t && t[1] ? ytJs(t[1]) : ''); }
+    if (pm.size > m.size) { const old = new Map(m); m.clear(); for (const [id, t] of pm) m.set(id, t || old.get(id) || ''); }
+  } catch (e) { /* يُتجاهل */ }
+  if (m.size < 16) try {
+    const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: YT_H })).text();
+    for (const en of xml.split('<entry>').slice(1)) { const id = (en.match(/<yt:videoId>([\w-]{11})/) || [])[1], t = (en.match(/<title>([^<]*)<\/title>/) || [])[1]; if (id && !m.has(id)) m.set(id, ytDec(t)); }
+  } catch (e) { /* يُتجاهل */ }
+  return [...m];
+}
 const AI_DAILY_CAP = 150;   // حد يومي عام لحماية الحصة المجانية
 const AI_IP_HOURLY = 20;    // حد لكل جهاز في الساعة
 const SESSION_DAYS = 7;
@@ -139,7 +173,7 @@ function init(env) {
       q(`CREATE INDEX IF NOT EXISTS idx_mat_pub ON materials(published,subject)`),
       q(`CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(pub,xp)`)
     ]).then(async () => {
-      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN dl TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'", 'ALTER TABLE groups ADD COLUMN pw_hash TEXT', 'ALTER TABLE groups ADD COLUMN pw_salt TEXT']) {
+      for (const c of ['ALTER TABLE materials ADD COLUMN show_from TEXT', 'ALTER TABLE materials ADD COLUMN dl TEXT', 'ALTER TABLE portal ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE materials ADD COLUMN show_until TEXT', 'ALTER TABLE materials ADD COLUMN clip_start INTEGER', 'ALTER TABLE materials ADD COLUMN clip_end INTEGER', 'ALTER TABLE materials ADD COLUMN icon TEXT', 'ALTER TABLE board ADD COLUMN group_id INTEGER', 'ALTER TABLE board ADD COLUMN reply_to INTEGER', 'ALTER TABLE board ADD COLUMN publish_at TEXT', "ALTER TABLE groups ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'", 'ALTER TABLE groups ADD COLUMN code TEXT', 'ALTER TABLE groups ADD COLUMN announce INTEGER NOT NULL DEFAULT 0', "ALTER TABLE group_members ADD COLUMN status TEXT NOT NULL DEFAULT 'ok'", 'ALTER TABLE reels ADD COLUMN show_from TEXT', 'ALTER TABLE groups ADD COLUMN pw_hash TEXT', 'ALTER TABLE groups ADD COLUMN pw_salt TEXT']) {
         try { await env.DB.prepare(c).run(); } catch (e) { /* العمود موجود */ }
       }
       try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_board_group ON board(group_id,id)').run(); } catch (e) { /* */ }
@@ -1376,14 +1410,38 @@ async function route(req, env) {
   /* ريلز / Shorts */
   if (path === '/api/reels' && method === 'GET') {
     const staff = isStaff(user), pend = url.searchParams.get('pending') && staff;
-    const rs = (await env.DB.prepare('SELECT * FROM reels WHERE status=? ORDER BY id DESC LIMIT 60').bind(pend ? 'pending' : 'ok').all()).results;
+    const nowL = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16);
+    const rs = (await env.DB.prepare('SELECT * FROM reels WHERE status=? AND (?=1 OR show_from IS NULL OR show_from<=?) ORDER BY COALESCE(show_from,created_at) DESC,id DESC LIMIT 100').bind(pend ? 'pending' : 'ok', staff ? 1 : 0, nowL).all()).results;
     const pc = staff ? (await env.DB.prepare("SELECT COUNT(*) c FROM reels WHERE status='pending'").first()).c : 0;
     const ids = rs.map(r => r.id), inl = ids.join(',') || '0', cid0 = String(url.searchParams.get('cid') || '');
     const lk = {}, cm = {}, mine = {};
     for (const r of (await env.DB.prepare(`SELECT target,COUNT(*) n FROM reacts WHERE kind='reel' AND target IN (${inl}) GROUP BY target`).all()).results) lk[r.target] = r.n;
     for (const r of (await env.DB.prepare(`SELECT reel_id,COUNT(*) n FROM reel_comments WHERE reel_id IN (${inl}) GROUP BY reel_id`).all()).results) cm[r.reel_id] = r.n;
     if (CID_RE.test(cid0)) for (const r of (await env.DB.prepare(`SELECT target FROM reacts WHERE kind='reel' AND who=? AND target IN (${inl})`).bind(await sha(cid0)).all()).results) mine[r.target] = 1;
-    return J({ pending: pc, items: rs.map(r => ({ id: r.id, platform: r.platform, embed: r.embed, url: r.url, title: r.title || '', author: r.author_name || '', status: r.status, manage: staff, likes: lk[r.id] || 0, comments: cm[r.id] || 0, liked: !!mine[r.id] })) });
+    return J({ pending: pc, items: rs.map(r => ({ id: r.id, platform: r.platform, embed: r.embed, url: r.url, title: r.title || '', author: r.author_name || '', status: r.status, at: staff && r.show_from && r.show_from > nowL ? r.show_from : undefined, manage: staff, likes: lk[r.id] || 0, comments: cm[r.id] || 0, liked: !!mine[r.id] })) });
+  }
+  if (path === '/api/reels/bulk' && method === 'POST') {
+    needAuth(user); if (!isStaff(user)) throw new V('الجدولة للمشرف أو الدكتور.', 403);
+    const b = await readJson(req), start = String(b.start || ''), every = Number(b.every_hours);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start) || isNaN(atMs(start))) throw new V('وقت البداية غير صالح.');
+    if (!Number.isFinite(every) || every < 0 || every > 24 * 60) throw new V('الفاصل غير صالح.');
+    const lines = String(b.links || '').split(/\s+/).filter(Boolean).slice(0, 40), raw = [];
+    for (const line of lines) {
+      let x; try { x = new URL(line); } catch { continue; }
+      const lid = x.searchParams.get('list');
+      if (lid && /youtube\.com$/.test(x.hostname.replace(/^www\./, '')) && /^[\w-]{10,60}$/.test(lid) && !x.searchParams.get('v')) { for (const [v, t] of await ytPlaylist(lid)) raw.push({ u: 'https://www.youtube.com/shorts/' + v, t }); }
+      else raw.push({ u: x.href, t: '' });
+    }
+    const items = [];
+    for (const it of raw.slice(0, 200)) { const e = reelEmbed(await reelResolve(it.u).catch(() => null)); if (e && !items.some(y => y.e.url === e.url)) items.push({ e, t: it.t }); }
+    if (!items.length) throw new V('لم أجد روابط ريلز مدعومة.');
+    if (b.reverse) items.reverse();
+    const base = atMs(start), fmt = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16), pre = String(b.prefix || '').trim().slice(0, 60);
+    const titleOf = (it, k) => String(it.t || (pre ? pre + ' ' + (k + 1) : '')).slice(0, 100);
+    if (b.dry) return J({ dry: true, items: items.map((it, k) => ({ title: titleOf(it, k) || it.e.url, when: fmt(base + k * every * 3600000) })) });
+    await env.DB.batch(items.map((it, k) => env.DB.prepare("INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at,show_from) VALUES(?,?,?,?,?,?,'ok',?,?)").bind(it.e.url, it.e.platform, it.e.embed, titleOf(it, k), user.name || 'المشرف', user.email, nowIso(), fmt(base + k * every * 3600000))));
+    await log(env, user, 'reels_bulk', '', items.length + ' ريل');
+    return J({ count: items.length, first: fmt(base), last: fmt(base + (items.length - 1) * every * 3600000) }, 201);
   }
   if (path === '/api/reels' && method === 'POST') {
     const b = await readJson(req), title = String(b.title || '').trim().slice(0, 100), name = String(b.name || '').trim().slice(0, 30);
@@ -1663,28 +1721,16 @@ async function route(req, env) {
       if (!/^https?:$/.test(x.protocol)) continue;
       const lid = x.searchParams.get('list');
       if (lid && /youtube\.com$/.test(x.hostname.replace(/^www\./, '')) && /^[\w-]{10,60}$/.test(lid) && !x.searchParams.get('v')) {
-        const seen = new Map(), dec = t => String(t || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-        try {
-          const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + lid, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
-          for (const en of xml.split('<entry>').slice(1)) { const vid = (en.match(/<yt:videoId>([\w-]{11})/) || [])[1], tt = (en.match(/<title>([^<]*)<\/title>/) || [])[1]; if (vid && !seen.has(vid)) seen.set(vid, dec(tt)); }
-        } catch (e) { /* يُتجاهل */ }
-        if (seen.size >= 14 || !seen.size) {
-          try {
-            const html = await (await fetch('https://www.youtube.com/playlist?list=' + lid, { headers: { 'Accept-Language': 'ar,en', 'User-Agent': 'Mozilla/5.0' } })).text();
-            let mm; const re = /"videoRenderer":\{"videoId":"([\w-]{11})"|"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g;
-            for (const ch of html.split('"playlistVideoRenderer":{"videoId":"').slice(1)) { const vid = ch.slice(0, 11), tm = ch.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/); if (/^[\w-]{11}$/.test(vid) && seen.size < 100) { let t0 = ''; try { t0 = tm ? JSON.parse('"' + tm[1] + '"') : ''; } catch (e) { /* */ } if (!seen.has(vid)) seen.set(vid, t0); else if (!seen.get(vid) && t0) seen.set(vid, t0); } }
-            if (!seen.size) while ((mm = re.exec(html)) && seen.size < 100) if (!seen.has(mm[1] || mm[2])) seen.set(mm[1] || mm[2], '');
-          } catch (e) { /* يُتجاهل */ }
-        }
+        const seen = new Map(await ytPlaylist(lid));
         for (const [v, t] of seen) items.push({ url: 'https://www.youtube.com/watch?v=' + v, title: t });
       } else items.push({ url: x.href });
     }
-    items = items.slice(0, 100);
+    items = items.slice(0, 300);
     if (!items.length) throw new V('لم أجد روابط صالحة. إن كانت قائمة تشغيل لم أتمكن من قراءتها، الصق روابط الفيديوهات واحداً في كل سطر.');
     let i = 0;
     for (const it of items) {
       it.title = it.title || '';
-      if (!it.title && /youtu/.test(it.url) && i < 30) { try { const o = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(it.url))).json(); it.title = String(o.title || '').slice(0, 150); } catch (e) { /* العنوان اختياري */ } }
+      if (!it.title && /youtu/.test(it.url) && i < 25) { try { const o = await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(it.url))).json(); it.title = String(o.title || '').slice(0, 150); } catch (e) { /* العنوان اختياري */ } }
       i++;
     }
     if (b.reverse) items.reverse();
