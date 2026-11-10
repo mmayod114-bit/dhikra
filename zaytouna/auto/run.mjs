@@ -3,8 +3,8 @@ import fs from 'fs';
 const cfg = JSON.parse(fs.readFileSync('zaytouna/auto/sources.json', 'utf8')), posts = JSON.parse(fs.readFileSync('zaytouna/auto/posts.json', 'utf8'));
 const seenF = 'zaytouna/auto/seen.json', seen = new Set(fs.existsSync(seenF) ? JSON.parse(fs.readFileSync(seenF, 'utf8')) : []);
 const bad = new RegExp((cfg.banned_words || []).join('|') || '^$', 'i'), reels = [];
-const ids = [];
-for (const h of cfg.handles || []) try {
+const ids = [], blocked = new Set((cfg.blocked_channels || []).map(x => x.replace(/^@/, '').toLowerCase()));
+for (const h of (cfg.handles || []).filter(x => !blocked.has(x.toLowerCase()))) try {
   const html = await (await fetch('https://www.youtube.com/@' + h, { headers: { 'User-Agent': 'Mozilla/5.0', 'Cookie': 'SOCS=CAI; CONSENT=YES+1', 'Accept-Language': 'ar,en' } })).text();
   const id = (html.match(/"channelId":"(UC[\w-]{22})"/) || html.match(/channel_id=(UC[\w-]{22})/) || [])[1]; if (id) ids.push(id); else console.log('no id for', h);
 } catch (e) { console.log('handle err', h, e.message); }
