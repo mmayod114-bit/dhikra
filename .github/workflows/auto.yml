@@ -1,0 +1,25 @@
+name: auto-content
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch and send
+        env:
+          TOKEN: ${{ secrets.PLATFORM_TOKEN }}
+        run: |
+          test -n "$TOKEN" || { echo "Add the PLATFORM_TOKEN secret first"; exit 1; }
+          node zaytouna/auto/run.mjs
+      - name: Save seen list
+        run: |
+          git config user.name "auto"; git config user.email "auto@users.noreply.github.com"
+          git add zaytouna/auto/seen.json || true
+          git diff --cached --quiet || { git commit -m "auto: update seen list"; git pull --rebase -q; git push; }

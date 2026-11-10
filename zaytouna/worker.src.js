@@ -158,6 +158,7 @@ function init(env) {
       q(`CREATE TABLE IF NOT EXISTS lib(id INTEGER PRIMARY KEY AUTOINCREMENT,cat TEXT NOT NULL,title TEXT NOT NULL,author TEXT,descr TEXT,url TEXT NOT NULL,tag TEXT,featured INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,created_by TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS dm(id INTEGER PRIMARY KEY AUTOINCREMENT,tid TEXT NOT NULL,tname TEXT,to_k TEXT NOT NULL,from_staff INTEGER NOT NULL DEFAULT 0,sender TEXT,body TEXT NOT NULL,at TEXT NOT NULL,seen INTEGER NOT NULL DEFAULT 0)`),
       q(`CREATE INDEX IF NOT EXISTS idx_dm_t ON dm(tid,to_k)`),
+      q(`CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT,url TEXT,source TEXT,status TEXT NOT NULL DEFAULT 'ok',show_from TEXT,created_at TEXT NOT NULL,created_by TEXT)`),
       q(`CREATE TABLE IF NOT EXISTS reels(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT NOT NULL,platform TEXT NOT NULL,embed TEXT NOT NULL,title TEXT,author_name TEXT,author TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY AUTOINCREMENT,author_name TEXT,author TEXT,body TEXT,bg INTEGER NOT NULL DEFAULT 0,img TEXT,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL)`),
       q(`CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER NOT NULL,who TEXT NOT NULL,PRIMARY KEY(story_id,who))`),
@@ -616,7 +617,7 @@ async function route(req, env) {
   let m;
   const mrow = await env.DB.prepare("SELECT v FROM meta WHERE k='maint'").first();
   const maintOn = mrow ? mrow.v === '1' : env.OPEN_DEFAULT !== '1';
-  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup', '/api/ci/schedule', '/api/ci/renumber', '/privacy'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
+  if (maintOn && !(user && user.role === 'admin') && !['/api/status', '/api/me', '/api/login', '/api/logout', '/api/setup', '/api/ci/schedule', '/api/ci/renumber', '/api/ci/auto', '/privacy'].includes(path)) throw new V('المنصة تحت الصيانة حالياً. نعود قريباً.', 503);
   if (path === '/api/portal' && method === 'POST') {
     const b = await readJson(req), name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 30), code = String(b.code || '').trim().slice(0, 20);
     if (name.length < 2) throw new V('اكتب اسمك (حرفان على الأقل).');
@@ -1250,7 +1251,7 @@ async function route(req, env) {
       const st = await memStatus(g.id, cid);
       const visible = g.privacy !== 'invite' || staff || !!st || (code && code === g.code);
       if (!visible) continue;
-      out.push({ id: g.id, name: g.name, icon: g.icon || '👥', descr: g.descr || '', privacy: g.privacy || 'public', announce: !!g.announce, pw: g.privacy === 'password', members: g.n, posts: g.posts, my: st, manage: staff, admin: !!user && user.role === 'admin', code: staff || user && user.role === 'admin' ? g.code || '' : undefined });
+      out.push({ id: g.id, name: g.name, icon: g.icon || '▣', descr: g.descr || '', privacy: g.privacy || 'public', announce: !!g.announce, pw: g.privacy === 'password', members: g.n, posts: g.posts, my: st, manage: staff, admin: !!user && user.role === 'admin', code: staff || user && user.role === 'admin' ? g.code || '' : undefined });
     }
     return J(out);
   }
@@ -1372,7 +1373,7 @@ async function route(req, env) {
     return J({ pinned: !r.pinned });
   }
   /* التفاعلات (لايك / أحببته / قلب أبيض ...) */
-  const REACTS = ['👍', '❤️', '🤍', '⭐', '🔥', '💡'];
+  const REACTS = ['✓', '❤️', '🤍', '⭐', '🔥', '💡'];
   if (path === '/api/react' && method === 'POST') {
     const b = await readJson(req), id = Number(b.id);
     if (!REACTS.includes(b.emoji) || !Number.isInteger(id) || !CID_RE.test(String(b.cid || ''))) throw new V('طلب غير صالح.');
@@ -1436,6 +1437,7 @@ async function route(req, env) {
     for (const it of raw.slice(0, 200)) { const e = reelEmbed(await reelResolve(it.u).catch(() => null)); if (e && !items.some(y => y.e.url === e.url)) items.push({ e, t: it.t }); }
     if (!items.length) throw new V('لم أجد روابط ريلز مدعومة.');
     if (b.reverse) items.reverse();
+    if (Array.isArray(b.pick)) { const ps = new Set(b.pick.map(Number)); const keep = items.filter((_, k) => ps.has(k)); items.length = 0; items.push(...keep); if (!items.length) throw new V('لم تحدد أي عنصر.'); }
     const base = atMs(start), fmt = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16), pre = String(b.prefix || '').trim().slice(0, 60);
     const titleOf = (it, k) => String(it.t || (pre ? pre + ' ' + (k + 1) : '')).slice(0, 100);
     if (b.dry) return J({ dry: true, items: items.map((it, k) => ({ title: titleOf(it, k) || it.e.url, when: fmt(base + k * every * 3600000) })) });
@@ -1513,8 +1515,60 @@ async function route(req, env) {
     for (const s of (await env.DB.prepare("SELECT id,body FROM stories WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('s')).all()).results) out.push({ t: 's', id: s.id, title: 'تمت الموافقة على قصتك', body: String(s.body || 'قصتك ظاهرة الآن لمدة 24 ساعة.').slice(0, 120) });
     for (const r of (await env.DB.prepare("SELECT id,title FROM reels WHERE author=? AND status='ok' AND id>? ORDER BY id LIMIT 5").bind(me, n('r')).all()).results) out.push({ t: 'r', id: r.id, title: 'تمت الموافقة على ريلك', body: String(r.title || '').slice(0, 120) });
     for (const c of (await env.DB.prepare('SELECT c.id,c.name,c.body,r.title FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=? AND c.id>? AND c.cid!=? ORDER BY c.id LIMIT 5').bind(me, n('c'), cid).all()).results) out.push({ t: 'c', id: c.id, title: (c.name || 'أحدهم') + ' علّق على ريلك', body: String(c.body || '').slice(0, 120) });
+    const cs = await sha(cid);
+    for (const d of (await env.DB.prepare('SELECT id,sender,body FROM dm WHERE tid=? AND from_staff=1 AND id>? ORDER BY id LIMIT 5').bind(cs, n('d')).all()).results) out.push({ t: 'd', id: d.id, title: 'رسالة جديدة من ' + (d.sender || 'المشرف'), body: String(d.body).slice(0, 120) });
+    for (const g of (await env.DB.prepare("SELECT b.id,b.title,b.body,g.name gn FROM board b JOIN group_members m ON m.group_id=b.group_id AND m.cid=? AND m.status='ok' JOIN groups g ON g.id=b.group_id WHERE b.id>? AND b.author!=? ORDER BY b.id LIMIT 5").bind(cid, n('g'), me).all()).results) out.push({ t: 'g', id: g.id, title: 'جديد في «' + g.gn + '»', body: String(g.body || g.title || '').slice(0, 120) });
     const mx = async (tb, w) => { const x = await env.DB.prepare('SELECT MAX(id) m FROM ' + tb + w).bind(me).first(); return x && x.m || 0 };
-    return J({ items: out, base: { s: await mx('stories', ' WHERE author=?'), r: await mx('reels', ' WHERE author=?'), c: (await env.DB.prepare('SELECT MAX(c.id) m FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=?').bind(me).first() || {}).m || 0 } });
+    return J({ items: out, base: { d: (await env.DB.prepare('SELECT MAX(id) m FROM dm WHERE tid=? AND from_staff=1').bind(cs).first() || {}).m || 0, g: (await env.DB.prepare('SELECT MAX(b.id) m FROM board b JOIN group_members m ON m.group_id=b.group_id AND m.cid=? AND m.status=\'ok\'').bind(cid).first() || {}).m || 0, s: await mx('stories', ' WHERE author=?'), r: await mx('reels', ' WHERE author=?'), c: (await env.DB.prepare('SELECT MAX(c.id) m FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.author=?').bind(me).first() || {}).m || 0 } });
+  }
+  /* ===== المنشورات اليومية ===== */
+  if (path === '/api/posts' && method === 'GET') {
+    const staff = isStaff(user), nowL = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16);
+    const rs = (await env.DB.prepare("SELECT id,title,body,url,source,status,show_from,created_at FROM posts WHERE (?=1 OR (status='ok' AND (show_from IS NULL OR show_from<=?))) ORDER BY COALESCE(show_from,created_at) DESC,id DESC LIMIT 100").bind(staff ? 1 : 0, nowL).all()).results;
+    return J({ items: rs.map(p => ({ ...p, at: staff && p.show_from && p.show_from > nowL ? p.show_from : undefined })), manage: staff });
+  }
+  const postClean = b => { const t = k => String(b[k] || '').trim(), title = t('title').slice(0, 140), body = t('body').slice(0, 2000), u = t('url');
+    if (title.length < 3) throw new V('اكتب عنواناً.'); if (REEL_BAD.test(title + ' ' + body)) throw new V('لا يمكن نشر هذا المحتوى.');
+    if (u && !/^https:\/\/[^\s]{4,500}$/i.test(u)) throw new V('الرابط يجب أن يبدأ بـ https://'); return { title, body, u, src: t('source').slice(0, 60) }; };
+  if (path === '/api/posts' && method === 'POST') {
+    needAuth(user); if (!isStaff(user)) throw new V('الإضافة للمشرف أو الدكتور.', 403);
+    const b = await readJson(req), p = postClean(b), sf = String(b.start || '');
+    if (sf && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(sf)) throw new V('وقت غير صالح.');
+    const r = await env.DB.prepare("INSERT INTO posts(title,body,url,source,status,show_from,created_at,created_by) VALUES(?,?,?,?,'ok',?,?,?)").bind(p.title, p.body, p.u || null, p.src, sf || null, nowIso(), user.email).run();
+    return J({ id: r.meta.last_row_id }, 201);
+  }
+  /* ===== إدارة كل المجدول: عرض وحذف بالتحديد ===== */
+  if (path === '/api/sched' && method === 'GET') {
+    needAuth(user); if (!isStaff(user)) throw new V('غير مسموح.', 403);
+    const nowL = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16);
+    const mats = (await env.DB.prepare('SELECT id,title,subject,show_from FROM materials WHERE show_from>? ORDER BY show_from LIMIT 300').bind(nowL).all()).results.map(x => ({ k: 'm', id: x.id, title: x.title, sub: x.subject, at: x.show_from }));
+    const rls = (await env.DB.prepare('SELECT id,title,url,show_from FROM reels WHERE show_from>? ORDER BY show_from LIMIT 300').bind(nowL).all()).results.map(x => ({ k: 'r', id: x.id, title: x.title || x.url, at: x.show_from }));
+    const pst = (await env.DB.prepare('SELECT id,title,show_from FROM posts WHERE show_from>? ORDER BY show_from LIMIT 300').bind(nowL).all()).results.map(x => ({ k: 'p', id: x.id, title: x.title, at: x.show_from }));
+    return J({ items: [...mats, ...rls, ...pst].sort((a, b) => a.at < b.at ? -1 : 1) });
+  }
+  if (path === '/api/sched/delete' && method === 'POST') {
+    needAuth(user); if (!isStaff(user)) throw new V('غير مسموح.', 403);
+    const b = await readJson(req), tb = { m: 'materials', r: 'reels', p: 'posts' }, st = [];
+    for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 300)) if (tb[it.k] && Number.isInteger(it.id)) st.push(env.DB.prepare('DELETE FROM ' + tb[it.k] + ' WHERE id=? AND show_from>?').bind(it.id, new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16)));
+    if (st.length) await env.DB.batch(st);
+    await log(env, user, 'sched_delete', '', st.length + ' عنصر');
+    return J({ deleted: st.length });
+  }
+  /* ===== استقبال التلقائي من GitHub (ريلز + منشورات) ===== */
+  if (path === '/api/ci/auto' && method === 'POST') {
+    const au = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), row = await env.DB.prepare("SELECT v FROM meta WHERE k='ci_tok'").first();
+    if (!au || !row || row.v !== await sha(au)) throw new V('غير مصرّح.', 401);
+    const b = await readJson(req), st = b.publish ? 'ok' : 'pending', out = { reels: 0, posts: 0, skipped: 0 };
+    for (const it of (Array.isArray(b.reels) ? b.reels : []).slice(0, 20)) {
+      try { const e = reelEmbed(await reelResolve(String(it.url || ''))), t = String(it.title || '').slice(0, 100);
+        if (!e || REEL_BAD.test(t) || await env.DB.prepare('SELECT 1 x FROM reels WHERE url=?').bind(e.url).first()) { out.skipped++; continue; }
+        await env.DB.prepare("INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at) VALUES(?,?,?,?,?,?,?,?)").bind(e.url, e.platform, e.embed, t, 'منصة تعلّم', 'ci', st, nowIso()).run(); out.reels++; } catch (e) { out.skipped++; }
+    }
+    for (const it of (Array.isArray(b.posts) ? b.posts : []).slice(0, 10)) {
+      try { const p = postClean(it); if (await env.DB.prepare('SELECT 1 x FROM posts WHERE title=?').bind(p.title).first()) { out.skipped++; continue; }
+        await env.DB.prepare("INSERT INTO posts(title,body,url,source,status,created_at,created_by) VALUES(?,?,?,?,?,?,'ci')").bind(p.title, p.body, p.u || null, p.src, st, nowIso()).run(); out.posts++; } catch (e) { out.skipped++; }
+    }
+    return J(out, 201);
   }
   /* ===== المكتبة ===== */
   const LIB_CATS = ['كتاب', 'شيت', 'ملخص', 'خريطة ذهنية', 'نماذج اختبارات', 'مرجع', 'بحث', 'أخرى'];
@@ -1734,6 +1788,7 @@ async function route(req, env) {
       i++;
     }
     if (b.reverse) items.reverse();
+    if (Array.isArray(b.pick)) { const ps = new Set(b.pick.map(Number)); items = items.filter((_, k) => ps.has(k)); if (!items.length) throw new V('لم تحدد أي عنصر.'); }
     const base = atMs(start), stmts = [];
     const fmt = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16);
     const prefix = String(b.prefix || '').trim().slice(0, 60);
@@ -1770,7 +1825,7 @@ async function route(req, env) {
       if (wh) for (const r of (await env.DB.prepare(`SELECT target,emoji FROM reacts WHERE kind='p' AND who=? AND target IN (${inl})`).bind(wh).all()).results) mine[r.target] = r.emoji;
     }
     const byId = Object.fromEntries(rs.map(r => [r.id, r]));
-    return J(rs.map(r => ({ group: r.group_id || null, id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: (!!user && (user.role === 'admin' || r.author === user.email)) || (!!who && r.author === who), manage: canBoard(user, r) || (kind === 'community' && isStaff(user) && !!r.group_id), created_at: r.created_at, reacts: cnt[r.id] || {}, my: mine[r.id] || null, comments: r.cc, reply: r.reply_to && byId[r.reply_to] ? { id: r.reply_to, author: byId[r.reply_to].author_name || '', body: (byId[r.reply_to].body || '').slice(0, 80) } : null, scheduled: !!r.publish_at && Date.now() < atMs(r.publish_at) })));
+    return J(rs.map(r => ({ group: r.group_id || null, id: r.id, kind: r.kind, subject: r.subject, title: r.title, body: r.body || '', url: r.url || null, icon: r.icon || '', pinned: !!r.pinned, author: r.author_name || '', mine: (!!user && r.author === user.email) || (!!who && r.author === who), manage: canBoard(user, r) || (kind === 'community' && isStaff(user) && !!r.group_id), created_at: r.created_at, reacts: cnt[r.id] || {}, my: mine[r.id] || null, comments: r.cc, reply: r.reply_to && byId[r.reply_to] ? { id: r.reply_to, author: byId[r.reply_to].author_name || '', body: (byId[r.reply_to].body || '').slice(0, 80) } : null, scheduled: !!r.publish_at && Date.now() < atMs(r.publish_at) })));
   }
   if (path === '/api/board' && method === 'POST') {
     needAuth(user);

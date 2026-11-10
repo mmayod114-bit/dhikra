@@ -1,0 +1,20 @@
+// كل 12 ساعة: يجلب أحدث مقاطع من مصادر موثوقة تحددها أنت + منشوراً يومياً من قائمة posts.json، ويرسلها للمنصة.
+import fs from 'fs';
+const cfg = JSON.parse(fs.readFileSync('zaytouna/auto/sources.json', 'utf8')), posts = JSON.parse(fs.readFileSync('zaytouna/auto/posts.json', 'utf8'));
+const seenF = 'zaytouna/auto/seen.json', seen = new Set(fs.existsSync(seenF) ? JSON.parse(fs.readFileSync(seenF, 'utf8')) : []);
+const bad = new RegExp((cfg.banned_words || []).join('|') || '^$', 'i'), reels = [];
+const feeds = [...(cfg.channels || []).map(c => 'channel_id=' + c), ...(cfg.playlists || []).map(p => 'playlist_id=' + p)];
+for (const f of feeds) try {
+  const xml = await (await fetch('https://www.youtube.com/feeds/videos.xml?' + f, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
+  for (const e of xml.split('<entry>').slice(1)) {
+    const id = (e.match(/<yt:videoId>([\w-]{11})/) || [])[1], t = ((e.match(/<title>([^<]*)<\/title>/) || [])[1] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    if (!id || seen.has(id) || bad.test(t)) continue;
+    reels.push({ url: 'https://www.youtube.com/shorts/' + id, title: t }); seen.add(id);
+  }
+} catch (e) { console.log('feed err', f, e.message); }
+const day = Math.floor(Date.now() / 86400000), post = posts[day % posts.length];
+const body = { publish: !!cfg.publish, reels: reels.slice(0, cfg.per_run || 3), posts: [{ ...post, title: post.title }] };
+console.log('reels', body.reels.length, 'post', post.title);
+const r = await fetch('https://zaytouna-platform.lymwyd265.workers.dev/api/ci/auto', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.TOKEN }, body: JSON.stringify(body) });
+console.log(r.status, await r.text());
+fs.writeFileSync(seenF, JSON.stringify([...seen].slice(-1500)));
