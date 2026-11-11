@@ -73,6 +73,7 @@ jobs:
                     if (id > sp.getLong("last", -1)) sp.edit().putLong("last", id).apply();
                   } catch (Exception e) { }
                 }
+                @android.webkit.JavascriptInterface public void setName(String c) { getSharedPreferences("n", 0).edit().putString("name", c == null ? "" : c).apply(); }
                 @android.webkit.JavascriptInterface public void setCid(String c) { getSharedPreferences("n", 0).edit().putString("cid", c == null ? "" : c).apply(); }
                 @android.webkit.JavascriptInterface public void setMuted(String csv) { getSharedPreferences("n", 0).edit().putString("muted", csv == null ? "" : csv).apply(); }
                 @android.webkit.JavascriptInterface public void seen(String k, long id) { android.content.SharedPreferences sp = getSharedPreferences("n", 0); if (id > sp.getLong("n_" + k, 0)) sp.edit().putLong("n_" + k, id).apply(); }
@@ -112,7 +113,40 @@ jobs:
             }
           }
           JAVA
-          sed -i 's#</application>#<receiver android:name=".ReadReceiver" android:exported="false"/><receiver android:name=".MuteReceiver" android:exported="false"/></application>#' $M
+          cat > $J/ReplyReceiver.java <<'JAVA'
+          package com.zaytouna.learn.twa;
+          import android.app.NotificationManager;
+          import android.content.*;
+          import android.os.Bundle;
+          import androidx.core.app.RemoteInput;
+          import androidx.core.app.NotificationCompat;
+          import java.io.OutputStream;
+          import java.net.*;
+          import org.json.JSONObject;
+          public class ReplyReceiver extends BroadcastReceiver {
+            @Override public void onReceive(final Context c, final Intent i) {
+              Bundle r = RemoteInput.getResultsFromIntent(i); if (r == null) return;
+              final CharSequence t = r.getCharSequence("r"); if (t == null || t.toString().trim().length() < 2) return;
+              final PendingResult pr = goAsync();
+              new Thread(new Runnable() { public void run() {
+                boolean ok = false;
+                try {
+                  SharedPreferences sp = c.getSharedPreferences("n", 0);
+                  JSONObject o = new JSONObject(); o.put("cid", sp.getString("cid", "")); o.put("name", sp.getString("name", "طالب")); o.put("body", t.toString().trim()); o.put("group", i.getStringExtra("gid"));
+                  HttpURLConnection h = (HttpURLConnection) new URL("https://zaytouna-platform.lymwyd265.workers.dev/api/community").openConnection();
+                  h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(10000); h.setReadTimeout(10000); h.setRequestProperty("Content-Type", "application/json");
+                  OutputStream os = h.getOutputStream(); os.write(o.toString().getBytes("UTF-8")); os.close();
+                  ok = h.getResponseCode() < 300;
+                } catch (Exception e) {}
+                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                int nid = i.getIntExtra("nid", 0);
+                if (ok) nm.cancel(nid); else nm.notify(nid, new NotificationCompat.Builder(c, "msgs").setSmallIcon(R.drawable.ic_stat).setContentTitle("تعذّر إرسال الرد").setContentText("افتح التطبيق وحاول مجدداً").setAutoCancel(true).build());
+                pr.finish();
+              } }).start();
+            }
+          }
+          JAVA
+          sed -i 's#</application>#<receiver android:name=".ReadReceiver" android:exported="false"/><receiver android:name=".MuteReceiver" android:exported="false"/><receiver android:name=".ReplyReceiver" android:exported="false"/></application>#' $M
           cat > $J/NewsWorker.java <<'JAVA'
           package com.zaytouna.learn.twa;
           import android.app.*;
@@ -179,7 +213,7 @@ jobs:
                 int nid = 2000 + (int) ((id + t.hashCode()) % 90000);
                 PendingIntent pi = PendingIntent.getActivity(x, 0, new Intent(x, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 NotificationCompat.Builder nb = new NotificationCompat.Builder(x, "msgs").setSmallIcon(R.drawable.ic_stat).setContentTitle(o.optString("title")).setContentText(o.optString("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(o.optString("body"))).setContentIntent(pi).setAutoCancel(true).addAction(0, "فتح", pi);
-                if (!gid.isEmpty()) { Intent mi = new Intent(x, MuteReceiver.class); mi.putExtra("gid", gid); mi.putExtra("nid", nid); nb.addAction(0, "كتم القروب", PendingIntent.getBroadcast(x, nid, mi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)); }
+                if (!gid.isEmpty()) { Intent mi = new Intent(x, MuteReceiver.class); mi.putExtra("gid", gid); mi.putExtra("nid", nid); nb.addAction(0, "كتم القروب", PendingIntent.getBroadcast(x, nid, mi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)); Intent ri = new Intent(x, ReplyReceiver.class); ri.putExtra("gid", gid); ri.putExtra("nid", nid); androidx.core.app.RemoteInput rin = new androidx.core.app.RemoteInput.Builder("r").setLabel("اكتب ردك").build(); nb.addAction(new NotificationCompat.Action.Builder(0, "رد", PendingIntent.getBroadcast(x, nid + 100000, ri, Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT : PendingIntent.FLAG_UPDATE_CURRENT)).addRemoteInput(rin).build()); }
                 nm.notify(nid, nb.build());
               }
               ed.apply();

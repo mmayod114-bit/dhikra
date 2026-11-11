@@ -16,6 +16,10 @@ html[data-skin=night]{--bg:#0b1230;--card:#131c44;--line:#243061;--ink:#e8ecff;-
 .pcard{display:block;cursor:pointer;margin-bottom:10px;padding:12px}.pfr{width:100%;min-height:360px;border:0;border-radius:14px;background:#000;margin-top:10px}.picklist{list-style:none;padding:0}.picklist li{padding:6px 0;border-bottom:1px solid var(--line)}
 .qview{font-family:'Amiri Quran','Amiri','Scheherazade New',serif;font-size:1.7rem;line-height:2.6;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;min-height:120px}.qw{display:inline-block;margin:0 5px;padding:0 4px;border-radius:8px}.qw.ok{background:#16a34a2e}.qw.bad{background:#dc26262e;outline:1px solid #dc2626}.qw.wait{opacity:.95}.qheard{min-height:1.4em}.qf{padding:6px 0}.qleg{margin:10px 0}.qk{display:inline-block;margin:3px 8px;font-size:.8rem}
 i[class^=tj-]{font-style:normal}.tj-ham_wasl,.tj-slnt{color:#9ca3af}.tj-madda_normal{color:#f97316}.tj-madda_permissible,.tj-madda_necessary,.tj-madda_obligatory{color:#dc2626}.tj-qlq{color:#0ea5e9}.tj-ikhfa,.tj-ikhfa_shafawi{color:#9333ea}.tj-idgham_ghunnah,.tj-idgham_wo_ghunnah,.tj-idgham_mutajanisayn,.tj-idgham_mutaqaribayn,.tj-idgham_shafawi{color:#16a34a}.tj-iqlab{color:#2563eb}.tj-ghunnah{color:#db2777}
+.qview.mushaf{font-family:'Amiri Quran','Amiri',serif;background:#fdf6e3 radial-gradient(circle at 50% 0,#fffbea,#f5e9c8);color:#1f1a0e;border:3px double #b8892b;box-shadow:inset 0 0 0 5px #fdf6e3,inset 0 0 0 6px #d9b866,0 4px 16px #0003;border-radius:10px;padding:16px 14px;font-size:1.65rem;line-height:2.5;text-align:justify;max-height:52vh;overflow:auto;scroll-behavior:smooth}
+.qhead{text-align:center;margin:0 auto 6px;padding:2px 18px;border:2px solid #b8892b;border-radius:30px;width:max-content;font-size:1.2rem;color:#7a5a12;background:#f3e2ad}.qbsm{text-align:center;color:#7a5a12;font-size:1.5rem}.qbody{text-align:justify;text-align-last:center}
+.qw.dim{opacity:.55}.qw.cur{background:#fff3b8aa}.qw.cur.ok{background:#bbf7d0}.qw.cur.bad{background:#fecaca;outline:1px solid #dc2626}.qend{color:#b8892b;font-size:1.2rem;margin:0 3px}
+.qlvl{height:5px;background:#0002;border-radius:4px;overflow:hidden;margin:6px 0}.qlvl i{display:block;height:100%;width:0;background:#16a34a;transition:width .08s}
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -2726,7 +2730,7 @@ const _ovw=openViewer;openViewer=function(m){try{store.set('zy_last',{k:keyOf(m)
 function xNotif(){
  const body=el('div',{class:'vpad'}),mu=()=>store.get('zy_muted',[]).map(String);
  const sync=()=>{try{if(window.ZNative&&ZNative.setMuted)ZNative.setMuted(mu().join(','))}catch(e){}};
- try{if(window.ZNative&&ZNative.setCid)ZNative.setCid(getCid())}catch(e){}
+ try{if(window.ZNative&&ZNative.setCid)ZNative.setCid(getCid());if(ZNative.setName)ZNative.setName(myName()||'')}catch(e){}
  xOv('🔔 الإشعارات',body);
  body.append(el('p',{class:'vs'},'اكتم إشعارات قروب معيّن دون مغادرته.'));
  api('/api/groups?cid='+getCid()).then(gs=>{const mine=(gs||[]).filter(g=>g.my==='ok');body.append(...(mine.length?mine.map(g=>{const cb=el('input',{type:'checkbox',checked:mu().includes(String(g.id))});cb.addEventListener('change',()=>{let m=mu().filter(x=>x!==String(g.id));if(cb.checked)m.push(String(g.id));store.set('zy_muted',m);sync()});return el('label',{class:'card',style:'display:flex;gap:10px;align-items:center;padding:12px;margin-bottom:8px'},cb,el('b',{},g.name),el('span',{class:'hint'},' كتم'))}):[el('p',{class:'soon'},'لم تنضم لأي قروب بعد.')]))}).catch(()=>{});
@@ -2744,33 +2748,41 @@ function qAlign(exp,heard){const n=exp.length,m=heard.length,D=Array.from({lengt
  while(i<n&&j<m){if(qSim(exp[i],heard[j])){st[i]='ok';last=i;i++;j++}else if(D[i+1][j]>=D[i][j+1])i++;else j++}
  for(let k=0;k<last;k++)if(st[k]==='wait')st[k]='bad';
  return st}
-function qWords(h){const t=String(h||'').replace(/<span class=end>[^<]*<\/span>/g,'').replace(/<tajweed class=([\w_]+)>/g,'<i class=tj-$1>').replace(/<\/tajweed>/g,'</i>');return t.split(/\s+/).filter(Boolean)}
+function qWords(h){let t=String(h||'').replace(/<span class=end>[^<]*<\/span>/g,'');const out=[];let cur='',open=null;const re=/<tajweed class=([\w_]+)>|<\/tajweed>|\s+|[^<\s]+/g;let m;
+ while((m=re.exec(t))){const s=m[0];if(m[1]){open=m[1];cur+='<i class=tj-'+open+'>'}else if(s==='</tajweed>'){cur+='</i>';open=null}else if(/^\s+$/.test(s)){if(cur){if(open)cur+='</i>';out.push(cur);cur=open?'<i class=tj-'+open+'>':''}}else cur+=s}
+ if(cur)out.push(open?cur+'</i>':cur);return out.filter(x=>qText(x).trim())}
 const qText=w=>{const d=document.createElement('div');d.innerHTML=w;return d.textContent}; 
-async function xQuranTeacher(){
+async function xQuranTeacher(){if(!document.getElementById('qfont')){const l=el('link',{id:'qfont',rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap'});document.head.append(l)}
  const box=el('div',{class:'vpad'});xOv('🎓 معلّم القرآن',box,()=>stop());
- let sura=Number(store.get('zy_qs',1)),ayat=[],idx=0,heard=[],words=[],norm=[],stream=null,on=false,segT=0,busy=0;
+ let sura=Number(store.get('zy_qs',1)),ayat=[],idx=0,heard=[],words=[],norm=[],stream=null,on=false,segT=0,busy=0,aCtx=null;
  const ss=el('select',{'aria-label':'السورة'},...QSURA.map((n,i)=>el('option',{value:i+1},(i+1)+'. '+n))),as=el('select',{'aria-label':'الآية'});ss.value=sura;
- const view=el('div',{class:'qview',dir:'rtl'}),heardEl=el('div',{class:'hint qheard'}),fixEl=el('div',{class:'qfix'}),stat=el('div',{class:'hint'},'اختر السورة ثم اضغط «ابدأ التسميع» وسمّع بصوت واضح.');
+ const view=el('div',{class:'qview mushaf',dir:'rtl'}),lvl=el('div',{class:'qlvl'},el('i',{})),heardEl=el('div',{class:'hint qheard'}),fixEl=el('div',{class:'qfix'}),stat=el('div',{class:'hint'},'اختر السورة ثم اضغط «ابدأ التسميع» وسمّع بصوت واضح.');
  const btn=el('button',{class:'btn',type:'button'},'🎙 ابدأ التسميع'),nx=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx+1)},'التالية ›'),pv=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx-1)},'‹ السابقة'),
   lis=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const a=new Audio('https://everyayah.com/data/Alafasy_128kbps/'+String(sura).padStart(3,'0')+String(ayat[idx].n).padStart(3,'0')+'.mp3');a.play().catch(()=>toast('تعذّر تشغيل الصوت'))}},'🔊 استمع للقارئ');
  const legend=el('details',{class:'qleg'},el('summary',{},'دليل ألوان التجويد'),el('div',{},...Object.entries(TJN).map(([k,v])=>el('span',{class:'qk'},el('i',{class:'tj-'+k},'●'),' '+v))));
- const draw=(st)=>{view.replaceChildren(...words.map((w,i)=>{const s=el('span',{class:'qw '+(st?st[i]:'wait')});s.innerHTML=w;return s}));};
+ const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+ const draw=(st)=>{const hd=el('div',{class:'qhead'},el('span',{},'سورة '+QSURA[sura-1])),pg=[];
+  for(let k=Math.max(0,idx-1);k<Math.min(ayat.length,idx+4);k++){if(k===idx){words.forEach((w,i)=>{const s=el('span',{class:'qw cur '+(st?st[i]:'wait')});s.innerHTML=w;pg.push(s,' ')})}else{const s=el('span',{class:'qw dim'});s.innerHTML=qWords(ayat[k].h).join(' ');pg.push(s,' ')}
+   pg.push(el('span',{class:'qend'},'\uFD3F'+AR(ayat[k].n)+'\uFD3E'),' ')}
+  view.replaceChildren(hd,...(sura!==1&&sura!==9&&idx===0?[el('div',{class:'qbsm'},'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')]:[]),el('div',{class:'qbody'},...pg));const c=view.querySelector('.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})};
  const load=async()=>{try{stat.textContent='جارٍ تحميل السورة...';ayat=await api('/api/quran/ayat?s='+sura);as.replaceChildren(...ayat.map((a,i)=>el('option',{value:i},'آية '+a.n)));idx=0;as.value=0;go(0);stat.textContent='جاهز. اضغط «ابدأ التسميع».'}catch(e){stat.textContent=e.message}};
  const go=i=>{if(!ayat.length)return;idx=Math.max(0,Math.min(ayat.length-1,i));as.value=idx;words=qWords(ayat[idx].h);norm=words.map(w=>qNorm(qText(w)));heard=[];heardEl.textContent='';fixEl.replaceChildren();draw()};
  const upd=()=>{const st=qAlign(norm,heard);draw(st);const ok=st.filter(x=>x==='ok').length,bad=[];st.forEach((x,i)=>{if(x==='bad')bad.push(i)});
   heardEl.textContent='سمعتُ: '+heard.join(' ');
   fixEl.replaceChildren(...bad.map(i=>{const cl=(words[i].match(/tj-([\w_]+)/g)||[]).map(c=>TJN[c.slice(3)]).filter(Boolean);return el('div',{class:'qf'},el('b',{},'راجع: '),(()=>{const s=el('span',{class:'qw'});s.innerHTML=words[i];return s})(),cl.length?el('span',{class:'hint'},' — فيها: '+[...new Set(cl)].join('، ')):null)}));
   if(ok>=norm.length*0.85&&norm.length&&!bad.length){stat.textContent='✓ أحسنت! الآية صحيحة. ننتقل للتالية...';if(idx<ayat.length-1)setTimeout(()=>{if(on)go(idx+1)},900)}else stat.textContent=bad.length?'يوجد '+bad.length+' كلمة تحتاج مراجعة (بالأحمر). أعد قراءتها.':'أكمل القراءة...'};
- const send=async blob=>{busy++;try{const fr=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob)});const r=await api('/api/quran/stt',{method:'POST',body:JSON.stringify({audio:fr})});const w=qNorm(r.text).split(' ').filter(Boolean);if(w.length){heard=heard.concat(w);upd()}}catch(e){stat.textContent=e.message}busy--};
- const seg=()=>{if(!on||!stream)return;let mr;try{mr=new MediaRecorder(stream)}catch(e){stat.textContent='المتصفح لا يدعم التسجيل.';return stop()}const ch=[];mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=()=>{const bl=new Blob(ch,{type:mr.mimeType||'audio/webm'});if(bl.size>1500)send(bl)};mr.start();segT=setTimeout(()=>{try{mr.stop()}catch(e){}seg()},4500)};
- async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){stat.textContent='لم يُسمح بالميكروفون. فعّله من إعدادات الهاتف.';return}on=true;btn.textContent='⏹ إيقاف';stat.textContent='🎙 أسمعك... اقرأ الآية.';seg()}
- function stop(){on=false;clearTimeout(segT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}btn.textContent='🎙 ابدأ التسميع'}
+ const send=async blob=>{busy++;stat.textContent='⏳ جارٍ تحليل التلاوة...';try{const fr=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob)});const r=await api('/api/quran/stt',{method:'POST',body:JSON.stringify({audio:fr})});const w=qNorm(r.text).split(' ').filter(Boolean);if(w.length){heard=heard.concat(w);upd()}}catch(e){stat.textContent=e.message}busy--;if(!busy&&on&&stat.textContent.startsWith('⏳'))stat.textContent='🎙 أسمعك... أكمل القراءة.'};
+ const seg=()=>{if(!on||!stream)return;let mr;try{mr=new MediaRecorder(stream)}catch(e){stat.textContent='المتصفح لا يدعم التسجيل.';return stop()}const ch=[];mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.onstop=()=>{const bl=new Blob(ch,{type:mr.mimeType||'audio/webm'});if(bl.size>1500)send(bl)};mr.start();segT=setTimeout(()=>{try{mr.stop()}catch(e){}seg()},3200)};
+ async function start(){if(!navigator.mediaDevices||!window.MediaRecorder){stat.textContent='هذا الجهاز لا يدعم التسجيل الصوتي.';return}try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){stat.textContent='لم يُسمح بالميكروفون. فعّله من إعدادات الهاتف.';return}on=true;
+  try{const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(stream).connect(an);const d=new Uint8Array(an.frequencyBinCount);aCtx=ac;(function f(){if(!on){try{ac.close()}catch(e){}return}an.getByteFrequencyData(d);let s=0;for(const v of d)s+=v;lvl.firstChild.style.width=Math.min(100,s/d.length*1.6)+'%';requestAnimationFrame(f)})()}catch(e){}
+  btn.textContent='⏹ إيقاف';stat.textContent='🎙 أسمعك... اقرأ الآية.';seg()}
+ function stop(){on=false;try{lvl.firstChild.style.width='0'}catch(e){}clearTimeout(segT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}btn.textContent='🎙 ابدأ التسميع'}
  btn.onclick=()=>on?stop():start();
  ss.addEventListener('change',()=>{stop();sura=Number(ss.value);store.set('zy_qs',sura);load()});as.addEventListener('change',()=>{go(Number(as.value))});
- box.append(el('p',{class:'hint'},'يستمع المعلّم لتلاوتك، ويُظهر الآية بألوان التجويد، ويُبرز الكلمات التي تحتاج مراجعة. التفريغ الصوتي تقريبي، فاستعن بمعلّم مختص في أحكام المدّ والغنّة.'),el('div',{class:'row'},ss,as),view,heardEl,fixEl,stat,el('div',{class:'row'},pv,btn,nx),el('div',{class:'row'},lis),legend);
+ box.append(el('p',{class:'hint'},'يستمع المعلّم لتلاوتك، ويُظهر الآية بألوان التجويد، ويُبرز الكلمات التي تحتاج مراجعة. التفريغ الصوتي تقريبي، فاستعن بمعلّم مختص في أحكام المدّ والغنّة.'),el('div',{class:'row'},ss,as),view,lvl,heardEl,fixEl,stat,el('div',{class:'row'},pv,btn,nx),el('div',{class:'row'},lis),legend);
  load()}
 function xInit(){
- try{if(window.ZNative&&ZNative.setCid){ZNative.setCid(getCid());ZNative.setMuted(store.get('zy_muted',[]).join(','))}}catch(e){}
+ try{if(window.ZNative&&ZNative.setCid){ZNative.setCid(getCid());if(ZNative.setName)ZNative.setName(myName()||'');ZNative.setMuted(store.get('zy_muted',[]).join(','))}}catch(e){}
  try{setSkin(store.get('zy_skin','default'));const fs=store.get('zy_fs',100);if(fs!==100)document.documentElement.style.fontSize=fs+'%'}catch(e){}
  dmBadge();setInterval(()=>{if(!document.hidden)dmBadge()},60000)}
 boot().then(()=>{route();applyTab();renderTabs();xInit()});
