@@ -717,6 +717,12 @@ async function route(req, env) {
     const counts = {}; for (const r of (await env.DB.prepare('SELECT target,COUNT(*) n FROM follows GROUP BY target ORDER BY n DESC LIMIT 200').all()).results) counts[r.target] = r.n;
     return J({ mine, counts });
   }
+  if (path === '/api/maint-sec' && method === 'POST') {
+    if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
+    const b = await readJson(req), a = (Array.isArray(b.sec) ? b.sec : []).map(String).filter(x => /^[a-z0-9:_-]{1,30}$/i.test(x)).slice(0, 60);
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('mt_sec',?)").bind(JSON.stringify(a)).run();
+    return J({ sec: a });
+  }
   if (path === '/api/maint' && method === 'POST') {
     if (!user || user.role !== 'admin') throw new V('للمشرف الأساسي فقط.', 403);
     const b = await readJson(req);
@@ -727,7 +733,7 @@ async function route(req, env) {
   /* حالة النظام والحساب الحالي */
   if (path === '/api/status' && method === 'GET') {
     const c = await env.DB.prepare('SELECT COUNT(*) c FROM users').first();
-    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!(env.AI || env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY), aiMedia: !!(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.AI), aiAudio: !!env.GEMINI_API_KEY, maint: maintOn });
+    return J({ needsSetup: c.c === 0 && !!env.SETUP_KEY, files: true, maxMB: env.FILES ? 95 : 8, r2: !!env.FILES, ai: !!(env.AI || env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY), aiMedia: !!(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.AI), aiAudio: !!env.GEMINI_API_KEY, maint: maintOn, sec: await (async () => { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='mt_sec'").first(); return r ? JSON.parse(r.v) : []; } catch { return []; } })() });
   }
   if (path === '/api/me' && method === 'GET') return J({ user: user ? pubUser(user) : null });
 
@@ -1589,8 +1595,11 @@ async function route(req, env) {
     await tick(env, 'stt:' + ip);
     const b = await readJson(req, 1500000), m64 = String(b.audio || '').match(/^data:audio\/[\w.+-]+(?:;codecs=[\w.,=-]+)?;base64,([A-Za-z0-9+\/=]+)$/);
     if (!m64 || m64[1].length > 1100000) throw new V('تسجيل غير صالح أو طويل.');
-    let r; try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: m64[1], language: 'ar', initial_prompt: 'تلاوة القرآن الكريم' }); } catch (e) { throw new V('تعذّر تفريغ الصوت الآن.', 502); }
-    return J({ text: String((r && r.text) || '').trim().slice(0, 600) });
+    const hint = String(b.hint || '').replace(/[^\u0621-\u064A ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+    let r; try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: m64[1], language: 'ar', initial_prompt: hint ? 'تلاوة: ' + hint : 'تلاوة القرآن الكريم', vad_filter: true, condition_on_previous_text: false, temperature: 0 }); } catch (e) { throw new V('تعذّر تفريغ الصوت الآن.', 502); }
+    let tx = String((r && r.text) || '').trim().slice(0, 600);
+    if (/ترجمة|اشترك|نانسي|قنقر|شكرا لمشاهد|لا تنسوا|subscribe|amara/i.test(tx) || tx.startsWith('تلاوة:')) tx = '';
+    return J({ text: tx });
   }
   /* ===== المكتبة ===== */
   const LIB_CATS = ['كتاب', 'شيت', 'ملخص', 'خريطة ذهنية', 'نماذج اختبارات', 'مرجع', 'بحث', 'أخرى'];
