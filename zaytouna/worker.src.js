@@ -1591,7 +1591,7 @@ async function route(req, env) {
   }
   if (path === '/api/quran/stt' && method === 'POST') {
     if (!env.AI) throw new V('خدمة التفريغ الصوتي غير متاحة.', 503);
-    if ((await countKey(env, 'stt:' + ip, 3600000)) >= 240) throw new V('تجاوزت الحد الساعي للتسميع. حاول لاحقاً.', 429);
+    if ((await countKey(env, 'stt:' + ip, 3600000)) >= 1500) throw new V('تجاوزت الحد الساعي للتسميع. حاول لاحقاً.', 429);
     await tick(env, 'stt:' + ip);
     const b = await readJson(req, 1500000), m64 = String(b.audio || '').match(/^data:audio\/[\w.+-]+(?:;codecs=[\w.,=-]+)?;base64,([A-Za-z0-9+\/=]+)$/);
     if (!m64 || m64[1].length > 1100000) throw new V('تسجيل غير صالح أو طويل.');
