@@ -1603,6 +1603,13 @@ async function route(req, env) {
     if (!id) {
       try { const j = await (await fetch('https://api.quran.com/api/v4/resources/recitations?language=en')).json(); const f = (j.recitations || []).find(r => re.test(String(r.reciter_name || '') + ' ' + String(r.translated_name && r.translated_name.name || ''))); if (f) { id = f.id; await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('qrec_b',?)").bind(String(id)).run(); } } catch (e) { }
     }
+    if (!id) {
+      const mk = 'mq_b'; let sv = (await env.DB.prepare('SELECT v FROM meta WHERE k=?').bind(mk).first() || {}).v || '';
+      if (!sv) {
+        try { const j = await (await fetch('https://mp3quran.net/api/v3/reciters?language=ar')).json(); const rr = (j.reciters || []).find(r => /بليلة|بليله|بندر/.test(String(r.name || ''))); const m = rr && (rr.moshaf || []).find(x => x.server); if (m) { sv = String(m.server).replace(/\/?$/, '/') + '|' + String(m.surah_list || ''); await env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)').bind(mk, sv).run(); } } catch (e) { }
+      }
+      if (sv) { const [srv, sl] = sv.split('|'); if (!sl || sl.split(',').map(Number).includes(s)) return J([{ n: 0, u: srv + String(s).padStart(3, '0') + '.mp3' }]); }
+    }
     if (!id) throw new V('تلاوة بندر بليلة غير متاحة في المصدر حالياً.', 404);
     const ck = await env.DB.prepare('SELECT v FROM meta WHERE k=?').bind('qa:' + id + ':' + s).first();
     let list = ck ? JSON.parse(ck.v) : null;
