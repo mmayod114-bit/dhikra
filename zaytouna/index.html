@@ -1271,10 +1271,12 @@ function renderAdmin(){
  $('adminTitle').textContent=isAdmin()?'لوحة المشرف العام':'لوحة الدكتور';
  $('adminNote').textContent=isAdmin()?'صلاحية كاملة على جميع المواد والإعلانات.':'يمكنك إدارة: '+subs.map(s=>s.name).join('، ');
  const ids=[...subs.map(s=>s.id),...(isAdmin()?['library']:[])],mine=state.items.filter(m=>ids.includes(m.subject));
- $('ovg').replaceChildren(...subs.map(s=>{
+ {const cards=subs.map(s=>{
   const a=mine.filter(m=>m.subject===s.id),h=a.filter(m=>m.published===false).length;
-  return el('div',{class:'ov'+(a.length?'':' warn')},el('b',{},s.name),el('span',{},(a.length-h)+' منشور'+(h?' · '+h+' مخفي':'')),!a.length?el('em',{},'فارغة: لم يُضَف محتوى بعد'):null);
- }));
+  const c=el('div',{class:'ov'+(a.length?'':' warn')},el('b',{},s.name),el('span',{},(a.length-h)+' منشور'+(h?' · '+h+' مخفي':'')),!a.length?el('em',{},'فارغة'):null);c._e=!a.length;return c}),emp=cards.filter(c=>c._e);
+  emp.forEach(c=>c.hidden=true);
+  const tg=emp.length?el('button',{class:'btn sec sm',type:'button',style:'grid-column:1/-1',onclick:()=>{const o=emp[0].hidden;emp.forEach(c=>c.hidden=!o);tg.textContent=(o?'إخفاء':'إظهار')+' المواد الفارغة ('+emp.length+')'}},'إظهار المواد الفارغة ('+emp.length+')'):null;
+  $('ovg').replaceChildren(...cards.filter(c=>!c._e),...(tg?[tg]:[]),...emp)}
  const fs=$('fSub'),cur=fs.value;
  fs.replaceChildren(...subs.map(s=>el('option',{value:s.id},s.name)),...(isAdmin()?[el('option',{value:'library'},'📖 المصحف والمكتبة (PDF)')]:[]));
  fs.value=(subs.some(s=>s.id===cur)||(isAdmin()&&cur==='library'))?cur:(subs.some(s=>s.id===state.subject)?state.subject:subs[0].id);
@@ -1285,14 +1287,15 @@ function renderAdmin(){
  const rows=mine.filter(m=>(!ms.value||m.subject===ms.value)&&(!term||(m.title||'').toLowerCase().includes(term)));
  const ml=$('mlist');ml.replaceChildren();
  if(!rows.length)ml.append(el('div',{class:'empty'},'لا يوجد محتوى مطابق.'));
- rows.forEach(m=>ml.append(el('div',{class:'mrow'},
+ const mkRow=m=>(el('div',{class:'mrow'},
   el('div',{},el('b',{},m.title||''),' ',el('span',{class:'tag'},TYPES[m.type]||m.type||''),' ',el('span',{class:'tag gray'},subName(m.subject)),m.week?el('span',{class:'tag gray'},' أ'+m.week):null,m.published===false?el('span',{class:'tag gold'},' مخفي'):null,(m.show_from||m.show_until)?el('span',{class:'tag gold'},' مجدول'):null,m.views!=null?el('span',{class:'tag gray'},' 📊 '+m.views):null,m.likes?el('span',{class:'tag gray'},' ♥ '+m.likes):null),
   el('div',{class:'acts'},
    el('button',{class:'btn sm sec',type:'button',onclick:()=>startEdit(m)},'تعديل'),
    el('button',{class:'btn sm sec',type:'button',onclick:()=>patch(m,{pinned:!m.pinned})},m.pinned?'إلغاء التثبيت':'تثبيت'),
    el('button',{class:'btn sm sec',type:'button',onclick:()=>patch(m,{published:m.published===false})},m.published===false?'نشر':'إخفاء'),
    el('button',{class:'btn sm danger',type:'button',onclick:()=>del(m)},'حذف'))
- )));
+ ));
+ const lim=state.mlim||40;rows.slice(0,lim).forEach(m=>ml.append(mkRow(m)));if(rows.length>lim)ml.append(el('button',{class:'btn sec',type:'button',onclick:()=>{state.mlim=lim+60;renderAdmin()}},'عرض المزيد ('+(rows.length-lim)+')'));
  gapsDraw();
  $('annAdmin').hidden=!isAdmin();
  const al=$('aList');al.replaceChildren();
