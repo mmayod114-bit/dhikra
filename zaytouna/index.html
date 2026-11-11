@@ -959,7 +959,7 @@ const _gc=new Map(),_gw=/^\/api\/(materials|portal\/places|events|announcements)
 async function api(url,opts={}){
  const get=!opts.method||opts.method==='GET';if(get&&_gw.test(url)){const c=_gc.get(url);if(c&&Date.now()-c.t<20000)return c.d}else if(!get)_gc.clear();
  const h=Object.assign({'Content-Type':'application/json'},opts.headers||{});
- const r=await fetch(url,Object.assign({},opts,{headers:h}));
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);let r;try{r=await fetch(url,Object.assign({signal:ac.signal},opts,{headers:h}))}catch(e){throw new Error(e&&e.name==='AbortError'?'انتهت المهلة، تحقّق من الإنترنت وأعد المحاولة.':'لا يوجد اتصال بالإنترنت.')}finally{clearTimeout(tm)}
  if(!r.ok){let m='تعذّر تنفيذ الطلب ('+r.status+')';try{const j=await r.json();if(j&&(j.error||j.message))m=j.error||j.message}catch{}throw new Error(m)}
  if(r.status===204)return null;
  try{const d=await r.json();if(get&&_gw.test(url))_gc.set(url,{t:Date.now(),d});return d}catch{return null}
@@ -1373,6 +1373,7 @@ const AUTH={
 };
 let authMode='login',inviteToken='';
 function openAuth(mode,info){
+ if($('authDlg').open){return}
  authMode=mode;const c=AUTH[mode];
  $('authTitle').textContent=c.title;$('authInfo').textContent=info||'';$('authErr').textContent='';
  ['aKey','aName','aEmail','aOld','aPass','aPass2'].forEach(id=>{$(id+'W').hidden=!c.fields.includes(id);$(id).value=''});
@@ -1391,14 +1392,15 @@ $('authForm').addEventListener('submit',async e=>{
  if(authMode==='setup'){body.key=v('aKey');body.name=v('aName').trim();body.email=v('aEmail').trim();body.password=v('aPass')}
  if(authMode==='invite'){body.token=inviteToken;body.password=v('aPass')}
  if(authMode==='password'){body.old=v('aOld');body.password=v('aPass')}
+ const gb=$('authGo'),gt=gb.textContent;gb.disabled=true;gb.textContent='جارٍ الدخول...';
  try{
   const r=await api(c.path,{method:'POST',body:JSON.stringify(body)});
   $('authDlg').close();
   if(authMode==='password'){toast('تم تغيير كلمة المرور');return}
   state.user=r.user;applyUser();
   if(authMode==='invite')history.replaceState(null,'','#'+state.subject);
-  toast('أهلاً '+(r.user.name||r.user.email));load();
- }catch(err){$('authErr').textContent=err.message}
+  toast('أهلاً '+(r.user.name||r.user.email));if(window.__gate){const G=window.__gate;window.__gate=null;G.g.remove();G.res(r.user.name||'x');setTab('hub')}load();
+ }catch(err){$('authErr').textContent=err.message}finally{gb.disabled=false;gb.textContent=gt}
 });
 $('authCancel').addEventListener('click',()=>$('authDlg').close());
 $('authBtn').addEventListener('click',async()=>{
@@ -2071,9 +2073,9 @@ function portalGate(){
  return new Promise(res=>{
   const saved=store.get('zy_portal',null);if(saved&&saved.name)return res(saved.name);
   const n=el('input',{placeholder:'اسمك',maxlength:'30',autocomplete:'username','aria-label':'الاسم'}),c=el('input',{placeholder:'رمز سري (4 أحرف أو أرقام على الأقل)',maxlength:'20',type:'password',autocomplete:'new-password','aria-label':'الرمز السري'}),h=el('p',{class:'hint'},'احفظ رمزك لتدخل به من أي جهاز. لا تستخدم كلمة مرور حساباتك الحقيقية هنا.');
-  const go=async e=>{e.preventDefault();try{const r=await api('/api/portal',{method:'POST',body:JSON.stringify({name:n.value,code:c.value,cid:getCid()})});store.set('zy_portal',{name:r.name});store.set('zy_name',r.name);g.remove();res(r.name)}catch(er){h.textContent=er.message;h.style.color='#ff8a8a'}};
-  const g=el('div',{class:'maint gate'},el('form',{class:'card',style:'max-width:360px;width:100%;display:grid;gap:10px;text-align:center',onsubmit:go},el('img',{src:'/icon.svg',alt:'',style:'width:72px;margin:auto'}),el('h2',{},'أهلاً بك في منصة تعلّم'),n,c,el('button',{class:'btn',type:'submit'},'دخول / إنشاء حساب'),h,el('button',{class:'ic',type:'button',onclick:()=>{g.remove();res('')}},'دخول المشرفين والدكاترة'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')));
-  document.body.append(g);
+  const go=async e=>{e.preventDefault();try{const r=await api('/api/portal',{method:'POST',body:JSON.stringify({name:n.value,code:c.value,cid:getCid()})});store.set('zy_portal',{name:r.name});store.set('zy_name',r.name);window.__gate=null;g.remove();res(r.name)}catch(er){h.textContent=er.message;h.style.color='#ff8a8a'}};
+  const g=el('div',{class:'maint gate'},el('form',{class:'card',style:'max-width:360px;width:100%;display:grid;gap:10px;text-align:center',onsubmit:go},el('img',{src:'/icon.svg',alt:'',style:'width:72px;margin:auto'}),el('h2',{},'أهلاً بك في منصة تعلّم'),n,c,el('button',{class:'btn',type:'submit'},'دخول / إنشاء حساب'),h,el('button',{class:'ic',type:'button',onclick:()=>openAuth('login')},'دخول المشرفين والدكاترة'),el('button',{class:'ic',type:'button',onclick:joinForm},'طلب انضمام كدكتور أو أستاذ')));
+  document.body.append(g);window.__gate={g,res};
  });
 }
 
@@ -2771,6 +2773,7 @@ async function xQuranTeacher(){if(!document.getElementById('qfont')){const l=el(
  const view=el('div',{class:'qview mushaf',dir:'rtl'}),lvl=el('div',{class:'qlvl'},el('i',{})),heardEl=el('div',{class:'hint qheard'}),fixEl=el('div',{class:'qfix'}),stat=el('div',{class:'hint'},'اختر السورة ثم اضغط «ابدأ التسميع» وسمّع بصوت واضح.');
  const btn=el('button',{class:'btn',type:'button'},'🎙 ابدأ التسميع'),nx=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx+1)},'التالية ›'),pv=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx-1)},'‹ السابقة'),
   hb=el('button',{class:'btn sec sm',type:'button',onclick:()=>{hide=!hide;store.set('zy_qh',hide);hb.textContent=hide?'👁 إظهار النص':'🙈 إخفاء للحفظ';draw(qAlignSt())}},hide?'👁 إظهار النص':'🙈 إخفاء للحفظ'),
+  gl=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const v=Number(prompt('هدفك اليومي (عدد الآيات):',store.get('zy_qgoal',10)));if(v>=1&&v<=500){store.set('zy_qgoal',Math.round(v));toast('تم ضبط الهدف')}}},'🎯 هدفي'),
   rv=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const m=Object.entries(store.get('zy_qmist',{})).sort((a,b)=>b[1]-a[1]).slice(0,30),bx=el('div',{class:'vpad'},m.length?el('p',{class:'hint'},'الكلمات التي أخطأت فيها أكثر (للمراجعة):'):el('p',{class:'hint'},'لا أخطاء مسجّلة بعد.'),...m.map(([w,n])=>el('div',{class:'card',style:'display:flex;justify-content:space-between;font-size:1.3rem;font-family:Amiri Quran,serif'},el('span',{},w),el('span',{class:'hint'},'×'+n))),m.length?el('button',{class:'btn sec sm',type:'button',onclick:()=>{store.set('zy_qmist',{});toast('تم المسح')}},'مسح السجل'):null);xOv('📒 أخطائي',bx)}},'📒 أخطائي'),
   mb=el('button',{class:'btn sec sm',type:'button',onclick:()=>{if(!SR){toast('هذا الجهاز يدعم وضع الدقة فقط');return}stop();mode=mode==='fast'?'acc':'fast';store.set('zy_qm',mode);mb.textContent=mode==='fast'?'⚡ وضع السرعة':'🎯 وضع الدقة'}},mode==='fast'?'⚡ وضع السرعة':'🎯 وضع الدقة'),
   lis=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const a=new Audio('https://everyayah.com/data/Alafasy_128kbps/'+String(sura).padStart(3,'0')+String(ayat[idx].n).padStart(3,'0')+'.mp3');a.play().catch(()=>toast('تعذّر تشغيل الصوت'))}},'🔊 استمع للقارئ');
@@ -2782,7 +2785,7 @@ async function xQuranTeacher(){if(!document.getElementById('qfont')){const l=el(
   view.classList.toggle('qhide',hide);view.replaceChildren(hd,...(sura!==1&&sura!==9&&idx===0?[el('div',{class:'qbsm'},'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')]:[]),el('div',{class:'qbody'},...pg));const c=view.querySelector('.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})};
  const load=async()=>{try{stat.textContent='جارٍ تحميل السورة...';ayat=await api('/api/quran/ayat?s='+sura);as.replaceChildren(...ayat.map((a,i)=>el('option',{value:i},'آية '+a.n)));idx=0;as.value=0;go(Number(store.get('zy_qp'+sura,0))||0);stat.textContent='جاهز. اضغط «ابدأ التسميع».'}catch(e){stat.textContent=e.message}};
  const go=i=>{if(!ayat.length)return;idx=Math.max(0,Math.min(ayat.length-1,i));store.set('zy_qp'+sura,idx);as.value=idx;words=qWords(ayat[idx].h);norm=words.map(w=>qNorm(qText(w)));heard=[];conf=new Set();liveBase=allLive().length;heardEl.textContent='';fixEl.replaceChildren();draw()};
- const day=()=>{const d=new Date().toISOString().slice(0,10),z=store.get('zy_qday',{d,n:0});if(z.d!==d){z.d=d;z.n=0}if(!doneA.has(sura+':'+idx)){doneA.add(sura+':'+idx);z.n++;store.set('zy_qday',z)}return ' 🔥 '+z.n+' آية اليوم'},doneA=new Set();const qAlignSt=()=>{let l=-1;conf.forEach(i=>{if(i>l)l=i});return norm.map((_,i)=>conf.has(i)?'ok':'wait')};let shown=[];const apply=(W,whole)=>{W=W.slice();shown=W.slice(-14);let f=0;while(f<norm.length&&conf.has(f))f++;const lo=whole?0:Math.max(0,f-2),hi=whole?norm.length:Math.min(norm.length,f+16),sub=norm.slice(lo,hi);{const M=[];for(let i=0;i<W.length;i++){if(i+1<W.length&&!sub.some(e=>qSim(e,W[i]))&&sub.some(e=>qSim(e,W[i]+W[i+1]))){M.push(W[i]+W[i+1]);i++}else M.push(W[i])}W=M}const a=qAlign(sub,W);let n=0;a.forEach((x,i)=>{if(x==='ok'){conf.add(lo+i);n++}});upd();return n};
+ const day=()=>{const d=new Date().toISOString().slice(0,10),z=store.get('zy_qday',{d,n:0});if(z.d!==d){z.d=d;z.n=0}if(!doneA.has(sura+':'+idx)){doneA.add(sura+':'+idx);z.n++;store.set('zy_qday',z);const G=Number(store.get('zy_qgoal',10))||10;if(z.n===G){try{xConf()}catch(e){}toast('🎉 أتممت هدفك اليومي ('+G+' آيات)')}}return ' 🔥 '+z.n+'/'+(Number(store.get('zy_qgoal',10))||10)+' اليوم'},doneA=new Set();const qAlignSt=()=>{let l=-1;conf.forEach(i=>{if(i>l)l=i});return norm.map((_,i)=>conf.has(i)?'ok':'wait')};let shown=[];const apply=(W,whole)=>{W=W.slice();shown=W.slice(-14);let f=0;while(f<norm.length&&conf.has(f))f++;const lo=whole?0:Math.max(0,f-2),hi=whole?norm.length:Math.min(norm.length,f+16),sub=norm.slice(lo,hi);{const M=[];for(let i=0;i<W.length;i++){if(i+1<W.length&&!sub.some(e=>qSim(e,W[i]))&&sub.some(e=>qSim(e,W[i]+W[i+1]))){M.push(W[i]+W[i+1]);i++}else M.push(W[i])}W=M}const a=qAlign(sub,W);let n=0;a.forEach((x,i)=>{if(x==='ok'){conf.add(lo+i);n++}});upd();return n};
  const upd=()=>{let last=-1;conf.forEach(i=>{if(i>last)last=i});const st=norm.map((_,i)=>conf.has(i)?'ok':'wait');for(let k=0;k<last;k++)if(st[k]==='wait'){let c=0;for(let q=k+1;q<norm.length;q++)if(st[q]==='ok')c++;if(c>=2)st[k]='bad'}draw(st);const ok=st.filter(x=>x==='ok').length,bad=[];st.forEach((x,i)=>{if(x==='bad')bad.push(i)});
   heardEl.textContent='سمعتُ: '+shown.join(' ');
   bad.forEach(i=>{const k=sura+':'+ayat[idx].n+':'+i;if(!rep.has(k)){rep.add(k);const m=store.get('zy_qmist',{}),t=qText(words[i]);m[t]=(m[t]||0)+1;store.set('zy_qmist',m)}});
@@ -2813,7 +2816,7 @@ async function xQuranTeacher(){if(!document.getElementById('qfont')){const l=el(
  function stop(){on=false;try{if(NSR)ZNative.stopListen()}catch(e){}try{if(rec){rec.onend=null;rec.stop();rec=null}}catch(e){}prevAll=allLive();curW=[];try{lvl.firstChild.style.width='0'}catch(e){}clearTimeout(segT);clearInterval(tmr);clearTimeout(wdog);try{proc&&proc.disconnect()}catch(e){}proc=null;try{aCtx&&aCtx.close()}catch(e){}aCtx=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}btn.textContent='🎙 ابدأ التسميع'}
  btn.onclick=()=>on?stop():start();
  ss.addEventListener('change',()=>{stop();sura=Number(ss.value);store.set('zy_qs',sura);load()});as.addEventListener('change',()=>{go(Number(as.value))});
- box.append(el('p',{class:'hint'},'يستمع المعلّم لتلاوتك، ويُظهر الآية بألوان التجويد، ويُبرز الكلمات التي تحتاج مراجعة. التفريغ الصوتي تقريبي، فاستعن بمعلّم مختص في أحكام المدّ والغنّة.'),el('div',{class:'row'},ss,as),view,lvl,heardEl,fixEl,stat,el('div',{class:'row'},pv,btn,nx),el('div',{class:'row'},lis,mb),el('div',{class:'row'},hb,rv),legend);
+ box.append(el('p',{class:'hint'},'يستمع المعلّم لتلاوتك، ويُظهر الآية بألوان التجويد، ويُبرز الكلمات التي تحتاج مراجعة. التفريغ الصوتي تقريبي، فاستعن بمعلّم مختص في أحكام المدّ والغنّة.'),el('div',{class:'row'},ss,as),view,lvl,heardEl,fixEl,stat,el('div',{class:'row'},pv,btn,nx),el('div',{class:'row'},lis,mb),el('div',{class:'row'},hb,rv,gl),legend);
  load()}
 function xInit(){
  try{if(window.ZNative&&ZNative.setCid){ZNative.setCid(getCid());if(ZNative.setName)ZNative.setName(myName()||'');ZNative.setMuted(store.get('zy_muted',[]).join(','))}}catch(e){}
