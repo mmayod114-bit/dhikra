@@ -53,6 +53,35 @@ jobs:
           import java.util.concurrent.TimeUnit;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {
+            android.speech.SpeechRecognizer sr; boolean srOn = false;
+            void js(String s) { getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(s, null)); }
+            void stopSR() { srOn = false; try { if (sr != null) { sr.cancel(); sr.destroy(); sr = null; } } catch (Exception e) { } }
+            void startSR() {
+              if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 78); js("window.__zsrErr&&__zsrErr('perm')"); return; }
+              stopSR(); srOn = true;
+              try {
+                sr = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+                sr.setRecognitionListener(new android.speech.RecognitionListener() {
+                  void out(android.os.Bundle b, boolean fin) { java.util.ArrayList<String> l = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION); if (l != null && !l.isEmpty()) js("window.__zsr&&__zsr(" + org.json.JSONObject.quote(l.get(0)) + "," + fin + ")"); }
+                  @Override public void onPartialResults(android.os.Bundle b) { out(b, false); }
+                  @Override public void onResults(android.os.Bundle b) { out(b, true); restart(); }
+                  @Override public void onError(int e) { if (e == 9) { js("window.__zsrErr&&__zsrErr('perm')"); srOn = false; } else if (e == 2 || e == 5) { js("window.__zsrErr&&__zsrErr('net')"); srOn = false; } else restart(); }
+                  void restart() { if (srOn) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (srOn) begin(); }, 150); }
+                  @Override public void onReadyForSpeech(android.os.Bundle b) { } @Override public void onBeginningOfSpeech() { } @Override public void onRmsChanged(float v) { js("window.__zlv&&__zlv(" + v + ")"); } @Override public void onBufferReceived(byte[] b) { } @Override public void onEndOfSpeech() { } @Override public void onEvent(int t, android.os.Bundle b) { }
+                });
+                begin();
+              } catch (Exception e) { js("window.__zsrErr&&__zsrErr('net')"); }
+            }
+            void begin() {
+              try {
+                android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-SA");
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                sr.startListening(i);
+              } catch (Exception e) { }
+            }
             @Override public void onCreate(Bundle b) {
               super.onCreate(b);
               if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 77);
@@ -73,6 +102,9 @@ jobs:
                     if (id > sp.getLong("last", -1)) sp.edit().putLong("last", id).apply();
                   } catch (Exception e) { }
                 }
+                @android.webkit.JavascriptInterface public boolean hasSpeech() { return android.speech.SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
+                @android.webkit.JavascriptInterface public void listen() { runOnUiThread(() -> startSR()); }
+                @android.webkit.JavascriptInterface public void stopListen() { runOnUiThread(() -> stopSR()); }
                 @android.webkit.JavascriptInterface public void setName(String c) { getSharedPreferences("n", 0).edit().putString("name", c == null ? "" : c).apply(); }
                 @android.webkit.JavascriptInterface public void setCid(String c) { getSharedPreferences("n", 0).edit().putString("cid", c == null ? "" : c).apply(); }
                 @android.webkit.JavascriptInterface public void setMuted(String csv) { getSharedPreferences("n", 0).edit().putString("muted", csv == null ? "" : csv).apply(); }
