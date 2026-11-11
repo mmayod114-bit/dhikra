@@ -1570,6 +1570,28 @@ async function route(req, env) {
     }
     return J(out, 201);
   }
+  /* ===== معلّم القرآن: نص التجويد من واجهة عامة (يُخزَّن مؤقتاً) + تفريغ صوتي ===== */
+  if (path === '/api/quran/ayat' && method === 'GET') {
+    const s = Number(url.searchParams.get('s'));
+    if (!Number.isInteger(s) || s < 1 || s > 114) throw new V('رقم السورة غير صالح.');
+    const ck = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind('qt:' + s).first();
+    if (ck) return new Response(ck.v, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+    let j; try { j = await (await fetch('https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=' + s, { headers: { 'Accept': 'application/json' } })).json(); } catch (e) { throw new V('تعذّر تحميل نص السورة الآن.', 502); }
+    const out = (j.verses || []).map(v => ({ n: Number(String(v.verse_key).split(':')[1]), h: String(v.text_uthmani_tajweed || '') })).filter(v => v.n && v.h);
+    if (!out.length) throw new V('تعذّر تحميل نص السورة الآن.', 502);
+    const body = JSON.stringify(out);
+    await env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)').bind('qt:' + s, body).run();
+    return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  }
+  if (path === '/api/quran/stt' && method === 'POST') {
+    if (!env.AI) throw new V('خدمة التفريغ الصوتي غير متاحة.', 503);
+    if ((await countKey(env, 'stt:' + ip, 3600000)) >= 240) throw new V('تجاوزت الحد الساعي للتسميع. حاول لاحقاً.', 429);
+    await tick(env, 'stt:' + ip);
+    const b = await readJson(req, 1500000), m64 = String(b.audio || '').match(/^data:audio\/[\w.+-]+(?:;codecs=[\w.,=-]+)?;base64,([A-Za-z0-9+\/=]+)$/);
+    if (!m64 || m64[1].length > 1100000) throw new V('تسجيل غير صالح أو طويل.');
+    let r; try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: m64[1], language: 'ar', initial_prompt: 'تلاوة القرآن الكريم' }); } catch (e) { throw new V('تعذّر تفريغ الصوت الآن.', 502); }
+    return J({ text: String((r && r.text) || '').trim().slice(0, 600) });
+  }
   /* ===== المكتبة ===== */
   const LIB_CATS = ['كتاب', 'شيت', 'ملخص', 'خريطة ذهنية', 'نماذج اختبارات', 'مرجع', 'بحث', 'أخرى'];
   if (path === '/api/lib' && method === 'GET') {
