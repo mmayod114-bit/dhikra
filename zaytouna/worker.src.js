@@ -1565,10 +1565,13 @@ async function route(req, env) {
     const au = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), row = await env.DB.prepare("SELECT v FROM meta WHERE k='ci_tok'").first();
     if (!au || !row || row.v !== await sha(au)) throw new V('غير مصرّح.', 401);
     const b = await readJson(req), st = b.publish ? 'ok' : 'pending', out = { reels: 0, posts: 0, skipped: 0 };
+    const L = ms => new Date(ms + 2 * 3600000).toISOString().slice(0, 16), lastR = await env.DB.prepare('SELECT MAX(show_from) m FROM reels WHERE show_from IS NOT NULL').first();
+    let nextAt = Math.max(Date.now(), lastR && lastR.m ? atMs(lastR.m) + 5 * 3600000 : 0);
     for (const it of (Array.isArray(b.reels) ? b.reels : []).slice(0, 20)) {
       try { const e = reelEmbed(await reelResolve(String(it.url || ''))), t = String(it.title || '').slice(0, 100);
         if (!e || REEL_BAD.test(t) || await env.DB.prepare('SELECT 1 x FROM reels WHERE url=?').bind(e.url).first()) { out.skipped++; continue; }
-        await env.DB.prepare("INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at) VALUES(?,?,?,?,?,?,?,?)").bind(e.url, e.platform, e.embed, t, 'منصة تعلّم', 'ci', st, nowIso()).run(); out.reels++; } catch (e) { out.skipped++; }
+        const sf = nextAt > Date.now() + 60000 ? L(nextAt) : null;
+        await env.DB.prepare("INSERT INTO reels(url,platform,embed,title,author_name,author,status,created_at,show_from) VALUES(?,?,?,?,?,?,?,?,?)").bind(e.url, e.platform, e.embed, t, 'منصة تعلّم', 'ci', st, nowIso(), sf).run(); nextAt += 5 * 3600000; out.reels++; } catch (e) { out.skipped++; }
     }
     for (const it of (Array.isArray(b.posts) ? b.posts : []).slice(0, 10)) {
       try { const p = postClean(it); if (await env.DB.prepare('SELECT 1 x FROM posts WHERE title=?').bind(p.title).first()) { out.skipped++; continue; }
