@@ -1583,14 +1583,36 @@ async function route(req, env) {
   if (path === '/api/quran/ayat' && method === 'GET') {
     const s = Number(url.searchParams.get('s'));
     if (!Number.isInteger(s) || s < 1 || s > 114) throw new V('رقم السورة غير صالح.');
+    const aq = Number(url.searchParams.get('a')) || 0, QR = body => new Response(aq ? JSON.stringify(JSON.parse(body).filter(v => v.n === aq)) : body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
     const ck = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind('qt:' + s).first();
-    if (ck) return new Response(ck.v, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+    if (ck) return QR(ck.v);
+    if (0) return new Response(ck.v, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
     let j; try { j = await (await fetch('https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=' + s, { headers: { 'Accept': 'application/json' } })).json(); } catch (e) { throw new V('تعذّر تحميل نص السورة الآن.', 502); }
     const out = (j.verses || []).map(v => ({ n: Number(String(v.verse_key).split(':')[1]), h: String(v.text_uthmani_tajweed || '') })).filter(v => v.n && v.h);
     if (!out.length) throw new V('تعذّر تحميل نص السورة الآن.', 502);
     const body = JSON.stringify(out);
     await env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)').bind('qt:' + s, body).run();
-    return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+    return QR(body);
+  }
+  if (path === '/api/quran/aud' && method === 'GET') {
+    const s = Number(url.searchParams.get('s')), a = Number(url.searchParams.get('a')) || 0;
+    if (!Number.isInteger(s) || s < 1 || s > 114) throw new V('رقم السورة غير صالح.');
+    const re = /bandar|bandr|balila|baleela|baleelah|بندر|بليلة/i;
+    let id = null; const rc = await env.DB.prepare("SELECT v FROM meta WHERE k='qrec_b'").first();
+    if (rc) id = Number(rc.v) || null;
+    if (!id) {
+      try { const j = await (await fetch('https://api.quran.com/api/v4/resources/recitations?language=en')).json(); const f = (j.recitations || []).find(r => re.test(String(r.reciter_name || '') + ' ' + String(r.translated_name && r.translated_name.name || ''))); if (f) { id = f.id; await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('qrec_b',?)").bind(String(id)).run(); } } catch (e) { }
+    }
+    if (!id) throw new V('تلاوة بندر بليلة غير متاحة في المصدر حالياً.', 404);
+    const ck = await env.DB.prepare('SELECT v FROM meta WHERE k=?').bind('qa:' + id + ':' + s).first();
+    let list = ck ? JSON.parse(ck.v) : null;
+    if (!list) {
+      let j; try { j = await (await fetch('https://api.quran.com/api/v4/recitations/' + id + '/by_chapter/' + s + '?per_page=300')).json(); } catch (e) { throw new V('تعذّر جلب الصوت.', 502); }
+      list = (j.audio_files || []).map(f => ({ n: Number(String(f.verse_key).split(':')[1]), u: /^https?:/.test(f.url) ? f.url : 'https://verses.quran.foundation/' + String(f.url).replace(/^\/+/, '') })).filter(f => f.n && f.u);
+      if (!list.length) throw new V('لا توجد ملفات لهذه السورة.', 404);
+      await env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)').bind('qa:' + id + ':' + s, JSON.stringify(list)).run();
+    }
+    return J(a ? list.filter(f => f.n === a) : list);
   }
   if (path === '/api/quran/stt' && method === 'POST') {
     if (!env.AI && !env.GROQ_API_KEY) throw new V('خدمة التفريغ الصوتي غير متاحة.', 503);
