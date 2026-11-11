@@ -1596,7 +1596,7 @@ async function route(req, env) {
     const b = await readJson(req, 1500000), m64 = String(b.audio || '').match(/^data:audio\/[\w.+-]+(?:;codecs=[\w.,=-]+)?;base64,([A-Za-z0-9+\/=]+)$/);
     if (!m64 || m64[1].length > 1100000) throw new V('تسجيل غير صالح أو طويل.');
     const hint = String(b.hint || '').replace(/[^\u0621-\u064A ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
-    let r = null;
+    let r = null, aiErr = '';
     if (env.GROQ_API_KEY) {
       try {
         const bin = Uint8Array.from(atob(m64[1]), c => c.charCodeAt(0)), fd = new FormData();
@@ -1605,8 +1605,8 @@ async function route(req, env) {
         if (gr.ok) r = await gr.json();
       } catch (e) { r = null; }
     }
-    if (!r && env.AI) { try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: m64[1], language: 'ar', initial_prompt: hint ? 'تلاوة: ' + hint : 'تلاوة القرآن الكريم', vad_filter: true, condition_on_previous_text: false, temperature: 0 }); } catch (e) { r = null; } }
-    if (!r) throw new V('تعذّر تفريغ الصوت الآن.', 502);
+    if (!r && env.AI) { try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: m64[1], language: 'ar', initial_prompt: hint ? 'تلاوة: ' + hint : 'تلاوة القرآن الكريم', vad_filter: true, condition_on_previous_text: false }); } catch (e) { aiErr = String(e && e.message || e).slice(0, 140); r = null; } }
+    if (!r) throw new V('تعذّر تفريغ الصوت: ' + (aiErr || 'لا توجد خدمة'), 502);
     let tx = String((r && r.text) || '').trim().slice(0, 600);
     if (/ترجمة|اشترك|نانسي|قنقر|شكرا لمشاهد|لا تنسوا|subscribe|amara/i.test(tx) || tx.startsWith('تلاوة:')) tx = '';
     return J({ text: tx });
