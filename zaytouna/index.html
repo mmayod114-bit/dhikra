@@ -11,6 +11,9 @@ html[data-skin=sepia]{--bg:#f4ecd8;--card:#fbf5e6;--ink:#3b3226;--mut:#7a6c55;--
 html[data-skin=sea]{--bg:#eef7f6;--card:#fff;--ink:#0b2e2b;--mut:#4f7773;--line:#cfe5e2;--olive:#0f766e;--olive-d:#0b4f4a;--olive-l:#d6efec;--link:#0b4f4a}
 html[data-skin=rose]{--bg:#fbf1f4;--card:#fff;--ink:#3a1822;--mut:#8a5a68;--line:#f0d7df;--olive:#be4b73;--olive-d:#8e2c50;--olive-l:#fadbe5;--link:#8e2c50}
 html[data-skin=amoled]{--bg:#000;--card:#0c0c0c;--line:#232323;--olive-l:#161a0e}html[data-skin=amoled] body{background:#000}
+html[data-skin=royal]{--bg:#0a0f1f;--card:#121a33;--ink:#f3ead2;--mut:#b9a97a;--line:#2a3358;--olive:#d4af37;--olive-d:#f1d98a;--olive-l:#1c2547;--link:#f1d98a}html[data-skin=royal] body{background:radial-gradient(120% 80% at 50% -10%,#1b2650,#0a0f1f)}
+html[data-skin=emerald]{--bg:#f2f8f4;--card:#fff;--ink:#0d2a1d;--mut:#5a7a69;--line:#d3e5da;--olive:#0f6b4a;--olive-d:#0a4a33;--olive-l:#d9f0e4;--link:#0a4a33}
+html[data-skin=pearl]{--bg:#faf7f2;--card:#fff;--ink:#2b2420;--mut:#8a7b6b;--line:#eadfce;--olive:#a67c2e;--olive-d:#7a5a1c;--olive-l:#f5ead2;--link:#7a5a1c}
 html[data-skin=night]{--bg:#0b1230;--card:#131c44;--line:#243061;--ink:#e8ecff;--mut:#9aa6cf;--olive:#7da2ff;--olive-d:#a9c1ff;--olive-l:#1a2658;--link:#a9c1ff}html[data-skin=night] body{background:#0b1230}
 .avb{font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}.avb.on{background:#16a34a22;color:#15803d}.avb.off{background:#f59e0b22;color:#b45309}[data-theme=dark] .avb.on{color:#4ade80}[data-theme=dark] .avb.off{color:#fbbf24}
 .pcard{display:block;cursor:pointer;margin-bottom:10px;padding:12px}.pfr{width:100%;min-height:360px;border:0;border-radius:14px;background:#000;margin-top:10px}.picklist{list-style:none;padding:0}.picklist li{padding:6px 0;border-bottom:1px solid var(--line)}
@@ -21,6 +24,17 @@ i[class^=tj-]{font-style:normal}.tj-ham_wasl,.tj-slnt{color:#9ca3af}.tj-madda_no
 .qview .qw{font-size:1em;line-height:inherit;margin:0 2px;padding:0 2px}.qw.nxt{border-bottom:3px solid #b8892b}.qw.dim{opacity:.55}.qw.cur{background:#fff3b8aa}.qw.cur.ok{background:#bbf7d0}.qw.cur.bad{background:#fecaca;outline:1px solid #dc2626}.qend{color:#b8892b;font-size:1.2rem;margin:0 3px}
 .qlvl{height:5px;background:#0002;border-radius:4px;overflow:hidden;margin:6px 0}.qlvl i{display:block;height:100%;width:0;background:#16a34a;transition:width .08s}
 .qview.qhide .qw.cur.wait:not(.peek){filter:blur(8px);opacity:.45}.qview.qhide .qw.cur.bad{filter:none}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:contain}
+.card,.hcard,.xqb,.btn,button.ic,.tab,input,select,textarea{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,background-color .25s ease,border-color .25s ease,color .2s ease,opacity .25s ease}
+.card,.hcard{box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 8px 24px -14px rgba(0,0,0,.28);border-radius:18px}
+@media(hover:hover){.card:hover,.hcard:hover,.xqb:hover{transform:translateY(-2px);box-shadow:0 12px 30px -14px rgba(0,0,0,.35)}}
+.btn:active,.xqb:active,.hcard:active,button.ic:active{transform:scale(.96)}
+.btn:not(.sec){background-image:linear-gradient(135deg,var(--olive),var(--olive-d));box-shadow:0 8px 20px -10px var(--olive),0 1px 0 rgba(255,255,255,.25) inset;border:0}
+:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+.view.on,.vw.on{animation:vin .38s cubic-bezier(.2,.8,.2,1) both}
+.xov{animation:din .42s cubic-bezier(.16,1,.3,1) both}
+::selection{background:var(--olive-l)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -681,7 +695,7 @@ nav.tabs #tabsIn button[aria-current=true] .em{transform:translateY(-1px) scale(
    <div class="full"><label for="fDesc">الوصف</label><textarea id="fDesc" rows="2" maxlength="600"></textarea></div>
    <div class="full"><label for="fUrl">إما رابط (فيديو YouTube، ملف Google Drive، أو صفحة)، أو ارفع ملفاً في الحقل التالي. اتركهما فارغين ليظهر «يُتاح قريباً»</label><input id="fUrl" type="text" inputmode="url" dir="ltr" placeholder="https://"><div class="hint" id="urlHint"></div></div>
    <div class="full" id="upBox"><label for="fFile">أو ارفع ملفاً مباشرة (PDF، Word، PowerPoint، Excel، صورة، mp3، mp4، zip؛ حتى 25 ميغابايت)</label><input id="fFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.zip,.mp3,.mp4"><div class="hint" id="upHint"></div></div>
-   <div><label for="fIcon">أيقونة هذا الدرس</label><select id="fIcon"><option value="">تلقائية (حسب المادة)</option><option>📘</option><option>📗</option><option>📙</option><option>📕</option><option>🎬</option><option>🎧</option><option>📝</option><option>🧪</option><option>🧮</option><option>🔬</option><option>💡</option><option>💡</option><option>🌍</option><option>✍️</option><option>📐</option><option>📈</option><option>🗺️</option><option>🏛️</option><option>🔭</option><option>⚙️</option><option>🧬</option><option>📊</option><option>🎯</option><option>⭐</option></select></div>
+   <div><label for="fIcon">أيقونة هذا الدرس</label><select id="fIcon"><option value="">تلقائية (حسب المادة)</option><option>📘</option><option>📗</option><option>📙</option><option>📕</option><option>🎬</option><option>🎧</option><option>📝</option><option>🧪</option><option>🧮</option><option>🔬</option><option>💡</option><option>💡</option><option>🌍</option><option>✏️</option><option>📐</option><option>📈</option><option>🗺️</option><option>🏛️</option><option>🔭</option><option>⚙️</option><option>🧬</option><option>📊</option><option>🎯</option><option>⭐</option></select></div>
    <div><label for="fWeek">رقم الأسبوع</label><input id="fWeek" type="number" min="1" max="30"></div>
    <div><label for="fFrom">يظهر للطلاب من (اختياري)</label><input id="fFrom" type="datetime-local"></div>
    <div><label for="fUntil">يختفي عنهم بعد (اختياري)</label><input id="fUntil" type="datetime-local"></div>
@@ -1171,7 +1185,7 @@ function openViewer(m){
  if(emb&&emb.kind==='video'&&/youtube-nocookie\.com\/embed\//.test(emb.src)){const yid=emb.src.match(/embed\/([\w-]+)/)[1],fbn=body.firstChild;mountZ({ytId:yid,start:m.clip_start,end:m.clip_end,cc:/#cc\b/.test(m.url||'')},fbn)}
  else if(emb&&emb.kind==='vfile'){const fbn=drvFb?el('iframe',{src:drvFb.src,title:m.title||'',class:'vid',allow:'fullscreen; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin'}):null;mountZ({src:emb.src.split('#')[0],start:m.clip_start,end:m.clip_end},fbn)}
  else if(emb&&emb.kind==='audio'){mountZ({src:emb.src,audio:true},null)}
- if(emb&&emb.src.includes('drive.google.com')&&!drvFb)body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🦁 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
+ if(emb&&emb.src.includes('drive.google.com')&&!drvFb)body.append(el('p',{class:'hint'},'اضغط ▶ داخل المشغل للتشغيل. إن ظهر خطأ أو طلب تسجيل دخول: (1) تأكد أن الملف على درايف مشارك «لأي شخص لديه الرابط» بصلاحية مشاهد، (2) إن كنت تستخدم Brave عطّل الدروع 🛡 لهذا الموقع، (3) أو اضغط «فتح في صفحة جديدة».'));
   loadQ(m);
  {const od=document.getElementById('vDl');if(od)od.remove();const fu=emb&&emb.src&&emb.src.split('#')[0];if(fu&&(fu.startsWith('/f/')||fu.startsWith(location.origin+'/f/'))&&emb.kind!=='img'){$('vOpen').after(el('a',{id:'vDl',class:'btn sm sec',href:fu,download:(m.title||'ملف'),style:'margin-inline-start:6px'},'⬇ تنزيل'))}}$('vOpen').href=u||'#';$('vOpen').onclick=e=>{const t=zpCur?zpCur.root:$('vBody');const rq=t.requestFullscreen||t.webkitRequestFullscreen;if(rq){e.preventDefault();try{const p=rq.call(t);p&&p.catch&&p.catch(()=>{})}catch{}}};
  $('vDone').textContent=state.done.has(keyOf(m))?'منجز (إلغاء)':'تعليم كمنجز';
@@ -2138,9 +2152,9 @@ function xQibla(){
 function extraTools(sec){
  const B=(t,f)=>el('button',{class:'btn sm',type:'button',onclick:f},t),L=[];
  if(sec==='quran'||sec==='sunnah')L.push(B('🧭 اتجاه القبلة',xQibla));
- if(sec==='quran')L.push(B('✍ لوح الكتابة',xBoard),B('💡 الحفظ بالإخفاء',xHide));
+ if(sec==='quran')L.push(B('✏ لوح الكتابة',xBoard),B('💡 الحفظ بالإخفاء',xHide));
  if(sec==='sunnah')L.push(B('💡 الحفظ بالإخفاء',xHide));
- if(sec==='study')L.push(B('📝 ملاحظات المحاضرة',xNotes),B('⏱ مؤقّت التركيز',xPomo),B('✍ لوح الكتابة',xBoard));
+ if(sec==='study')L.push(B('📝 ملاحظات المحاضرة',xNotes),B('⏱ مؤقّت التركيز',xPomo),B('✏ لوح الكتابة',xBoard));
  return L.length?el('div',{class:'card stool xt'},el('h4',{},'أدوات مساعدة'),el('div',{class:'row',style:'flex-wrap:wrap;gap:8px'},...L)):null;
 }
 
@@ -2162,8 +2176,8 @@ function joinForm(){const f=el('form',{class:'card',style:'max-width:380px;width
 const hubStack=[];
 function avail(p){if(p.k&&String(p.k).startsWith('tab:'))return null;if(!state.items)return null;if(p.sub)return p.sub.some(x=>avail(x));return state.items.some(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0)}
 function avBadge(p){const a=avail(p);if(a===null)return null;const n=p.sub?0:state.items.filter(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0).length;return el('span',{class:'avb '+(a?'on':'off')},a?'متاح'+(n?' · '+n:''):'قريباً')}
-function xqBar(){setTimeout(dmBadge,50);const qod=el('div',{class:'card',style:'flex-basis:100%;padding:8px'});setTimeout(()=>xQod(qod),80);const ls=store.get('zy_last',null),lm=ls&&state.items&&state.items.find(x=>keyOf(x)===ls.k);return el('div',{class:'xq'},qod,lm?el('button',{class:'xqb',type:'button',style:'flex-basis:100%;background:var(--olive);color:#fff',onclick:()=>openViewer(lm)},'▶ تابع من حيث توقفت: '+String(lm.title||'').slice(0,40)):null,el('button',{class:'xqb',type:'button',onclick:mtGate('lib','المكتبة',xLib)},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:mtGate('dm','المراسلة',xDM)},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:mtGate('quiz','اختبر نفسك',xQuiz)},'🧠 اختبر نفسك'),el('button',{class:'xqb',type:'button',onclick:mtGate('audio','الصوتيات',xAudio)},'🎧 الصوتيات'),el('button',{class:'xqb',type:'button',onclick:mtGate('quran','معلّم القرآن',xQuranTeacher)},'🎓 معلّم القرآن'),el('button',{class:'xqb',type:'button',onclick:mtGate('posts','المنشورات',xPosts)},'📰 المنشورات'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
-function xMaintSec(){const FE=[['quiz','🧠 اختبر نفسك'],['audio','🎧 الصوتيات'],['lib','📚 المكتبة'],['dm','💌 المراسلة'],['quran','🎓 معلّم القرآن'],['posts','📰 المنشورات']],all=[...FE,...Object.keys(HUBK).map(k=>['h:'+k,'🗂 '+HUBK[k]])],cur=new Set(caps.sec||[]);
+function xqBar(){setTimeout(dmBadge,50);const qod=el('div',{class:'card',style:'flex-basis:100%;padding:8px'});setTimeout(()=>xQod(qod),80);const ls=store.get('zy_last',null),lm=ls&&state.items&&state.items.find(x=>keyOf(x)===ls.k);return el('div',{class:'xq'},qod,lm?el('button',{class:'xqb',type:'button',style:'flex-basis:100%;background:var(--olive);color:#fff',onclick:()=>openViewer(lm)},'▶ تابع من حيث توقفت: '+String(lm.title||'').slice(0,40)):null,el('button',{class:'xqb',type:'button',onclick:mtGate('lib','المكتبة',xLib)},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:mtGate('dm','المراسلة',xDM)},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:mtGate('quiz','اختبر نفسك',xQuiz)},'📝 اختبر نفسك'),el('button',{class:'xqb',type:'button',onclick:mtGate('audio','الصوتيات',xAudio)},'🎧 الصوتيات'),el('button',{class:'xqb',type:'button',onclick:mtGate('quran','معلّم القرآن',xQuranTeacher)},'🎓 معلّم القرآن'),el('button',{class:'xqb',type:'button',onclick:mtGate('posts','المنشورات',xPosts)},'📰 المنشورات'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
+function xMaintSec(){const FE=[['quiz','📝 اختبر نفسك'],['audio','🎧 الصوتيات'],['lib','📚 المكتبة'],['dm','💌 المراسلة'],['quran','🎓 معلّم القرآن'],['posts','📰 المنشورات']],all=[...FE,...Object.keys(HUBK).map(k=>['h:'+k,'🗂 '+HUBK[k]])],cur=new Set(caps.sec||[]);
  const box=el('div',{class:'vpad'},el('p',{class:'hint'},'فعّل «تحت الصيانة» لما يحتاج إصلاحاً فقط. يبقى التطبيق مفتوحاً لبقية الأقسام، وأنت (المشرف الأساسي) ترى كل شيء.'));
  if(!Object.keys(HUBK).length)box.append(el('p',{class:'hint'},'ملاحظة: افتح الواجهة الرئيسية مرة لتظهر أقسام المواد هنا.'));
  all.forEach(([k,n])=>{const c=el('input',{type:'checkbox'});c.checked=cur.has(k);c.onchange=async()=>{c.checked?cur.add(k):cur.delete(k);try{const r=await api('/api/maint-sec',{method:'POST',body:JSON.stringify({sec:[...cur]})});caps.sec=r.sec;toast(c.checked?'🛠 '+n+': تحت الصيانة':'✅ '+n+': عاد للعمل')}catch(e){c.checked=!c.checked;toast(e.message)}};box.append(el('label',{class:'card',style:'display:flex;gap:10px;align-items:center;margin:6px 0'},c,el('b',{},n)))});
@@ -2413,7 +2427,7 @@ async function finishQuiz(){
   const r=await api('/api/quizzes/'+z.id+'/submit',{method:'POST',body:JSON.stringify({answers:ans})});
   const pct=Math.round(r.score/r.total*100),best=store.get('zy_qz'+z.id,null);
   if(best==null||pct>best)store.set('zy_qz'+z.id,pct);markDay();
-  const C=2*Math.PI*54,msg=pct>=90?'ممتاز! أنت متمكّن 🌟':pct>=70?'جيد جداً، استمر 👏':pct>=50?'جيد، راجع الأخطاء وأعد المحاولة':'تحتاج مراجعة، لا تيأس وأعد المحاولة ★';
+  const C=2*Math.PI*54,msg=pct>=90?'ممتاز! أنت متمكّن 🌟':pct>=70?'جيد جداً، استمر ✨':pct>=50?'جيد، راجع الأخطاء وأعد المحاولة':'تحتاج مراجعة، لا تيأس وأعد المحاولة ★';
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 130 130');svg.setAttribute('width','150');svg.setAttribute('class','ring');
   svg.innerHTML='<circle class="bg" cx="65" cy="65" r="54"/><circle class="fg" cx="65" cy="65" r="54" transform="rotate(-90 65 65)" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'"/><text x="65" y="74" text-anchor="middle">0%</text>';
   const body=$('quizBody');
@@ -2655,7 +2669,7 @@ async function boot(){
  pollNews(true);setInterval(()=>{if(!document.hidden)pollNews(false)},180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollNews(false)});setTimeout(hintTabs,600);
 }
 /* ===== v4: المكتبة، المراسلة، الأنماط ===== */
-const SKINS={default:{n:'الافتراضي',c:'#4a5d23',t:null},sepia:{n:'ورقي دافئ',c:'#f4ecd8',t:'light'},sea:{n:'بحري هادئ',c:'#0f766e',t:'light'},amoled:{n:'أسود عميق',c:'#000',t:'dark'},rose:{n:'وردي هادئ',c:'#be4b73',t:'light'},night:{n:'ليلي أزرق',c:'#1e2a5a',t:'dark'}};
+const SKINS={default:{n:'الافتراضي',c:'#4a5d23',t:null},royal:{n:'ملكي ذهبي',c:'#d4af37',t:'dark'},emerald:{n:'زمردي فاخر',c:'#0f6b4a',t:'light'},pearl:{n:'لؤلؤي',c:'#a67c2e',t:'light'},sepia:{n:'ورقي دافئ',c:'#f4ecd8',t:'light'},sea:{n:'بحري هادئ',c:'#0f766e',t:'light'},amoled:{n:'أسود عميق',c:'#000',t:'dark'},rose:{n:'وردي هادئ',c:'#be4b73',t:'light'},night:{n:'ليلي أزرق',c:'#1e2a5a',t:'dark'}};
 function setSkin(k){if(!SKINS[k])k='default';const d=document.documentElement;if(k==='default')d.removeAttribute('data-skin');else d.dataset.skin=k;store.set('zy_skin',k);if(SKINS[k].t)setTheme(SKINS[k].t)}
 function xSkins(){const g=el('div',{class:'skg'},...Object.entries(SKINS).map(([k,v])=>el('button',{type:'button',class:'sk','aria-pressed':String(store.get('zy_skin','default')===k),onclick:()=>{setSkin(k);g.querySelectorAll('.sk').forEach(b=>b.setAttribute('aria-pressed','false'));g.querySelector('[data-k="'+k+'"]').setAttribute('aria-pressed','true')},'data-k':k},el('i',{style:'background:'+v.c}),v.n)));
  const fs=el('input',{type:'range',min:'90',max:'130',step:'5',value:String(store.get('zy_fs',100)),'aria-label':'حجم الخط',oninput:()=>{store.set('zy_fs',+fs.value);document.documentElement.style.fontSize=fs.value+'%'}});
@@ -2773,7 +2787,7 @@ async function xQuranTeacher(){if(!document.getElementById('qfont')){const l=el(
  const ss=el('select',{'aria-label':'السورة'},...QSURA.map((n,i)=>el('option',{value:i+1},(i+1)+'. '+n))),as=el('select',{'aria-label':'الآية'});ss.value=sura;
  const nz=el('div',{class:'hint',style:'color:#b45309;min-height:1.2em'}),view=el('div',{class:'qview mushaf',dir:'rtl'}),lvl=el('div',{class:'qlvl'},el('i',{})),heardEl=el('div',{class:'hint qheard'}),fixEl=el('div',{class:'qfix'}),stat=el('div',{class:'hint'},'اختر السورة ثم اضغط «ابدأ التسميع» وسمّع بصوت واضح.');
  const btn=el('button',{class:'btn',type:'button'},'🎙 ابدأ التسميع'),nx=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx+1)},'التالية ›'),pv=el('button',{class:'btn sec sm',type:'button',onclick:()=>go(idx-1)},'‹ السابقة'),
-  hb=el('button',{class:'btn sec sm',type:'button',onclick:()=>{hide=!hide;store.set('zy_qh',hide);hb.textContent=hide?'👁 إظهار النص':'🙈 إخفاء للحفظ';draw(qAlignSt())}},hide?'👁 إظهار النص':'🙈 إخفاء للحفظ'),
+  hb=el('button',{class:'btn sec sm',type:'button',onclick:()=>{hide=!hide;store.set('zy_qh',hide);hb.textContent=hide?'🔓 إظهار النص':'🔒 إخفاء للحفظ';draw(qAlignSt())}},hide?'🔓 إظهار النص':'🔒 إخفاء للحفظ'),
   pgb=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const P=store.get('zy_qdone',{}),rows=Object.keys(P).map(Number).sort((a,b)=>a-b).map(k=>el('div',{class:'card',style:'margin:6px 0'},el('b',{},QSURA[k-1]),el('div',{class:'qlvl',style:'height:8px'},(()=>{const i=el('i',{});i.style.width=Math.min(100,P[k].length/(k===sura&&ayat.length?ayat.length:Math.max(P[k].length,QN[k-1]||P[k].length))*100)+'%';return i})()),el('span',{class:'hint'},P[k].length+(QN[k-1]?' / '+QN[k-1]:'')+' آية')));xOv('📊 تقدّمي',el('div',{class:'vpad'},rows.length?rows:el('p',{class:'hint'},'لم تُنجز آيات بعد. ابدأ التسميع وستظهر هنا.')))}},'📊 تقدّمي'),
   gl=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const v=Number(prompt('هدفك اليومي (عدد الآيات):',store.get('zy_qgoal',10)));if(v>=1&&v<=500){store.set('zy_qgoal',Math.round(v));toast('تم ضبط الهدف')}}},'🎯 هدفي'),
   rv=el('button',{class:'btn sec sm',type:'button',onclick:()=>{const m=Object.entries(store.get('zy_qmist',{})).sort((a,b)=>b[1]-a[1]).slice(0,30),bx=el('div',{class:'vpad'},m.length?el('p',{class:'hint'},'الكلمات التي أخطأت فيها أكثر (للمراجعة):'):el('p',{class:'hint'},'لا أخطاء مسجّلة بعد.'),...m.map(([w,n])=>el('div',{class:'card',style:'display:flex;justify-content:space-between;font-size:1.3rem;font-family:Amiri Quran,serif'},el('span',{},w),el('span',{class:'hint'},'×'+n))),m.length?el('button',{class:'btn sec sm',type:'button',onclick:()=>{store.set('zy_qmist',{});toast('تم المسح')}},'مسح السجل'):null);xOv('📒 أخطائي',bx)}},'📒 أخطائي'),
@@ -2885,24 +2899,100 @@ const QZ=[
 ['الفقه','mcq','كم عدد الأحكام التكليفية؟',['3','4','5','7'],2,'الواجب والمندوب والمباح والمكروه والمحرم.'],
 ['الفقه','mcq','أيٌّ من هذه ليس من أركان الإسلام؟',['الصلاة','الزكاة','الجهاد','الحج'],2,'أركان الإسلام خمسة: الشهادتان والصلاة والزكاة والصوم والحج.']
 ];
-function xQuiz(){const S=store.get('zy_qz',{best:0,played:0,wrong:[]}),cats=['الكل',...new Set(QZ.map(q=>q[0]))],sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
- const box=el('div',{class:'vpad'}),menu=()=>{box.replaceChildren(el('p',{class:'hint'},'اختر مجالًا، وستأتيك 10 أسئلة متنوعة: اختيار، صح أو خطأ، ووصل. 🏆 أفضل نتيجة: '+(S.best||0)+'/10 · لُعب: '+(S.played||0)),...cats.map(c=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%',onclick:()=>start(c)},(c==='الكل'?'🎲 ':'📖 ')+c)),S.wrong&&S.wrong.length?el('button',{class:'btn',type:'button',style:'margin-top:8px;width:100%',onclick:()=>start('الأخطاء')},'🔁 أعد أسئلة أخطائي ('+S.wrong.length+')'):null)};
- function start(c){let pool=c==='الكل'?QZ.map((q,i)=>i):c==='الأخطاء'?S.wrong.slice():QZ.map((q,i)=>i).filter(i=>QZ[i][0]===c);const ids=sh(pool).slice(0,10);let k=0,score=0;const wrong=[];
-  const done=()=>{S.played=(S.played||0)+1;S.best=Math.max(S.best||0,score);S.wrong=[...new Set([...(c==='الأخطاء'?S.wrong.filter(i=>wrong.includes(i)):S.wrong),...wrong])].slice(-40);store.set('zy_qz',S);if(score>=ids.length*0.8){try{xConf()}catch(e){}}
-   box.replaceChildren(el('div',{style:'text-align:center;font-size:56px'},score>=ids.length*0.8?'🏆':score>=ids.length/2?'👍':'📚'),el('h3',{style:'text-align:center'},'نتيجتك: '+score+' / '+ids.length),el('p',{class:'hint',style:'text-align:center'},score>=ids.length*0.8?'ما شاء الله! تبارك الله.':score>=ids.length/2?'جيد، راجع ما أخطأت فيه.':'لا بأس، العلم بالتكرار. أعد المحاولة.'),el('button',{class:'btn',type:'button',style:'width:100%',onclick:menu},'القائمة'))};
-  const next=()=>{if(k>=ids.length)return done();const id=ids[k],[cat,t,q,o,a,ex]=QZ[id],bar=el('div',{class:'qlvl'},el('i',{}));bar.firstChild.style.width=(k/ids.length*100)+'%';
-   const fb=el('div',{class:'hint',style:'margin:8px 0;min-height:2em'}),nx=el('button',{class:'btn',type:'button',style:'width:100%;display:none',onclick:()=>{k++;next()}},k+1>=ids.length?'عرض النتيجة':'التالي ›');
-   const fin=ok=>{if(ok)score++;else wrong.push(id);fb.textContent=(ok?'✅ أحسنت. ':'❌ ليست هذه. ')+ex;nx.style.display='block'};
-   const head=[el('div',{class:'hint'},cat+' · سؤال '+(k+1)+' من '+ids.length),bar,el('h3',{style:'margin:10px 0'},q)];
-   if(t==='match'){const R=sh(o.map(p=>p[1]));let selL=null,mis=0,left=0;const lb=[],rb=[];
-    const L=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'}),Rr=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'});
-    o.forEach((p,i)=>{const b=el('button',{class:'btn sec',type:'button'},p[0]);b.onclick=()=>{if(b.disabled)return;lb.forEach(x=>x.classList.remove('sel'));selL=i;b.classList.add('sel');b.style.outline='2px solid #b8892b'};lb.push(b);L.append(b)});
-    R.forEach(txt=>{const b=el('button',{class:'btn sec',type:'button'},txt);b.onclick=()=>{if(b.disabled||selL===null)return;if(o[selL][1]===txt){lb[selL].disabled=true;b.disabled=true;lb[selL].style.background=b.style.background='#bbf7d0';lb[selL].style.outline='';selL=null;left++;if(left===o.length)fin(mis===0)}else{mis++;b.style.background='#fecaca';setTimeout(()=>{b.style.background=''},500);toast('ليس صحيحًا، حاول مرة أخرى')}};rb.push(b);Rr.append(b)});
-    box.replaceChildren(...head,el('div',{style:'display:flex;gap:8px'},L,Rr),fb,nx);return}
+const H5=['واجب','مندوب (مستحب)','مباح','مكروه','محرّم'];
+QZ.push(
+['الأحكام الخمسة','mcq','ما حكم أداء الصلوات الخمس؟',H5,0,'الصلوات الخمس فرض عين على كل مسلم مكلف.'],
+['الأحكام الخمسة','mcq','ما حكم الربا؟',H5,4,'الربا من كبائر الذنوب وهو محرّم.'],
+['الأحكام الخمسة','mcq','ما حكم السواك عند الوضوء والصلاة؟',H5,1,'السواك سنة مستحبة مؤكدة.'],
+['الأحكام الخمسة','mcq','ما حكم صوم يوم عيد الفطر؟',H5,4,'يحرم صوم يومي العيدين.'],
+['الأحكام الخمسة','mcq','ما حكم صلاة الضحى؟',H5,1,'صلاة الضحى سنة مستحبة.'],
+['الأحكام الخمسة','mcq','ما حكم شرب الماء البارد في الأصل؟',H5,2,'الأصل في الطيبات من المأكل والمشرب الإباحة.'],
+['الأحكام الخمسة','mcq','ما حكم عقوق الوالدين؟',H5,4,'العقوق من الكبائر.'],
+['الأحكام الخمسة','mcq','ما حكم قطيعة الرحم؟',H5,4,'قطيعة الرحم محرّمة وهي من الكبائر.'],
+['الأحكام الخمسة','mcq','ما حكم إخراج الزكاة إذا بلغ المال النصاب وحال الحول؟',H5,0,'الزكاة ركن من أركان الإسلام.'],
+['الأحكام الخمسة','mcq','ما حكم ركعتي سنة الفجر؟',H5,1,'هما من آكد السنن الرواتب.'],
+['الأحكام الخمسة','mcq','ما حكم أكل لحم الخنزير؟',H5,4,'محرّم بنص القرآن.'],
+['الأحكام الخمسة','mcq','ما حكم تعجيل الفطر عند غروب الشمس؟',H5,1,'يستحب تعجيل الفطر.'],
+['الأحكام الخمسة','mcq','ما حكم الغيبة؟',H5,4,'الغيبة محرّمة.'],
+['من أنا؟','mcq','أنا أول من أذّن في الإسلام، وكنت حبشيّ الأصل. من أنا؟',['بلال بن رباح','عمار بن ياسر','خباب بن الأرت','سلمان الفارسي'],0,'بلال بن رباح رضي الله عنه مؤذن النبي ﷺ.'],
+['من أنا؟','mcq','لقّبني النبي ﷺ «أمين هذه الأمة». من أنا؟',['أبو عبيدة بن الجراح','سعد بن معاذ','الزبير بن العوام','طلحة بن عبيد الله'],0,'أبو عبيدة عامر بن الجراح رضي الله عنه.'],
+['من أنا؟','mcq','أنا أول امرأة آمنت بالنبي ﷺ وأولى أمهات المؤمنين. من أنا؟',['عائشة','خديجة بنت خويلد','حفصة','أم سلمة'],1,'خديجة رضي الله عنها.'],
+['من أنا؟','mcq','أنا الصحابي المكثر من رواية الحديث. من أنا؟',['أبو هريرة','عبد الله بن مسعود','أنس بن مالك','معاذ بن جبل'],0,'أبو هريرة رضي الله عنه أكثر الصحابة رواية للحديث.'],
+['من أنا؟','mcq','أنا النبي الذي ابتلعه الحوت. من أنا؟',['يونس عليه السلام','أيوب عليه السلام','يوسف عليه السلام','هود عليه السلام'],0,'يونس عليه السلام.'],
+['من أنا؟','mcq','أنا النبي الذي كلّمه الله تكليمًا. من أنا؟',['موسى عليه السلام','عيسى عليه السلام','نوح عليه السلام','داود عليه السلام'],0,'موسى عليه السلام كليم الله.'],
+['من أنا؟','mcq','أنا الذي بنيتُ الكعبة مع ابني إسماعيل. من أنا؟',['إبراهيم عليه السلام','نوح عليه السلام','آدم عليه السلام','صالح عليه السلام'],0,'إبراهيم عليه السلام خليل الله.'],
+['من أنا؟','mcq','أنا الصحابي الذي جمع القرآن في عهد أبي بكر بأمر منه. من أنا؟',['زيد بن ثابت','أبو ذر الغفاري','أبي بن كعب','جابر بن عبد الله'],0,'كُلّف زيد بن ثابت بجمع القرآن رضي الله عنه.'],
+['ترتيب','order','رتّب أعمال الوضوء كما وردت في السنة',['النية','غسل الكفين','المضمضة والاستنشاق','غسل الوجه','غسل اليدين إلى المرفقين','مسح الرأس والأذنين','غسل الرجلين'],null,'هذا ترتيب الوضوء المعروف، والترتيب بين الفرائض واجب عند الجمهور.'],
+['ترتيب','order','رتّب أعمال الصلاة',['تكبيرة الإحرام','قراءة الفاتحة','الركوع','السجود','التشهد الأخير','التسليم'],null,'هكذا يؤدي المصلي الركعة وما بعدها حتى السلام.'],
+['ترتيب','order','رتّب أحداث السيرة زمنيًا',['الميلاد في مكة','نزول الوحي في غار حراء','الهجرة إلى المدينة','غزوة بدر','فتح مكة'],null,'الولادة ثم البعثة ثم الهجرة ثم بدر (2هـ) ثم الفتح (8هـ).'],
+['ترتيب','order','رتّب الخلفاء الراشدين',['أبو بكر','عمر','عثمان','علي'],null,'رضي الله عنهم أجمعين.'],
+['ترتيب','order','رتّب الأشهر الهجرية من أولها',['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى'],null,'محرم أول شهور السنة الهجرية.'],
+['ترتيب','order','رتّب مناسك الحج',['الإحرام','الوقوف بعرفة','المبيت بمزدلفة','رمي جمرة العقبة','طواف الإفاضة'],null,'هذا الترتيب الإجمالي لأعمال الحاج بعد الإحرام.'],
+['السيرة','mcq','ما اسم والدة النبي ﷺ؟',['آمنة بنت وهب','فاطمة بنت أسد','خديجة بنت خويلد','حليمة السعدية'],0,'آمنة بنت وهب.'],
+['السيرة','mcq','في أي غار نزل الوحي لأول مرة؟',['غار ثور','غار حراء','غار أحد','غار الطائف'],1,'غار حراء.'],
+['السيرة','mcq','كم كان عمر النبي ﷺ عند نزول الوحي؟',['30 سنة','35 سنة','40 سنة','45 سنة'],2,'بُعث ﷺ على رأس الأربعين.'],
+['السيرة','mcq','كم سنة أقام النبي ﷺ يدعو في مكة قبل الهجرة؟',['10','13','15','20'],1,'ثلاث عشرة سنة بعد البعثة.'],
+['السيرة','mcq','في أي سنة هجرية كان فتح مكة؟',['6هـ','7هـ','8هـ','10هـ'],2,'فتح مكة في رمضان سنة 8هـ.'],
+['السيرة','mcq','ما اسم ناقة النبي ﷺ المشهورة؟',['القصواء','العضباء الكبرى','الجدعاء','السريعة'],0,'القصواء.'],
+['السيرة','mcq','أول مسجد بُني في الإسلام بعد الهجرة:',['المسجد النبوي','مسجد قباء','المسجد الأقصى','مسجد القبلتين'],1,'مسجد قباء.'],
+['السيرة','match','صِل كل غزوة بسنتها',[['بدر','2هـ'],['أحد','3هـ'],['الخندق','5هـ'],['فتح مكة','8هـ']],null,'التواريخ الهجرية المشهورة للغزوات.'],
+['السيرة','match','صِل كل نبي بصفته',[['إبراهيم','خليل الله'],['موسى','كليم الله'],['محمد ﷺ','خاتم النبيين'],['نوح','أول رسول إلى أهل الأرض']],null,'أوصاف جاءت بها النصوص.'],
+['السيرة','match','صِل كل كتاب بمن أُنزل عليه',[['التوراة','موسى'],['الإنجيل','عيسى'],['الزبور','داود'],['القرآن','محمد ﷺ']],null,'الكتب السماوية التي ذُكرت في القرآن.'],
+['القرآن','mcq','كم عدد أجزاء القرآن الكريم؟',['20','25','30','40'],2,'ثلاثون جزءًا.'],
+['القرآن','mcq','السورة التي لا تبدأ بالبسملة:',['التوبة','الأنفال','يونس','هود'],0,'سورة التوبة.'],
+['القرآن','mcq','المعوّذتان هما:',['الإخلاص والفلق','الفلق والناس','الناس والكافرون','الكوثر والفلق'],1,'سورتا الفلق والناس.'],
+['القرآن','mcq','أول ما نزل من القرآن الكريم:',['صدر سورة العلق','صدر سورة المدثر','الفاتحة','سورة الإخلاص'],0,'«اقرأ باسم ربك الذي خلق».'],
+['القرآن','mcq','السورة التي تعدل ثلث القرآن:',['الإخلاص','الكافرون','الفلق','الكوثر'],0,'جاء ذلك في الحديث الصحيح.'],
+['القرآن','mcq','أطول آية في القرآن هي آية:',['الكرسي','الدَّين','النور','الصيام'],1,'آية الدَّين في سورة البقرة.'],
+['القرآن','match','صِل كل سورة بما اشتهرت به',[['البقرة','أطول سورة'],['الكوثر','أقصر سورة'],['الإخلاص','تعدل ثلث القرآن'],['الفاتحة','أم الكتاب']],null,'من خصائص هذه السور.'],
+['الصيام والزكاة والحج','mcq','كم عدد أشواط الطواف؟',['5','6','7','9'],2,'سبعة أشواط، وكذلك السعي.'],
+['الصيام والزكاة والحج','mcq','أي مما يلي ليس من الأشهر الحُرُم؟',['رجب','محرم','شعبان','ذو القعدة'],2,'الأشهر الحرم: ذو القعدة وذو الحجة ومحرم ورجب.'],
+['الصيام والزكاة والحج','mcq','في أي يوم يكون الوقوف بعرفة؟',['الثامن من ذي الحجة','التاسع من ذي الحجة','العاشر من ذي الحجة','الحادي عشر'],1,'اليوم التاسع من ذي الحجة.'],
+['الصيام والزكاة والحج','mcq','كم عدد أيام التشريق؟',['يومان','ثلاثة','أربعة','خمسة'],1,'الحادي عشر والثاني عشر والثالث عشر من ذي الحجة.'],
+['الصيام والزكاة والحج','mcq','ما الذي يُفطر الصائم؟',['الأكل والشرب عمدًا','السواك','شم الطيب','الاغتسال'],0,'الأكل والشرب عمدًا من المفطرات.'],
+['الصيام والزكاة والحج','match','صِل كل شهر بمناسبته',[['رمضان','الصيام'],['ذو الحجة','الحج'],['شوال','عيد الفطر'],['محرم','يوم عاشوراء']],null,'مناسبات إسلامية معروفة.'],
+['الصلاة والطهارة','tf','تُصلّى صلاة العصر جهرًا.',null,false,'العصر سرّية: يُسرّ فيها بالقراءة.'],
+['الصلاة والطهارة','tf','يسجد المصلي على سبعة أعضاء.',null,true,'الجبهة مع الأنف، واليدان، والركبتان، وأطراف القدمين.'],
+['الصلاة والطهارة','tf','تصح الصلاة بغير وضوء.',null,false,'الطهارة شرط لصحة الصلاة.'],
+['الصلاة والطهارة','tf','يُشرع الأذان للصلوات المفروضة.',null,true,'الأذان للصلوات الخمس المفروضة.'],
+['الصلاة والطهارة','mcq','الصلاة الوسطى المنصوص عليها هي صلاة:',['الظهر','العصر','المغرب','العشاء'],1,'ثبت في الحديث أنها العصر.'],
+['الصيام والزكاة والحج','tf','يجوز للحائض أن تصوم رمضان.',null,false,'الحائض تفطر وتقضي ما فاتها بعد الطهر.'],
+['الأخلاق والآداب','tf','الصدقة تطفئ الخطيئة كما يطفئ الماء النار.',null,true,'ثبت ذلك في الحديث.'],
+['الأخلاق والآداب','mcq','قال ﷺ: «من لا يرحم لا ...»',['يُرحم','يُعطى','يُحَب','يُقرَّب'],0,'«من لا يَرحم لا يُرحم».'],
+['الأخلاق والآداب','mcq','قال ﷺ: «تبسّمك في وجه أخيك ...»',['صدقة','غيبة','تكلّف','عادة'],0,'«تبسمك في وجه أخيك صدقة».'],
+['العقيدة','mcq','أول رسول أُرسل إلى أهل الأرض:',['آدم','نوح','إبراهيم','هود'],1,'نوح عليه السلام.'],
+['العقيدة','mcq','الكتاب الذي أُنزل على عيسى عليه السلام:',['التوراة','الزبور','الإنجيل','الصحف'],2,'الإنجيل.'],
+['العقيدة','mcq','ما أول ركن من أركان الإسلام؟',['الصلاة','الشهادتان','الزكاة','الصوم'],1,'الشهادتان.'],
+['العقيدة','tf','الجنة والنار مخلوقتان موجودتان الآن عند أهل السنة.',null,true,'هذا قول أهل السنة والجماعة.'],
+['الفقه','mcq','النصاب الشائع لزكاة الذهب بوزن:',['50 جرامًا','85 جرامًا','100 جرام','200 جرام'],1,'نحو 85 جرامًا من الذهب الخالص.'],
+['الفقه','mcq','أي مما يلي من الأحكام الوضعية؟',['السبب والشرط والمانع','الواجب','المباح','المحرم'],0,'الحكم الوضعي: السبب والشرط والمانع والصحة والبطلان.']
+);
+function xQuiz(){const S=store.get('zy_qz',{best:0,played:0,wrong:[],combo:0}),cats=['منوّعة',...new Set(QZ.map(q=>q[0]))],ico={'منوّعة':'✨','الأحكام الخمسة':'⚖','من أنا؟':'❓','ترتيب':'🔢','القرآن':'📖','السيرة':'🕌','العقيدة':'🌙','الصلاة والطهارة':'💧','الصيام والزكاة والحج':'🕋','الأخلاق والآداب':'🌿','الفقه':'📚'},sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ let timed=!!store.get('zy_qt',false);const box=el('div',{class:'vpad'});let tk=0;
+ const menu=()=>{clearInterval(tk);const tg=el('label',{class:'card',style:'display:flex;gap:10px;align-items:center;margin:6px 0'},(()=>{const c=el('input',{type:'checkbox'});c.checked=timed;c.onchange=()=>{timed=c.checked;store.set('zy_qt',timed)};return c})(),el('b',{},'⏱ تحدّي السرعة'),el('span',{class:'hint'},'20 ثانية لكل سؤال'));
+  box.replaceChildren(el('p',{class:'hint'},'عدد الأسئلة '+QZ.length+' بأنواع: اختيار، صح أو خطأ، وصل، ترتيب، الأحكام الخمسة، من أنا؟ · 🏆 أفضل نتيجة: '+(S.best||0)+'/10 · لُعب: '+(S.played||0)),tg,...cats.map(c=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%;text-align:right',onclick:()=>start(c)},(ico[c]||'📖')+' '+c+(c==='منوّعة'?'':' ('+QZ.filter(q=>q[0]===c).length+')'))),S.wrong&&S.wrong.length?el('button',{class:'btn',type:'button',style:'margin-top:8px;width:100%',onclick:()=>start('الأخطاء')},'🔁 أعد أسئلة أخطائي ('+S.wrong.length+')'):null)};
+ function start(c){const all=QZ.map((q,i)=>i);let pool=c==='منوّعة'?all:c==='الأخطاء'?S.wrong.slice():all.filter(i=>QZ[i][0]===c);const ids=sh(pool).slice(0,10);let k=0,score=0,combo=0,maxC=0;const wrong=[];
+  const done=()=>{clearInterval(tk);S.played=(S.played||0)+1;S.best=Math.max(S.best||0,score);S.wrong=[...new Set([...(c==='الأخطاء'?S.wrong.filter(i=>wrong.includes(i)):S.wrong),...wrong])].slice(-60);store.set('zy_qz',S);const top=score>=ids.length*0.8;if(top){try{xConf()}catch(e){}}
+   box.replaceChildren(el('div',{style:'text-align:center;font-size:56px'},top?'🏆':score>=ids.length/2?'⭐':'📚'),el('h3',{style:'text-align:center'},'نتيجتك: '+score+' / '+ids.length),el('p',{class:'hint',style:'text-align:center'},(top?'ما شاء الله! تبارك الله.':score>=ids.length/2?'جيد، راجع ما أخطأت فيه.':'لا بأس، العلم بالتكرار. أعد المحاولة.')+' · أطول سلسلة صحيحة: '+maxC),el('button',{class:'btn',type:'button',style:'width:100%',onclick:menu},'القائمة'))};
+  const next=()=>{clearInterval(tk);if(k>=ids.length)return done();const id=ids[k],[cat,t,q,o,a,ex]=QZ[id],bar=el('div',{class:'qlvl'},el('i',{})),tm=el('span',{class:'hint'},'');bar.firstChild.style.width=(k/ids.length*100)+'%';
+   const fb=el('div',{class:'hint',style:'margin:8px 0;min-height:2em'}),nx=el('button',{class:'btn',type:'button',style:'width:100%;display:none',onclick:()=>{k++;next()}},k+1>=ids.length?'عرض النتيجة':'التالي ›');let over=false;const lock=[];
+   const fin=ok=>{if(over)return;over=true;clearInterval(tk);lock.forEach(f=>f());if(ok){score++;combo++;maxC=Math.max(maxC,combo)}else{combo=0;wrong.push(id)}fb.textContent=(ok?'✅ أحسنت'+(combo>=3?' 🔥 x'+combo:'')+'. ':'❌ ليست هذه. ')+ex;nx.style.display='block'};
+   const head=[el('div',{class:'hint',style:'display:flex;justify-content:space-between'},el('span',{},cat+' · '+(k+1)+'/'+ids.length),tm),bar,el('h3',{style:'margin:10px 0'},q)];
+   if(timed){let left=20;tm.textContent='⏱ 20';tk=setInterval(()=>{if(!box.isConnected){clearInterval(tk);return}left--;tm.textContent='⏱ '+left;if(left<=0){fb.textContent='⏰ انتهى الوقت. ';fin(false)}},1000)}
+   if(t==='match'||t==='order'){let mis=0;
+    if(t==='match'){const R=sh(o.map(p=>p[1]));let selL=null,left=0;const lb=[],rb=[];const L=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'}),Rr=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'});
+     lock.push(()=>{lb.concat(rb).forEach(b=>b.disabled=true)});
+     o.forEach((p,i)=>{const b=el('button',{class:'btn sec',type:'button'},p[0]);b.onclick=()=>{if(b.disabled||over)return;lb.forEach(x=>x.style.outline='');selL=i;b.style.outline='2px solid #b8892b'};lb.push(b);L.append(b)});
+     R.forEach(txt=>{const b=el('button',{class:'btn sec',type:'button'},txt);b.onclick=()=>{if(b.disabled||selL===null||over)return;if(o[selL][1]===txt){lb[selL].style.background=b.style.background='#bbf7d0';lb[selL].style.outline='';lb[selL].dataset.d=b.dataset.d=1;selL=null;left++;if(left===o.length){fin(mis===0)}}else{mis++;b.style.background='#fecaca';setTimeout(()=>{if(!b.dataset.d)b.style.background=''},500);toast('ليس صحيحًا، حاول مرة أخرى')}};rb.push(b);Rr.append(b)});
+     box.replaceChildren(...head,el('div',{style:'display:flex;gap:8px'},L,Rr),fb,nx)}
+    else{let n=0;const items=sh(o.slice()),bl=[];const W=el('div',{style:'display:flex;flex-direction:column;gap:6px'});lock.push(()=>bl.forEach(b=>b.disabled=true));
+     items.forEach(txt=>{const b=el('button',{class:'btn sec',type:'button',style:'text-align:right'},txt);b.onclick=()=>{if(b.disabled||over)return;if(txt===o[n]){n++;b.style.background='#bbf7d0';b.disabled=true;b.textContent=n+'. '+txt;if(n===o.length)fin(mis===0)}else{mis++;b.style.background='#fecaca';setTimeout(()=>{b.style.background=''},450);toast('ليس هذا هو التالي في الترتيب')}};bl.push(b);W.append(b)});
+     box.replaceChildren(...head,el('p',{class:'hint'},'اضغط العناصر بالترتيب الصحيح من الأول:'),W,fb,nx)}
+    return}
    const opts=t==='tf'?['صحيح ✔','خطأ ✖']:o,ans=t==='tf'?(a?0:1):a;
-   const bs=opts.map((x,i)=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%;text-align:right',onclick:()=>{bs.forEach((b,j)=>{b.disabled=true;if(j===ans)b.style.background='#bbf7d0'});if(i!==ans)bs[i].style.background='#fecaca';fin(i===ans)}},x));
+   const bs=opts.map((x,i)=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%;text-align:right',onclick:()=>{if(over)return;bs.forEach((b,j)=>{if(j===ans)b.style.background='#bbf7d0'});if(i!==ans)bs[i].style.background='#fecaca';fin(i===ans)}},x));lock.push(()=>bs.forEach(b=>b.disabled=true));
    box.replaceChildren(...head,...bs,fb,nx)};next()}
- menu();xOv('🧠 اختبر نفسك',box)}
+ menu();xOv('📝 اختبر نفسك',box,()=>clearInterval(tk))}
 function xInit(){
  try{if(window.ZNative&&ZNative.setCid){ZNative.setCid(getCid());if(ZNative.setName)ZNative.setName(myName()||'');ZNative.setMuted(store.get('zy_muted',[]).join(','))}}catch(e){}
  try{setSkin(store.get('zy_skin','default'));const fs=store.get('zy_fs',100);if(fs!==100)document.documentElement.style.fontSize=fs+'%'}catch(e){}
