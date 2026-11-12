@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '0 */12 * * *'
   workflow_dispatch:
+    inputs:
+      per_run:
+        description: عدد المقاطع
+        default: '3'
 permissions:
   contents: write
 jobs:
@@ -15,6 +19,7 @@ jobs:
       - name: Fetch and send
         env:
           TOKEN: ${{ secrets.PLATFORM_TOKEN }}
+          PER_RUN: ${{ github.event.inputs.per_run }}
         run: |
           test -n "$TOKEN" || { echo "Add the PLATFORM_TOKEN secret first"; exit 1; }
           node zaytouna/auto/run.mjs
