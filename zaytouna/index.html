@@ -2162,8 +2162,8 @@ function joinForm(){const f=el('form',{class:'card',style:'max-width:380px;width
 const hubStack=[];
 function avail(p){if(p.k&&String(p.k).startsWith('tab:'))return null;if(!state.items)return null;if(p.sub)return p.sub.some(x=>avail(x));return state.items.some(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0)}
 function avBadge(p){const a=avail(p);if(a===null)return null;const n=p.sub?0:state.items.filter(m=>m.subject===p.k&&m.url&&m.published!==false&&m.published!==0).length;return el('span',{class:'avb '+(a?'on':'off')},a?'متاح'+(n?' · '+n:''):'قريباً')}
-function xqBar(){setTimeout(dmBadge,50);const qod=el('div',{class:'card',style:'flex-basis:100%;padding:8px'});setTimeout(()=>xQod(qod),80);const ls=store.get('zy_last',null),lm=ls&&state.items&&state.items.find(x=>keyOf(x)===ls.k);return el('div',{class:'xq'},qod,lm?el('button',{class:'xqb',type:'button',style:'flex-basis:100%;background:var(--olive);color:#fff',onclick:()=>openViewer(lm)},'▶ تابع من حيث توقفت: '+String(lm.title||'').slice(0,40)):null,el('button',{class:'xqb',type:'button',onclick:mtGate('lib','المكتبة',xLib)},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:mtGate('dm','المراسلة',xDM)},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:mtGate('audio','الصوتيات',xAudio)},'🎧 الصوتيات'),el('button',{class:'xqb',type:'button',onclick:mtGate('quran','معلّم القرآن',xQuranTeacher)},'🎓 معلّم القرآن'),el('button',{class:'xqb',type:'button',onclick:mtGate('posts','المنشورات',xPosts)},'📰 المنشورات'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
-function xMaintSec(){const FE=[['audio','🎧 الصوتيات'],['lib','📚 المكتبة'],['dm','💌 المراسلة'],['quran','🎓 معلّم القرآن'],['posts','📰 المنشورات']],all=[...FE,...Object.keys(HUBK).map(k=>['h:'+k,'🗂 '+HUBK[k]])],cur=new Set(caps.sec||[]);
+function xqBar(){setTimeout(dmBadge,50);const qod=el('div',{class:'card',style:'flex-basis:100%;padding:8px'});setTimeout(()=>xQod(qod),80);const ls=store.get('zy_last',null),lm=ls&&state.items&&state.items.find(x=>keyOf(x)===ls.k);return el('div',{class:'xq'},qod,lm?el('button',{class:'xqb',type:'button',style:'flex-basis:100%;background:var(--olive);color:#fff',onclick:()=>openViewer(lm)},'▶ تابع من حيث توقفت: '+String(lm.title||'').slice(0,40)):null,el('button',{class:'xqb',type:'button',onclick:mtGate('lib','المكتبة',xLib)},'📚 المكتبة'),el('button',{class:'xqb',type:'button',id:'dmB',onclick:mtGate('dm','المراسلة',xDM)},'💌 المراسلة'),el('button',{class:'xqb',type:'button',onclick:mtGate('quiz','اختبر نفسك',xQuiz)},'🧠 اختبر نفسك'),el('button',{class:'xqb',type:'button',onclick:mtGate('audio','الصوتيات',xAudio)},'🎧 الصوتيات'),el('button',{class:'xqb',type:'button',onclick:mtGate('quran','معلّم القرآن',xQuranTeacher)},'🎓 معلّم القرآن'),el('button',{class:'xqb',type:'button',onclick:mtGate('posts','المنشورات',xPosts)},'📰 المنشورات'),el('button',{class:'xqb',type:'button',onclick:xSkins},'🎨 الأنماط'))}
+function xMaintSec(){const FE=[['quiz','🧠 اختبر نفسك'],['audio','🎧 الصوتيات'],['lib','📚 المكتبة'],['dm','💌 المراسلة'],['quran','🎓 معلّم القرآن'],['posts','📰 المنشورات']],all=[...FE,...Object.keys(HUBK).map(k=>['h:'+k,'🗂 '+HUBK[k]])],cur=new Set(caps.sec||[]);
  const box=el('div',{class:'vpad'},el('p',{class:'hint'},'فعّل «تحت الصيانة» لما يحتاج إصلاحاً فقط. يبقى التطبيق مفتوحاً لبقية الأقسام، وأنت (المشرف الأساسي) ترى كل شيء.'));
  if(!Object.keys(HUBK).length)box.append(el('p',{class:'hint'},'ملاحظة: افتح الواجهة الرئيسية مرة لتظهر أقسام المواد هنا.'));
  all.forEach(([k,n])=>{const c=el('input',{type:'checkbox'});c.checked=cur.has(k);c.onchange=async()=>{c.checked?cur.add(k):cur.delete(k);try{const r=await api('/api/maint-sec',{method:'POST',body:JSON.stringify({sec:[...cur]})});caps.sec=r.sec;toast(c.checked?'🛠 '+n+': تحت الصيانة':'✅ '+n+': عاد للعمل')}catch(e){c.checked=!c.checked;toast(e.message)}};box.append(el('label',{class:'card',style:'display:flex;gap:10px;align-items:center;margin:6px 0'},c,el('b',{},n)))});
@@ -2838,6 +2838,71 @@ function xAudio(){let list=[],i=0,au=new Audio(),on=false;au.preload='auto';
  xOv('🎧 الصوتيات',el('div',{class:'vpad'},el('p',{class:'hint'},'استمع للقرآن مرتّلًا بصوت القارئ الذي تختار، آيةً آية مع التحكم بالسرعة.'),rs,ss,info,el('div',{class:'row'},pv,pb,nx),el('div',{class:'row'},rst,sp)),()=>{stop();au.src=''})}
 const QOD=[[2,255],[2,286],[3,185],[13,28],[14,7],[17,80],[18,10],[20,25],[25,74],[39,53],[59,22],[65,3],[93,3],[94,5],[94,6],[2,152],[2,186],[29,69],[3,159],[9,51]];
 async function xQod(box){try{const d=new Date(),k=Math.floor(d.getTime()/864e5)%QOD.length,[s,a]=QOD[k],r=await api('/api/quran/ayat?s='+s+'&a='+a);if(!r||!r[0])return;const v=el('div',{class:'qview mushaf',dir:'rtl',style:'font-size:1.35rem;line-height:2.2;max-height:none;margin:0'},el('div',{class:'qhead',style:'font-size:.95rem'},'آية اليوم · '+QSURA[s-1]+' · '+a));const t=el('div',{class:'qbody'});t.innerHTML=qWords(r[0].h).join(' ');v.append(t);const b=el('button',{class:'btn sec sm',type:'button',style:'margin-top:6px',onclick:()=>{const au=new Audio('https://everyayah.com/data/Alafasy_128kbps/'+String(s).padStart(3,'0')+String(a).padStart(3,'0')+'.mp3');au.play().catch(()=>toast('تعذّر تشغيل الصوت'))}},'🔊 استمع');box.replaceChildren(v,b)}catch(e){}}
+/* ===== سؤال وجواب: اختبر نفسك في الشريعة (اختيار، صح/خطأ، أكمل، وصل) ===== */
+const QZ=[
+['العقيدة','mcq','كم عدد أركان الإيمان؟',['4','5','6','7'],2,'أركان الإيمان ستة: الإيمان بالله وملائكته وكتبه ورسله واليوم الآخر والقدر خيره وشره.'],
+['العقيدة','mcq','من هو خاتم الأنبياء والمرسلين؟',['عيسى عليه السلام','محمد ﷺ','موسى عليه السلام','إبراهيم عليه السلام'],1,'محمد ﷺ هو خاتم الأنبياء، لا نبي بعده.'],
+['العقيدة','tf','القرآن الكريم كلام الله تعالى.',null,true,'القرآن كلام الله منزَّل غير مخلوق، نزل به جبريل عليه السلام على النبي ﷺ.'],
+['العقيدة','mcq','أيُّ الملائكة موكَّل بالوحي إلى الأنبياء؟',['ميكائيل','إسرافيل','جبريل','ملك الموت'],2,'جبريل عليه السلام هو الأمين على الوحي.'],
+['العقيدة','match','صِل كل ملَك بمهمته',[['جبريل','الوحي'],['ميكائيل','القطر والنبات'],['إسرافيل','النفخ في الصور'],['ملك الموت','قبض الأرواح']],null,'هذه مهام معروفة للملائكة الكرام عليهم السلام.'],
+['العقيدة','tf','الشرك بالله من أعظم الذنوب.',null,true,'الشرك أعظم الذنوب، ولا يغفره الله لمن مات عليه دون توبة.'],
+['العقيدة','mcq','المصدر الثاني للتشريع بعد القرآن الكريم هو:',['القياس','السنة النبوية','العرف','الإجماع'],1,'السنة النبوية هي المصدر الثاني، وهي تبيّن القرآن وتفصّله.'],
+['العقيدة','mcq','ما المقصود بالإجماع عند الفقهاء؟',['رأي عالم واحد','اتفاق مجتهدي الأمة على حكم شرعي','عادة الناس','قول الأغلبية في بلد'],1,'الإجماع: اتفاق المجتهدين من الأمة في عصر على حكم شرعي.'],
+['الصلاة والطهارة','mcq','كم عدد الصلوات المفروضة في اليوم والليلة؟',['3','4','5','6'],2,'الصلوات المفروضة خمس: الفجر والظهر والعصر والمغرب والعشاء.'],
+['الصلاة والطهارة','mcq','كم ركعة في صلاة الفجر؟',['2','3','4','5'],0,'الفجر ركعتان.'],
+['الصلاة والطهارة','match','صِل كل صلاة بعدد ركعاتها المفروضة',[['الفجر','ركعتان'],['الظهر','أربع ركعات'],['المغرب','ثلاث ركعات'],['العشاء','أربع ركعات']],null,'الفجر 2، الظهر 4، العصر 4، المغرب 3، العشاء 4.'],
+['الصلاة والطهارة','mcq','أول ما يُحاسَب عليه العبد يوم القيامة من عمله:',['الصيام','الصلاة','الزكاة','الحج'],1,'جاء في الحديث أن أول ما يحاسب عليه العبد من عمله الصلاة.'],
+['الصلاة والطهارة','tf','يجوز للمسافر الجمع بين الظهر والعصر.',null,true,'من رخص السفر جمع الظهر مع العصر والمغرب مع العشاء.'],
+['الصلاة والطهارة','mcq','أيٌّ مما يلي ينقض الوضوء؟',['قص الأظافر','شرب الماء','خروج الريح','أكل الخبز'],2,'خروج الريح من نواقض الوضوء المتفق عليها.'],
+['الصلاة والطهارة','mcq','إلى أي جهة يتجه المسلم في صلاته؟',['بيت المقدس','المسجد النبوي','الكعبة المشرفة','أقرب مسجد'],2,'قبلة المسلمين الكعبة المشرفة.'],
+['الصلاة والطهارة','tf','يُشرع التيمم عند فقد الماء أو العجز عن استعماله.',null,true,'التيمم بدل عن الوضوء والغسل عند عدم وجود الماء أو العجز عن استعماله.'],
+['الصلاة والطهارة','mcq','كم ركعة في صلاة الجمعة؟',['2','3','4','6'],0,'صلاة الجمعة ركعتان بعد الخطبتين.'],
+['الصلاة والطهارة','tf','قراءة الفاتحة ركن في كل ركعة من الصلاة.',null,true,'قراءة الفاتحة من أركان الصلاة في كل ركعة عند جمهور العلماء.'],
+['الصيام والزكاة والحج','mcq','في أي شهر فُرض صيام المسلمين؟',['شعبان','رمضان','رجب','شوال'],1,'صيام شهر رمضان ركن من أركان الإسلام.'],
+['الصيام والزكاة والحج','mcq','ما مقدار زكاة النقود إذا بلغت النصاب وحال عليها الحول؟',['1%','2.5%','5%','10%'],1,'زكاة النقود ربع العشر، أي 2.5%.'],
+['الصيام والزكاة والحج','mcq','الركن الأعظم من أركان الحج:',['الطواف','السعي','الوقوف بعرفة','رمي الجمرات'],2,'قال ﷺ: «الحج عرفة».'],
+['الصيام والزكاة والحج','match','صِل كل عبادة بما يخصها',[['الصوم','شهر رمضان'],['الحج','مكة المكرمة'],['الزكاة','النصاب وحولان الحول'],['الصلاة','خمس مرات يوميًا']],null,'لكل عبادة من أركان الإسلام زمانها أو مكانها أو شرطها.'],
+['الصيام والزكاة والحج','tf','يبدأ شهر رمضان برؤية الهلال أو إتمام شعبان ثلاثين يومًا.',null,true,'هذا ما دلّت عليه السنة في إثبات دخول الشهر.'],
+['الصيام والزكاة والحج','mcq','ليلة القدر تكون في شهر:',['شعبان','رمضان','ذي الحجة','محرم'],1,'ليلة القدر في رمضان، وتُطلب في العشر الأواخر.'],
+['الصيام والزكاة والحج','mcq','تُخرج زكاة الفطر قبل:',['صلاة الظهر','صلاة العيد','نصف رمضان','غروب شمس العيد'],1,'السنة إخراجها قبل خروج الناس لصلاة العيد.'],
+['السيرة','mcq','في أي بلد وُلد النبي ﷺ؟',['المدينة المنورة','الطائف','مكة المكرمة','القدس'],2,'وُلد ﷺ في مكة المكرمة.'],
+['السيرة','mcq','إلى أي مدينة هاجر النبي ﷺ؟',['الحبشة','المدينة المنورة','الطائف','الشام'],1,'هاجر ﷺ إلى المدينة المنورة (يثرب).'],
+['السيرة','mcq','أول الرجال إسلامًا:',['عمر بن الخطاب','عثمان بن عفان','أبو بكر الصديق','خالد بن الوليد'],2,'يُعدّ أبو بكر الصديق رضي الله عنه أول الرجال إسلامًا.'],
+['السيرة','mcq','في أي غزوة انتصر المسلمون نصرهم الكبير الأول؟',['أحد','بدر','الخندق','حنين'],1,'غزوة بدر الكبرى في السنة الثانية للهجرة.'],
+['السيرة','match','صِل كل صحابي بلقبه',[['أبو بكر','الصدّيق'],['عمر بن الخطاب','الفاروق'],['عثمان بن عفان','ذو النورين'],['خالد بن الوليد','سيف الله المسلول']],null,'ألقاب مشهورة لهؤلاء الصحابة رضي الله عنهم.'],
+['السيرة','mcq','كم عدد الخلفاء الراشدين؟',['3','4','5','6'],1,'أبو بكر وعمر وعثمان وعلي رضي الله عنهم.'],
+['السيرة','tf','وُلد النبي ﷺ في عام الفيل.',null,true,'هذا هو المشهور عند أهل السير.'],
+['الأخلاق والآداب','mcq','قال ﷺ: «إنما الأعمال ...»',['بالنيات','بالخواتيم','بالأقوال','بالظاهر'],0,'حديث «إنما الأعمال بالنيات» أصل عظيم في الإخلاص.'],
+['الأخلاق والآداب','mcq','ماذا يقول المسلم عند بدء الأكل؟',['الحمد لله','بسم الله','سبحان الله','لا إله إلا الله'],1,'يقول: بسم الله.'],
+['الأخلاق والآداب','mcq','حكم بر الوالدين في الإسلام:',['مستحب','مباح','واجب','مكروه'],2,'بر الوالدين واجب، وعقوقهما من الكبائر.'],
+['الأخلاق والآداب','tf','الغيبة: ذكرك أخاك بما يكره في غيبته.',null,true,'هكذا عرّفها النبي ﷺ، وهي محرمة.'],
+['الأخلاق والآداب','mcq','قال ﷺ: «الدين ...»',['المعاملة','النصيحة','الصلاة','العلم'],1,'جاء في الحديث: «الدين النصيحة».'],
+['الأخلاق والآداب','match','صِل كل ذكر بموضعه',[['بسم الله','بدء الأكل'],['الحمد لله','بعد العطاس'],['السلام عليكم','عند اللقاء'],['إن شاء الله','عند العزم على فعل في المستقبل']],null,'من أذكار وآداب المسلم اليومية.'],
+['القرآن','mcq','كم عدد سور القرآن الكريم؟',['100','110','114','120'],2,'عدد السور 114 سورة.'],
+['القرآن','mcq','أطول سورة في القرآن:',['آل عمران','النساء','البقرة','المائدة'],2,'سورة البقرة.'],
+['القرآن','mcq','أقصر سورة في القرآن:',['الإخلاص','الكوثر','العصر','النصر'],1,'سورة الكوثر ثلاث آيات.'],
+['القرآن','mcq','أعظم آية في القرآن الكريم:',['آية الكرسي','آية الدَّين','آخر البقرة','أول الفاتحة'],0,'جاء في الحديث أنها آية الكرسي.'],
+['الفقه','mcq','كم عدد الأحكام التكليفية؟',['3','4','5','7'],2,'الواجب والمندوب والمباح والمكروه والمحرم.'],
+['الفقه','mcq','أيٌّ من هذه ليس من أركان الإسلام؟',['الصلاة','الزكاة','الجهاد','الحج'],2,'أركان الإسلام خمسة: الشهادتان والصلاة والزكاة والصوم والحج.']
+];
+function xQuiz(){const S=store.get('zy_qz',{best:0,played:0,wrong:[]}),cats=['الكل',...new Set(QZ.map(q=>q[0]))],sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const box=el('div',{class:'vpad'}),menu=()=>{box.replaceChildren(el('p',{class:'hint'},'اختر مجالًا، وستأتيك 10 أسئلة متنوعة: اختيار، صح أو خطأ، ووصل. 🏆 أفضل نتيجة: '+(S.best||0)+'/10 · لُعب: '+(S.played||0)),...cats.map(c=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%',onclick:()=>start(c)},(c==='الكل'?'🎲 ':'📖 ')+c)),S.wrong&&S.wrong.length?el('button',{class:'btn',type:'button',style:'margin-top:8px;width:100%',onclick:()=>start('الأخطاء')},'🔁 أعد أسئلة أخطائي ('+S.wrong.length+')'):null)};
+ function start(c){let pool=c==='الكل'?QZ.map((q,i)=>i):c==='الأخطاء'?S.wrong.slice():QZ.map((q,i)=>i).filter(i=>QZ[i][0]===c);const ids=sh(pool).slice(0,10);let k=0,score=0;const wrong=[];
+  const done=()=>{S.played=(S.played||0)+1;S.best=Math.max(S.best||0,score);S.wrong=[...new Set([...(c==='الأخطاء'?S.wrong.filter(i=>wrong.includes(i)):S.wrong),...wrong])].slice(-40);store.set('zy_qz',S);if(score>=ids.length*0.8){try{xConf()}catch(e){}}
+   box.replaceChildren(el('div',{style:'text-align:center;font-size:56px'},score>=ids.length*0.8?'🏆':score>=ids.length/2?'👍':'📚'),el('h3',{style:'text-align:center'},'نتيجتك: '+score+' / '+ids.length),el('p',{class:'hint',style:'text-align:center'},score>=ids.length*0.8?'ما شاء الله! تبارك الله.':score>=ids.length/2?'جيد، راجع ما أخطأت فيه.':'لا بأس، العلم بالتكرار. أعد المحاولة.'),el('button',{class:'btn',type:'button',style:'width:100%',onclick:menu},'القائمة'))};
+  const next=()=>{if(k>=ids.length)return done();const id=ids[k],[cat,t,q,o,a,ex]=QZ[id],bar=el('div',{class:'qlvl'},el('i',{}));bar.firstChild.style.width=(k/ids.length*100)+'%';
+   const fb=el('div',{class:'hint',style:'margin:8px 0;min-height:2em'}),nx=el('button',{class:'btn',type:'button',style:'width:100%;display:none',onclick:()=>{k++;next()}},k+1>=ids.length?'عرض النتيجة':'التالي ›');
+   const fin=ok=>{if(ok)score++;else wrong.push(id);fb.textContent=(ok?'✅ أحسنت. ':'❌ ليست هذه. ')+ex;nx.style.display='block'};
+   const head=[el('div',{class:'hint'},cat+' · سؤال '+(k+1)+' من '+ids.length),bar,el('h3',{style:'margin:10px 0'},q)];
+   if(t==='match'){const R=sh(o.map(p=>p[1]));let selL=null,mis=0,left=0;const lb=[],rb=[];
+    const L=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'}),Rr=el('div',{style:'flex:1;display:flex;flex-direction:column;gap:6px'});
+    o.forEach((p,i)=>{const b=el('button',{class:'btn sec',type:'button'},p[0]);b.onclick=()=>{if(b.disabled)return;lb.forEach(x=>x.classList.remove('sel'));selL=i;b.classList.add('sel');b.style.outline='2px solid #b8892b'};lb.push(b);L.append(b)});
+    R.forEach(txt=>{const b=el('button',{class:'btn sec',type:'button'},txt);b.onclick=()=>{if(b.disabled||selL===null)return;if(o[selL][1]===txt){lb[selL].disabled=true;b.disabled=true;lb[selL].style.background=b.style.background='#bbf7d0';lb[selL].style.outline='';selL=null;left++;if(left===o.length)fin(mis===0)}else{mis++;b.style.background='#fecaca';setTimeout(()=>{b.style.background=''},500);toast('ليس صحيحًا، حاول مرة أخرى')}};rb.push(b);Rr.append(b)});
+    box.replaceChildren(...head,el('div',{style:'display:flex;gap:8px'},L,Rr),fb,nx);return}
+   const opts=t==='tf'?['صحيح ✔','خطأ ✖']:o,ans=t==='tf'?(a?0:1):a;
+   const bs=opts.map((x,i)=>el('button',{class:'btn sec',type:'button',style:'margin:4px 0;width:100%;text-align:right',onclick:()=>{bs.forEach((b,j)=>{b.disabled=true;if(j===ans)b.style.background='#bbf7d0'});if(i!==ans)bs[i].style.background='#fecaca';fin(i===ans)}},x));
+   box.replaceChildren(...head,...bs,fb,nx)};next()}
+ menu();xOv('🧠 اختبر نفسك',box)}
 function xInit(){
  try{if(window.ZNative&&ZNative.setCid){ZNative.setCid(getCid());if(ZNative.setName)ZNative.setName(myName()||'');ZNative.setMuted(store.get('zy_muted',[]).join(','))}}catch(e){}
  try{setSkin(store.get('zy_skin','default'));const fs=store.get('zy_fs',100);if(fs!==100)document.documentElement.style.fontSize=fs+'%'}catch(e){}

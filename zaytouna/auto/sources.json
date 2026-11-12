@@ -17,7 +17,8 @@
  "_help": "ضع هنا معرّفات قنوات يوتيوب الموثوقة (UC...) أو معرّفات قوائم تشغيل (PL...) التي تثق بمحتواها. publish=false يعني تذهب المقاطع إلى «بانتظار الموافقة» لتراجعها. غيّرها إلى true للنشر المباشر.",
  "handles": [
   "al-fitori",
-  "mashura_ksa"
+  "mashura_ksa",
+  "leemarabic"
  ],
  "blocked_channels": []
 }
