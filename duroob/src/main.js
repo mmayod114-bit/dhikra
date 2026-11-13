@@ -127,7 +127,7 @@ function step(dt){
  const now=performance.now();for(const m of gems){m.rotation.y+=dt*2;if(!m.visible){if(now-m.userData.t>40000)m.visible=true;continue}if(Math.hypot(m.position.x-P.x,m.position.z-P.z)<3.6){m.visible=false;m.userData.t=now;S.coins+=2;P.nit=Math.min(100,P.nit+12);hud();toast('+2 ◆')}}
  // المهمة
  if(cur){const dx=cur.x-P.x,dz=cur.z-P.z,d=Math.hypot(dx,dz);$('#dist').textContent=Math.round(d)+' m';
-  const ang=Math.atan2(dx,dz)-P.h;$('#arrow').style.transform='rotate('+(-ang+Math.PI)*0+(ang*-1)+'rad)';
+  const ang=Math.atan2(dx,dz)-P.h;$('#arrow').style.transform='rotate('+(-ang)+'rad)';
   cur.r.scale.setScalar(1+Math.sin(now/250)*.08);if(d<9){save();ask()}}
  tl=Math.max(0,tl-dt);$('#time').textContent='⏱ '+Math.ceil(tl)+'s';
  $('#sv').textContent=Math.round(Math.abs(P.v)*3.6);$('#nbar i').style.width=P.nit+'%';
