@@ -195,7 +195,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDel
  if(cargo){const tx=-P.steer*P.v*.012,tz=-P.pa*.012;cargo.userData.l.x+=(tx-cargo.userData.l.x)*Math.min(1,dt*6);cargo.userData.l.y+=(tz-cargo.userData.l.y)*Math.min(1,dt*6);cargo.position.x=cargo.userData.l.x*30;cargo.rotation.z=cargo.userData.l.x*2;cargo.rotation.x=cargo.userData.l.y*2;cargo.position.z=car.userData.cz+cargo.userData.l.y*20}
  const fp=S.view==='fp';dash.visible=fp;wheel.rotation.z=-P.steer*1.3;car.children.forEach(ch=>{});
  const sinh=Math.sin(P.h),cosh=Math.cos(P.h);
- if(fp){cam.position.set(P.x+sinh*.15-cosh*.35*0,1.62+P.jel*.5,P.z+cosh*.15);cam.up.set(0,1,0);cam.lookAt(P.x+sinh*30,1.5-P.jel*3,P.z+cosh*30);cam.rotateZ(-P.steer*P.v*.0035)}
+ if(fp){cam.position.set(P.x+sinh*.15-cosh*.35*0,1.95+P.jel*.5,P.z+cosh*.15);cam.up.set(0,1,0);cam.lookAt(P.x+sinh*30,1.3-P.jel*3,P.z+cosh*30);cam.rotateZ(-P.steer*P.v*.0035)}
  else{const cx=P.x-sinh*(11+P.v*.06),cz=P.z-cosh*(11+P.v*.06);cam.position.x+=(cx-cam.position.x)*Math.min(1,dt*5);cam.position.z+=(cz-cam.position.z)*Math.min(1,dt*5);cam.position.y+=(5.6+P.v*.02-cam.position.y)*Math.min(1,dt*4);cam.lookAt(P.x+sinh*8,2.2,P.z+cosh*8)}
  P.shake=Math.max(0,P.shake-dt*2);if(P.shake){cam.position.x+=rnd(-1,1)*P.shake*.3;cam.position.y+=rnd(-1,1)*P.shake*.25}
  head.intensity=(1-dayF)*3;head.position.set(P.x+sinh*2,1.2,P.z+cosh*2);head.target.position.set(P.x+sinh*30,0,P.z+cosh*30);
