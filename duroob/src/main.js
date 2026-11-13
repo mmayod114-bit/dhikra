@@ -40,7 +40,7 @@ const road=(w,d,x,z)=>plane(w,d,0x2a2f3d,.06,x,z),line=(w,d,x,z)=>plane(w,d,0xf7
 for(const k of[-200,-100,0,100,200]){road(14,520,k,0);road(520,14,0,k);line(.5,520,k,0);line(520,.5,0,k)}
 road(460,14,490,0);road(460,14,-490,0);line(460,.5,490,0);line(460,.5,-490,0);
 /* مبانٍ بنافذ مضيئة */
-const wc=document.createElement('canvas');wc.width=64;wc.height=128;{const g=wc.getContext('2d');g.fillStyle='#2d3552';g.fillRect(0,0,64,128);for(let y=0;y<16;y++)for(let x=0;x<8;x++){g.fillStyle=Math.random()<.45?'#ffd77a':'#171d33';g.fillRect(x*8+1,y*8+2,5,4)}}
+const wc=document.createElement('canvas');wc.width=64;wc.height=128;{const g=wc.getContext('2d');g.fillStyle='#aab4d0';g.fillRect(0,0,64,128);for(let y=0;y<16;y++)for(let x=0;x<8;x++){g.fillStyle=Math.random()<.45?'#ffd77a':'#3a4468';g.fillRect(x*8+1,y*8+2,5,4)}}
 const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.colorSpace=THREE.SRGBColorSpace;
 const bm=[0xb9c4e0,0xe0cfa8,0xa8c0b0].map(c=>M(c,{map:wt,emissive:0xffffff,emissiveMap:wt,emissiveIntensity:0,roughness:.7}));
 const solids=[],circ=[];
