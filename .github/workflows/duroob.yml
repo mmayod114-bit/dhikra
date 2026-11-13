@@ -2,7 +2,7 @@ name: Build Duroob APK
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -55,3 +55,6 @@ jobs:
           $BT/apksigner sign --ks ../duroob.keystore --ks-pass pass:duroob123 --key-pass pass:duroob123 --out ../duroob.apk ../a.apk
       - uses: actions/upload-artifact@v4
         with: { name: duroob-apk, path: duroob/duroob.apk }
+      - name: Publish release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create duroob-v${{ github.run_number }} duroob/duroob.apk --title "دروب العلم v${{ github.run_number }}" --notes "APK" -R ${{ github.repository }}
