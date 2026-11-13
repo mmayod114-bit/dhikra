@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0f1f"><title>دروب العلم 3D</title>
+<style>
+:root{--gold:#e0b84a;--g2:#f7dc8a;--ink:#f6edd2;--line:#2b3868}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0f1f;color:var(--ink);font-family:'Segoe UI',Tahoma,system-ui,sans-serif;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;direction:ltr}
+.chip{background:#0a0f1fb8;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.85rem;backdrop-filter:blur(6px)}
+#top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:6px;align-items:flex-start}
+#top .sp{flex:1}
+#tgt{position:absolute;top:calc(48px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;font-size:.9rem}
+#arrow{display:inline-block;transition:transform .1s;color:var(--g2);font-weight:700}
+#mm{position:absolute;top:calc(48px + env(safe-area-inset-top));left:10px;width:112px;height:112px;border-radius:14px;border:1px solid var(--line);background:#0a0f1fb8}
+#spd{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:1.6rem;font-weight:800;text-shadow:0 2px 8px #000}
+#spd small{font-size:.7rem;opacity:.7}
+.btn{pointer-events:auto;position:absolute;border-radius:50%;background:#0a0f1fcc;border:2px solid var(--gold);color:var(--g2);font-weight:800;display:flex;align-items:center;justify-content:center;touch-action:none}
+.btn:active,.btn.on{background:var(--gold);color:#1a1405}
+#gas{right:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:88px;height:88px}
+#brk{right:118px;bottom:calc(22px + env(safe-area-inset-bottom));width:64px;height:64px;font-size:.85rem}
+#nit{right:28px;bottom:calc(122px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:.8rem}
+#nbar{position:absolute;right:18px;bottom:calc(188px + env(safe-area-inset-bottom));width:80px;height:6px;border-radius:4px;background:#ffffff22;overflow:hidden}
+#nbar i{display:block;height:100%;background:linear-gradient(90deg,#7fc8ff,#fff);width:0}
+#stick{pointer-events:auto;position:absolute;left:0;bottom:0;width:50%;height:55%;touch-action:none}
+#knob{position:absolute;left:46px;bottom:calc(30px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:2px solid #f7dc8a66;background:#ffffff14}
+#knob i{position:absolute;left:24px;top:24px;width:36px;height:36px;border-radius:50%;background:var(--gold);transition:transform .05s}
+#menu{right:10px;top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;font-size:1.1rem;border-radius:12px;position:absolute}
+#modal{position:fixed;inset:0;background:#050814cc;display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+#modal.show{display:flex}
+#sheet{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#18235a,#0d1432);border:1px solid var(--line);border-radius:22px;padding:16px;user-select:text}
+.b{background:linear-gradient(135deg,var(--gold),#b98d22);color:#1a1405;font-weight:700;border:0;border-radius:14px;padding:10px 16px;font:inherit;font-weight:700;margin:3px}
+.b.s{background:#ffffff14;color:var(--ink);border:1px solid var(--line)}.b[disabled]{opacity:.45}
+.o{display:block;width:100%;text-align:start;margin:6px 0;padding:12px;border-radius:14px;background:#ffffff12;border:1px solid var(--line);color:var(--ink);font:inherit}
+.o.ok{background:#1f5f43}.o.no{background:#6a2a2a}
+h2,h3{margin:6px 0;color:var(--g2)}.h{opacity:.75;font-size:.88rem}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff3}.sw.on{border-color:#fff}
+#toast{position:fixed;top:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--gold);padding:8px 14px;border-radius:12px;z-index:50;display:none;pointer-events:none}
+#load{position:fixed;inset:0;background:#0a0f1f;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .6s}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud">
+ <div id="top"><div class="chip" id="coins"></div><div class="chip" id="know"></div><div class="chip" id="time"></div><div class="sp"></div></div>
+ <div id="tgt" class="chip"><span id="arrow">▲</span> <span id="tn"></span> · <span id="dist"></span></div>
+ <canvas id="mm" width="224" height="224"></canvas>
+ <div id="spd"><span id="sv">0</span> <small>km/h</small></div>
+ <div id="stick"></div><div id="knob"><i></i></div>
+ <div class="btn" id="gas">GAS</div><div class="btn" id="brk">BRAKE</div><div class="btn" id="nit">NITRO</div><div id="nbar"><i></i></div>
+ <div class="btn" id="menu" style="pointer-events:auto">☰</div>
+</div>
+<div id="modal"><div id="sheet"></div></div><div id="toast"></div>
+<div id="load"><h1 style="color:#f7dc8a;margin:0 0 8px" id="lt"></h1><p id="lf" class="h" style="max-width:360px"></p></div>
+<!--JS-->
+</body></html>
