@@ -27,6 +27,18 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:46px;bottom:calc(30px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:2px solid #f7dc8a66;background:#ffffff14}
 #knob i{position:absolute;left:24px;top:24px;width:36px;height:36px;border-radius:50%;background:var(--gold);transition:transform .05s}
 #menu{right:10px;top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;font-size:1.1rem;border-radius:12px;position:absolute}
+#chat{position:absolute;top:calc(92px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,420px);display:none;flex-direction:column;gap:5px;pointer-events:none;z-index:6}
+#chat.show{display:flex}
+#msgs{display:flex;flex-direction:column;gap:5px;max-height:34vh;overflow:hidden;justify-content:flex-end}
+.m{max-width:88%;padding:8px 12px;border-radius:16px;font-size:.92rem;line-height:1.5;background:#101a44ee;border:1px solid var(--line);animation:mi .25s;pointer-events:none;direction:inherit}
+.m.c{align-self:flex-start;border-top-left-radius:4px}.m.u{align-self:flex-end;background:linear-gradient(135deg,var(--gold),#b98d22);color:#1a1405;font-weight:700}
+.m small{display:block;color:var(--g2);font-weight:700;font-size:.72rem;margin-bottom:2px}.m.u small{display:none}
+@keyframes mi{from{opacity:0;transform:translateY(8px)}}
+#opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:auto}
+#opts button{background:#101a44f2;border:1.5px solid var(--gold);color:var(--g2);border-radius:999px;padding:8px 14px;font:inherit;font-weight:700}
+#opts button.ok{background:#1f5f43;color:#fff}#opts button.no{background:#6a2a2a;color:#fff}
+#cargo{position:absolute;left:10px;top:calc(166px + env(safe-area-inset-top));font-size:.78rem;display:none}
+#cargo i{display:block;height:5px;border-radius:3px;background:#3ddc84;width:70px;margin-top:3px}
 #modal{position:fixed;inset:0;background:#050814cc;display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
 #modal.show{display:flex}
 #sheet{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#18235a,#0d1432);border:1px solid var(--line);border-radius:22px;padding:16px;user-select:text}
@@ -43,13 +55,16 @@ h2,h3{margin:6px 0;color:var(--g2)}.h{opacity:.75;font-size:.88rem}
 <canvas id="c"></canvas>
 <div id="hud">
  <div id="top"><div class="chip" id="coins"></div><div class="chip" id="know"></div><div class="chip" id="time"></div><div class="sp"></div></div>
+ <div id="cargo" class="chip"><span id="cn"></span><i></i></div>
  <div id="tgt" class="chip"><span id="arrow">▲</span> <span id="tn"></span> · <span id="dist"></span></div>
  <canvas id="mm" width="224" height="224"></canvas>
  <div id="spd"><span id="sv">0</span> <small>km/h</small></div>
  <div id="stick"></div><div id="knob"><i></i></div>
  <div class="btn" id="gas">GAS</div><div class="btn" id="brk">BRAKE</div><div class="btn" id="nit">NITRO</div><div id="nbar"><i></i></div>
+ <div class="btn" id="view" style="pointer-events:auto;right:60px;top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;font-size:.7rem;border-radius:12px">VIEW</div>
  <div class="btn" id="menu" style="pointer-events:auto">☰</div>
 </div>
+<div id="chat"><div id="msgs"></div><div id="opts"></div></div>
 <div id="modal"><div id="sheet"></div></div><div id="toast"></div>
 <div id="load"><h1 style="color:#f7dc8a;margin:0 0 8px" id="lt"></h1><p id="lf" class="h" style="max-width:360px"></p></div>
 <!--JS-->
