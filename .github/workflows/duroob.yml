@@ -1,0 +1,37 @@
+name: Build Duroob APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Build APK
+        working-directory: duroob
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          convert -size 512x512 gradient:'#22306a-#0a0f1f' -fill '#e0b84a' -draw 'polygon 256,90 300,220 430,256 300,292 256,422 212,292 82,256 212,220' icon.png
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.duroob.knowledge","appName":"دروب العلم","webDir":"www","backgroundColor":"#0a0f1f"}
+          JSON
+          npx cap add android
+          for d in android/app/src/main/res/mipmap-*; do
+            case $d in *anydpi*) rm -rf "$d" ;; *) cp icon.png "$d/ic_launcher.png"; cp icon.png "$d/ic_launcher_round.png"; cp icon.png "$d/ic_launcher_foreground.png" ;; esac
+          done
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.VIBRATE"/><application#' $M
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          keytool -genkeypair -keystore duroob.keystore -alias d -keyalg RSA -keysize 2048 -validity 10000 -storepass duroob123 -keypass duroob123 -dname "CN=Duroob"
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p 4 app/build/outputs/apk/release/app-release-unsigned.apk ../a.apk
+          $BT/apksigner sign --ks ../duroob.keystore --ks-pass pass:duroob123 --key-pass pass:duroob123 --out ../duroob.apk ../a.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: duroob-apk, path: duroob/duroob.apk }

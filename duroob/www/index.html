@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0f1f">
+<title>دروب العلم · Roads of Knowledge</title>
+<style>
+:root{--bg:#0a0f1f;--bg2:#141c3a;--card:#16204a;--line:#2b3868;--ink:#f6edd2;--mut:#aeb7d8;--gold:#e0b84a;--gold2:#f7dc8a;--ok:#2f9e6b;--warn:#d9a227;--bad:#c94a4a;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% -10%,#22306a,#0a0f1f 60%);color:var(--ink);font-family:'Segoe UI',Tahoma,system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
+header h1{font-size:1.05rem;margin:0;flex:1;color:var(--gold2);letter-spacing:.3px}
+.chip{background:#ffffff14;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.85rem;display:flex;gap:5px;align-items:center}
+main{flex:1;overflow:auto;padding:4px 14px 90px;scroll-behavior:smooth}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;background:#0d1430ee;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;padding:11px 4px;font-size:.85rem;color:var(--mut);transition:color .2s,transform .2s}
+nav button.on{color:var(--gold2)}nav button:active{transform:scale(.94)}
+.card{background:linear-gradient(160deg,var(--card),#101839);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0;box-shadow:0 12px 30px -18px #000}
+.btn{background:linear-gradient(135deg,var(--gold),#b98d22);color:#1a1405;font-weight:700;border-radius:14px;padding:11px 18px;box-shadow:0 8px 20px -10px var(--gold);transition:transform .15s}
+.btn:active{transform:scale(.96)}.btn.sec{background:#ffffff14;color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn[disabled]{opacity:.45}
+h2,h3{margin:6px 0}.hint{color:var(--mut);font-size:.88rem}
+.map{position:relative}
+.ov{position:fixed;inset:0;background:#050814cc;display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .25s}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#18235a,#0d1432);border:1px solid var(--line);border-radius:26px 26px 0 0;padding:16px;animation:up .38s cubic-bezier(.16,1,.3,1)}
+@keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(60px);opacity:0}}
+@keyframes pulse{0%,100%{r:20}50%{r:24}}@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.grid{display:grid;gap:6px;justify-content:center;direction:ltr;margin:10px auto}
+.cell{width:46px;height:46px;border:2px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;text-transform:uppercase;transition:background .35s,transform .2s}
+.cell.g{background:var(--ok);border-color:var(--ok)}.cell.y{background:var(--warn);border-color:var(--warn)}.cell.x{background:#3a4470;border-color:#3a4470}.cell.pop{animation:pop .2s}
+.kb{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:8px;direction:ltr}
+.key{min-width:30px;padding:10px 6px;border-radius:9px;background:#ffffff1a;font-weight:700;font-size:.95rem}
+.key.g{background:var(--ok)}.key.y{background:var(--warn)}.key.x{background:#2a3157;color:#7f89b3}
+.tiles{display:grid;grid-template-columns:repeat(3,76px);gap:8px;justify-content:center;margin:14px 0;direction:ltr}
+.tile{width:76px;height:76px;border-radius:16px;background:#1b2757;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;transition:all .25s}
+.tile.on{background:#3a2f0b;border-color:var(--gold);box-shadow:0 0 18px -4px var(--gold)}
+.opt{display:block;width:100%;text-align:start;margin:6px 0;padding:12px;border-radius:14px;background:#ffffff12;border:1px solid var(--line)}
+.opt.ok{background:#1f5f43}.opt.no{background:#6a2a2a}
+.slot{aspect-ratio:1;border:2px dashed var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff0a;position:relative}
+.slot.b{border-style:solid;background:#16204a}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bar{height:8px;background:#ffffff1a;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--gold);padding:9px 16px;border-radius:12px;z-index:50;animation:fade .2s}
+.row{display:flex;gap:8px;align-items:center}.sp{justify-content:space-between}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background-image:radial-gradient(2px 2px at 20% 30%,#f7dc8a99,transparent),radial-gradient(1.5px 1.5px at 70% 20%,#fff9,transparent),radial-gradient(2px 2px at 40% 80%,#f7dc8a77,transparent),radial-gradient(1.5px 1.5px at 85% 65%,#fff8,transparent);background-size:300px 300px;animation:tw 6s linear infinite}
+@keyframes tw{to{background-position:0 300px}}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:60}
+.slot.b{animation:pop .4s}.card{transition:transform .2s}.card:active{transform:scale(.99)}
+</style>
+</head>
+<body>
+<header><h1 id="ttl"></h1><div class="chip" id="coins"></div><div class="chip" id="know"></div></header>
+<main id="m"></main>
+<nav><button data-t="j"></button><button data-t="c"></button><button data-t="s"></button></nav>
+<canvas id="cf"></canvas>
+<script>
+"use strict";
+function confetti(){const c=document.getElementById('cf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const P=[];for(let i=0;i<90;i++)P.push({x:innerWidth/2,y:innerHeight*.6,vx:(Math.random()-.5)*12,vy:-Math.random()*14-4,s:4+Math.random()*6,c:['#e0b84a','#f7dc8a','#2f9e6b','#7fc8ff','#f6edd2'][i%5],r:Math.random()*6});let f=0;(function a(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});if(++f<110)requestAnimationFrame(a);else x.clearRect(0,0,c.width,c.height)})()}
+/* ===== اللغة ===== */
+const L={ar:{
+ title:'دروب العلم',journey:'الرحلة',city:'المدينة',settings:'الإعدادات',station:'المحطة',play:'العب',locked:'مغلقة',next:'التالي',close:'إغلاق',
+ win:'أحسنت! فُزت بالمحطة',lose:'حاول مرة أخرى',coins:'عملات',know:'علم',word:'كلمة المحطة',stars:'أنِر النجوم',quiz:'اختبار سريع',clue:'تلميح',
+ tries:'محاولات',moves:'حركات',stars_h:'اضغط على نجمة فتتبدّل هي والمجاورة لها. أنِر كل النجوم.',enter:'تأكيد',del:'حذف',vehicle:'مركبتك',
+ train:'قطار',ship:'سفينة',car:'سيارة',build:'ابنِ',upgrade:'طوّر',collect:'اجمع الدخل',income:'الدخل',lvl:'مستوى',cost:'التكلفة',
+ mosque:'مسجد',school:'مدرسة',market:'سوق',library:'مكتبة',fountain:'نافورة',garden:'حديقة',
+ lang:'اللغة',limit:'تنبيه الاستراحة (دقيقة)',notif:'تفعيل الإشعارات',off:'بدون',reset:'إعادة التقدّم',
+ breakT:'حان وقت الاستراحة',breakB:'لقد لعبت فترة جيدة. قم، تحرّك، اشرب ماء، وإن كان وقت صلاة فبادر إليها. ثم عُد بنشاط.',cont:'سأكمل بعد قليل',stop:'سأتوقف الآن',
+ welcome:'مرحبًا بعودتك',streak:'أيام متتالية',collected:'تم جمع',noGold:'لا تكفي العملات',tip:'لا موسيقى ولا كائنات حية ولا قمار. لعب نظيف يزيد علمك.',
+ total:'محطات مكتملة',notReady:'لا يوجد دخل بعد'},
+en:{
+ title:'Roads of Knowledge',journey:'Journey',city:'City',settings:'Settings',station:'Station',play:'Play',locked:'Locked',next:'Next',close:'Close',
+ win:'Well done! Station cleared',lose:'Try again',coins:'Coins',know:'Knowledge',word:'Station word',stars:'Light the stars',quiz:'Quick quiz',clue:'Clue',
+ tries:'tries',moves:'moves',stars_h:'Tap a star: it and its neighbours flip. Light them all.',enter:'Enter',del:'Delete',vehicle:'Your vehicle',
+ train:'Train',ship:'Ship',car:'Car',build:'Build',upgrade:'Upgrade',collect:'Collect income',income:'Income',lvl:'Level',cost:'Cost',
+ mosque:'Mosque',school:'School',market:'Market',library:'Library',fountain:'Fountain',garden:'Garden',
+ lang:'Language',limit:'Break reminder (minutes)',notif:'Enable notifications',off:'Off',reset:'Reset progress',
+ breakT:'Time for a break',breakB:'You have played for a good while. Stand up, stretch, drink water, and if it is prayer time, go pray. Come back refreshed.',cont:'A bit later',stop:'I will stop now',
+ welcome:'Welcome back',streak:'day streak',collected:'Collected',noGold:'Not enough coins',tip:'No music, no living beings, no gambling. Clean play that grows your knowledge.',
+ total:'Stations cleared',notReady:'No income yet'}};
+/* ===== المحتوى ===== */
+const W={ar:[['ايمان','التصديق الجازم بأركانه الستة'],['رمضان','شهر الصيام'],['محراب','مكان وقوف الإمام في المسجد'],['تسبيح','قول: سبحان الله'],['صدقات','ما يُبذل للفقراء تقرّبًا إلى الله'],['توحيد','إفراد الله بالعبادة'],['رسالة','ما بُعث به الأنبياء'],['ميزان','يوزن به العمل يوم القيامة'],['امانة','ضد الخيانة'],['عبادة','كل ما يحبه الله من الأعمال'],['طهارة','شرط لصحة الصلاة'],['عرفات','يقف فيها الحجاج'],['جبريل','الملَك الموكّل بالوحي'],['اسلام','الدين الخاتم'],['الفجر','أول صلوات اليوم'],['العصر','الصلاة الوسطى'],['الظهر','صلاة بعد الزوال'],['الصوم','إمساك عن المفطرات'],['الدعاء','مخ العبادة'],['الشكر','الثناء على المنعم'],['الصبر','حبس النفس على الطاعة'],['العلم','نور'],['الحمد','الثناء على الله'],['التوبة','الرجوع إلى الله']],
+en:[['FAITH','Firm belief'],['QURAN','The holy book'],['SALAH','Ritual prayer'],['ZAKAT','Obligatory charity'],['MECCA','City of the Kaaba'],['ISLAM','Submission to God'],['TAQWA','God-consciousness'],['SHUKR','Gratitude'],['IFTAR','Meal that breaks the fast'],['ADHAN','Call to prayer'],['TAWAF','Circling the Kaaba'],['HIJRA','Migration to Medina'],['UMRAH','The lesser pilgrimage'],['JANNA','Paradise'],['IMAAN','Faith'],['TAUBA','Repentance'],['KAABA','The sacred House in Mecca'],['PEACE','Salam'],['TRUST','Amanah'],['MERCY','Rahma']]};
+const KB={ar:'ضصثقفغعهخحجد شسيبلاتنمكط ئءؤرىةوزظ'.replace(/[ئءؤى]/g,'').split(' ').join('').split(''),en:'QWERTYUIOPASDFGHJKLZXCVBNM'.split('')};
+const Q=[ // [سؤال عربي, English, [خيارات ar],[options en], index]
+['كم عدد أركان الإسلام؟','How many pillars does Islam have?',['3','4','5','6'],['3','4','5','6'],2],
+['كم عدد الصلوات المفروضة يوميًا؟','How many daily prayers are obligatory?',['3','4','5','6'],['3','4','5','6'],2],
+['أطول سورة في القرآن؟','Longest chapter of the Quran?',['البقرة','النساء','الكهف','يس'],['Al-Baqarah','An-Nisa','Al-Kahf','Ya-Sin'],0],
+['شهر الصيام هو؟','The month of fasting is?',['شعبان','رمضان','رجب','شوال'],['Shaban','Ramadan','Rajab','Shawwal'],1],
+['قبلة المسلمين؟','The Muslim qibla is?',['القدس','المدينة','الكعبة','عرفات'],['Jerusalem','Medina','The Kaaba','Arafat'],2],
+['عدد سور القرآن؟','Number of chapters in the Quran?',['100','110','114','120'],['100','110','114','120'],2],
+['خاتم الأنبياء؟','The final Prophet?',['موسى','عيسى','محمد ﷺ','إبراهيم'],['Moses','Jesus','Muhammad ﷺ','Abraham'],2],
+['الملَك الموكّل بالوحي؟','The angel of revelation?',['ميكائيل','جبريل','إسرافيل','رضوان'],['Michael','Gabriel','Israfil','Ridwan'],1],
+['إلى أي مدينة هاجر النبي ﷺ؟','To which city did the Prophet ﷺ migrate?',['الطائف','دمشق','المدينة','أريحا'],['Taif','Damascus','Medina','Jericho'],2],
+['نسبة زكاة النقود؟','Zakat rate on savings?',['1%','2.5%','5%','10%'],['1%','2.5%','5%','10%'],1],
+['ركعات صلاة الفجر؟','Rakahs of Fajr?',['2','3','4','5'],['2','3','4','5'],0],
+['الحج يكون في شهر؟','Hajj takes place in the month of?',['رمضان','محرم','ذو الحجة','صفر'],['Ramadan','Muharram','Dhul-Hijjah','Safar'],2]];
+const B={mosque:{c:50,i:2},school:{c:80,i:3},market:{c:120,i:5},library:{c:150,i:6},fountain:{c:40,i:1},garden:{c:60,i:2}};
+const VEH=['train','ship','car'];
+const TYPES=['word','stars','quiz'];
+const N_ST=18;
+/* ===== الحالة ===== */
+const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c??'')));return e};
+let S;try{S=JSON.parse(localStorage.getItem('dd')||'null')}catch(e){S=null}
+S=Object.assign({lang:(navigator.language||'ar').startsWith('en')?'en':'ar',coins:30,know:0,station:0,veh:'train',city:[null,null,null,null,null,null],t0:Date.now(),streak:0,day:'',limit:20,done:0},S||{});
+const save=()=>{try{localStorage.setItem('dd',JSON.stringify(S))}catch(e){}};
+const t=k=>L[S.lang][k]||k;
+let tab='j',playSec=0;
+function toast(m){const x=el('div',{class:'toast'},m);document.body.append(x);setTimeout(()=>x.remove(),1800)}
+function vib(n){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
+function lang(){const a=S.lang==='ar';document.documentElement.lang=S.lang;document.documentElement.dir=a?'rtl':'ltr';document.title=t('title')}
+function head(){$('#ttl').textContent=t('title');$('#coins').textContent='◆ '+S.coins;$('#know').textContent='✦ '+S.know;document.querySelectorAll('nav button').forEach((b,i)=>{b.textContent=[t('journey'),t('city'),t('settings')][i];b.classList.toggle('on',b.dataset.t===tab)})}
+document.querySelectorAll('nav button').forEach((b,i)=>b.dataset.t=['j','c','s'][i]);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+function overlay(content,onClose){const o=el('div',{class:'ov'});const s=el('div',{class:'sheet'},content);o.append(s);o.onclick=e=>{if(e.target===o){o.remove();onClose&&onClose();render()}};document.body.append(o);o.close=()=>{o.remove();onClose&&onClose();render()};return o}
+/* ===== المركبات (أشكال هندسية فقط) ===== */
+function vehicle(k,size=56){const g={
+train:'<rect x="4" y="18" width="44" height="22" rx="5" fill="#e0b84a"/><rect x="10" y="22" width="9" height="9" rx="2" fill="#0a0f1f"/><rect x="24" y="22" width="9" height="9" rx="2" fill="#0a0f1f"/><rect x="38" y="10" width="12" height="30" rx="4" fill="#b98d22"/><circle cx="14" cy="44" r="5" fill="#f6edd2"/><circle cx="34" cy="44" r="5" fill="#f6edd2"/><circle cx="46" cy="44" r="4" fill="#f6edd2"/>',
+ship:'<path d="M4 34h52l-8 14H14z" fill="#e0b84a"/><rect x="29" y="8" width="3" height="26" fill="#f6edd2"/><path d="M33 10l18 20H33z" fill="#f7dc8a"/><path d="M27 14L12 30h15z" fill="#f6edd2"/>',
+car:'<path d="M4 34l6-14h32l8 14z" fill="#e0b84a"/><rect x="2" y="32" width="54" height="12" rx="5" fill="#b98d22"/><rect x="15" y="22" width="9" height="8" fill="#0a0f1f"/><rect x="28" y="22" width="9" height="8" fill="#0a0f1f"/><circle cx="14" cy="46" r="6" fill="#f6edd2"/><circle cx="44" cy="46" r="6" fill="#f6edd2"/>'};
+ return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 60 56">'+g[k]+'</svg>'}
+/* ===== الرحلة ===== */
+function journey(){const m=$('#m');m.replaceChildren();
+ const done=S.station,h=70,H=N_ST*h+60,xs=i=>i%2?260:100,ys=i=>H-50-i*h;
+ let pts=[];for(let i=0;i<N_ST;i++)pts.push(xs(i)+','+ys(i));
+ const svg=el('div',{class:'map'});let inner='<svg viewBox="0 0 360 '+H+'" width="100%"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#2b3868" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+pts.slice(0,Math.min(done+1,N_ST)).join(' ')+'" fill="none" stroke="#e0b84a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 12"/>';
+ for(let i=0;i<N_ST;i++){const st=i<done?'ok':i===done?'cur':'lock',c=st==='ok'?'#2f9e6b':st==='cur'?'#e0b84a':'#2b3868';
+  inner+='<g data-i="'+i+'" style="cursor:pointer"><circle cx="'+xs(i)+'" cy="'+ys(i)+'" r="22" fill="'+c+'" '+(st==='cur'?'style="animation:pulse 1.4s infinite"':'')+'/><text x="'+xs(i)+'" y="'+(ys(i)+6)+'" text-anchor="middle" font-size="17" font-weight="700" fill="'+(st==='lock'?'#8a94bd':'#0a0f1f')+'">'+(i+1)+'</text><text x="'+xs(i)+'" y="'+(ys(i)+40)+'" text-anchor="middle" font-size="11" fill="#aeb7d8">'+t(TYPES[i%3])+'</text></g>'}
+ const ci=Math.min(done,N_ST-1);inner+='<g transform="translate('+(xs(ci)-30)+','+(ys(ci)-62)+')">'+vehicle(S.veh,60).replace(/<\/?svg[^>]*>/g,'')+'</g></svg>';
+ svg.innerHTML=inner;m.append(el('div',{class:'row sp'},el('h2',{},t('journey')),el('span',{class:'hint'},t('total')+': '+done+'/'+N_ST)),el('div',{class:'bar'},(()=>{const i=el('i');i.style.width=(done/N_ST*100)+'%';return i})()),svg);
+ svg.querySelectorAll('g[data-i]').forEach(g=>g.onclick=()=>{const i=+g.dataset.i;if(i>done)return toast(t('locked'));openStation(i)});
+ const cur=svg.querySelector('g[data-i="'+Math.min(done,N_ST-1)+'"]');setTimeout(()=>cur&&cur.scrollIntoView({block:'center',behavior:'smooth'}),80)}
+function reward(i,bonus){const first=i===S.station;S.coins+=15+bonus;S.know+=first?5:1;if(first){S.station=Math.min(N_ST,S.station+1);S.done++}save();vib([30,40,30]);confetti();head()}
+function openStation(i){const k=TYPES[i%3];if(k==='word')wordGame(i);else if(k==='stars')starGame(i);else quizGame(i)}
+/* ===== لعبة الكلمة ===== */
+function wordGame(idx){const lg=S.lang,list=W[lg],[w,clue]=list[idx%list.length],len=w.length,tgt=w.split(''),rows=6;let r=0,cur=[],over=false;
+ const rtl=lg==='ar',board=el('div',{class:'grid',style:'grid-template-columns:repeat('+len+',46px);direction:'+(rtl?'rtl':'ltr')}),cells=[];
+ for(let a=0;a<rows;a++)for(let b=0;b<len;b++){const c=el('div',{class:'cell'});cells.push(c);board.append(c)}
+ const keys={},kb=el('div',{class:'kb'}),msg=el('div',{class:'hint',style:'text-align:center;min-height:1.4em'});
+ const keyset=KB[lg];let o;
+ const draw=()=>{for(let b=0;b<len;b++){const c=cells[r*len+b];c.textContent=cur[b]||'';c.classList.toggle('pop',!!cur[b])}};
+ const press=ch=>{if(over||cur.length>=len)return;cur.push(ch);draw()};
+ keyset.forEach(ch=>{const b=el('button',{class:'key',onclick:()=>press(ch)},ch);keys[ch]=b;kb.append(b)});
+ const del=el('button',{class:'key',onclick:()=>{cur.pop();draw()}},'⌫'),ent=el('button',{class:'key',style:'min-width:64px;background:#e0b84a;color:#1a1405',onclick:()=>{if(over)return;if(cur.length<len)return toast(len+(rtl?' أحرف':' letters'));
+  const g=cur.slice(),res=new Array(len).fill('x'),left={};tgt.forEach((c,i)=>{if(g[i]===c)res[i]='g';else left[c]=(left[c]||0)+1});
+  g.forEach((c,i)=>{if(res[i]!=='g'&&left[c]>0){res[i]='y';left[c]--}});
+  g.forEach((c,i)=>{cells[r*len+i].classList.add(res[i]);const kk=keys[c];if(kk){const p=kk.className;if(res[i]==='g'||!/ g/.test(p)&&(res[i]==='y'||!/ y/.test(p)))kk.className='key '+res[i]}});
+  if(res.every(x=>x==='g')){over=true;msg.textContent='✓ '+t('win');reward(idx,Math.max(0,(rows-r)*2));setTimeout(()=>o.close(),1300);return}
+  r++;cur=[];if(r>=rows){over=true;msg.textContent=t('lose')+' · '+w;vib(200)}},},t('enter'));
+ kb.append(del,ent);
+ o=overlay([el('h3',{},t('word')+' · '+t('station')+' '+(idx+1)),el('p',{class:'hint'},t('clue')+': '+clue+' ('+len+')'),board,msg,kb])}
+/* ===== لعبة النجوم ===== */
+function starGame(idx){const n=3,st=new Array(9).fill(true);let mv=0,over=false;
+ const flip=i=>{const x=i%3,y=Math.floor(i/3);[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const a=x+dx,b=y+dy;if(a>=0&&a<3&&b>=0&&b<3)st[b*3+a]=!st[b*3+a]})};
+ const taps=2+Math.min(6,Math.floor(idx/3)+2);for(let k=0;k<taps;k++)flip(Math.floor(Math.random()*9));if(st.every(Boolean))flip(4);
+ const grid=el('div',{class:'tiles'}),msg=el('div',{class:'hint',style:'text-align:center'}),tiles=[];
+ const star=on=>'<svg width="46" height="46" viewBox="0 0 46 46"><g transform="translate(23 23)" fill="'+(on?'#f7dc8a':'#3a4470')+'"><rect x="-13" y="-13" width="26" height="26" rx="2"/><rect x="-13" y="-13" width="26" height="26" rx="2" transform="rotate(45)"/></g></svg>';
+ const upd=()=>{tiles.forEach((tl,i)=>{tl.className='tile'+(st[i]?' on':'');tl.innerHTML=star(st[i])});msg.textContent=mv+' '+t('moves');if(st.every(Boolean)&&!over){over=true;msg.textContent='✓ '+t('win');reward(idx,Math.max(0,10-mv));setTimeout(()=>o.close(),1300)}};
+ for(let i=0;i<9;i++){const b=el('button',{class:'tile',onclick:()=>{if(over)return;flip(i);mv++;vib(15);upd()}});tiles.push(b);grid.append(b)}
+ const o=overlay([el('h3',{},t('stars')+' · '+t('station')+' '+(idx+1)),el('p',{class:'hint'},t('stars_h')),grid,msg]);upd()}
+/* ===== الاختبار السريع ===== */
+function quizGame(idx){const lg=S.lang==='ar'?0:1,pick=[];for(let k=0;k<3;k++)pick.push(Q[(idx*3+k*5)%Q.length]);let k=0,sc=0;const box=el('div');
+ const o=overlay(box),show=()=>{if(k>=3){const ok=sc>=2;box.replaceChildren(el('h3',{},ok?'✓ '+t('win'):t('lose')),el('p',{class:'hint'},sc+'/3'),el('button',{class:'btn',onclick:()=>o.close()},t('close')));if(ok)reward(idx,sc*3);return}
+  const q=pick[k],opts=q[2+lg],bs=opts.map((x,i)=>el('button',{class:'opt',onclick:()=>{bs.forEach((b,j)=>{b.disabled=true;if(j===q[4])b.classList.add('ok')});if(i!==q[4])bs[i].classList.add('no');else sc++;setTimeout(()=>{k++;show()},900)}},x));
+  box.replaceChildren(el('h3',{},t('quiz')+' · '+(k+1)+'/3'),el('p',{},q[lg]),...bs)};show()}
+/* ===== المدينة ===== */
+function bsvg(k,lv){const d={
+mosque:'<path d="M10 60V32h40v28z" fill="#e0b84a"/><path d="M14 32a16 16 0 0 1 32 0z" fill="#f7dc8a"/><rect x="50" y="14" width="6" height="46" fill="#b98d22"/><circle cx="53" cy="10" r="4" fill="#f7dc8a"/>',
+school:'<rect x="8" y="30" width="44" height="30" fill="#e0b84a"/><path d="M4 30L30 10l26 20z" fill="#b98d22"/><rect x="24" y="42" width="12" height="18" fill="#0a0f1f"/>',
+market:'<rect x="8" y="34" width="44" height="26" fill="#e0b84a"/><path d="M4 34h52l-6-14H10z" fill="#c94a4a"/><rect x="14" y="42" width="10" height="18" fill="#0a0f1f"/><rect x="36" y="42" width="10" height="10" fill="#0a0f1f"/>',
+library:'<rect x="8" y="22" width="44" height="38" fill="#e0b84a"/><rect x="14" y="28" width="6" height="32" fill="#0a0f1f"/><rect x="26" y="28" width="6" height="32" fill="#0a0f1f"/><rect x="38" y="28" width="6" height="32" fill="#0a0f1f"/><path d="M4 22L30 8l26 14z" fill="#b98d22"/>',
+fountain:'<ellipse cx="30" cy="52" rx="24" ry="8" fill="#e0b84a"/><rect x="27" y="26" width="6" height="26" fill="#f7dc8a"/><path d="M30 20c-8 4-10 12-8 16M30 20c8 4 10 12 8 16" stroke="#7fc8ff" stroke-width="3" fill="none"/>',
+garden:'<rect x="6" y="52" width="48" height="8" fill="#2f9e6b"/><circle cx="20" cy="40" r="12" fill="#2f9e6b"/><circle cx="40" cy="36" r="14" fill="#3fb07a"/><rect x="18" y="46" width="4" height="8" fill="#6b4a14"/><rect x="38" y="46" width="4" height="8" fill="#6b4a14"/>'};
+ return '<svg width="62" height="62" viewBox="0 0 60 64">'+d[k]+'</svg>'}
+const inc=()=>S.city.reduce((a,c)=>a+(c?B[c.k].i*c.l:0),0);
+function pending(){const mins=Math.min(480,(Date.now()-S.t0)/60000);return Math.floor(mins*inc())}
+function city(){const m=$('#m');m.replaceChildren();const p=pending();
+ m.append(el('div',{class:'row sp'},el('h2',{},t('city')),el('span',{class:'hint'},t('income')+': '+inc()+'/min')),
+  el('div',{class:'card row sp'},el('div',{},el('b',{},t('collect')),el('div',{class:'hint'},'+'+p+' ◆')),el('button',{class:'btn',onclick:()=>{if(!p)return toast(t('notReady'));S.coins+=p;S.t0=Date.now();save();head();toast(t('collected')+' '+p);city()}},'◆')));
+ const g=el('div',{class:'sg'});S.city.forEach((c,i)=>{const s=el('button',{class:'slot'+(c?' b':''),onclick:()=>slot(i)});if(c){s.innerHTML=bsvg(c.k)+'<div class="hint">'+t(c.k)+' · '+t('lvl')+' '+c.l+'</div>'}else s.innerHTML='<div style="font-size:2rem;color:#4b5890">+</div><div class="hint">'+t('build')+'</div>';g.append(s)});
+ m.append(g,el('div',{class:'card'},el('b',{},t('vehicle')),el('div',{class:'row',style:'margin-top:8px'},...VEH.map(v=>el('button',{class:'btn'+(S.veh===v?'':' sec'),onclick:()=>{S.veh=v;save();city()}},el('span',{html:''}),t(v))))))}
+function slot(i){const c=S.city[i];const box=el('div');const o=overlay(box);
+ if(!c){box.append(el('h3',{},t('build')),...Object.keys(B).map(k=>el('button',{class:'opt row sp',onclick:()=>{if(S.coins<B[k].c)return toast(t('noGold'));S.coins-=B[k].c;S.city[i]={k,l:1};save();head();o.close();city()}},el('span',{},t(k)),el('span',{class:'hint'},'◆ '+B[k].c+' · +'+B[k].i+'/min'))))}
+ else{const cost=Math.round(B[c.k].c*c.l*1.6);box.append(el('h3',{},t(c.k)+' · '+t('lvl')+' '+c.l),el('div',{html:bsvg(c.k)}),el('p',{class:'hint'},t('income')+': '+B[c.k].i*c.l+'/min'),c.l>=5?el('p',{class:'hint'},'MAX'):el('button',{class:'btn',onclick:()=>{if(S.coins<cost)return toast(t('noGold'));S.coins-=cost;c.l++;save();head();o.close();city()}},t('upgrade')+' · ◆ '+cost))}}
+/* ===== الإعدادات ===== */
+function settings(){const m=$('#m');m.replaceChildren(el('h2',{},t('settings')),
+ el('div',{class:'card row sp'},el('b',{},t('lang')),el('div',{class:'row'},el('button',{class:'btn'+(S.lang==='ar'?'':' sec'),onclick:()=>{S.lang='ar';save();render()}},'العربية'),el('button',{class:'btn'+(S.lang==='en'?'':' sec'),onclick:()=>{S.lang='en';save();render()}},'English'))),
+ el('div',{class:'card'},el('div',{class:'row sp'},el('b',{},t('limit')),(()=>{const s=el('select',{style:'background:#ffffff14;color:inherit;border:1px solid var(--line);border-radius:10px;padding:6px'},...[[0,t('off')],[10,'10'],[15,'15'],[20,'20'],[30,'30'],[45,'45']].map(([v,n])=>el('option',{value:v},n)));s.value=S.limit;s.onchange=()=>{S.limit=+s.value;playSec=0;save()};return s})()),
+  el('button',{class:'btn sec',style:'margin-top:10px',onclick:()=>{try{Notification.requestPermission().then(r=>toast(r))}catch(e){toast('—')}}},t('notif'))),
+ el('div',{class:'card hint'},t('tip')),el('button',{class:'btn sec',onclick:()=>{if(confirm('?')){localStorage.removeItem('dd');location.reload()}}},t('reset')))}
+function render(){lang();head();({j:journey,c:city,s:settings})[tab]()}
+/* ===== تنبيه الاستراحة: حتى لا يضيع وقتك ===== */
+setInterval(()=>{if(document.hidden||!S.limit)return;playSec++;if(playSec>=S.limit*60){playSec=0;
+ try{if(Notification.permission==='granted'&&document.hidden)new Notification(t('breakT'),{body:t('breakB')})}catch(e){}
+ const o=overlay([el('h2',{},'⏳ '+t('breakT')),el('p',{},t('breakB')),el('div',{class:'row'},el('button',{class:'btn sec',onclick:()=>o.close()},t('cont')),el('button',{class:'btn',onclick:()=>{o.close();tab='s';render()}},t('stop')))])}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.limit&&playSec>S.limit*60*0.9){try{if(Notification.permission==='granted')new Notification(t('breakT'),{body:t('breakB')})}catch(e){}}});
+/* ===== الاستمرارية اليومية ===== */
+(function(){const d=new Date().toISOString().slice(0,10);if(S.day!==d){const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.day===y?S.streak+1:1;S.day=d;S.coins+=5;save();setTimeout(()=>toast(t('welcome')+' · '+S.streak+' '+t('streak')+' (+5 ◆)'),600)}})();
+render();
+</script>
+</body>
+</html>
