@@ -37,7 +37,7 @@ jobs:
         working-directory: duroob
         run: |
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          convert -size 512x512 gradient:'#22306a-#0a0f1f' -fill '#e0b84a' -draw 'polygon 256,90 300,220 430,256 300,292 256,422 212,292 82,256 212,220' icon.png
+          sudo apt-get install -y imagemagick >/dev/null; convert -size 512x512 gradient:'#22306a-#0a0f1f' -fill '#e0b84a' -draw 'polygon 256,90 300,220 430,256 300,292 256,422 212,292 82,256 212,220' icon.png
           cat > capacitor.config.json <<'JSON'
           {"appId":"com.duroob.knowledge","appName":"دروب العلم","webDir":"www","backgroundColor":"#0a0f1f"}
           JSON
