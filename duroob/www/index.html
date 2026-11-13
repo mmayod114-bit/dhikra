@@ -55,14 +55,14 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;background-image:radia
 <body>
 <header><h1 id="ttl"></h1><div class="chip" id="coins"></div><div class="chip" id="know"></div></header>
 <main id="m"></main>
-<nav><button data-t="j"></button><button data-t="c"></button><button data-t="s"></button></nav>
+<nav><button></button><button></button><button></button><button></button></nav>
 <canvas id="cf"></canvas>
 <script>
 "use strict";
 function confetti(){const c=document.getElementById('cf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const P=[];for(let i=0;i<90;i++)P.push({x:innerWidth/2,y:innerHeight*.6,vx:(Math.random()-.5)*12,vy:-Math.random()*14-4,s:4+Math.random()*6,c:['#e0b84a','#f7dc8a','#2f9e6b','#7fc8ff','#f6edd2'][i%5],r:Math.random()*6});let f=0;(function a(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});if(++f<110)requestAnimationFrame(a);else x.clearRect(0,0,c.width,c.height)})()}
 /* ===== اللغة ===== */
 const L={ar:{
- title:'دروب العلم',journey:'الرحلة',city:'المدينة',settings:'الإعدادات',station:'المحطة',play:'العب',locked:'مغلقة',next:'التالي',close:'إغلاق',
+ title:'دروب العلم',race:'سباق المعرفة',raceD:'قُد مركبتك على الطريق: اجمع الجواهر والكتب وتجنّب الصخور. كلما تقدّمت زادت السرعة.',raceH:'اضغط يمين أو يسار الشاشة لتغيير المسار',best:'أفضل نتيجة',raceEnd:'انتهى السباق',again:'مرة أخرى',journey:'الرحلة',city:'المدينة',settings:'الإعدادات',station:'المحطة',play:'العب',locked:'مغلقة',next:'التالي',close:'إغلاق',
  win:'أحسنت! فُزت بالمحطة',lose:'حاول مرة أخرى',coins:'عملات',know:'علم',word:'كلمة المحطة',stars:'أنِر النجوم',quiz:'اختبار سريع',clue:'تلميح',
  tries:'محاولات',moves:'حركات',stars_h:'اضغط على نجمة فتتبدّل هي والمجاورة لها. أنِر كل النجوم.',enter:'تأكيد',del:'حذف',vehicle:'مركبتك',
  train:'قطار',ship:'سفينة',car:'سيارة',build:'ابنِ',upgrade:'طوّر',collect:'اجمع الدخل',income:'الدخل',lvl:'مستوى',cost:'التكلفة',
@@ -72,7 +72,7 @@ const L={ar:{
  welcome:'مرحبًا بعودتك',streak:'أيام متتالية',collected:'تم جمع',noGold:'لا تكفي العملات',tip:'لا موسيقى ولا كائنات حية ولا قمار. لعب نظيف يزيد علمك.',
  total:'محطات مكتملة',notReady:'لا يوجد دخل بعد'},
 en:{
- title:'Roads of Knowledge',journey:'Journey',city:'City',settings:'Settings',station:'Station',play:'Play',locked:'Locked',next:'Next',close:'Close',
+ title:'Roads of Knowledge',race:'Knowledge Rush',raceD:'Drive along the road: collect gems and books, dodge the rocks. The further you go, the faster it gets.',raceH:'Tap the left or right side of the screen to change lane',best:'Best score',raceEnd:'Race over',again:'Again',journey:'Journey',city:'City',settings:'Settings',station:'Station',play:'Play',locked:'Locked',next:'Next',close:'Close',
  win:'Well done! Station cleared',lose:'Try again',coins:'Coins',know:'Knowledge',word:'Station word',stars:'Light the stars',quiz:'Quick quiz',clue:'Clue',
  tries:'tries',moves:'moves',stars_h:'Tap a star: it and its neighbours flip. Light them all.',enter:'Enter',del:'Delete',vehicle:'Your vehicle',
  train:'Train',ship:'Ship',car:'Car',build:'Build',upgrade:'Upgrade',collect:'Collect income',income:'Income',lvl:'Level',cost:'Cost',
@@ -112,8 +112,8 @@ let tab='j',playSec=0;
 function toast(m){const x=el('div',{class:'toast'},m);document.body.append(x);setTimeout(()=>x.remove(),1800)}
 function vib(n){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
 function lang(){const a=S.lang==='ar';document.documentElement.lang=S.lang;document.documentElement.dir=a?'rtl':'ltr';document.title=t('title')}
-function head(){$('#ttl').textContent=t('title');$('#coins').textContent='◆ '+S.coins;$('#know').textContent='✦ '+S.know;document.querySelectorAll('nav button').forEach((b,i)=>{b.textContent=[t('journey'),t('city'),t('settings')][i];b.classList.toggle('on',b.dataset.t===tab)})}
-document.querySelectorAll('nav button').forEach((b,i)=>b.dataset.t=['j','c','s'][i]);
+function head(){$('#ttl').textContent=t('title');$('#coins').textContent='◆ '+S.coins;$('#know').textContent='✦ '+S.know;document.querySelectorAll('nav button').forEach((b,i)=>{b.textContent=[t('journey'),t('race'),t('city'),t('settings')][i];b.classList.toggle('on',b.dataset.t===tab)})}
+document.querySelectorAll('nav button').forEach((b,i)=>b.dataset.t=['j','r','c','s'][i]);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 function overlay(content,onClose){const o=el('div',{class:'ov'});const s=el('div',{class:'sheet'},content);o.append(s);o.onclick=e=>{if(e.target===o){o.remove();onClose&&onClose();render()}};document.body.append(o);o.close=()=>{o.remove();onClose&&onClose();render()};return o}
 /* ===== المركبات (أشكال هندسية فقط) ===== */
@@ -191,7 +191,7 @@ function settings(){const m=$('#m');m.replaceChildren(el('h2',{},t('settings')),
  el('div',{class:'card'},el('div',{class:'row sp'},el('b',{},t('limit')),(()=>{const s=el('select',{style:'background:#ffffff14;color:inherit;border:1px solid var(--line);border-radius:10px;padding:6px'},...[[0,t('off')],[10,'10'],[15,'15'],[20,'20'],[30,'30'],[45,'45']].map(([v,n])=>el('option',{value:v},n)));s.value=S.limit;s.onchange=()=>{S.limit=+s.value;playSec=0;save()};return s})()),
   el('button',{class:'btn sec',style:'margin-top:10px',onclick:()=>{try{Notification.requestPermission().then(r=>toast(r))}catch(e){toast('—')}}},t('notif'))),
  el('div',{class:'card hint'},t('tip')),el('button',{class:'btn sec',onclick:()=>{if(confirm('?')){localStorage.removeItem('dd');location.reload()}}},t('reset')))}
-function render(){lang();head();({j:journey,c:city,s:settings})[tab]()}
+function render(){lang();head();({j:journey,r:()=>{const m=$('#m');m.replaceChildren();runnerTab(m)},c:city,s:settings})[tab]()}
 /* ===== تنبيه الاستراحة: حتى لا يضيع وقتك ===== */
 setInterval(()=>{if(document.hidden||!S.limit)return;playSec++;if(playSec>=S.limit*60){playSec=0;
  try{if(Notification.permission==='granted'&&document.hidden)new Notification(t('breakT'),{body:t('breakB')})}catch(e){}
@@ -201,5 +201,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.limit&&p
 (function(){const d=new Date().toISOString().slice(0,10);if(S.day!==d){const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.day===y?S.streak+1:1;S.day=d;S.coins+=5;save();setTimeout(()=>toast(t('welcome')+' · '+S.streak+' '+t('streak')+' (+5 ◆)'),600)}})();
 render();
 </script>
+<script src="phaser.min.js"></script>
+<script src="runner.js"></script>
 </body>
 </html>

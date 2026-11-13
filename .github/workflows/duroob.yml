@@ -12,10 +12,30 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - name: Add Phaser and smoke test
+        working-directory: duroob
+        continue-on-error: true
+        run: |
+          npm init -y >/dev/null
+          npm i phaser@3.80.1 playwright
+          cp node_modules/phaser/dist/phaser.min.js www/
+          npx playwright install --with-deps chromium >/dev/null
+          cat > smoke.js <<'JS'
+          const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:800}});const E=[];p.on('pageerror',e=>E.push(e.message));p.on('console',m=>m.type()==='error'&&E.push(m.text()));
+          await p.addInitScript(()=>localStorage.setItem('dd',JSON.stringify({lang:'ar'})));
+          await p.goto('file://'+process.cwd()+'/www/index.html');await p.waitForTimeout(500);await p.screenshot({path:'s1.png'});
+          await p.click('nav button:nth-child(2)');await p.click('.btn');await p.waitForTimeout(500);
+          for(let i=0;i<8;i++){await p.mouse.click(i%2?60:300,400);await p.waitForTimeout(700)}
+          await p.screenshot({path:'s2.png'});console.log('canvas',await p.$$eval('canvas',c=>c.length),'errors',JSON.stringify(E));
+          if(E.length)process.exit(1);await b.close()})()
+          JS
+          node smoke.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: "duroob/s*.png" }
       - name: Build APK
         working-directory: duroob
         run: |
-          npm init -y >/dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           convert -size 512x512 gradient:'#22306a-#0a0f1f' -fill '#e0b84a' -draw 'polygon 256,90 300,220 430,256 300,292 256,422 212,292 82,256 212,220' icon.png
           cat > capacitor.config.json <<'JSON'
