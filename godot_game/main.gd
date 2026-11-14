@@ -6,6 +6,9 @@ var mats := {}
 var flames: Array = []
 var gears: Array = []
 var player: CharacterBody3D
+var world_env: Environment
+var quality := 1  # 0 أساسي (G81) 1 متوسط 2 عالٍ
+const QN := ["أساسي", "متوسط", "عالٍ"]
 var hud_label: Label
 var near_ms := false
 var chip: Label
@@ -438,6 +441,11 @@ func _ready() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.18, 0.13, 0.08)
 	env.fog_density = 0.012
+	world_env = env
+	var gpu := RenderingServer.get_video_adapter_name().to_lower()
+	var mobile := gpu.contains("mali") or gpu.contains("adreno") or gpu.contains("powervr")
+	quality = 0 if mobile and OS.get_processor_count() < 8 else (1 if mobile else 2)
+	apply_quality()
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -515,8 +523,8 @@ func _ready() -> void:
 	menu_panel.set_anchors_preset(Control.PRESET_CENTER)
 	menu_panel.offset_left = -240
 	menu_panel.offset_right = 240
-	menu_panel.offset_top = -170
-	menu_panel.offset_bottom = 170
+	menu_panel.offset_top = -210
+	menu_panel.offset_bottom = 210
 	var vb := VBoxContainer.new()
 	menu_panel.add_child(vb)
 	var tl := Label.new()
@@ -525,6 +533,8 @@ func _ready() -> void:
 	tl.text_direction = Control.TEXT_DIRECTION_RTL
 	tl.name = "T"
 	vb.add_child(tl)
+	vb.add_child(_opt_btn("تغيير المدينة", cycle_city))
+	vb.add_child(_opt_btn("تغيير الجودة", cycle_quality))
 	var cb := Button.new()
 	cb.text = "متابعة"
 	cb.add_theme_font_override("font", Gov.font)
@@ -568,6 +578,37 @@ func _process(dt: float) -> void:
 		typing = false
 		hud_label.text = ""
 
+func apply_quality() -> void:
+	var e := world_env
+	e.glow_enabled = true
+	e.ssao_enabled = quality >= 2 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	e.volumetric_fog_enabled = e.ssao_enabled
+	get_viewport().scaling_3d_scale = [0.85, 0.9, 1.0][quality]
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+
+func _opt_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_override("font", Gov.font)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(cb)
+	return b
+
+func cycle_city() -> void:
+	Gov.city = (Gov.city + 1) % Gov.CITIES.size()
+	Gov._save()
+	refresh_menu()
+
+func cycle_quality() -> void:
+	quality = (quality + 1) % 3
+	apply_quality()
+	refresh_menu()
+
+func refresh_menu() -> void:
+	if menu_panel.visible:
+		menu_panel.visible = false
+		toggle_menu()
+
 func toggle_menu() -> void:
 	menu_panel.visible = not menu_panel.visible
 	get_tree().paused = menu_panel.visible or Gov.is_locked()
@@ -576,6 +617,7 @@ func toggle_menu() -> void:
 		var s := "مواقيت الصلاة (" + str(Gov.CITIES[Gov.city][0]) + ")\n"
 		for k in ["fajr", "dhuhr", "asr", "maghrib", "isha"]:
 			s += Gov.PN[k] + ": " + Gov.fmt(tt.t[k]) + "\n"
+		s += "\nالجودة: " + QN[quality]
 		s += "\nقفل الصلاة والحد اليومي وإغلاق الليل ثابتة لا تُعطَّل."
 		(menu_panel.get_node("VBoxContainer/T") as Label).text = s
 
