@@ -1,0 +1,349 @@
+extends Node3D
+# دروب العلم — الفصل الأول (حيّ الوراقين). عالم مغلق، آلات وإضاءة صناعية فقط، بلا ذوات أرواح.
+const Player := preload("res://player.gd")
+var texcache := {}
+var mats := {}
+var flames: Array = []
+var gears: Array = []
+var player: CharacterBody3D
+var hud_label: Label
+var near_ms := false
+var typing := false
+
+func tex(n: String) -> ImageTexture:
+	if not texcache.has(n):
+		var img := Image.load_from_file("res://tex/%s.jpg" % n)
+		img.generate_mipmaps()
+		texcache[n] = ImageTexture.create_from_image(img)
+	return texcache[n]
+
+func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
+	var k := "%s%s" % [n, tint]
+	if mats.has(k): return mats[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(n + "_d")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = tex(n + "_n")
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(sc, sc, sc)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.85
+	mats[k] = m
+	return m
+
+func plain(c: Color, rough := 0.6, metal := 0.0, emit := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = emit
+	return m
+
+func box(p: Vector3, s: Vector3, m: Material, col := true) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = s
+	n.mesh = b
+	n.material_override = m
+	n.position = p
+	add_child(n)
+	if col:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = s
+		cs.shape = sh
+		sb.add_child(cs)
+		n.add_child(sb)
+	return n
+
+func cyl(p: Vector3, r: float, h: float, m: Material, col := false, seg := 16) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = seg
+	n.mesh = c
+	n.material_override = m
+	n.position = p
+	add_child(n)
+	if col:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = r
+		sh.height = h
+		cs.shape = sh
+		sb.add_child(cs)
+		n.add_child(sb)
+	return n
+
+func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32)) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = p
+	l.light_energy = e
+	l.omni_range = r
+	l.light_color = c
+	l.shadow_enabled = false
+	add_child(l)
+	flames.append([l, e, randf() * 10.0])
+	return l
+
+# ---- غرفة: جدران بفتحات أبواب (side: n,s,e,w -> عرض الباب) ----
+func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "wall", floor := "cobble") -> void:
+	var wm := mat(wall, 0.22)
+	var t := 1.2
+	box(c + Vector3(0, -0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat(floor, 0.25))
+	box(c + Vector3(0, h + 0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat("stone", 0.2, Color(0.7, 0.7, 0.7)))
+	for side in ["n", "s", "e", "w"]:
+		var horiz: bool = side == "n" or side == "s"
+		var len := w if horiz else d
+		var sgn := -1.0 if (side == "n" or side == "w") else 1.0
+		var off := (d if horiz else w) / 2.0 + t / 2.0
+		var dw: float = doors.get(side, 0.0)
+		var pos := c + (Vector3(0, h / 2.0, sgn * off) if horiz else Vector3(sgn * off, h / 2.0, 0))
+		if dw <= 0.0:
+			box(pos, Vector3(len + t * 2, h, t) if horiz else Vector3(t, h, len + t * 2), wm)
+		else:
+			var seg := (len + t * 2 - dw) / 2.0
+			var sh := Vector3(seg, h, t) if horiz else Vector3(t, h, seg)
+			var o := (dw + seg) / 2.0
+			box(pos + (Vector3(-o, 0, 0) if horiz else Vector3(0, 0, -o)), sh, wm)
+			box(pos + (Vector3(o, 0, 0) if horiz else Vector3(0, 0, o)), sh, wm)
+			var lh := h - 4.2
+			var lt := Vector3(dw, lh, t) if horiz else Vector3(t, lh, dw)
+			box(pos + Vector3(0, (h - lh) / 2.0, 0), lt, wm)
+
+func column(p: Vector3, h: float) -> void:
+	var sm := mat("marble", 0.3)
+	cyl(p + Vector3(0, h / 2.0, 0), 0.45, h, sm, true)
+	cyl(p + Vector3(0, 0.2, 0), 0.65, 0.4, sm)
+	cyl(p + Vector3(0, h - 0.2, 0), 0.65, 0.4, sm)
+
+func tripod(p: Vector3) -> void:
+	var wd := plain(Color(0.25, 0.17, 0.1), 0.8)
+	for i in 3:
+		var a := TAU * i / 3.0
+		var leg := cyl(p + Vector3(cos(a) * 0.28, 0.9, sin(a) * 0.28), 0.04, 1.8, wd)
+		leg.rotation = Vector3(sin(a) * 0.16, 0, -cos(a) * 0.16)
+	cyl(p + Vector3(0, 1.78, 0), 0.34, 0.16, plain(Color(0.5, 0.3, 0.12), 0.4, 0.8))
+	var f := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.2
+	s.height = 0.5
+	f.mesh = s
+	f.material_override = plain(Color(1, 0.55, 0.15), 1.0, 0.0, 4.0)
+	f.position = p + Vector3(0, 2.05, 0)
+	add_child(f)
+	light(p + Vector3(0, 2.3, 0), 2.4, 15.0)
+
+func lantern(p: Vector3, hang: float) -> void:
+	cyl(p + Vector3(0, hang / 2.0 + 0.25, 0), 0.015, hang, plain(Color(0.35, 0.3, 0.25), 0.5, 0.9), false, 6)
+	box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(Color(1.0, 0.7, 0.35), 0.7, 0.0, 2.6), false)
+	box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
+	light(p, 1.8, 13.0)
+
+func brazier(p: Vector3, face: float) -> void:
+	box(p, Vector3(0.9, 0.18, 0.5), plain(Color(0.3, 0.2, 0.1), 0.5, 0.8), false)
+	var refl := cyl(p + Vector3(0, 0.45, 0), 0.42, 0.04, plain(Color(0.85, 0.5, 0.25), 0.2, 1.0), false, 24)
+	refl.rotation = Vector3(PI / 2, 0, 0)
+	refl.rotation.y = face
+	var f := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.17
+	s.height = 0.4
+	f.mesh = s
+	f.material_override = plain(Color(1, 0.55, 0.15), 1.0, 0.0, 4.0)
+	f.position = p + Vector3(0, 0.3, 0)
+	add_child(f)
+	light(p + Vector3(0, 0.6, 0), 1.6, 11.0)
+
+func cog(p: Vector3, r: float, teeth: int, axis: Vector3, spd: float) -> void:
+	var g := Node3D.new()
+	g.position = p
+	var cm := plain(Color(0.62, 0.38, 0.18), 0.35, 0.9)
+	var body := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = 0.25
+	body.mesh = c
+	body.material_override = cm
+	g.add_child(body)
+	for i in teeth:
+		var a := TAU * i / teeth
+		var t := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(r * 0.28, 0.25, r * 0.3)
+		t.mesh = b
+		t.material_override = cm
+		t.position = Vector3(cos(a) * (r + r * 0.1), 0, sin(a) * (r + r * 0.1))
+		t.rotation.y = -a
+		g.add_child(t)
+	add_child(g)
+	g.rotation = Vector3(PI / 2, 0, 0) if axis == Vector3.RIGHT else Vector3.ZERO
+	gears.append([g, spd])
+
+func channel(a: Vector3, b: Vector3, w: float) -> void:
+	var mid := (a + b) / 2.0
+	var len := a.distance_to(b)
+	var stone := mat("stone", 0.3)
+	box(mid + Vector3(0, -0.2, 0), Vector3(len, 0.4, w + 1.2), stone)
+	box(mid + Vector3(0, 0.15, w / 2.0 + 0.3), Vector3(len, 0.5, 0.6), stone)
+	box(mid + Vector3(0, 0.15, -w / 2.0 - 0.3), Vector3(len, 0.5, 0.6), stone)
+	var wn := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(len, w)
+	wn.mesh = q
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nuniform vec3 c=vec3(.12,.32,.38);\nvoid fragment(){float t=TIME*.35;float v=sin((UV.x*40.+t*6.)+sin(UV.y*14.+t*3.)*1.5)*.5+.5;ALBEDO=c+v*.12;ROUGHNESS=.05;METALLIC=.35;SPECULAR=.9;EMISSION=c*.18;}"
+	sm.shader = sh
+	wn.material_override = sm
+	wn.position = mid + Vector3(0, 0.02, 0)
+	add_child(wn)
+
+func manuscript(p: Vector3) -> void:
+	box(p + Vector3(0, 0.55, 0), Vector3(1.0, 1.1, 0.7), plain(Color(0.35, 0.22, 0.12), 0.7))
+	var pg := box(p + Vector3(0, 1.14, 0), Vector3(0.8, 0.05, 0.5), plain(Color(0.9, 0.82, 0.62), 0.9, 0.0, 0.25), false)
+	pg.rotation.x = -0.25
+
+func _ready() -> void:
+	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
+	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "marble")
+	for x in [-6.0, 6.0]:
+		for z in [-6.0, 6.0]:
+			column(Vector3(x, 0, z), 8.6)
+	for x in [-9.5, 9.5]:
+		brazier(Vector3(x, 2.4, -3), 0.0)
+		brazier(Vector3(x, 2.4, 4), 0.0)
+	tripod(Vector3(-8, 0, 8.5))
+	tripod(Vector3(8, 0, 8.5))
+	lantern(Vector3(0, 6.2, 0), 2.8)
+	lantern(Vector3(-5, 6.4, -5), 2.4)
+	lantern(Vector3(5, 6.4, -5), 2.4)
+	lantern(Vector3(0, 6.4, 6), 2.4)
+	for i in 4:
+		box(Vector3(-9.6 + 0, 1.4 + i * 1.5, 7.5 - 0), Vector3(0.4, 0.12, 6), mat("wood", 0.5), false)
+	cog(Vector3(-10.2, 5.0, -6), 1.6, 12, Vector3.RIGHT, 0.4)
+	cog(Vector3(-10.2, 5.0, -2.9), 1.0, 8, Vector3.RIGHT, -0.65)
+	manuscript(Vector3(0, 0, 2))
+	# ---- ممر إلى حي الوراقين ----
+	room(Vector3(0, 0, -21), 5, 20, 5.5, {"n": 0.0, "s": 5.0}, "stone", "cobble")
+	tripod(Vector3(-1.6, 0, -16))
+	tripod(Vector3(1.6, 0, -26))
+	lantern(Vector3(0, 4.2, -21), 1.2)
+	# ---- قاعة الوراقين: قناة مياه ومطابع خشبية ----
+	room(Vector3(0, 0, -50), 30, 36, 10, {"s": 5.0}, "plaster", "cobble")
+	channel(Vector3(-13, 0, -50), Vector3(13, 0, -50), 3.0)
+	for x in [-9.0, -3.0, 3.0, 9.0]:
+		column(Vector3(x, 0, -44), 9.6)
+		column(Vector3(x, 0, -56), 9.6)
+		lantern(Vector3(x, 6.4, -50), 2.8)
+	for x in [-10.0, 10.0]:
+		box(Vector3(x, 0.9, -60), Vector3(4, 1.8, 2), mat("wood", 0.4))
+		box(Vector3(x, 2.1, -60), Vector3(0.5, 2.6, 0.5), mat("wood", 0.4))
+		box(Vector3(x, 3.3, -60), Vector3(3.4, 0.35, 0.5), mat("wood", 0.4))
+	brazier(Vector3(-14.4, 2.6, -46), 0.0)
+	brazier(Vector3(14.4, 2.6, -46), 0.0)
+	cog(Vector3(0, 3.0, -66.4), 2.0, 14, Vector3.RIGHT, 0.3)
+	cog(Vector3(3.2, 3.0, -66.4), 1.2, 9, Vector3.RIGHT, -0.5)
+	manuscript(Vector3(-11, 0, -42))
+	# ---- البيئة والإضاءة ----
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.02, 0.015, 0.01)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.32, 0.24, 0.16)
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.18, 0.13, 0.08)
+	env.fog_density = 0.012
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	# ---- اللاعب (منظور أول بلا جسد) ----
+	player = CharacterBody3D.new()
+	player.set_script(Player)
+	player.position = Vector3(0, 0.2, 8)
+	add_child(player)
+	# ---- الواجهة ----
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	hud_label = Label.new()
+	hud_label.text_direction = Control.TEXT_DIRECTION_RTL
+	hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud_label.anchor_left = 0.1
+	hud_label.anchor_right = 0.9
+	hud_label.anchor_top = 0.72
+	hud_label.anchor_bottom = 0.96
+	hud_label.add_theme_font_size_override("font_size", 26)
+	hud_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
+	hud_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	hud_label.add_theme_constant_override("outline_size", 8)
+	var ff := FontFile.new()
+	if FileAccess.file_exists("res://font.ttf"):
+		ff.load_dynamic_font("res://font.ttf")
+		hud_label.add_theme_font_override("font", ff)
+	cl.add_child(hud_label)
+	var args := OS.get_cmdline_user_args()
+	if "--shots" in args:
+		run_shots()
+
+func _process(dt: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for f in flames:
+		var l: OmniLight3D = f[0]
+		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
+	for g in gears:
+		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
+	# مخطوطات: النص يظهر عند الاقتراب
+	var near := Vector3(0, 0, 2).distance_to(player.global_position) < 2.6 or Vector3(-11, 0, -42).distance_to(player.global_position) < 2.6
+	if near and not near_ms:
+		near_ms = true
+		show_text("بسم الله الرحمن الرحيم. ابدأ عزمك بتأمل وتدبر؛ فكل بناء عظيم يبدأ بلبنة إتقان، ولا تعجل، فإن في روية الخُطا سلامة الفكر.")
+	elif not near and near_ms:
+		near_ms = false
+		typing = false
+		hud_label.text = ""
+
+func show_text(s: String) -> void:
+	typing = true
+	hud_label.text = ""
+	for ch in s:
+		if not typing: return
+		hud_label.text += ch
+		await get_tree().create_timer(0.03).timeout
+
+func run_shots() -> void:
+	var spots := [
+		[Vector3(0, 0.2, 10), 0.0, -0.05, ""],
+		[Vector3(-4, 0.2, 5), 0.8, -0.1, ""],
+		[Vector3(2, 0.2, 3.5), -0.3, -0.35, "ms"],
+		[Vector3(0, 0.2, -12), 0.0, 0.0, ""],
+		[Vector3(0, 0.2, -36), 0.0, -0.05, ""],
+		[Vector3(-6, 0.2, -47), 1.1, -0.1, ""],
+	]
+	var i := 0
+	for s in spots:
+		player.global_position = s[0]
+		player.rotation.y = s[1]
+		(player.get_node("Cam") as Camera3D).rotation.x = s[2]
+		if s[3] == "ms":
+			near_ms = false
+		for k in 18:
+			await get_tree().process_frame
+		if s[3] == "ms":
+			for k in 40:
+				await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("res://shots/s%d.png" % i)
+		i += 1
+	print("SHOTS_DONE")
+	get_tree().quit()

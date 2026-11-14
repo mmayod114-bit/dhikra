@@ -14,12 +14,13 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends xvfb libgl1 libxcursor1 libxinerama1 libxi6 mesa-vulkan-drivers unzip
           curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q g.zip
-          xvfb-run -a -s "-screen 0 820x420x24" ./Godot_v4.3-stable_linux.x86_64 --path godot_test --rendering-driver opengl3 --resolution 820x420 2>&1 | tail -20
-          ls godot_test
+          curl -fsSL -o godot_game/font.ttf https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf || echo FONTFAIL
+          xvfb-run -a -s "-screen 0 960x440x24" ./Godot_v4.3-stable_linux.x86_64 --path godot_game --rendering-driver opengl3 --resolution 960x440 -- --shots 2>&1 | tail -25
+          ls godot_game
       - name: Commit
         if: always()
         run: |
           git config user.name github-actions; git config user.email actions@github.com
-          git add -f godot_test/shot.png || true
+          git add -f godot_game/shots godot_game/font.ttf || true
           git commit -m "Godot shot" || exit 0
           git pull --rebase -q; git push -q
