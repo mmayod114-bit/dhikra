@@ -1,21 +1,29 @@
-name: Assets probe
+name: Assets fetch
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   a:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Probe Poly Haven
-        continue-on-error: true
+      - name: Fetch Poly Haven CC0
         run: |
-          cat > p.py <<'PY'
-          import json,sys
-          d=json.load(sys.stdin)
-          W=['sandstone','plaster','cobble','terracotta','dry','sand','roof_tiles','wood_floor','plank','stucco','marble','rug','carpet','arid','dusk','sunset','puresky','desert','clay','adobe','rough_wall','limestone','mosaic','zellige','pattern']
-          for k,v in d.items():
-              s=k.lower()
-              if any(w in s for w in W):
-                  print(k)
-          PY
-          for t in hdris textures; do echo "== $t"; curl -s "https://api.polyhaven.com/assets?t=$t" | python3 p.py | tr '\n' ' '; done
+          sudo apt-get install -y -q imagemagick >/dev/null
+          mkdir -p mihrab/assets t
+          B=https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k
+          for p in clay_plaster:wall yellow_plaster:plaster cobblestone_floor_01:cobble old_mosaic_floor:zel marble_tiles:marble wood_planks:wood dry_ground_01:earth sandstone_brick_wall_01:stone; do
+            id=${p%%:*}; n=${p##*:}
+            curl -fsSL -o t/d.jpg $B/$id/${id}_diff_1k.jpg && convert t/d.jpg -resize 512x512 -quality 74 mihrab/assets/${n}_d.jpg || echo FAIL $id d
+            curl -fsSL -o t/n.jpg $B/$id/${id}_nor_gl_1k.jpg && convert t/n.jpg -resize 512x512 -quality 74 mihrab/assets/${n}_n.jpg || echo FAIL $id n
+          done
+          curl -fsSL -o mihrab/assets/sky.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_late_afternoon_puresky_1k.hdr || echo FAIL hdr
+          ls -la mihrab/assets
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f mihrab/assets
+          git commit -m "Poly Haven CC0 assets" || exit 0
+          git pull --rebase -q; git push -q
