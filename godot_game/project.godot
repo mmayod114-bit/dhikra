@@ -9,6 +9,8 @@ window/size/viewport_width=1280
 window/size/viewport_height=600
 window/handheld/orientation=0
 [rendering]
+anti_aliasing/quality/screen_space_aa=1
+scaling_3d/scale=0.9
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 limits/opengl/max_renderable_lights=64
