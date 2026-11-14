@@ -82,7 +82,7 @@ func prayer_times(y: int, m: int, d: int, lat: float, lon: float, tz: float, mi:
 		return mid.call(t) + (-1.0 if ccw else 1.0) * rad_to_deg(acos(clampf(v, -1.0, 1.0))) / 15.0
 	var dcA: float = _sun(J + 0.5417).x
 	var acot := rad_to_deg(atan(1.0 / (1.0 + tan(deg_to_rad(absf(lat - dcA))))))
-	var va := (sin(deg_to_rad(-acot)) - sin(deg_to_rad(dcA)) * sin(deg_to_rad(lat))) / (cos(deg_to_rad(dcA)) * cos(deg_to_rad(lat)))
+	var va := (sin(deg_to_rad(acot)) - sin(deg_to_rad(dcA)) * sin(deg_to_rad(lat))) / (cos(deg_to_rad(dcA)) * cos(deg_to_rad(lat)))
 	var o := {"fajr": ang.call(fa, 0.2083, true), "sunrise": ang.call(0.833, 0.25, true), "dhuhr": mid.call(0.5), "asr": mid.call(0.5417) + rad_to_deg(acos(clampf(va, -1.0, 1.0))) / 15.0, "maghrib": ang.call(0.833, 0.75, false)}
 	o["isha"] = o.maghrib + (-ia) / 60.0 if ia < 0.0 else ang.call(ia, 0.8333, false)
 	var adj := tz - lon / 15.0
@@ -255,6 +255,14 @@ func _build_ui() -> void:
 	banner.add_theme_constant_override("outline_size", 8)
 	banner.visible = false
 	layer.add_child(banner)
+
+func jump_to(k: String, minutes: float) -> void:
+	var tt := today_times()
+	fake_offset_ms += _to_ms(tt.L, tt.t[k]) + minutes * 60000.0 - now_ms()
+
+func jump_hour(h: float) -> void:
+	var tt := today_times()
+	fake_offset_ms += _to_ms(tt.L, h) - now_ms()
 
 func debug_lock(type: String, remain_ms: float) -> void:
 	lock_type = ""

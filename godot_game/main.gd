@@ -440,11 +440,20 @@ func run_shots() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/s%d.png" % i))
 		i += 1
-	for ty in ["prayer", "night", "limit"]:
-		Gov.debug_lock(ty, 1500000.0)
-		for k in 6:
-			await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lock_%s.png" % ty))
-	print("GOV today:", Gov.today_times().t, " used=", Gov.used_min())
+	Gov.jump_to("dhuhr", 2.0)
+	for k in 150:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lock_prayer.png"))
+	Gov.lock_end = 0.0
+	Gov.jump_hour(23.5)
+	for k in 150:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lock_night.png"))
+	Gov.jump_hour(14.0)
+	Gov.played[Gov.local().key] = Gov.DAILY_LIMIT_MIN * 60.0 + 5.0
+	for k in 150:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lock_limit.png"))
+	print("GOV today:", Gov.today_times().t, " used=", Gov.used_min(), " locked=", Gov.lock_type)
 	print("SHOTS_DONE")
 	get_tree().quit()

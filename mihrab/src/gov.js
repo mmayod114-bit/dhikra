@@ -8,7 +8,7 @@ function sunPos(j){const d=j-2451545,g=fix(357.529+.98560028*d,360),q=fix(280.45
 export function prayerTimes(y,m,d,lat,lon,tz,mi=0){
  const[,fa,ia]=METHODS[mi],J=jd(y,m,d)-lon/360,mid=t=>fix(12-sunPos(J+t).eqt,24);
  const ang=(a,t,ccw)=>{const dc=sunPos(J+t).decl,v=(-sin(a)-sin(dc)*sin(lat))/(cos(dc)*cos(lat));return mid(t)+(ccw?-1:1)*acos(Math.max(-1,Math.min(1,v)))/15};
- const asr=t=>{const dc=sunPos(J+t).decl;return mid(t)+acos((sin(-acot(1+tan(Math.abs(lat-dc))))-sin(dc)*sin(lat))/(cos(dc)*cos(lat)))/15};
+ const asr=t=>{const dc=sunPos(J+t).decl;return mid(t)+acos((sin(acot(1+tan(Math.abs(lat-dc))))-sin(dc)*sin(lat))/(cos(dc)*cos(lat)))/15};
  const o={fajr:ang(fa,.2083,1),sunrise:ang(.833,.25,1),dhuhr:mid(.5),asr:asr(.5417),maghrib:ang(.833,.75,0)};
  o.isha=ia<0?o.maghrib+(-ia)/60:ang(ia,.8333,0);const adj=tz-lon/15;for(const k in o)o[k]=fix(o[k]+adj,24);return o}
 export const PN={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
