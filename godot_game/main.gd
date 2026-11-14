@@ -18,6 +18,12 @@ var west_water: MeshInstance3D
 var slab: Node3D
 var lever_arm: Node3D
 var gate_open := false
+var radio_done := false
+var freq := 88.0
+var radio_pos := Vector3(-8.0, 0, -96.0)
+var radio_dial: Node3D
+var radio_slab: Node3D
+const TARGET_FREQ := 104.5
 var btn: Button
 var quest: Label
 var menu_panel: Control
@@ -353,10 +359,69 @@ func build_puzzle() -> void:
 		box(Vector3(-8, 1.2, z), Vector3(0.6, 2.4, 0.6), mat("stone", 0.3))
 	# بوابة حجرية ثقيلة تُفتح بعد تشغيل الآلة
 	slab = box(Vector3(0, 2.1, -68.6), Vector3(5, 4.2, 0.8), mat("stone", 0.2, Color(0.8, 0.75, 0.7)))
-	room(Vector3(0, 0, -77), 5, 14, 5.5, {"s": 5.0}, "stone", "cobble")
+	room(Vector3(0, 0, -77), 5, 14, 5.5, {"s": 5.0, "n": 3.6}, "stone", "cobble")
 	tripod(Vector3(-1.6, 0, -72))
 	lantern(Vector3(0, 4.2, -77), 1.2)
 	manuscript(Vector3(0, 0, -81))
+
+func build_workshop() -> void:
+	var c := Vector3(0, 0, -96)
+	room(c, 22, 22, 9, {"s": 3.6, "n": 4.0}, "stone", "marble")
+	beams(c, 22.0, 22.0, 9.0)
+	var cop := plain(Color(0.72, 0.42, 0.2), 0.35, 0.8)
+	for z in [-90.0, -102.0]:
+		var p := cyl(Vector3(0, 6.5, z), 0.35, 20.0, cop)
+		p.rotation.z = PI / 2
+	for x in [-9.0, 9.0]:
+		cyl(Vector3(x, 3.5, -96), 0.4, 7.0, cop)
+		cog(Vector3(x * 0.9, 3.2, -100), 1.6, 12, Vector3.RIGHT if x < 0 else Vector3.LEFT, 0.5)
+	cog(Vector3(0, 6.2, -104.5), 2.2, 14, Vector3.FORWARD, -0.35)
+	for p in [Vector3(-9, 0, -90), Vector3(9, 0, -90), Vector3(-9, 0, -103), Vector3(9, 0, -103)]:
+		tripod(p)
+	lantern(Vector3(0, 7.0, -96), 1.5)
+	box(radio_pos + Vector3(0, 0.45, 0), Vector3(1.6, 0.9, 1.0), mat("wood", 0.4), true)
+	box(radio_pos + Vector3(0, 1.1, 0), Vector3(1.0, 0.5, 0.5), mat("wood", 0.4, Color(0.5, 0.4, 0.3)), false)
+	radio_dial = Node3D.new()
+	radio_dial.position = radio_pos + Vector3(0.1, 1.12, 0.27)
+	add_child(radio_dial)
+	var dm := cyl(Vector3.ZERO, 0.16, 0.06, cop)
+	remove_child(dm)
+	dm.rotation.x = PI / 2
+	radio_dial.add_child(dm)
+	var nd := MeshInstance3D.new()
+	var nb := BoxMesh.new()
+	nb.size = Vector3(0.03, 0.14, 0.04)
+	nd.mesh = nb
+	nd.material_override = plain(Color(0.1, 0.07, 0.04))
+	nd.position = Vector3(0, 0.08, 0.04)
+	radio_dial.add_child(nd)
+	var rl := OmniLight3D.new()
+	rl.position = radio_pos + Vector3(0, 2.0, 0.6)
+	rl.light_color = Color(1.0, 0.7, 0.35)
+	rl.light_energy = 1.2
+	rl.omni_range = 7.0
+	add_child(rl)
+	radio_slab = box(Vector3(0, 2.2, -107.6), Vector3(4.0, 4.4, 0.8), mat("stone", 0.2, Color(0.8, 0.75, 0.7)))
+
+func tune_radio() -> void:
+	if radio_done: return
+	freq += 1.5
+	if freq > 108.0: freq = 88.0
+	radio_dial.rotation.z = -(freq - 88.0) / 20.0 * TAU * 0.9
+	if abs(freq - TARGET_FREQ) <= 0.2:
+		radio_done = true
+		quest.text = "✓ صفا الإشارة (%.1f): فُتح باب البخار" % freq
+		Gov.toast.emit("صفت الإشارة وانفتح الباب")
+		create_tween().tween_property(radio_slab, "position:y", 7.2, 3.0)
+	else:
+		var d: float = abs(freq - TARGET_FREQ)
+		quest.text = "✸ المهمة: اضبط التردد حتى تصفو الإشارة\nالتردد %.1f — %s" % [freq, "تشويش خفيف" if d < 6.0 else "تشويش شديد"]
+
+func interact() -> void:
+	if (not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4:
+		use_lever()
+	elif (not radio_done) and player.global_position.distance_to(radio_pos) < 2.6:
+		tune_radio()
 
 func use_lever() -> void:
 	if gate_open: return
@@ -407,6 +472,7 @@ func _ready() -> void:
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
 	build_puzzle()
+	build_workshop()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
 		column(Vector3(x, 0, -56), 9.6)
@@ -504,7 +570,7 @@ func _ready() -> void:
 	btn.offset_top = -120
 	btn.offset_bottom = -30
 	btn.visible = false
-	btn.pressed.connect(use_lever)
+	btn.pressed.connect(interact)
 	cl.add_child(btn)
 	var mb := Button.new()
 	mb.text = "☰"
@@ -565,7 +631,7 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
-	btn.visible = (not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4
+	btn.visible = ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6)
 	if gate_open:
 		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
@@ -662,6 +728,18 @@ func run_shots() -> void:
 	for k in 160:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/p2.png"))
+	player.global_position = Vector3(-5, 0.2, -90)
+	player.rotation.y = 0.5
+	for k in 100:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/w1.png"))
+	for k in 11:
+		tune_radio()
+	player.global_position = Vector3(0, 0.2, -98)
+	player.rotation.y = 0.0
+	for k in 220:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/w2.png"))
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
