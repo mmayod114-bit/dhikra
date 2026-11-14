@@ -1,0 +1,25 @@
+name: Godot test
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Godot
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1 libxcursor1 libxinerama1 libxrandr1 libxi6 libasound2t64 mesa-vulkan-drivers unzip
+          curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q g.zip
+          xvfb-run -a -s "-screen 0 820x420x24" ./Godot_v4.3-stable_linux.x86_64 --path godot_test --rendering-driver opengl3 --resolution 820x420 2>&1 | tail -20
+          ls godot_test
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_test/shot.png
+          git commit -m "Godot shot" || exit 0
+          git pull --rebase -q; git push -q
