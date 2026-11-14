@@ -26,3 +26,10 @@ jobs:
           git add -f mihrab/dist
           git commit -m "Mihrab build output" || exit 0
           git pull --rebase -q; git push -q
+      - name: Release preview
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mihrab-preview -y --cleanup-tag || true
+          gh release create mihrab-preview mihrab/dist/mihrab.html -t "Mihrab preview" -n "preview"
