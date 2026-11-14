@@ -83,23 +83,23 @@ func cyl(p: Vector3, r: float, h: float, m: Material, col := false, seg := 16) -
 		n.add_child(sb)
 	return n
 
-func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32)) -> OmniLight3D:
+func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = p
 	l.light_energy = e
 	l.omni_range = r
 	l.light_color = c
-	l.shadow_enabled = false
+	l.shadow_enabled = sh
 	add_child(l)
 	flames.append([l, e, randf() * 10.0])
 	return l
 
 # ---- غرفة: جدران بفتحات أبواب (side: n,s,e,w -> عرض الباب) ----
 func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "wall", floor := "cobble") -> void:
-	var wm := mat(wall, 0.22)
+	var wm := mat(wall, 0.15)
 	var t := 1.2
-	box(c + Vector3(0, -0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat(floor, 0.25))
-	box(c + Vector3(0, h + 0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat("stone", 0.2, Color(0.7, 0.7, 0.7)))
+	box(c + Vector3(0, -0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat(floor, 0.1))
+	box(c + Vector3(0, h + 0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat("wood", 0.12, Color(0.55, 0.5, 0.45)))
 	for side in ["n", "s", "e", "w"]:
 		var horiz: bool = side == "n" or side == "s"
 		var len := w if horiz else d
@@ -142,11 +142,11 @@ func tripod(p: Vector3) -> void:
 	add_child(f)
 	light(p + Vector3(0, 2.3, 0), 2.4, 15.0)
 
-func lantern(p: Vector3, hang: float) -> void:
+func lantern(p: Vector3, hang: float, sh := false) -> void:
 	cyl(p + Vector3(0, hang / 2.0 + 0.25, 0), 0.015, hang, plain(Color(0.35, 0.3, 0.25), 0.5, 0.9), false, 6)
 	box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(Color(1.0, 0.7, 0.35), 0.7, 0.0, 2.6), false)
 	box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
-	light(p, 1.8, 13.0)
+	light(p, 1.8, 13.0, Color(1.0, 0.66, 0.32), sh)
 
 func brazier(p: Vector3, face: float) -> void:
 	box(p, Vector3(0.9, 0.18, 0.5), plain(Color(0.3, 0.2, 0.1), 0.5, 0.8), false)
@@ -166,28 +166,79 @@ func brazier(p: Vector3, face: float) -> void:
 func cog(p: Vector3, r: float, teeth: int, axis: Vector3, spd: float) -> void:
 	var g := Node3D.new()
 	g.position = p
-	var cm := plain(Color(0.62, 0.38, 0.18), 0.35, 0.9)
-	var body := MeshInstance3D.new()
+	var cm := plain(Color(0.5, 0.34, 0.2), 0.4, 0.95)
+	var dk := plain(Color(0.3, 0.22, 0.15), 0.5, 0.9)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r * 0.82
+	tm.outer_radius = r
+	ring.mesh = tm
+	ring.material_override = cm
+	ring.scale = Vector3(1, 1.6, 1)
+	g.add_child(ring)
+	for i in 6:
+		var sp := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(r * 1.7, 0.1, r * 0.12)
+		sp.mesh = b
+		sp.material_override = dk
+		sp.rotation.y = PI * i / 6.0
+		g.add_child(sp)
+	var hub := MeshInstance3D.new()
 	var c := CylinderMesh.new()
-	c.top_radius = r
-	c.bottom_radius = r
-	c.height = 0.25
-	body.mesh = c
-	body.material_override = cm
-	g.add_child(body)
+	c.top_radius = r * 0.2
+	c.bottom_radius = r * 0.2
+	c.height = 0.5
+	hub.mesh = c
+	hub.material_override = cm
+	g.add_child(hub)
 	for i in teeth:
 		var a := TAU * i / teeth
 		var t := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(r * 0.28, 0.25, r * 0.3)
+		b.size = Vector3(r * 0.22, 0.2, r * 0.26)
 		t.mesh = b
 		t.material_override = cm
-		t.position = Vector3(cos(a) * (r + r * 0.1), 0, sin(a) * (r + r * 0.1))
+		t.position = Vector3(cos(a) * (r + r * 0.06), 0, sin(a) * (r + r * 0.06))
 		t.rotation.y = -a
 		g.add_child(t)
 	add_child(g)
-	g.rotation = Vector3(PI / 2, 0, 0) if axis == Vector3.RIGHT else Vector3.ZERO
+	g.rotation = Vector3(PI / 2, 0, 0)
 	gears.append([g, spd])
+
+func beams(c: Vector3, w: float, d: float, h: float) -> void:
+	var wm := mat("wood", 0.3)
+	var n := int(d / 3.0)
+	for i in n + 1:
+		box(Vector3(c.x, h - 0.35, c.z - d / 2.0 + i * d / n), Vector3(w, 0.35, 0.4), wm, false)
+	for x in [-w / 4.0, w / 4.0]:
+		box(Vector3(c.x + x, h - 0.75, c.z), Vector3(0.5, 0.4, d), wm, false)
+
+func arch(c: Vector3, w: float, spring: float, th: float, yaw: float) -> void:
+	var a := w / 2.0
+	var R := w * 0.75
+	var th0 := acos((a - R) / R)
+	var outer: Array = []
+	var inner: Array = []
+	var N := 12
+	for i in N + 1:
+		var t := lerpf(PI, th0, float(i) / N)
+		outer.append(Vector2(-a + R + R * cos(t), R * sin(t)))
+		var Ri := R - th
+		var ti := lerpf(PI, acos((a - th - Ri) / Ri) if absf((a - th - Ri) / Ri) <= 1.0 else th0, float(i) / N)
+		inner.append(Vector2(-a + R + Ri * cos(ti), Ri * sin(ti)))
+	var pts := PackedVector2Array()
+	for p in outer: pts.append(p)
+	for i in range(N - 1, -1, -1): pts.append(Vector2(-outer[i].x, outer[i].y))
+	for i in range(0, N + 1): pts.append(Vector2(inner[N - i].x * -1.0, inner[N - i].y))
+	for i in range(N - 1, -1, -1): pts.append(inner[i] * Vector2(1, 1))
+	var cs := CSGPolygon3D.new()
+	cs.polygon = pts
+	cs.depth = 0.9
+	cs.material = mat("stone", 0.2)
+	cs.position = c + Vector3(0, spring, 0)
+	cs.rotation.y = yaw
+	add_child(cs)
 
 func channel(a: Vector3, b: Vector3, w: float) -> void:
 	var mid := (a + b) / 2.0
@@ -202,7 +253,7 @@ func channel(a: Vector3, b: Vector3, w: float) -> void:
 	wn.mesh = q
 	var sm := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nuniform vec3 c=vec3(.12,.32,.38);\nvoid fragment(){float t=TIME*.35;float v=sin((UV.x*40.+t*6.)+sin(UV.y*14.+t*3.)*1.5)*.5+.5;ALBEDO=c+v*.12;ROUGHNESS=.05;METALLIC=.35;SPECULAR=.9;EMISSION=c*.18;}"
+	sh.code = "shader_type spatial;\nrender_mode blend_mix,specular_schlick_ggx;\nuniform vec3 deep=vec3(.03,.16,.2);\nuniform vec3 shallow=vec3(.12,.45,.5);\nvoid fragment(){float t=TIME*.5;float w1=sin(UV.x*60.+t*4.+sin(UV.y*20.+t)*2.);float w2=sin(UV.x*35.-t*3.+UV.y*25.);float cau=pow(abs(sin(UV.x*90.+w1*2.)*sin(UV.y*30.+w2*2.)),.6);vec3 n=normalize(vec3(w1*.05,1.,w2*.05));NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);float f=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);ALBEDO=mix(deep,shallow,.35+.4*cau);ALPHA=.88;ROUGHNESS=.04;SPECULAR=1.;METALLIC=.2;EMISSION=shallow*(.25*cau+f*.3);}"
 	sm.shader = sh
 	wn.material_override = sm
 	wn.position = mid + Vector3(0, 0.02, 0)
@@ -224,7 +275,7 @@ func _ready() -> void:
 		brazier(Vector3(x, 2.4, 4), 0.0)
 	tripod(Vector3(-8, 0, 8.5))
 	tripod(Vector3(8, 0, 8.5))
-	lantern(Vector3(0, 6.2, 0), 2.8)
+	lantern(Vector3(0, 6.2, 0), 2.8, true)
 	lantern(Vector3(-5, 6.4, -5), 2.4)
 	lantern(Vector3(5, 6.4, -5), 2.4)
 	lantern(Vector3(0, 6.4, 6), 2.4)
@@ -232,6 +283,11 @@ func _ready() -> void:
 		box(Vector3(-9.6 + 0, 1.4 + i * 1.5, 7.5 - 0), Vector3(0.4, 0.12, 6), mat("wood", 0.5), false)
 	cog(Vector3(-10.2, 5.0, -6), 1.6, 12, Vector3.RIGHT, 0.4)
 	cog(Vector3(-10.2, 5.0, -2.9), 1.0, 8, Vector3.RIGHT, -0.65)
+	beams(Vector3(0, 0, 0), 22.0, 22.0, 9.0)
+	for z in [-6.0, 6.0]:
+		arch(Vector3(0, 0, z), 12.0, 5.2, 0.7, 0.0)
+	for x in [-6.0, 6.0]:
+		arch(Vector3(x, 0, 0), 12.0, 5.2, 0.7, PI / 2)
 	manuscript(Vector3(0, 0, 2))
 	# ---- ممر إلى حي الوراقين ----
 	room(Vector3(0, 0, -21), 5, 20, 5.5, {"n": 0.0, "s": 5.0}, "stone", "cobble")
@@ -244,7 +300,7 @@ func _ready() -> void:
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
 		column(Vector3(x, 0, -56), 9.6)
-		lantern(Vector3(x, 6.4, -50), 2.8)
+		lantern(Vector3(x, 6.4, -50), 2.8, x == -3.0 or x == 3.0)
 	for x in [-10.0, 10.0]:
 		box(Vector3(x, 0.9, -60), Vector3(4, 1.8, 2), mat("wood", 0.4))
 		box(Vector3(x, 2.1, -60), Vector3(0.5, 2.6, 0.5), mat("wood", 0.4))
@@ -253,6 +309,10 @@ func _ready() -> void:
 	brazier(Vector3(14.4, 2.6, -46), 0.0)
 	cog(Vector3(0, 3.0, -66.4), 2.0, 14, Vector3.RIGHT, 0.3)
 	cog(Vector3(3.2, 3.0, -66.4), 1.2, 9, Vector3.RIGHT, -0.5)
+	beams(Vector3(0, 0, -50), 30.0, 36.0, 10.0)
+	for x in [-6.0, 0.0, 6.0]:
+		for z in [-44.0, -56.0]:
+			arch(Vector3(x, 0, z), 6.0, 6.6, 0.5, 0.0)
 	manuscript(Vector3(-11, 0, -42))
 	# ---- البيئة والإضاءة ----
 	var env := Environment.new()
@@ -325,11 +385,11 @@ func show_text(s: String) -> void:
 func run_shots() -> void:
 	var spots := [
 		[Vector3(0, 0.2, 10), 0.0, -0.05, ""],
-		[Vector3(-4, 0.2, 5), 0.8, -0.1, ""],
-		[Vector3(2, 0.2, 3.5), -0.3, -0.35, "ms"],
+		[Vector3(-6.5, 0.2, -4.4), PI / 2, 0.25, ""],
 		[Vector3(0, 0.2, -12), 0.0, 0.0, ""],
-		[Vector3(0, 0.2, -36), 0.0, -0.05, ""],
-		[Vector3(-6, 0.2, -47), 1.1, -0.1, ""],
+		[Vector3(0, 0.2, -37), 0.0, -0.05, ""],
+		[Vector3(-4, 0.2, -47), -PI / 2, -0.55, ""],
+		[Vector3(0, 0.2, -42), 0.0, 0.5, ""],
 	]
 	var i := 0
 	for s in spots:
