@@ -343,7 +343,8 @@ func run_shots() -> void:
 		if s[3] == "ms":
 			for k in 40:
 				await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png("res://shots/s%d.png" % i)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/s%d.png" % i))
 		i += 1
 	print("SHOTS_DONE")
 	get_tree().quit()
