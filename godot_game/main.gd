@@ -41,6 +41,9 @@ func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
 	m.uv1_scale = Vector3(sc, sc, sc)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.roughness = 0.85
+	if n == "cobble" or n == "zel" or n == "marble":
+		m.roughness = 0.5
+		m.metallic_specular = 0.6
 	mats[k] = m
 	return m
 
@@ -110,7 +113,7 @@ func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := f
 func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "wall", floor := "cobble") -> void:
 	var wm := mat(wall, 0.15)
 	var t := 1.2
-	box(c + Vector3(0, -0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat(floor, 0.1))
+	box(c + Vector3(0, -0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat(floor, 0.055, Color(0.82, 0.74, 0.62)))
 	box(c + Vector3(0, h + 0.25, 0), Vector3(w + t * 2, 0.5, d + t * 2), mat("wood", 0.12, Color(0.55, 0.5, 0.45)))
 	for side in ["n", "s", "e", "w"]:
 		var horiz: bool = side == "n" or side == "s"
@@ -426,6 +429,12 @@ func _ready() -> void:
 	env.ambient_light_color = Color(0.32, 0.24, 0.16)
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.15
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.92
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.18, 0.13, 0.08)
 	env.fog_density = 0.012
