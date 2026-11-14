@@ -581,7 +581,7 @@ func _process(dt: float) -> void:
 func apply_quality() -> void:
 	var e := world_env
 	e.glow_enabled = true
-	e.ssao_enabled = quality >= 2 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	e.ssao_enabled = quality >= 2 and str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) != "gl_compatibility"
 	e.volumetric_fog_enabled = e.ssao_enabled
 	if not OS.get_cmdline_user_args().has("--shots"):
 		get_viewport().scaling_3d_scale = [0.85, 0.9, 1.0][quality]
