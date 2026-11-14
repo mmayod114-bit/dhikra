@@ -120,7 +120,7 @@ func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "
 			box(pos + Vector3(0, (h - lh) / 2.0, 0), lt, wm)
 
 func column(p: Vector3, h: float) -> void:
-	var sm := mat("marble", 0.3)
+	var sm := mat("stone", 0.18, Color(0.85, 0.8, 0.72))
 	cyl(p + Vector3(0, h / 2.0, 0), 0.45, h, sm, true)
 	cyl(p + Vector3(0, 0.2, 0), 0.65, 0.4, sm)
 	cyl(p + Vector3(0, h - 0.2, 0), 0.65, 0.4, sm)
@@ -217,26 +217,28 @@ func beams(c: Vector3, w: float, d: float, h: float) -> void:
 func arch(c: Vector3, w: float, spring: float, th: float, yaw: float) -> void:
 	var a := w / 2.0
 	var R := w * 0.75
-	var th0 := acos((a - R) / R)
-	var outer: Array = []
-	var inner: Array = []
+	var Ri := R - th
+	var t0 := acos((a - R) / R)
+	var ti0 := acos((a - R) / Ri)
 	var N := 12
+	var ol: Array = []
+	var il: Array = []
 	for i in N + 1:
-		var t := lerpf(PI, th0, float(i) / N)
-		outer.append(Vector2(-a + R + R * cos(t), R * sin(t)))
-		var Ri := R - th
-		var ti := lerpf(PI, acos((a - th - Ri) / Ri) if absf((a - th - Ri) / Ri) <= 1.0 else th0, float(i) / N)
-		inner.append(Vector2(-a + R + Ri * cos(ti), Ri * sin(ti)))
+		var f := float(i) / N
+		var t := lerpf(PI, t0, f)
+		ol.append(Vector2(-a + R + R * cos(t), R * sin(t)))
+		var u := lerpf(PI, ti0, f)
+		il.append(Vector2(-a + R + Ri * cos(u), Ri * sin(u)))
 	var pts := PackedVector2Array()
-	for p in outer: pts.append(p)
-	for i in range(N - 1, -1, -1): pts.append(Vector2(-outer[i].x, outer[i].y))
-	for i in range(0, N + 1): pts.append(Vector2(inner[N - i].x * -1.0, inner[N - i].y))
-	for i in range(N - 1, -1, -1): pts.append(inner[i] * Vector2(1, 1))
+	for p in ol: pts.append(p)
+	for i in range(N - 1, -1, -1): pts.append(Vector2(-ol[i].x, ol[i].y))
+	for i in range(0, N + 1): pts.append(Vector2(-il[i].x, il[i].y))
+	for i in range(N - 1, -1, -1): pts.append(il[i])
 	var cs := CSGPolygon3D.new()
 	cs.polygon = pts
 	cs.depth = 0.9
 	cs.material = mat("stone", 0.2)
-	cs.position = c + Vector3(0, spring, 0)
+	cs.position = c + Vector3(0, spring, 0.45)
 	cs.rotation.y = yaw
 	add_child(cs)
 
