@@ -728,6 +728,8 @@ func run_shots() -> void:
 	for k in 160:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/p2.png"))
+	Gov.jump_hour(15.5)
+	Gov.lock_end = 0.0
 	player.global_position = Vector3(-5, 0.2, -90)
 	player.rotation.y = 0.5
 	for k in 100:
