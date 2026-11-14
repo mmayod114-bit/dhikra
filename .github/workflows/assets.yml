@@ -12,10 +12,10 @@ jobs:
           cat > p.py <<'PY'
           import json,sys
           d=json.load(sys.stdin)
-          W=['sand','desert','plaster','clay','mud','adobe','stone','cobble','plank','brick','rock','floor','tiles','fabric','roof','rug','carpet','sky','clear']
+          W=['sandstone','plaster','cobble','terracotta','dry','sand','roof_tiles','wood_floor','plank','stucco','marble','rug','carpet','arid','dusk','sunset','puresky','desert','clay','adobe','rough_wall','limestone','mosaic','zellige','pattern']
           for k,v in d.items():
-              s=' '.join(v.get('categories',[])+v.get('tags',[])).lower()
+              s=k.lower()
               if any(w in s for w in W):
-                  print(k,'|',','.join(v.get('categories',[])[:2]),'|',','.join(v.get('tags',[])[:4]))
+                  print(k)
           PY
-          for t in hdris textures; do echo "== $t"; curl -s "https://api.polyhaven.com/assets?t=$t" | python3 p.py | head -70; done
+          for t in hdris textures; do echo "== $t"; curl -s "https://api.polyhaven.com/assets?t=$t" | python3 p.py | tr '\n' ' '; done
