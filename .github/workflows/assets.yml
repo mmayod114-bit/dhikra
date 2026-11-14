@@ -1,0 +1,18 @@
+name: Assets probe
+on:
+  workflow_dispatch:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Poly Haven
+        continue-on-error: true
+        run: |
+          for t in hdris textures; do echo "== $t"; curl -s "https://api.polyhaven.com/assets?t=$t" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+for k,v in d.items():
+    s=' '.join(v.get('categories',[])+v.get('tags',[])).lower()
+    if any(w in s for w in ['sand','desert','plaster','clay','mud','adobe','stone','cobble','wood plank','brick','rock','floor','tiles','fabric','roof','rug','carpet','pure sky','clear']):
+        print(k,'|',','.join(v.get('categories',[])[:2]),'|',','.join(v.get('tags',[])[:5]))
+" | head -80; done
