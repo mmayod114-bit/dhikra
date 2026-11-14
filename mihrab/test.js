@@ -12,4 +12,7 @@ await p.evaluate(()=>window.__dbg.tp(0,112,Math.PI));await p.waitForTimeout(900)
 await p.evaluate(()=>window.__dbg.tp(0,-92,0));await p.waitForTimeout(900);await p.screenshot({path:'dist/m11.png'});
 await p.evaluate(()=>window.__dbg.tp(112,-84,0));await p.waitForTimeout(900);await p.screenshot({path:'dist/m12.png'});
 await p.evaluate(()=>window.__dbg.tp(-90,40,Math.PI/2));await p.waitForTimeout(900);await p.screenshot({path:'dist/m13.png'});
+await p.evaluate(()=>window.__dbg.tp(-120,36,Math.PI));await p.waitForTimeout(900);await p.screenshot({path:'dist/m14.png'});
+await p.evaluate(()=>window.__dbg.tp(-120,32,0));await p.waitForTimeout(900);await p.screenshot({path:'dist/m15.png'});
+await p.evaluate(()=>window.__dbg.tp(-60,32,-0.6));await p.waitForTimeout(900);await p.screenshot({path:'dist/m16.png'});
 console.log('errors',JSON.stringify(E));await b.close();if(E.length)process.exit(1)})()
