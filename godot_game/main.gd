@@ -120,7 +120,7 @@ func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "
 			box(pos + Vector3(0, (h - lh) / 2.0, 0), lt, wm)
 
 func column(p: Vector3, h: float) -> void:
-	var sm := mat("stone", 0.18, Color(0.85, 0.8, 0.72))
+	var sm := mat("plaster", 0.2)
 	cyl(p + Vector3(0, h / 2.0, 0), 0.45, h, sm, true)
 	cyl(p + Vector3(0, 0.2, 0), 0.65, 0.4, sm)
 	cyl(p + Vector3(0, h - 0.2, 0), 0.65, 0.4, sm)
@@ -229,18 +229,28 @@ func arch(c: Vector3, w: float, spring: float, th: float, yaw: float) -> void:
 		ol.append(Vector2(-a + R + R * cos(t), R * sin(t)))
 		var u := lerpf(PI, ti0, f)
 		il.append(Vector2(-a + R + Ri * cos(u), Ri * sin(u)))
-	var pts := PackedVector2Array()
-	for p in ol: pts.append(p)
-	for i in range(N - 1, -1, -1): pts.append(Vector2(-ol[i].x, ol[i].y))
-	for i in range(0, N + 1): pts.append(Vector2(-il[i].x, il[i].y))
-	for i in range(N - 1, -1, -1): pts.append(il[i])
-	var cs := CSGPolygon3D.new()
-	cs.polygon = pts
-	cs.depth = 0.9
-	cs.material = mat("stone", 0.2)
-	cs.position = c + Vector3(0, spring, 0.45)
-	cs.rotation.y = yaw
-	add_child(cs)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var d := 0.9
+	for hf in [1.0, -1.0]:
+		for i in N:
+			var o0: Vector2 = ol[i]
+			var o1: Vector2 = ol[i + 1]
+			var i0: Vector2 = il[i]
+			var i1: Vector2 = il[i + 1]
+			var V := func(p: Vector2, z: float) -> Vector3: return Vector3(p.x * hf, p.y, z)
+			for q in [[V.call(o0, 0.0), V.call(o1, 0.0), V.call(i1, 0.0), V.call(i0, 0.0)], [V.call(o0, d), V.call(o1, d), V.call(i1, d), V.call(i0, d)], [V.call(o0, 0.0), V.call(o1, 0.0), V.call(o1, d), V.call(o0, d)], [V.call(i0, 0.0), V.call(i1, 0.0), V.call(i1, d), V.call(i0, d)]]:
+				for k in [0, 1, 2, 0, 2, 3]:
+					st.add_vertex(q[k])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var am := mat("plaster", 0.2).duplicate() as StandardMaterial3D
+	am.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = am
+	mi.position = c + Vector3(0, spring, -0.45)
+	mi.rotation.y = yaw
+	add_child(mi)
 
 func channel(a: Vector3, b: Vector3, w: float) -> void:
 	var mid := (a + b) / 2.0
