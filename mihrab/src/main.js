@@ -25,7 +25,7 @@ flat(0,-4,52,36,M.zel,.06,.25);flat(0,34,70,16,M.marble,.05,.25);clear.push([-30
  arch(0,22,52,9,1.6,[[0,6.4,7.6]],M.sand);arch(-26,4,36,9,1.6,[[4,4.4,6.6]],M.sand,'z');arch(26,4,36,9,1.6,[[4,4.4,6.6]],M.sand,'z');
  fountain(0,0,3.6);W.sundial(51,9);
  for(const x of[-9,9])W.shelves(x,-42.4,8,3,'x');
- const pl=new THREE.PointLight(0xffc880,60,45);pl.position.set(0,7,-29);scene.add(pl);const pl2=pl.clone();pl2.position.set(0,6,0);pl2.intensity=25;scene.add(pl2)}
+ const pl=new THREE.PointLight(0xffc880,220,70);pl.position.set(0,7,-29);scene.add(pl);const pl2=pl.clone();pl2.position.set(0,6,0);pl2.intensity=90;scene.add(pl2)}
 /* ===== السوق ===== */
 for(let x=72;x<=150;x+=10){if(Math.abs(x-90)<4||Math.abs(x-140)<4)continue;stall(x,29,'s');stall(x+5,39,'n')}
 for(let x=72;x<=152;x+=9){const c=new THREE.Mesh(new THREE.PlaneGeometry(9,6),M.stripes);c.rotation.x=Math.PI/2;c.position.set(x,5.2,34);c.castShadow=true;scene.add(c)}
@@ -33,7 +33,7 @@ scales(90,41.4);for(let i=0;i<4;i++)box(115+i*1.3,31,1.1,1.1,.8,M.wood);box(140,
 /* ===== المكتبة ===== */
 {const ops=[[0,6,8]];arch(0,101,40,10,1.4,ops,M.sand);box(-20,115,1.4,28,10,M.sand);box(20,115,1.4,28,10,M.sand);box(0,129,40,1.4,10,M.sand);box(0,115,40,28,.8,M.sand,10,false);dome(0,115,9,10.8);flat(0,115,38,26,M.carpet,.07,.2);
  W.shelves(-18.4,115,22,4,'z');W.shelves(18.4,115,22,4,'z');box(-8,107,3.4,1.4,1,M.wood);box(8,107,3.4,1.4,1,M.wood);flat(0,152,40,34,M.zel,.06,.25);astrolabe(0,150);
- const pl=new THREE.PointLight(0xffc880,50,40);pl.position.set(0,7,115);scene.add(pl)}
+ const pl=new THREE.PointLight(0xffc880,140,60);pl.position.set(0,7,115);scene.add(pl)}
 /* ===== الأسبلة والطرقات ===== */
 {const ops=[[0,3,4.2]];arch(-100,21,7,6,.9,ops,M.sand);box(-100,23,5,3,.6,M.sand,5.6,false);fountain(-100,24,1.6);rocks(-70,36,4);const br=cyl(-67,35,.2,3,M.wood,0.2,6);br.rotation.z=1.5;
  for(let i=0;i<5;i++)box(-72+i*.6,33,.3,.3,.1,M.dark,.1,false);const pit=cyl(-74,36.5,1,.05,M.dark,.04,18);
@@ -46,7 +46,7 @@ scales(90,41.4);for(let i=0;i<4;i++)box(115+i*1.3,31,1.1,1.1,.8,M.wood);box(140,
 /* ===== دار القضاء ===== */
 {arch(112,-101,36,9,1.4,[[-9,4.2,6.8],[0,4.2,6.8],[9,4.2,6.8]],M.sand);box(94,-112,1.4,22,9,M.sand);box(130,-112,1.4,22,9,M.sand);box(112,-123,36,1.4,9,M.sand);box(112,-112,36,22,.8,M.sand,9,false);flat(112,-112,34,20,M.carpet,.07,.2);
  box(112,-120,16,4,.8,M.wood);for(let i=0;i<6;i++)cyl(100+i*5,-97,.35,5.5,M.marble,0,12,true);box(112,-97,34,2,.4,M.sand,5.5,false);for(const x of[-10,10])W.shelves(112+x,-122,6,3,'x');dome(112,-112,8,9.8);box(100,-105,3,1.2,1,M.wood);box(110,-105,3,1.2,1,M.wood);box(90,-105,3,1.2,1,M.wood);
- const pl=new THREE.PointLight(0xffc880,45,40);pl.position.set(112,6,-112);scene.add(pl)}
+ const pl=new THREE.PointLight(0xffc880,130,60);pl.position.set(112,6,-112);scene.add(pl)}
 /* ===== بيوت وإنارة ===== */
 const overlap=(x,z,w,d)=>solids.some(s=>x+w/2>s[0]-2&&x-w/2<s[2]+2&&z+d/2>s[1]-2&&z-d/2<s[3]+2)||clear.some(s=>x+w/2>s[0]&&x-w/2<s[2]&&z+d/2>s[1]&&z-d/2<s[3]);
 const tryH=(x,z,w,d,h,f)=>{if(!overlap(x,z,w,d))house(x,z,w,d,h,f)};
