@@ -8,6 +8,8 @@ var gears: Array = []
 var player: CharacterBody3D
 var hud_label: Label
 var near_ms := false
+var chip: Label
+var chip_t := 0.0
 var typing := false
 
 func tex(n: String) -> ImageTexture:
@@ -365,11 +367,31 @@ func _ready() -> void:
 		ff.load_dynamic_font("res://font.ttf")
 		hud_label.add_theme_font_override("font", ff)
 	cl.add_child(hud_label)
+	chip = Label.new()
+	chip.add_theme_font_override("font", Gov.font)
+	chip.add_theme_font_size_override("font_size", 20)
+	chip.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	chip.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	chip.add_theme_constant_override("outline_size", 6)
+	chip.position = Vector2(16, 10)
+	cl.add_child(chip)
 	var args := OS.get_cmdline_user_args()
 	if "--shots" in args:
 		run_shots()
 
 func _process(dt: float) -> void:
+	chip_t += dt
+	if chip_t > 1.0:
+		chip_t = 0.0
+		var tt: Dictionary = Gov.today_times()
+		var nx := ""
+		for k in ["fajr", "dhuhr", "asr", "maghrib", "isha"]:
+			if tt.t[k] > tt.L.h:
+				nx = "%s %s" % [Gov.PN[k], Gov.fmt(tt.t[k])]
+				break
+		if nx == "":
+			nx = "الفجر " + Gov.fmt(tt.t.fajr)
+		chip.text = "🕌 " + nx + "    ⏱ " + str(Gov.used_min()) + "/" + str(Gov.DAILY_LIMIT_MIN) + " د"
 	var t := Time.get_ticks_msec() / 1000.0
 	for f in flames:
 		var l: OmniLight3D = f[0]
@@ -418,5 +440,11 @@ func run_shots() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/s%d.png" % i))
 		i += 1
+	for ty in ["prayer", "night", "limit"]:
+		Gov.debug_lock(ty, 1500000.0)
+		for k in 6:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lock_%s.png" % ty))
+	print("GOV today:", Gov.today_times().t, " used=", Gov.used_min())
 	print("SHOTS_DONE")
 	get_tree().quit()
