@@ -3,12 +3,15 @@ import {Sky} from 'three/examples/jsm/objects/Sky.js';
 import {TASKS,REG,CITIES,METHODS} from './data.js';
 import {G,saveG,now,local,todayTimes,check,tick,usedMin,PN,fmt} from './gov.js';
 import * as W from './world.js';
+import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
+import A from './assets.js';
 const {M,box,cyl,flat,arch,dome,minaret,fountain,palms,trees,house,stall,rocks,sundial,astrolabe,scales,shelves,lamp,mesh,solids,circs}=W;
 const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
 const R=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.5;
-const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(68,1,.1,1500);cam.rotation.order='YXZ';scene.fog=new THREE.Fog(0xe9d6b0,60,520);W.init(scene);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(68,1,.1,1500);cam.rotation.order='YXZ';scene.fog=new THREE.Fog(0xe9d6b0,35,420);W.init(scene);
 const SK=new Sky();SK.scale.setScalar(1200);scene.add(SK);const U=SK.material.uniforms;U.turbidity.value=7;U.rayleigh.value=1.2;U.mieCoefficient.value=.006;U.mieDirectionalG.value=.85;
 const hemi=new THREE.HemisphereLight(0xdfe9ff,0x6b5a3a,.7),sun=new THREE.DirectionalLight(0xfff0d0,2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.far=500;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;scene.add(hemi,sun,sun.target);
+new RGBELoader().load(A.sky,t=>{const pm=new THREE.PMREMGenerator(R);t.mapping=THREE.EquirectangularReflectionMapping;scene.environment=pm.fromEquirectangular(t).texture;t.dispose();pm.dispose()});
 const stars=(()=>{const a=new Float32Array(900);for(let i=0;i<300;i++){const t=Math.random()*6.28,b=Math.random()*1.3+.1;a.set([Math.cos(t)*Math.cos(b)*1100,Math.sin(b)*1100,Math.sin(t)*Math.cos(b)*1100],i*3)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2.5,transparent:true,opacity:0,fog:false}));scene.add(p);return p})();
 
 /* ===== الأرض والطرق ===== */
@@ -98,7 +101,7 @@ let ovH=null,tcache=null,tc=0;const sv=new THREE.Vector3(),fogD=new THREE.Color(
 function sky(){if(!tcache||now()-tc>30000){tcache=todayTimes();tc=now()}const h=ovH??local().h,t=tcache.t,sr=t.sunrise,ss=t.maghrib;let ang;if(h>=sr&&h<=ss)ang=Math.PI*(h-sr)/(ss-sr);else{const nl=24-(ss-sr),hh=h>ss?h-ss:h+24-ss;ang=Math.PI+Math.PI*hh/nl}
  const el_=Math.sin(ang);sv.set(Math.cos(ang),Math.max(el_,-.3),.3).normalize();U.sunPosition.value.copy(sv);const day=clamp(el_*3+.3,0,1),dusk=clamp(1-Math.abs(el_)*4,0,1)*(el_>-.2?1:0);
  sun.position.set(P.x+sv.x*250,Math.max(20,sv.y*250),P.z+sv.z*250);sun.target.position.set(P.x,0,P.z);sun.intensity=.05+2.6*day;sun.color.setHSL(.1,.5+.4*dusk,.8-.2*dusk);hemi.intensity=.12+.7*day;R.toneMappingExposure=.12+.42*day;
- fc.copy(fogN).lerp(fogD,day).lerp(fogS,dusk*.6);scene.fog.color.copy(fc);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);const nl=1-day;W.lamps.forEach(l=>l.material.emissiveIntensity=nl*3)}
+ fc.copy(fogN).lerp(fogD,day).lerp(fogS,dusk*.6);scene.fog.color.copy(fc);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);const nl=1-day;W.lamps.forEach(l=>l.material.emissiveIntensity=nl*3);for(const k in W.M){const q=W.M[k];if(q.envMapIntensity!==undefined)q.envMapIntensity=.15+.85*day}}
 /* ===== صوت: طبيعة فقط (رياح وماء وخطوات) ===== */
 let AC,wg,wt,ng;function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ng=b;const mk=(f,t,q)=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const fl=AC.createBiquadFilter();fl.type=t;fl.frequency.value=f;fl.Q.value=q||1;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(AC.destination);s.start();return g};wg=mk(420,'lowpass');wt=mk(2200,'bandpass',.8)}catch(e){}}
 function step(){if(!AC||G.mute)return;const s=AC.createBufferSource();s.buffer=ng;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const g=AC.createGain();g.gain.setValueAtTime(.07,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.09);s.connect(f);f.connect(g);g.connect(AC.destination);s.start(0,Math.random(),.1)}

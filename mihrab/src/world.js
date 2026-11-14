@@ -21,12 +21,15 @@ const T={
  field:mk(256,256,(g,w,h)=>{g.fillStyle='#b9a24a';g.fillRect(0,0,w,h);for(let i=0;i<200;i++){g.strokeStyle=`rgba(${120+Math.random()*60},${100+Math.random()*50},30,.6)`;g.beginPath();const x=Math.random()*w;g.moveTo(x,h);g.lineTo(x+Math.random()*8-4,Math.random()*h*.4);g.stroke()}}),
  sign:null};
 export const M={};
+import A from './assets.js';
+const TL=new THREE.TextureLoader();const tx=(u,c)=>{const t=TL.load(u);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(c)t.colorSpace=THREE.SRGBColorSpace;return t};
+function skin(mt,n){mt.map=tx(A[n+'_d'],1);mt.normalMap=tx(A[n+'_n']);mt.normalScale.set(.8,.8);mt.color.set(0xffffff);mt.needsUpdate=true}
 export function init(sc){scene=sc;
  const m=(map,o={})=>new THREE.MeshStandardMaterial(Object.assign({map,roughness:.9,metalness:0},o));
  M.sand=m(T.sand);M.marble=m(T.marble,{roughness:.35});M.cobble=m(T.cobble);M.wood=m(T.wood,{roughness:.7});M.plaster=m(T.plaster);M.carpet=m(T.carpet);M.dome=m(T.dome,{roughness:.4,metalness:.15});M.zel=m(T.zel,{roughness:.4});M.earth=m(T.earth);M.field=m(T.field);
  M.gold=new THREE.MeshStandardMaterial({color:0xd9b455,metalness:.7,roughness:.3});M.brass=new THREE.MeshStandardMaterial({color:0xb08a3a,metalness:.8,roughness:.35});M.dark=new THREE.MeshStandardMaterial({color:0x2a2118,roughness:.8});
  M.lattice=m(T.lattice,{transparent:true,alphaTest:.4,side:THREE.DoubleSide});M.stripes=m(T.stripes,{side:THREE.DoubleSide,roughness:.95});M.leaf=m(T.leaf,{transparent:true,alphaTest:.5,side:THREE.DoubleSide});
- M.water=new THREE.MeshStandardMaterial({color:0x2a8fbf,roughness:.08,metalness:.4,transparent:true,opacity:.82});M.stone=new THREE.MeshStandardMaterial({color:0x8a8478,roughness:.95});M.green=new THREE.MeshStandardMaterial({color:0x4b8a34,roughness:.9});M.sack=new THREE.MeshStandardMaterial({color:0xc9b48a,roughness:1});M.date=new THREE.MeshStandardMaterial({color:0x5a3418,roughness:.7})}
+ M.water=new THREE.MeshStandardMaterial({color:0x2a8fbf,roughness:.08,metalness:.4,transparent:true,opacity:.82});M.stone=new THREE.MeshStandardMaterial({color:0x8a8478,roughness:.95});M.green=new THREE.MeshStandardMaterial({color:0x4b8a34,roughness:.9});M.sack=new THREE.MeshStandardMaterial({color:0xc9b48a,roughness:1});M.date=new THREE.MeshStandardMaterial({color:0x5a3418,roughness:.7});[['sand','wall'],['plaster','plaster'],['cobble','cobble'],['zel','zel'],['marble','marble'],['wood','wood'],['earth','earth'],['stone','stone']].forEach(([a,b])=>skin(M[a],b))}
 export function mesh(g,m,x,y,z,cast=true){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
 export function box(x,z,w,d,h,m,y=0,solid=true){const g=new THREE.BoxGeometry(w,h,d);worldUV(g);const o=mesh(g,m,x,y+h/2,z);if(solid)solids.push([x-w/2,z-d/2,x+w/2,z+d/2]);return o}
 export function cyl(x,z,r,h,m,y=0,seg=20,solid=false,rt=r){const g=new THREE.CylinderGeometry(rt,r,h,seg);worldUV(g);const o=mesh(g,m,x,y+h/2,z);if(solid)circs.push([x,z,r+.1]);return o}

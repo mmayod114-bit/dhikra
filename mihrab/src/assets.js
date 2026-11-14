@@ -1,0 +1,10 @@
+import wall_d from '../assets/wall_d.jpg';import wall_n from '../assets/wall_n.jpg';
+import plaster_d from '../assets/plaster_d.jpg';import plaster_n from '../assets/plaster_n.jpg';
+import cobble_d from '../assets/cobble_d.jpg';import cobble_n from '../assets/cobble_n.jpg';
+import zel_d from '../assets/zel_d.jpg';import zel_n from '../assets/zel_n.jpg';
+import marble_d from '../assets/marble_d.jpg';import marble_n from '../assets/marble_n.jpg';
+import wood_d from '../assets/wood_d.jpg';import wood_n from '../assets/wood_n.jpg';
+import earth_d from '../assets/earth_d.jpg';import earth_n from '../assets/earth_n.jpg';
+import stone_d from '../assets/stone_d.jpg';import stone_n from '../assets/stone_n.jpg';
+import sky from '../assets/sky.hdr';
+export default {wall_d,wall_n,plaster_d,plaster_n,cobble_d,cobble_n,zel_d,zel_n,marble_d,marble_n,wood_d,wood_n,earth_d,earth_n,stone_d,stone_n,sky};
