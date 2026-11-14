@@ -583,7 +583,8 @@ func apply_quality() -> void:
 	e.glow_enabled = true
 	e.ssao_enabled = quality >= 2 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	e.volumetric_fog_enabled = e.ssao_enabled
-	get_viewport().scaling_3d_scale = [0.85, 0.9, 1.0][quality]
+	if not OS.get_cmdline_user_args().has("--shots"):
+		get_viewport().scaling_3d_scale = [0.85, 0.9, 1.0][quality]
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 func _opt_btn(text: String, cb: Callable) -> Button:
