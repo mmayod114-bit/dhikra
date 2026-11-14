@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 
-func _input(e: InputEvent) -> void:
+func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var half := get_viewport().get_visible_rect().size.x / 2.0
 		if e.pressed:

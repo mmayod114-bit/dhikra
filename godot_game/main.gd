@@ -9,6 +9,16 @@ var player: CharacterBody3D
 var hud_label: Label
 var near_ms := false
 var chip: Label
+var gate: Node3D
+var wheel: Node3D
+var west_water: MeshInstance3D
+var slab: Node3D
+var lever_arm: Node3D
+var gate_open := false
+var btn: Button
+var quest: Label
+var menu_panel: Control
+var done_text_shown := false
 var chip_t := 0.0
 var typing := false
 
@@ -254,7 +264,7 @@ func arch(c: Vector3, w: float, spring: float, th: float, yaw: float) -> void:
 	mi.rotation.y = yaw
 	add_child(mi)
 
-func channel(a: Vector3, b: Vector3, w: float) -> void:
+func channel(a: Vector3, b: Vector3, w: float) -> MeshInstance3D:
 	var mid := (a + b) / 2.0
 	var len := a.distance_to(b)
 	var stone := mat("stone", 0.3)
@@ -272,11 +282,88 @@ func channel(a: Vector3, b: Vector3, w: float) -> void:
 	wn.material_override = sm
 	wn.position = mid + Vector3(0, 0.02, 0)
 	add_child(wn)
+	return wn
 
 func manuscript(p: Vector3) -> void:
 	box(p + Vector3(0, 0.55, 0), Vector3(1.0, 1.1, 0.7), plain(Color(0.35, 0.22, 0.12), 0.7))
 	var pg := box(p + Vector3(0, 1.14, 0), Vector3(0.8, 0.05, 0.5), plain(Color(0.9, 0.82, 0.62), 0.9, 0.0, 0.25), false)
 	pg.rotation.x = -0.25
+
+func build_puzzle() -> void:
+	var wd := mat("wood", 0.4)
+	# بوابة مجرى (تُرفع)
+	gate = Node3D.new()
+	gate.position = Vector3(0, 0.7, -50)
+	add_child(gate)
+	var gm := MeshInstance3D.new()
+	var gb := BoxMesh.new()
+	gb.size = Vector3(0.4, 1.8, 3.2)
+	gm.mesh = gb
+	gm.material_override = wd
+	gate.add_child(gm)
+	# رافعة
+	box(Vector3(0, 0.55, -47.4), Vector3(0.6, 1.1, 0.6), mat("stone", 0.3), true)
+	lever_arm = Node3D.new()
+	lever_arm.position = Vector3(0, 1.15, -47.4)
+	add_child(lever_arm)
+	var la := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(0.12, 0.9, 0.12)
+	la.mesh = lb
+	la.material_override = plain(Color(0.5, 0.3, 0.12), 0.5, 0.6)
+	la.position.y = 0.45
+	lever_arm.add_child(la)
+	lever_arm.rotation.x = -0.7
+	# دولاب الماء
+	wheel = Node3D.new()
+	wheel.position = Vector3(-8, 1.9, -50)
+	add_child(wheel)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.5
+	tm.outer_radius = 1.75
+	ring.mesh = tm
+	ring.material_override = wd
+	ring.rotation.x = PI / 2
+	wheel.add_child(ring)
+	for i in 8:
+		var a := TAU * i / 8.0
+		var sp := MeshInstance3D.new()
+		var sb := BoxMesh.new()
+		sb.size = Vector3(0.18, 3.4, 0.18)
+		sp.mesh = sb
+		sp.material_override = wd
+		sp.rotation.z = a
+		wheel.add_child(sp)
+		var pd := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.5, 0.7, 2.6)
+		pd.mesh = pb
+		pd.material_override = wd
+		pd.position = Vector3(cos(a) * 1.7, sin(a) * 1.7, 0)
+		pd.rotation.z = a
+		wheel.add_child(pd)
+	for z in [-52.2, -47.8]:
+		box(Vector3(-8, 1.2, z), Vector3(0.6, 2.4, 0.6), mat("stone", 0.3))
+	# بوابة حجرية ثقيلة تُفتح بعد تشغيل الآلة
+	slab = box(Vector3(0, 2.1, -68.6), Vector3(5, 4.2, 0.8), mat("stone", 0.2, Color(0.8, 0.75, 0.7)))
+	room(Vector3(0, 0, -77), 5, 14, 5.5, {"s": 5.0}, "stone", "cobble")
+	tripod(Vector3(-1.6, 0, -72))
+	lantern(Vector3(0, 4.2, -77), 1.2)
+	manuscript(Vector3(0, 0, -81))
+
+func use_lever() -> void:
+	if gate_open: return
+	gate_open = true
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(gate, "position:y", 3.0, 1.6)
+	tw.tween_property(lever_arm, "rotation:x", 0.7, 0.6)
+	west_water.visible = true
+	await get_tree().create_timer(2.0).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(slab, "position:y", 6.9, 3.0)
+	quest.text = "✓ أُنجزت المهمة: أُعيد الماء إلى الآلة، وفُتح الطريق"
+	Gov.toast.emit("فُتح الباب الحجري إلى مراصد النجوم")
 
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
@@ -309,8 +396,11 @@ func _ready() -> void:
 	tripod(Vector3(1.6, 0, -26))
 	lantern(Vector3(0, 4.2, -21), 1.2)
 	# ---- قاعة الوراقين: قناة مياه ومطابع خشبية ----
-	room(Vector3(0, 0, -50), 30, 36, 10, {"s": 5.0}, "plaster", "cobble")
-	channel(Vector3(-13, 0, -50), Vector3(13, 0, -50), 3.0)
+	room(Vector3(0, 0, -50), 30, 36, 10, {"s": 5.0, "n": 5.0}, "plaster", "cobble")
+	channel(Vector3(0, 0, -50), Vector3(13, 0, -50), 3.0)
+	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
+	west_water.visible = false
+	build_puzzle()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
 		column(Vector3(x, 0, -56), 9.6)
@@ -375,6 +465,64 @@ func _ready() -> void:
 	chip.add_theme_constant_override("outline_size", 6)
 	chip.position = Vector2(16, 10)
 	cl.add_child(chip)
+	quest = Label.new()
+	quest.text = "✸ المهمة: أعد الماء إلى الآلة (ارفع بوابة المجرى بالرافعة)"
+	quest.add_theme_font_override("font", Gov.font)
+	quest.add_theme_font_size_override("font_size", 19)
+	quest.add_theme_color_override("font_color", Color(0.9, 0.95, 0.8))
+	quest.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	quest.add_theme_constant_override("outline_size", 6)
+	quest.position = Vector2(16, 40)
+	cl.add_child(quest)
+	btn = Button.new()
+	btn.text = "تفاعل"
+	btn.add_theme_font_override("font", Gov.font)
+	btn.add_theme_font_size_override("font_size", 28)
+	btn.anchor_left = 1.0
+	btn.anchor_right = 1.0
+	btn.anchor_top = 1.0
+	btn.anchor_bottom = 1.0
+	btn.offset_left = -190
+	btn.offset_right = -24
+	btn.offset_top = -120
+	btn.offset_bottom = -30
+	btn.visible = false
+	btn.pressed.connect(use_lever)
+	cl.add_child(btn)
+	var mb := Button.new()
+	mb.text = "☰"
+	mb.add_theme_font_size_override("font_size", 28)
+	mb.anchor_left = 1.0
+	mb.anchor_right = 1.0
+	mb.offset_left = -80
+	mb.offset_right = -14
+	mb.offset_top = 10
+	mb.offset_bottom = 66
+	mb.pressed.connect(toggle_menu)
+	cl.add_child(mb)
+	menu_panel = PanelContainer.new()
+	menu_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	menu_panel.visible = false
+	menu_panel.set_anchors_preset(Control.PRESET_CENTER)
+	menu_panel.offset_left = -240
+	menu_panel.offset_right = 240
+	menu_panel.offset_top = -170
+	menu_panel.offset_bottom = 170
+	var vb := VBoxContainer.new()
+	menu_panel.add_child(vb)
+	var tl := Label.new()
+	tl.add_theme_font_override("font", Gov.font)
+	tl.add_theme_font_size_override("font_size", 22)
+	tl.text_direction = Control.TEXT_DIRECTION_RTL
+	tl.name = "T"
+	vb.add_child(tl)
+	var cb := Button.new()
+	cb.text = "متابعة"
+	cb.add_theme_font_override("font", Gov.font)
+	cb.add_theme_font_size_override("font_size", 26)
+	cb.pressed.connect(toggle_menu)
+	vb.add_child(cb)
+	cl.add_child(menu_panel)
 	var args := OS.get_cmdline_user_args()
 	if "--shots" in args:
 		run_shots()
@@ -398,8 +546,11 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
+	btn.visible = (not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4
+	if gate_open:
+		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
-	var near := Vector3(0, 0, 2).distance_to(player.global_position) < 2.6 or Vector3(-11, 0, -42).distance_to(player.global_position) < 2.6
+	var near := Vector3(0, 0, 2).distance_to(player.global_position) < 2.6 or Vector3(-11, 0, -42).distance_to(player.global_position) < 2.6 or Vector3(0, 0, -81).distance_to(player.global_position) < 2.6
 	if near and not near_ms:
 		near_ms = true
 		show_text("بسم الله الرحمن الرحيم. ابدأ عزمك بتأمل وتدبر؛ فكل بناء عظيم يبدأ بلبنة إتقان، ولا تعجل، فإن في روية الخُطا سلامة الفكر.")
@@ -407,6 +558,17 @@ func _process(dt: float) -> void:
 		near_ms = false
 		typing = false
 		hud_label.text = ""
+
+func toggle_menu() -> void:
+	menu_panel.visible = not menu_panel.visible
+	get_tree().paused = menu_panel.visible or Gov.is_locked()
+	if menu_panel.visible:
+		var tt: Dictionary = Gov.today_times()
+		var s := "مواقيت الصلاة (" + str(Gov.CITIES[Gov.city][0]) + ")\n"
+		for k in ["fajr", "dhuhr", "asr", "maghrib", "isha"]:
+			s += Gov.PN[k] + ": " + Gov.fmt(tt.t[k]) + "\n"
+		s += "\nقفل الصلاة والحد اليومي وإغلاق الليل ثابتة لا تُعطَّل."
+		(menu_panel.get_node("VBoxContainer/T") as Label).text = s
 
 func show_text(s: String) -> void:
 	typing = true
@@ -419,11 +581,8 @@ func show_text(s: String) -> void:
 func run_shots() -> void:
 	var spots := [
 		[Vector3(0, 0.2, 10), 0.0, -0.05, ""],
-		[Vector3(-6.5, 0.2, -4.4), PI / 2, 0.25, ""],
-		[Vector3(0, 0.2, -12), 0.0, 0.0, ""],
 		[Vector3(0, 0.2, -37), 0.0, -0.05, ""],
-		[Vector3(-4, 0.2, -47), -PI / 2, -0.55, ""],
-		[Vector3(0, 0.2, -42), 0.0, 0.5, ""],
+		[Vector3(0.5, 0.2, -44.5), -0.5, -0.15, ""],
 	]
 	var i := 0
 	for s in spots:
@@ -440,6 +599,17 @@ func run_shots() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/s%d.png" % i))
 		i += 1
+	player.global_position = Vector3(-3.5, 0.2, -45.0)
+	player.rotation.y = -0.7
+	use_lever()
+	for k in 200:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/p1.png"))
+	player.global_position = Vector3(0, 0.2, -60)
+	player.rotation.y = 0.0
+	for k in 160:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/p2.png"))
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
