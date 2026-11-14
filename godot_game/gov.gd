@@ -235,13 +235,13 @@ func _build_ui() -> void:
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.anchor_left = 0.1
 	box.anchor_right = 0.9
-	box.anchor_top = 0.12
-	box.anchor_bottom = 0.9
+	box.anchor_top = 0.05
+	box.anchor_bottom = 0.95
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 18)
-	lbl_title = _lbl(40, Color(0.95, 0.78, 0.35))
-	lbl_time = _lbl(70, Color(1, 0.9, 0.7))
-	lbl_body = _lbl(26, Color(0.9, 0.85, 0.75))
+	lbl_title = _lbl(34, Color(0.95, 0.78, 0.35))
+	lbl_time = _lbl(56, Color(1, 0.9, 0.7))
+	lbl_body = _lbl(20, Color(0.9, 0.85, 0.75))
 	box.add_child(lbl_title)
 	box.add_child(lbl_time)
 	box.add_child(lbl_body)
