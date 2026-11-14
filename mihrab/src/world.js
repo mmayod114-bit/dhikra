@@ -48,9 +48,28 @@ export function stepFountains(dt){for(const f of fountains){f.t+=dt;for(let i=0;
 let palmG;function palmGeo(){if(palmG)return palmG;const tr=new THREE.CylinderGeometry(.22,.38,8,8);tr.translate(0,4,0);const fr=[];for(let i=0;i<9;i++){const g=new THREE.PlaneGeometry(1.1,4.4,1,6),p=g.attributes.position;for(let j=0;j<p.count;j++){const l=p.getY(j)+2.2;p.setY(j,l*.82);p.setZ(j,-l*l*.075)}g.translate(0,0,0);g.rotateX(-.35);g.rotateY(i*Math.PI*2/9);g.translate(0,8,0);fr.push(g)}palmG={tr,fr:mergeGeometries(fr)};return palmG}
 export function palms(list){const g=palmGeo(),a=new THREE.InstancedMesh(g.tr,M.wood,list.length),b=new THREE.InstancedMesh(g.fr,M.leaf,list.length),d=new THREE.Object3D();list.forEach(([x,z,s],i)=>{d.position.set(x,0,z);d.scale.setScalar(s||1);d.rotation.y=Math.random()*6;d.updateMatrix();a.setMatrixAt(i,d.matrix);b.setMatrixAt(i,d.matrix);circs.push([x,z,.5*(s||1)])});a.castShadow=b.castShadow=true;scene.add(a,b)}
 export function trees(list){const a=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.3,2.4,6).translate(0,1.2,0),M.wood,list.length),b=new THREE.InstancedMesh(new THREE.SphereGeometry(1.7,10,8).translate(0,3.2,0),new THREE.MeshStandardMaterial({color:0x6b8a4a,roughness:.9,flatShading:true}),list.length),d=new THREE.Object3D();list.forEach(([x,z],i)=>{d.position.set(x,0,z);d.scale.setScalar(rnd(.8,1.3));d.updateMatrix();a.setMatrixAt(i,d.matrix);b.setMatrixAt(i,d.matrix);circs.push([x,z,.5])});a.castShadow=b.castShadow=true;scene.add(a,b)}
+const BT={};
+function put(k,mt,g,x,y,z,ry=0){if(ry)g.rotateY(ry);g.translate(x,y,z);if(['frame','wint','mer','tank','wood','beam'].includes(k))worldUV(g);(BT[k]||(BT[k]={mt,g:[]})).g.push(g)}
+export function bake(){for(const k in BT){const e=BT[k];const g=mergeGeometries(e.g,false);const o=new THREE.Mesh(g,e.mt);o.castShadow=k!=='ivy';o.receiveShadow=true;scene.add(o)}for(const k in BT)delete BT[k]}
 export function house(x,z,w,d,h,face){const m=Math.random()<.55?M.sand:M.plaster;box(x,z,w,d,h,m);box(x,z,w+.5,d+.5,.5,M.sand,h,false);
- const f=face,fx=f==='e'?1:f==='w'?-1:0,fz=f==='s'?1:f==='n'?-1:0,fw=fx?d:w;const door=new THREE.Mesh(new THREE.PlaneGeometry(1.4,2.6),M.wood);door.position.set(x+fx*(w/2+.02),1.3,z+fz*(d/2+.02));door.rotation.y=fx>0?Math.PI/2:fx<0?-Math.PI/2:fz>0?0:Math.PI;scene.add(door);
- if(h>6&&Math.random()<.8){const mw=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(3.2,fw*.5),2.2),M.lattice);mw.position.set(x+fx*(w/2+.35),h-2.2,z+fz*(d/2+.35));mw.rotation.y=door.rotation.y;scene.add(mw);const sh=new THREE.Mesh(new THREE.BoxGeometry(fx?.7:Math.min(3.2,fw*.5)+.3,.2,fx?Math.min(3.2,fw*.5)+.3:.7),M.wood);sh.position.set(mw.position.x,h-1.05,mw.position.z);scene.add(sh)}
+ const f=face,fx=f==='e'?1:f==='w'?-1:0,fz=f==='s'?1:f==='n'?-1:0,fw=fx?d:w,ry=fx>0?Math.PI/2:fx<0?-Math.PI/2:fz>0?0:Math.PI,off=(fx?w:d)/2;
+ const P=(t,y,o)=>[x+(fx?fx*(off+o):t),y,z+(fx?t:fz*(off+o))];
+ /* باب بقوس وإطار */
+ {const[px,py,pz]=P(0,1.3,.04);put('door',M.wood,new THREE.PlaneGeometry(1.4,2.6),px,py,pz,ry);const[ax,ay,az]=P(0,1.4,.12);put('frame',M.stone,new THREE.BoxGeometry(2,2.8,.2),ax,ay,az,ry)}
+ /* نوافذ غائرة بصفين */
+ const nw=Math.max(1,Math.floor(fw/3.4));for(let r=0;r<(h>6?2:1);r++)for(let i=0;i<nw;i++){const t=(i-(nw-1)/2)*3.4;if(r===0&&Math.abs(t)<1.6)continue;const y=r?h-2:2.6;const[px,py,pz]=P(t,y,.05);put('win',M.dark,new THREE.PlaneGeometry(.8,1.3),px,py,pz,ry);const[qx,qy,qz]=P(t,y+.75,.1);put('wint',M.stone,new THREE.BoxGeometry(1.1,.18,.2),qx,qy,qz,ry)}
+ /* مشربية خشبية */
+ if(h>6&&Math.random()<.8){const mwid=Math.min(3.2,fw*.5);const[px,py,pz]=P(0,h-2.2,.35);put('lat',M.lattice,new THREE.PlaneGeometry(mwid,2.2),px,py,pz,ry);const[sx,sy,sz]=P(0,h-1.05,.35);put('wood',M.wood,fx?new THREE.BoxGeometry(.7,.2,mwid+.3):new THREE.BoxGeometry(mwid+.3,.2,.7),sx,sy,sz,0)}
+ /* رؤوس عوارض خشبية بارزة */
+ for(let t=-fw/2+.8;t<fw/2-.4;t+=1.3){const[px,py,pz]=P(t,h-.2,.3);const g=new THREE.CylinderGeometry(.11,.11,.9,6);g.rotateX(Math.PI/2);put('beam',M.wood,g,px,py,pz,ry)}
+ /* مظلة مخططة فوق الباب */
+ if(Math.random()<.5){const[px,py,pz]=P(0,2.9,.7);const g=new THREE.PlaneGeometry(2.4,1.4);g.rotateX(-Math.PI/2+.45);g.rotateX(Math.PI);put('awn',M.stripes,g,px,py,pz,ry)}
+ /* نباتات متسلقة */
+ for(let i=0;i<3;i++)if(Math.random()<.6){const t=(Math.random()-.5)*(fw-2);const[px,py,pz]=P(t,1.5+Math.random()*2,.09);put('ivy',M.leaf,new THREE.PlaneGeometry(1.6+Math.random()*1.4,2+Math.random()*2),px,py,pz,ry)}
+ /* حواف السطح وخزان وجدار علوي */
+ for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])put('mer',M.sand,new THREE.BoxGeometry(.6,.9,.6),x+sx*(w/2+.1),h+.95,z+sz*(d/2+.1));
+ if(Math.random()<.5){put('tank',M.sand,new THREE.CylinderGeometry(.9,1,1.2,10),x+(Math.random()-.5)*w*.4,h+1.1,z+(Math.random()-.5)*d*.4)}
+ if(h>7&&Math.random()<.6){box(x+(Math.random()-.5)*w*.3,z+(Math.random()-.5)*d*.3,w*.5,d*.5,2.6,m,h+.5,false)}
  if(Math.random()<.18)dome(x,z,Math.min(w,d)*.3,h+.5)}
 export function stall(x,z,face){const s=face==='s'?1:-1;box(x,z,3.4,1.2,1,M.wood,0,true);for(const[ox,oz]of[[-1.7,-.6],[1.7,-.6],[-1.7,.6],[1.7,.6]])cyl(x+ox,z+oz,.07,3.2,M.wood);const aw=new THREE.Mesh(new THREE.PlaneGeometry(4.2,3),M.stripes);aw.rotation.x=-Math.PI/2+s*.35;aw.position.set(x,3.3,z+s*.6);aw.castShadow=true;scene.add(aw);
  for(let i=0;i<4;i++){const jar=mesh(new THREE.LatheGeometry([[.0,0],[.28,.05],[.4,.3],[.3,.55],[.2,.65],[.22,.75]].map(p=>new THREE.Vector2(p[0],p[1])),12),pick([M.brass,M.dark,M.sack]),x-1.3+i*.85,1,z+.1);}

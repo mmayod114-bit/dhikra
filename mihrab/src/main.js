@@ -58,6 +58,7 @@ for(let z=70;z<=96;z+=13){tryH(-8,z,8,9,rnd(6,8),'e');tryH(8,z,8,9,rnd(6,8),'w')
 for(let z=-96;z<=28;z+=13)for(const[cx,f1,f2]of[[46,'e','w'],[-46,'e','w']]){tryH(cx-4.5-1.6-5,z,10,10,rnd(6,9),'e');tryH(cx+4.5+1.6+5,z,10,10,rnd(6,9),'w')}
 const sp=[];for(let x=-180;x<=180;x+=22)if(Math.abs(x)>60||x%44===0)sp.push([x,28.6,rnd(.8,1.1)],[x+8,40,rnd(.8,1.1)]);palms(sp.filter(p=>!overlap(p[0],p[1],1,1)));
 for(let x=-170;x<=170;x+=17){lamp(x,29.2);lamp(x+8,38.8)}for(let z=-90;z<=30;z+=20){lamp(41.5,z);lamp(-41.5,z)}
+W.bake();
 /* ===== مواضع المهام ===== */
 const marks=TASKS.map(t=>{const g=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:0xf3dc95,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});const b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,16,12,1,true),m);b.position.y=8;g.add(b);const r=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,32).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3dc95}));r.position.y=.08;g.add(r);g.position.set(t.at[0],0,t.at[1]);scene.add(g);return{t,g,m,r}});
 const paint=()=>marks.forEach(k=>{const d=G.done[k.t.id];k.m.color.set(d?0x6be28e:0xf3dc95);k.r.material.color.set(d?0x6be28e:0xf3dc95)});
@@ -100,7 +101,7 @@ function drawMap(){mm.fillStyle='#3a3020';mm.fillRect(0,0,192,192);mm.fillStyle=
 let ovH=null,tcache=null,tc=0;const sv=new THREE.Vector3(),fogD=new THREE.Color(0xe9d6b0),fogN=new THREE.Color(0x0a0e1c),fogS=new THREE.Color(0xe9a070),fc=new THREE.Color();
 function sky(){if(!tcache||now()-tc>30000){tcache=todayTimes();tc=now()}const h=ovH??local().h,t=tcache.t,sr=t.sunrise,ss=t.maghrib;let ang;if(h>=sr&&h<=ss)ang=Math.PI*(h-sr)/(ss-sr);else{const nl=24-(ss-sr),hh=h>ss?h-ss:h+24-ss;ang=Math.PI+Math.PI*hh/nl}
  const el_=Math.sin(ang);sv.set(Math.cos(ang),Math.max(el_,-.3),.3).normalize();U.sunPosition.value.copy(sv);const day=clamp(el_*3+.3,0,1),dusk=clamp(1-Math.abs(el_)*4,0,1)*(el_>-.2?1:0);
- sun.position.set(P.x+sv.x*250,Math.max(20,sv.y*250),P.z+sv.z*250);sun.target.position.set(P.x,0,P.z);sun.intensity=.05+2.6*day;sun.color.setHSL(.1,.5+.4*dusk,.8-.2*dusk);hemi.intensity=.12+.7*day;R.toneMappingExposure=.12+.42*day;
+ sun.position.set(P.x+sv.x*250,Math.max(20,sv.y*250),P.z+sv.z*250);sun.target.position.set(P.x,0,P.z);sun.intensity=.05+2.6*day;sun.color.setHSL(.1,.5+.4*dusk,.8-.2*dusk);hemi.intensity=.3+.8*day;R.toneMappingExposure=.12+.42*day;
  fc.copy(fogN).lerp(fogD,day).lerp(fogS,dusk*.6);scene.fog.color.copy(fc);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);const nl=1-day;W.lamps.forEach(l=>l.material.emissiveIntensity=nl*3);for(const k in W.M){const q=W.M[k];if(q.envMapIntensity!==undefined)q.envMapIntensity=.15+.85*day}}
 /* ===== صوت: طبيعة فقط (رياح وماء وخطوات) ===== */
 let AC,wg,wt,ng;function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ng=b;const mk=(f,t,q)=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const fl=AC.createBiquadFilter();fl.type=t;fl.frequency.value=f;fl.Q.value=q||1;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(AC.destination);s.start();return g};wg=mk(420,'lowpass');wt=mk(2200,'bandpass',.8)}catch(e){}}
