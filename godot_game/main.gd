@@ -32,9 +32,11 @@ var done_text_shown := false
 var chip_t := 0.0
 var typing := false
 
+const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12]}
+
 func tex(n: String) -> ImageTexture:
 	if not texcache.has(n):
-		var img := Image.load_from_file("res://tex/%s.jpg" % n)
+		var img := Image.load_from_file(("res://tex2/%s.jpg" % n.substr(3)) if n.begins_with("t2:") else ("res://tex/%s.jpg" % n))
 		img.generate_mipmaps()
 		texcache[n] = ImageTexture.create_from_image(img)
 	return texcache[n]
@@ -43,17 +45,25 @@ func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
 	var k := "%s%s" % [n, tint]
 	if mats.has(k): return mats[k]
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex(n + "_d")
+	if ALIAS.has(n):
+		var a: Array = ALIAS[n]
+		m.albedo_texture = tex("t2:%s_c" % a[0])
+		m.normal_texture = tex("t2:%s_n" % a[0])
+		m.roughness_texture = tex("t2:%s_r" % a[0])
+		m.roughness = 1.0
+		sc = a[1]
+	else:
+		m.albedo_texture = tex(n + "_d")
+		m.normal_texture = tex(n + "_n")
+		m.roughness = 0.85
 	m.albedo_color = tint
 	m.normal_enabled = true
-	m.normal_texture = tex(n + "_n")
+	m.normal_scale = 1.3
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(sc, sc, sc)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness = 0.85
 	if n == "cobble" or n == "zel" or n == "marble":
-		m.roughness = 0.5
-		m.metallic_specular = 0.6
+		m.metallic_specular = 0.5
 	mats[k] = m
 	return m
 
