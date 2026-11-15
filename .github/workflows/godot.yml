@@ -15,6 +15,7 @@ jobs:
           curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q g.zip
           curl -fsSL -o godot_game/font.ttf https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf || echo FONTFAIL
+          timeout 300 ./Godot_v4.3-stable_linux.x86_64 --headless --path godot_game --import || true
           timeout 400 xvfb-run -a -s "-screen 0 960x440x24" ./Godot_v4.3-stable_linux.x86_64 --path godot_game --rendering-driver opengl3 --resolution 960x440 -- --shots 2>&1 | tail -25
           ls godot_game
       - name: Commit

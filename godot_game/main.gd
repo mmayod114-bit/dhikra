@@ -141,16 +141,20 @@ func lamp_at(z: float) -> Color:
 	if z > -108.0: return Color(1.0, 0.45, 0.18)
 	return Color(0.55, 0.65, 1.0)
 
-func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0) -> bool:
-	var path := ProjectSettings.globalize_path("res://models/%s/%s.gltf" % [id, id])
-	if not FileAccess.file_exists(path): return false
-	var doc := GLTFDocument.new()
-	var st := GLTFState.new()
-	if doc.append_from_file(path, st) != OK: return false
-	var n := doc.generate_scene(st)
-	if n == null: return false
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = mat("wood", 0.5, Color(0.7, 0.6, 0.5))
+func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0, target_h := 0.0) -> bool:
+	var path := "res://models/%s/%s.gltf" % [id, id]
+	if not ResourceLoader.exists(path): return false
+	var ps = load(path)
+	if ps == null or not (ps is PackedScene): return false
+	var n: Node3D = ps.instantiate()
+	if target_h > 0.0:
+		var mn := Vector3(1e9, 1e9, 1e9)
+		var mx := Vector3(-1e9, -1e9, -1e9)
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var bb: AABB = (mi as MeshInstance3D).get_aabb()
+			mn = mn.min(bb.position)
+			mx = mx.max(bb.end)
+		if mx.y > mn.y: sc = target_h / (mx.y - mn.y)
 	n.position = p
 	n.scale = Vector3.ONE * sc
 	n.rotation.y = ry
@@ -260,8 +264,9 @@ func tripod(p: Vector3) -> void:
 
 func lantern(p: Vector3, hang: float, sh := false) -> void:
 	cyl(p + Vector3(0, hang / 2.0 + 0.25, 0), 0.015, hang, plain(Color(0.35, 0.3, 0.25), 0.5, 0.9), false, 6)
-	box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
-	box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
+	if not load_model("Lantern_01", p - Vector3(0, 0.3, 0), 1.0, 0.0, 0.6):
+		box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
+		box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
 	light(p, 1.8, 13.0, lamp_at(p.z), sh)
 
 func brazier(p: Vector3, face: float) -> void:
