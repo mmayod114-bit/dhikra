@@ -41,11 +41,20 @@ var typing := false
 
 const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12]}
 
-func tex(n: String) -> ImageTexture:
+func tex(n: String) -> Texture2D:
 	if not texcache.has(n):
-		var img := Image.load_from_file(("res://tex2/%s.jpg" % n.substr(3)) if n.begins_with("t2:") else ("res://tex/%s.jpg" % n))
-		img.generate_mipmaps()
-		texcache[n] = ImageTexture.create_from_image(img)
+		var p := ("res://tex2/%s.jpg" % n.substr(3)) if n.begins_with("t2:") else ("res://tex/%s.jpg" % n)
+		var t: Texture2D = null
+		if ResourceLoader.exists(p):
+			t = load(p)
+		if t == null:
+			var img := Image.load_from_file(p)
+			if img == null:
+				img = Image.create(4, 4, false, Image.FORMAT_RGB8)
+				img.fill(Color(0.5, 0.5, 0.5))
+			img.generate_mipmaps()
+			t = ImageTexture.create_from_image(img)
+		texcache[n] = t
 	return texcache[n]
 
 func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
@@ -751,7 +760,7 @@ func _ready() -> void:
 	env.background_color = Color(0.02, 0.015, 0.01)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.32, 0.24, 0.16)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
