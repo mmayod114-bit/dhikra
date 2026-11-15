@@ -39,11 +39,11 @@ var done_text_shown := false
 var chip_t := 0.0
 var typing := false
 
-const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12]}
+const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12], "sandB": ["large_sandstone_blocks_01", 0.2, 3], "redtile": ["red_sandstone_tiles", 0.18, 3], "mosaic": ["marble_mosaic_tiles", 0.16, 3], "mixed": ["mixed_stone_tiles", 0.18, 3], "brownf": ["brown_floor_tiles", 0.2, 3], "blueplaster": ["blue_plaster_weathered", 0.2, 3], "coral": ["coral_stone_wall", 0.2, 3], "cobb": ["cobblestone_01", 0.2, 3]}
 
 func tex(n: String) -> Texture2D:
 	if not texcache.has(n):
-		var p := ("res://tex2/%s.jpg" % n.substr(3)) if n.begins_with("t2:") else ("res://tex/%s.jpg" % n)
+		var p := ("res://tex2/%s.jpg" % n.substr(3)) if n.begins_with("t2:") else (("res://tex3/%s.jpg" % n.substr(3)) if n.begins_with("t3:") else ("res://tex/%s.jpg" % n))
 		var t: Texture2D = null
 		if ResourceLoader.exists(p):
 			t = load(p)
@@ -63,12 +63,14 @@ func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	if ALIAS.has(n):
 		var a: Array = ALIAS[n]
-		m.albedo_texture = tex("t2:%s_c" % a[0])
-		m.normal_texture = tex("t2:%s_n" % a[0])
-		m.roughness_texture = tex("t2:%s_r" % a[0])
-		if ResourceLoader.exists("res://tex2/%s_ao.jpg" % a[0]):
+		var pre := "t3:" if a.size() > 2 else "t2:"
+		var dr := "tex3" if a.size() > 2 else "tex2"
+		m.albedo_texture = tex("%s%s_c" % [pre, a[0]])
+		m.normal_texture = tex("%s%s_n" % [pre, a[0]])
+		m.roughness_texture = tex("%s%s_r" % [pre, a[0]])
+		if ResourceLoader.exists("res://%s/%s_ao.jpg" % [dr, a[0]]):
 			m.ao_enabled = true
-			m.ao_texture = tex("t2:%s_ao" % a[0])
+			m.ao_texture = tex("%s%s_ao" % [pre, a[0]])
 			m.ao_light_affect = 0.7
 		m.roughness = 1.0
 		sc = a[1]
@@ -475,7 +477,7 @@ func build_puzzle() -> void:
 
 func build_workshop() -> void:
 	var c := Vector3(0, 0, -96)
-	room(c, 22, 22, 9, {"s": 3.6, "n": 4.0}, "plaster", "cobble")
+	room(c, 22, 22, 9, {"s": 3.6, "n": 4.0}, "sandB", "brownf")
 	beams(c, 22.0, 22.0, 9.0)
 	var cop := plain(Color(0.72, 0.42, 0.2), 0.35, 0.8)
 	for z in [-90.0, -102.0]:
@@ -577,7 +579,7 @@ func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 func build_observatory() -> void:
 	var c := Vector3(0, 0, -122)
-	room(c, 26, 28, 12, {"s": 4.0, "n": 4.0}, "plaster", "cobble")
+	room(c, 26, 28, 12, {"s": 4.0, "n": 4.0}, "blueplaster", "mosaic")
 	beams(c, 26.0, 28.0, 12.0)
 	var cop := plain(Color(0.72, 0.42, 0.2), 0.3, 0.85)
 	var gold := plain(Color(0.9, 0.72, 0.3), 0.25, 0.9)
@@ -711,7 +713,7 @@ func use_lever() -> void:
 
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
-	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "cobble")
+	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "redtile")
 	props(Vector3(0, 0, 0), 22, 22, 8, 11)
 	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:
@@ -742,7 +744,7 @@ func _ready() -> void:
 	tripod(Vector3(1.6, 0, -26))
 	lantern(Vector3(0, 4.2, -21), 1.2)
 	# ---- قاعة الوراقين: قناة مياه ومطابع خشبية ----
-	room(Vector3(0, 0, -50), 30, 36, 10, {"s": 5.0, "n": 5.0}, "plaster", "cobble")
+	room(Vector3(0, 0, -50), 30, 36, 10, {"s": 5.0, "n": 5.0}, "coral", "mixed")
 	channel(Vector3(0, 0, -50), Vector3(13, 0, -50), 3.0)
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
