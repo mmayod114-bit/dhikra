@@ -12,17 +12,19 @@ for name, q in Q.items():
         for a in j.get("foundAssets", []):
             aid = a["assetId"]
             dl = a["downloadFolders"]["default"]["downloadFiletypeCategories"]["zip"]["downloads"]
-            url = [d for d in dl if d["attribute"] == "1K-JPG"][0]["fullDownloadPath"]
+            want = "2K-JPG" if name in ("wallA", "wallC", "floorB", "floorC") else "1K-JPG"
+            cand = [d for d in dl if d["attribute"] == want] or [d for d in dl if d["attribute"] == "1K-JPG"]
+            url = cand[0]["fullDownloadPath"]
             z = zipfile.ZipFile(io.BytesIO(get(url)))
             got = {}
             for n in z.namelist():
                 ln = n.lower()
-                for suf, key in (("_color.jpg", "c"), ("_normalgl.jpg", "n"), ("_roughness.jpg", "r"), ("_ambientocclusion.jpg", "ao")):
+                for suf, key in (("_color.jpg", "c"), ("_normalgl.jpg", "n"), ("_roughness.jpg", "r"), ("_ambientocclusion.jpg", "ao"), ("_displacement.jpg", "h")):
                     if ln.endswith(suf): got[key] = n
             if "c" not in got or "n" not in got: continue
             for key, n in got.items():
                 im = Image.open(io.BytesIO(z.read(n))).convert("RGB")
-                im.save("godot_game/tex2/%s_%s.jpg" % (name, key), quality=84)
+                im.save("godot_game/tex2/%s_%s.jpg" % (name, key), quality=88)
             print("OK", name, aid, sorted(got))
             break
     except Exception as e:

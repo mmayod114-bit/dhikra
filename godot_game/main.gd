@@ -66,6 +66,10 @@ func mat(n: String, sc := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
 		m.albedo_texture = tex("t2:%s_c" % a[0])
 		m.normal_texture = tex("t2:%s_n" % a[0])
 		m.roughness_texture = tex("t2:%s_r" % a[0])
+		if ResourceLoader.exists("res://tex2/%s_ao.jpg" % a[0]):
+			m.ao_enabled = true
+			m.ao_texture = tex("t2:%s_ao" % a[0])
+			m.ao_light_affect = 0.7
 		m.roughness = 1.0
 		sc = a[1]
 	else:
