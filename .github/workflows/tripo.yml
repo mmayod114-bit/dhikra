@@ -15,7 +15,7 @@ jobs:
           git clone -q --depth 1 https://github.com/VAST-AI-Research/TripoSR.git tsr
           sed -i '/torch/d;/rembg/d;/gradio/d' tsr/requirements.txt
           pip install --quiet cmake ninja setuptools wheel pybind11 scikit-build-core
-          pip install --quiet omegaconf einops transformers trimesh huggingface-hub 'imageio[ffmpeg]' xatlas moderngl pillow numpy
+          pip install --quiet omegaconf einops 'transformers==4.44.2' trimesh huggingface-hub 'imageio[ffmpeg]' xatlas moderngl pillow numpy
           pip install --quiet --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
       - name: Prepare images
         run: |
