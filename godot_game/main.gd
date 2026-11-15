@@ -26,6 +26,8 @@ var astro_idx := 0
 var astro_off := [3, 2, 1]
 var astro_done := false
 var astro_pos := Vector3(8.0, 0, -124.0)
+var astro_slab: Node3D
+var end_layer: CanvasLayer
 var radio_dial: Node3D
 var radio_pb: AudioStreamGeneratorPlayback
 var radio_slab: Node3D
@@ -533,7 +535,7 @@ func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 func build_observatory() -> void:
 	var c := Vector3(0, 0, -122)
-	room(c, 26, 28, 12, {"s": 4.0}, "plaster", "marble")
+	room(c, 26, 28, 12, {"s": 4.0, "n": 4.0}, "plaster", "cobble")
 	beams(c, 26.0, 28.0, 12.0)
 	var cop := plain(Color(0.72, 0.42, 0.2), 0.3, 0.85)
 	var gold := plain(Color(0.9, 0.72, 0.3), 0.25, 0.9)
@@ -579,7 +581,39 @@ func build_observatory() -> void:
 	for p in [Vector3(-10, 0, -112), Vector3(10, 0, -112), Vector3(-10, 0, -132), Vector3(10, 0, -132)]:
 		tripod(p)
 	lantern(Vector3(0, 9.0, -122), 2.0)
+	for lp in [Vector3(-8, 6, -114), Vector3(8, 6, -114), Vector3(-8, 6, -130), Vector3(8, 6, -130), Vector3(0, 8, -122)]:
+		light(lp, 2.2, 15.0, Color(0.55, 0.65, 1.0))
+	astro_slab = box(Vector3(0, 2.2, -136.6), Vector3(4.0, 4.4, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
 	props(c, 26, 28, 8, 44)
+
+func show_chapter_end() -> void:
+	if end_layer != null: return
+	end_layer = CanvasLayer.new()
+	end_layer.layer = 50
+	add_child(end_layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.03, 0.04, 0.07, 0.94)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_layer.add_child(bg)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.custom_minimum_size = Vector2(760, 0)
+	vb.position = Vector2(-380, -170)
+	vb.add_theme_constant_override("separation", 22)
+	bg.add_child(vb)
+	var tx := [["نهاية الفصل الأول: بيت الحكمة", 40, Color(0.9, 0.72, 0.3)], ["﴿ وَقُل رَّبِّ زِدْنِي عِلْمًا ﴾\nسورة طه: ١١٤", 30, Color(0.92, 0.9, 0.82)], ["أنجزت: إعادة الماء، وضبط التردد، وأسطرلاب الفلك", 22, Color(0.7, 0.75, 0.85)]]
+	for t in tx:
+		var l := Label.new()
+		l.text = t[0]
+		l.add_theme_font_override("font", Gov.font)
+		l.add_theme_font_size_override("font_size", t[1])
+		l.add_theme_color_override("font_color", t[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.custom_minimum_size = Vector2(760, 0)
+		vb.add_child(l)
+	var b := _opt_btn("متابعة", func(): end_layer.queue_free(); end_layer = null)
+	vb.add_child(b)
 
 func astro_press() -> void:
 	if astro_done: return
@@ -592,6 +626,8 @@ func astro_press() -> void:
 		astro_done = true
 		quest.text = "✓ اصطفت الحلقات الثلاث: تمّ ضبط الأسطرلاب"
 		Gov.toast.emit("اصطفت حلقات الأسطرلاب")
+		create_tween().tween_property(astro_slab, "position:y", 7.2, 3.0)
+		get_tree().create_timer(3.5).timeout.connect(show_chapter_end)
 	else:
 		quest.text = "✸ المهمة: اصطفّ حلقات الأسطرلاب\nالحلقة %d" % (astro_idx + 1)
 
@@ -955,6 +991,12 @@ func run_shots() -> void:
 	for k in 120:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a2.png"))
+	show_chapter_end()
+	for k in 20:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/e1.png"))
+	end_layer.queue_free()
+	end_layer = null
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
