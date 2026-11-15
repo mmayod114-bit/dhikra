@@ -39,7 +39,7 @@ var done_text_shown := false
 var chip_t := 0.0
 var typing := false
 
-const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12], "sandB": ["large_sandstone_blocks_01", 0.2, 3], "redtile": ["red_sandstone_tiles", 0.18, 3], "mosaic": ["marble_mosaic_tiles", 0.16, 3], "mixed": ["mixed_stone_tiles", 0.18, 3], "brownf": ["brown_floor_tiles", 0.2, 3], "blueplaster": ["blue_plaster_weathered", 0.2, 3], "coral": ["coral_stone_wall", 0.2, 3], "cobb": ["cobblestone_01", 0.2, 3]}
+const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12], "sandB": ["large_sandstone_blocks_01", 0.2, 3], "redtile": ["red_sandstone_tiles", 0.07, 3], "mosaic": ["marble_mosaic_tiles", 0.08, 3], "mixed": ["mixed_stone_tiles", 0.09, 3], "brownf": ["brown_floor_tiles", 0.1, 3], "blueplaster": ["blue_plaster_weathered", 0.2, 3], "coral": ["coral_stone_wall", 0.2, 3], "cobb": ["cobblestone_01", 0.2, 3]}
 
 func tex(n: String) -> Texture2D:
 	if not texcache.has(n):
@@ -713,7 +713,7 @@ func use_lever() -> void:
 
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
-	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "redtile")
+	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
 	props(Vector3(0, 0, 0), 22, 22, 8, 11)
 	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:

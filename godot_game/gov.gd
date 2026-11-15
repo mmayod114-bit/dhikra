@@ -145,7 +145,7 @@ func tick(dt: float) -> void:
 		_banner("مضت 20 دقيقة من وقتك؛ تذكّر إخلاص النية لله في طلب العلم النافع.")
 	if m >= DAILY_LIMIT_MIN - 10 and not warned.has("w10" + k):
 		warned["w10" + k] = 1
-		_banner("قارب وقت التأمل اليومي على الانقضاء، هنيئًا بما أنجزت.")
+		_banner("قارب وقت التفكر اليومي على الانقضاء، هنيئًا بما أنجزت.")
 	if session_s >= SESSION_LIMIT_MIN * 60.0:
 		session_s = 0.0
 		rest_end = now_ms() + SESSION_REST_MIN * 60000.0
