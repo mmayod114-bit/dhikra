@@ -21,6 +21,11 @@ var gate_open := false
 var radio_done := false
 var freq := 88.0
 var radio_pos := Vector3(-8.0, 0, -96.0)
+var astro_rings: Array = []
+var astro_idx := 0
+var astro_off := [3, 2, 1]
+var astro_done := false
+var astro_pos := Vector3(8.0, 0, -124.0)
 var radio_dial: Node3D
 var radio_pb: AudioStreamGeneratorPlayback
 var radio_slab: Node3D
@@ -122,7 +127,7 @@ func lamp_at(z: float) -> Color:
 	if z > -35.0: return Color(1.0, 0.66, 0.32)
 	if z > -70.0: return Color(0.55, 0.85, 0.8)
 	if z > -88.0: return Color(0.95, 0.8, 0.5)
-	if z > -125.0: return Color(1.0, 0.45, 0.18)
+	if z > -108.0: return Color(1.0, 0.45, 0.18)
 	return Color(0.55, 0.65, 1.0)
 
 func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0) -> bool:
@@ -488,6 +493,108 @@ func pump_radio() -> void:
 		if int(Time.get_ticks_msec() / 90) % 7 == 0 and not radio_done: v *= 0.3
 		radio_pb.push_frame(Vector2(v, v))
 
+func star_tex() -> ImageTexture:
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.06, 0.11, 0.17))
+	var gold := Color(0.85, 0.68, 0.3)
+	var pts := []
+	for k in 2:
+		var ring := []
+		for i in 4:
+			var a := PI / 4.0 * k + i * PI / 2.0
+			ring.append(Vector2(n / 2.0 + cos(a) * n * 0.42, n / 2.0 + sin(a) * n * 0.42))
+		pts.append(ring)
+	for ring in pts:
+		for i in 4:
+			_line(img, ring[i], ring[(i + 1) % 4], gold)
+	for i in 64:
+		var a1 := TAU * i / 64.0
+		var a2 := TAU * (i + 1) / 64.0
+		_line(img, Vector2(n / 2.0 + cos(a1) * n * 0.2, n / 2.0 + sin(a1) * n * 0.2), Vector2(n / 2.0 + cos(a2) * n * 0.2, n / 2.0 + sin(a2) * n * 0.2), gold)
+	for i in 8:
+		var a := TAU * i / 8.0
+		_line(img, Vector2(n / 2.0 + cos(a) * n * 0.2, n / 2.0 + sin(a) * n * 0.2), Vector2(n / 2.0 + cos(a) * n * 0.42, n / 2.0 + sin(a) * n * 0.42), gold)
+	for e in [[Vector2(2, 2), Vector2(n - 3, 2)], [Vector2(n - 3, 2), Vector2(n - 3, n - 3)], [Vector2(n - 3, n - 3), Vector2(2, n - 3)], [Vector2(2, n - 3), Vector2(2, 2)]]:
+		_line(img, e[0], e[1], gold)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
+	var steps := int(a.distance_to(b)) + 1
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / steps)
+		for dx in 2:
+			for dy in 2:
+				var x := int(p.x) + dx
+				var y := int(p.y) + dy
+				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+					img.set_pixel(x, y, c)
+
+func build_observatory() -> void:
+	var c := Vector3(0, 0, -122)
+	room(c, 26, 28, 12, {"s": 4.0}, "plaster", "marble")
+	beams(c, 26.0, 28.0, 12.0)
+	var cop := plain(Color(0.72, 0.42, 0.2), 0.3, 0.85)
+	var gold := plain(Color(0.9, 0.72, 0.3), 0.25, 0.9)
+	var pm := StandardMaterial3D.new()
+	var st := star_tex()
+	pm.albedo_texture = st
+	pm.emission_enabled = true
+	pm.emission_texture = st
+	pm.emission_energy_multiplier = 0.35
+	pm.uv1_scale = Vector3(3, 2, 1)
+	for side in [-1.0, 1.0]:
+		for z in [-114.0, -122.0, -130.0]:
+			var pn := box(Vector3(side * 12.8, 3.6, z), Vector3(0.2, 4.0, 6.0), pm)
+	# مجسم الأسطرلاب الحلقي
+	box(Vector3(0, 0.5, -122), Vector3(3.0, 1.0, 3.0), mat("plaster", 0.3), true)
+	cyl(Vector3(0, 1.6, -122), 0.25, 1.2, cop)
+	var sph := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sph.mesh = sm
+	sph.material_override = gold
+	sph.position = Vector3(0, 4.0, -122)
+	add_child(sph)
+	for i in 3:
+		var pv := Node3D.new()
+		pv.position = Vector3(0, 4.0, -122)
+		add_child(pv)
+		var t := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.outer_radius = 1.4 + i * 0.7
+		tm.inner_radius = tm.outer_radius - 0.1
+		t.mesh = tm
+		t.material_override = cop if i != 1 else gold
+		if i == 1: t.rotation.x = PI / 2
+		if i == 2: t.rotation.z = PI / 2
+		pv.add_child(t)
+		pv.rotation.y = astro_off[i] * PI / 2
+		astro_rings.append(pv)
+	# طاولة الضبط
+	box(astro_pos + Vector3(0, 0.55, 0), Vector3(1.4, 1.1, 1.0), mat("wood", 0.4), true)
+	box(astro_pos + Vector3(0, 1.15, 0), Vector3(1.0, 0.1, 0.8), cop, false)
+	for p in [Vector3(-10, 0, -112), Vector3(10, 0, -112), Vector3(-10, 0, -132), Vector3(10, 0, -132)]:
+		tripod(p)
+	lantern(Vector3(0, 9.0, -122), 2.0)
+	props(c, 26, 28, 8, 44)
+
+func astro_press() -> void:
+	if astro_done: return
+	var pv: Node3D = astro_rings[astro_idx]
+	astro_off[astro_idx] = (astro_off[astro_idx] + 1) % 4
+	create_tween().tween_property(pv, "rotation:y", pv.rotation.y + PI / 2, 0.6)
+	if astro_off[astro_idx] == 0:
+		astro_idx += 1
+	if astro_idx >= 3:
+		astro_done = true
+		quest.text = "✓ اصطفت الحلقات الثلاث: تمّ ضبط الأسطرلاب"
+		Gov.toast.emit("اصطفت حلقات الأسطرلاب")
+	else:
+		quest.text = "✸ المهمة: اصطفّ حلقات الأسطرلاب\nالحلقة %d" % (astro_idx + 1)
+
 func tune_radio() -> void:
 	if radio_done: return
 	freq += 1.5
@@ -507,6 +614,8 @@ func interact() -> void:
 		use_lever()
 	elif (not radio_done) and player.global_position.distance_to(radio_pos) < 2.6:
 		tune_radio()
+	elif (not astro_done) and player.global_position.distance_to(astro_pos) < 2.6:
+		astro_press()
 
 func use_lever() -> void:
 	if gate_open: return
@@ -560,6 +669,7 @@ func _ready() -> void:
 	build_puzzle()
 	props(Vector3(0, 0, -50), 30, 36, 10, 22)
 	build_workshop()
+	build_observatory()
 	setup_radio_audio()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
@@ -720,7 +830,7 @@ func _process(dt: float) -> void:
 	pump_radio()
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
-	btn.visible = ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6)
+	btn.visible = ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
 	if gate_open:
 		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
@@ -833,6 +943,18 @@ func run_shots() -> void:
 	for k in 220:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/w2.png"))
+	player.global_position = Vector3(0, 0.2, -110)
+	player.rotation.y = 0.0
+	for k in 120:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a1.png"))
+	for k in 6:
+		astro_press()
+	player.global_position = Vector3(5, 0.2, -118)
+	player.rotation.y = 0.9
+	for k in 120:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a2.png"))
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
