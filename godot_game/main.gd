@@ -147,6 +147,31 @@ func lamp_at(z: float) -> Color:
 	if z > -108.0: return Color(1.0, 0.45, 0.18)
 	return Color(0.55, 0.65, 1.0)
 
+func glb(nm: String, p: Vector3, h: float, ry := 0.0) -> bool:
+	var path := "res://models_custom/%s.glb" % nm
+	if not ResourceLoader.exists(path): return false
+	var ps = load(path)
+	if ps == null or not (ps is PackedScene): return false
+	var n: Node3D = ps.instantiate()
+	var mn := Vector3(1e9, 1e9, 1e9)
+	var mx := Vector3(-1e9, -1e9, -1e9)
+	var vm := StandardMaterial3D.new()
+	vm.vertex_color_use_as_albedo = true
+	vm.roughness = 0.62
+	vm.metallic = 0.25
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		var bb: AABB = m3.get_aabb()
+		mn = mn.min(bb.position)
+		mx = mx.max(bb.end)
+		m3.material_override = vm
+	var sc := h / max(0.01, mx.y - mn.y)
+	n.scale = Vector3.ONE * sc
+	n.position = p - Vector3(0, mn.y * sc, 0)
+	n.rotation.y = ry
+	add_child(n)
+	return true
+
 func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0, target_h := 0.0) -> bool:
 	var path := "res://models/%s/%s.gltf" % [id, id]
 	if not ResourceLoader.exists(path): return false
@@ -184,7 +209,7 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var p := c + Vector3(side * (w / 2.0 - 1.4 - rng.randf() * 1.2), 0, rng.randf_range(-d / 2.0 + 2.5, d / 2.0 - 2.5))
-		match rng.randi() % 6:
+		match rng.randi() % 10:
 			0:
 				box(p + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), wd)
 				if rng.randf() < 0.6:
@@ -208,6 +233,16 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 				box(p + Vector3(0, 0.25, 0), Vector3(1.6, 0.5, 0.7), mat("plaster", 0.3), true)
 				box(p + Vector3(0, 0.53, 0), Vector3(1.5, 0.06, 0.62), plain(Color(0.55, 0.32, 0.22), 0.95))
 				box(p + Vector3(-0.5, 0.65, 0), Vector3(0.3, 0.2, 0.3), plain(Color(0.75, 0.7, 0.58), 0.95))
+			6:
+				if not glb("p42", p, 1.9, -side * PI / 2.0): box(p + Vector3(0, 0.9, 0), Vector3(0.9, 1.8, 0.6), wd)
+			7:
+				if not glb("p38", p, 1.1, -side * PI / 2.0): box(p + Vector3(0, 0.5, 0), Vector3(0.8, 1.0, 0.8), wd)
+			8:
+				if not glb("p46", p, 0.8, rng.randf() * TAU): box(p + Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 1.2), wd)
+				glb("p40", p + Vector3(0, 0.8, 0), 0.25)
+			9:
+				if not glb("p37", p, 0.35, rng.randf() * TAU): box(p + Vector3(0, 0.15, 0), Vector3(0.8, 0.3, 0.8), plain(Color(0.8, 0.74, 0.6), 0.95))
+				glb("p41", p + Vector3(0.9, 0, 0.3), 0.6)
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -278,7 +313,8 @@ func lantern(p: Vector3, hang: float, sh := false) -> void:
 	fl.material_override = plain(lamp_at(p.z), 1.0, 0.0, 6.0)
 	fl.position = p
 	add_child(fl)
-	if not load_model("Lantern_01", p - Vector3(0, 0.42, 0), 1.0, 0.0, 0.95):
+	var lnm: String = ["p28", "p45", "p44", "p47"][int(abs(p.x * 3.0 + p.z)) % 4]
+	if not glb(lnm, p - Vector3(0, 0.42, 0), 0.95) and not load_model("Lantern_01", p - Vector3(0, 0.42, 0), 1.0, 0.0, 0.95):
 		box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
 		box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
 	light(p, 1.8, 13.0, lamp_at(p.z), sh)
