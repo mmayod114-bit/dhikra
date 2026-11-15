@@ -140,6 +140,8 @@ func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0) -> bool:
 	if doc.append_from_file(path, st) != OK: return false
 	var n := doc.generate_scene(st)
 	if n == null: return false
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = mat("wood", 0.5, Color(0.7, 0.6, 0.5))
 	n.position = p
 	n.scale = Vector3.ONE * sc
 	n.rotation.y = ry
