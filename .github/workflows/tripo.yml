@@ -29,14 +29,15 @@ jobs:
         run: |
           cd tsr
           printf 'def remove(*a, **k):\n    raise RuntimeError\ndef new_session(*a, **k):\n    return None\n' > rembg.py
-          python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --bake-texture --texture-resolution 1024 --output-dir ../out || python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --output-dir ../out
+          for k in $(seq 0 40); do mkdir -p ../out/$k; done
+          python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --output-dir ../out
           cd ..
           find out -type f | head -80
       - name: Commit
         if: always()
         run: |
           mkdir -p godot_game/models_custom
-          for d in out/*/; do n=$(basename $d); [ -f $d/mesh.glb ] && cp $d/mesh.glb godot_game/models_custom/p$n.glb; done
+          k=0; for f in $(ls prep/*.png | sort); do n=$(basename $f .png); [ -f out/$k/mesh.glb ] && cp out/$k/mesh.glb godot_game/models_custom/p$n.glb; k=$((k+1)); done
           du -sh godot_game/models_custom || true
           git config user.name github-actions; git config user.email actions@github.com
           git add -f godot_game/models_custom incoming
