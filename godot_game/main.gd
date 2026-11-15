@@ -725,6 +725,8 @@ func _ready() -> void:
 	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
 	build_observatory()
+	manuscript(Vector3(3, 0, -92))
+	manuscript(Vector3(-8, 0, -118))
 	setup_radio_audio()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
@@ -889,14 +891,27 @@ func _process(dt: float) -> void:
 	if gate_open:
 		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
-	var near := Vector3(0, 0, 2).distance_to(player.global_position) < 2.6 or Vector3(-11, 0, -42).distance_to(player.global_position) < 2.6 or Vector3(0, 0, -81).distance_to(player.global_position) < 2.6
-	if near and not near_ms:
+	var idx := -1
+	for i in MS.size():
+		if (MS[i][0] as Vector3).distance_to(player.global_position) < 2.6: idx = i
+	var near := idx >= 0
+	if near and (not near_ms or idx != cur_ms):
 		near_ms = true
-		show_text("بسم الله الرحمن الرحيم. ابدأ عزمك بتأمل وتدبر؛ فكل بناء عظيم يبدأ بلبنة إتقان، ولا تعجل، فإن في روية الخُطا سلامة الفكر.")
+		cur_ms = idx
+		show_text(MS[idx][1])
 	elif not near and near_ms:
 		near_ms = false
 		typing = false
 		hud_label.text = ""
+
+const MS := [
+	[Vector3(0, 0, 2), "بسم الله الرحمن الرحيم. ابدأ عزمك بالتفكر والتدبر؛ فكل بناء عظيم يبدأ بلبنة إتقان، ولا تعجل، فإن في روية الخُطا سلامة الفكر."],
+	[Vector3(-11, 0, -42), "كتب الخوارزمي في مقدمة كتابه «الجبر والمقابلة» أنه ألّفه لما يحتاجه الناس في المواريث والوصايا والتجارة ومسح الأراضي وشقّ القنوات. فالعلم النافع هو ما يُخدَم به الناس."],
+	[Vector3(0, 0, -81), "قال النبي ﷺ: «مَن سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة». رواه مسلم."],
+	[Vector3(3, 0, -92), "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾ النساء ١٠٣. بالمواقيت الدقيقة تُضبط العبادة والعمل."],
+	[Vector3(-8, 0, -118), "﴿الَّذِينَ يَذْكُرُونَ اللَّهَ قِيَامًا وَقُعُودًا وَعَلَىٰ جُنُوبِهِمْ وَيَتَفَكَّرُونَ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ﴾ آل عمران ١٩١."],
+]
+var cur_ms := -1
 
 func apply_quality() -> void:
 	var e := world_env
