@@ -115,6 +115,20 @@ func lamp_at(z: float) -> Color:
 	if z > -125.0: return Color(1.0, 0.45, 0.18)
 	return Color(0.55, 0.65, 1.0)
 
+func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0) -> bool:
+	var path := ProjectSettings.globalize_path("res://models/%s/%s.gltf" % [id, id])
+	if not FileAccess.file_exists(path): return false
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK: return false
+	var n := doc.generate_scene(st)
+	if n == null: return false
+	n.position = p
+	n.scale = Vector3.ONE * sc
+	n.rotation.y = ry
+	add_child(n)
+	return true
+
 func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
@@ -129,8 +143,9 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 				if rng.randf() < 0.6:
 					box(p + Vector3(0.1, 1.2, 0), Vector3(0.7, 0.7, 0.7), wd)
 			1:
-				cyl(p + Vector3(0, 0.5, 0), 0.42, 1.0, wd, true)
-				cyl(p + Vector3(0, 0.78, 0), 0.44, 0.06, cop)
+				if not load_model("Barrel_0%d" % (1 + rng.randi() % 2), p, 1.0, rng.randf() * TAU):
+					cyl(p + Vector3(0, 0.5, 0), 0.42, 1.0, wd, true)
+					cyl(p + Vector3(0, 0.78, 0), 0.44, 0.06, cop)
 			2:
 				box(p + Vector3(0, 0.45, 0), Vector3(2.0, 0.9, 1.0), wd)
 				manuscript(p + Vector3(0, 0.9, 0))
