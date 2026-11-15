@@ -1,0 +1,22 @@
+name: PolyHaven textures
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        continue-on-error: true
+        run: |
+          python3 scripts/fetch_ph_tex.py
+          du -sh godot_game/tex3 || true
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/tex3
+          git commit -m "Poly Haven CC0 2K textures" || exit 0
+          git pull --rebase -q; git push -q
