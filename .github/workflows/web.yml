@@ -1,0 +1,37 @@
+name: Web preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export Godot web
+        run: |
+          curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          curl -sL -o t.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          unzip -q g.zip
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q t.tpz -d tt
+          cp tt/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          curl -fsSL -o godot_game/font.ttf https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf || echo FONTFAIL
+          mkdir -p build
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path godot_game --import || true
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path godot_game --export-release Web ../build/index.html 2>&1 | tail -15
+          ls -la build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
