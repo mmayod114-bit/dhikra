@@ -264,7 +264,15 @@ func tripod(p: Vector3) -> void:
 
 func lantern(p: Vector3, hang: float, sh := false) -> void:
 	cyl(p + Vector3(0, hang / 2.0 + 0.25, 0), 0.015, hang, plain(Color(0.35, 0.3, 0.25), 0.5, 0.9), false, 6)
-	if not load_model("Lantern_01", p - Vector3(0, 0.3, 0), 1.0, 0.0, 0.6):
+	var fl := MeshInstance3D.new()
+	var fs := SphereMesh.new()
+	fs.radius = 0.09
+	fs.height = 0.22
+	fl.mesh = fs
+	fl.material_override = plain(lamp_at(p.z), 1.0, 0.0, 6.0)
+	fl.position = p
+	add_child(fl)
+	if not load_model("Lantern_01", p - Vector3(0, 0.42, 0), 1.0, 0.0, 0.95):
 		box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
 		box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
 	light(p, 1.8, 13.0, lamp_at(p.z), sh)
