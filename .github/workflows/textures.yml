@@ -1,0 +1,23 @@
+name: Textures fetch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch ambientCG CC0
+        continue-on-error: true
+        run: |
+          pip install pillow -q
+          python3 scripts/fetch_tex.py
+          du -sh godot_game/tex2 || true
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/tex2
+          git commit -m "ambientCG CC0 textures" || exit 0
+          git pull --rebase -q; git push -q
