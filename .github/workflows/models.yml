@@ -1,0 +1,22 @@
+name: Models fetch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Poly Haven CC0 models
+        continue-on-error: true
+        run: |
+          python3 scripts/fetch_models.py
+          du -sh godot_game/models || true
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/models
+          git commit -m "Poly Haven CC0 models" || exit 0
+          git pull --rebase -q; git push -q
