@@ -761,6 +761,8 @@ func show_text(s: String) -> void:
 		await get_tree().create_timer(0.03).timeout
 
 func run_shots() -> void:
+	Gov.jump_hour(15.5)
+	Gov.lock_end = 0.0
 	var spots := [
 		[Vector3(0, 0.2, 10), 0.0, -0.05, ""],
 		[Vector3(0, 0.2, -37), 0.0, -0.05, ""],
