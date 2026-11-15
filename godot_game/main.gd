@@ -141,7 +141,7 @@ func cyl(p: Vector3, r: float, h: float, m: Material, col := false, seg := 16) -
 	return n
 
 func lamp_at(z: float) -> Color:
-	if z > -35.0: return Color(1.0, 0.66, 0.32)
+	if z > -35.0: return Color(1.0, 0.78, 0.5)
 	if z > -70.0: return Color(0.55, 0.85, 0.8)
 	if z > -88.0: return Color(0.95, 0.8, 0.5)
 	if z > -108.0: return Color(1.0, 0.45, 0.18)
@@ -246,7 +246,7 @@ func room(c: Vector3, w: float, d: float, h: float, doors: Dictionary, wall := "
 			box(pos + Vector3(0, (h - lh) / 2.0, 0), lt, wm)
 
 func column(p: Vector3, h: float) -> void:
-	var sm := mat("plaster", 0.2)
+	var sm := mat("sandB", 0.2)
 	cyl(p + Vector3(0, h / 2.0, 0), 0.45, h, sm, true)
 	cyl(p + Vector3(0, 0.2, 0), 0.65, 0.4, sm)
 	cyl(p + Vector3(0, h - 0.2, 0), 0.65, 0.4, sm)
@@ -778,7 +778,7 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.015, 0.01)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.32, 0.24, 0.16)
+	env.ambient_light_color = Color(0.4, 0.34, 0.27)
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
