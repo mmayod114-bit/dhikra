@@ -19,7 +19,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.name = "Cam"
 	cam.position.y = 1.62
-	cam.fov = 72
+	cam.fov = 68
 	cam.near = 0.05
 	add_child(cam)
 	cam.current = true

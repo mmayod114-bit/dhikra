@@ -148,6 +148,15 @@ func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0) -> bool:
 	add_child(n)
 	return true
 
+func niches(c: Vector3, w: float, d: float, h: float) -> void:
+	var z := -d / 2.0 + 4.0
+	while z < d / 2.0 - 3.0:
+		for side in [-1.0, 1.0]:
+			var p := c + Vector3(side * (w / 2.0 - 0.15), h * 0.5, z)
+			box(p, Vector3(0.25, 0.5, 0.35), plain(lamp_at(c.z), 0.7, 0.0, 2.2), false)
+			light(p + Vector3(-side * 0.8, 0, 0), 0.7, 7.0, lamp_at(c.z))
+		z += 7.0
+
 func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
@@ -156,7 +165,7 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var p := c + Vector3(side * (w / 2.0 - 1.4 - rng.randf() * 1.2), 0, rng.randf_range(-d / 2.0 + 2.5, d / 2.0 - 2.5))
-		match rng.randi() % 5:
+		match rng.randi() % 6:
 			0:
 				box(p + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), wd)
 				if rng.randf() < 0.6:
@@ -176,6 +185,10 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 			4:
 				cyl(p + Vector3(0, 0.6, 0), 0.5, 1.2, cop, true)
 				cyl(p + Vector3(0, 1.3, 0), 0.25, 0.4, cop)
+			5:
+				box(p + Vector3(0, 0.25, 0), Vector3(1.6, 0.5, 0.7), mat("plaster", 0.3), true)
+				box(p + Vector3(0, 0.53, 0), Vector3(1.5, 0.06, 0.62), plain(Color(0.55, 0.32, 0.22), 0.95))
+				box(p + Vector3(-0.5, 0.65, 0), Vector3(0.3, 0.2, 0.3), plain(Color(0.75, 0.7, 0.58), 0.95))
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -450,6 +463,7 @@ func build_workshop() -> void:
 		tripod(p)
 	lantern(Vector3(0, 7.0, -96), 1.5)
 	props(c, 22, 22, 10, 33)
+	niches(c, 22, 22, 9)
 	box(radio_pos + Vector3(0, 0.45, 0), Vector3(1.6, 0.9, 1.0), mat("wood", 0.4), true)
 	box(radio_pos + Vector3(0, 1.1, 0), Vector3(1.0, 0.5, 0.5), mat("wood", 0.4, Color(0.5, 0.4, 0.3)), false)
 	radio_dial = Node3D.new()
@@ -587,6 +601,7 @@ func build_observatory() -> void:
 		light(lp, 2.2, 15.0, Color(0.55, 0.65, 1.0))
 	astro_slab = box(Vector3(0, 2.2, -136.6), Vector3(4.0, 4.4, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
 	props(c, 26, 28, 8, 44)
+	niches(c, 26, 28, 12)
 
 func show_chapter_end() -> void:
 	if end_layer != null: return
@@ -672,6 +687,7 @@ func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "cobble")
 	props(Vector3(0, 0, 0), 22, 22, 8, 11)
+	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:
 		for z in [-6.0, 6.0]:
 			column(Vector3(x, 0, z), 8.6)
@@ -706,6 +722,7 @@ func _ready() -> void:
 	west_water.visible = false
 	build_puzzle()
 	props(Vector3(0, 0, -50), 30, 36, 10, 22)
+	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
 	build_observatory()
 	setup_radio_audio()
