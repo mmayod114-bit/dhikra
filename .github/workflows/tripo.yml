@@ -25,6 +25,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tsr
+          printf 'def remove(*a, **k):\n    raise RuntimeError\ndef new_session(*a, **k):\n    return None\n' > rembg.py
           python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --bake-texture --texture-resolution 1024 --output-dir ../out || python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --output-dir ../out
           cd ..
           find out -type f | head -80
