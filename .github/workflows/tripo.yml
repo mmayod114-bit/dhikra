@@ -1,0 +1,38 @@
+name: Images to 3D (TripoSR)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          git clone -q --depth 1 https://github.com/VAST-AI-Research/TripoSR.git tsr
+          sed -i '/torch/d' tsr/requirements.txt
+          pip install --quiet -r tsr/requirements.txt pillow numpy
+      - name: Prepare images
+        run: |
+          mkdir -p raw && unzip -qo incoming/b2.zip -d raw && unzip -qo incoming/b3.zip -d raw
+          python3 scripts/prep_img.py raw prep
+      - name: Convert
+        continue-on-error: true
+        run: |
+          cd tsr
+          python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --bake-texture --texture-resolution 1024 --output-dir ../out || python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --output-dir ../out
+          cd ..
+          find out -type f | head -80
+      - name: Commit
+        if: always()
+        run: |
+          mkdir -p godot_game/models_custom
+          for d in out/*/; do n=$(basename $d); [ -f $d/mesh.glb ] && cp $d/mesh.glb godot_game/models_custom/p$n.glb; done
+          du -sh godot_game/models_custom || true
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/models_custom incoming
+          git commit -m "Image-to-3D models (TripoSR)" || exit 0
+          git pull --rebase -q; git push -q
