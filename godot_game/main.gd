@@ -108,6 +108,41 @@ func cyl(p: Vector3, r: float, h: float, m: Material, col := false, seg := 16) -
 		n.add_child(sb)
 	return n
 
+func lamp_at(z: float) -> Color:
+	if z > -35.0: return Color(1.0, 0.66, 0.32)
+	if z > -70.0: return Color(0.55, 0.85, 0.8)
+	if z > -88.0: return Color(0.95, 0.8, 0.5)
+	if z > -125.0: return Color(1.0, 0.45, 0.18)
+	return Color(0.55, 0.65, 1.0)
+
+func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = sd
+	var wd := mat("wood", 0.4)
+	var cop := plain(Color(0.72, 0.42, 0.2), 0.35, 0.8)
+	for i in n:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var p := c + Vector3(side * (w / 2.0 - 1.4 - rng.randf() * 1.2), 0, rng.randf_range(-d / 2.0 + 2.5, d / 2.0 - 2.5))
+		match rng.randi() % 5:
+			0:
+				box(p + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), wd)
+				if rng.randf() < 0.6:
+					box(p + Vector3(0.1, 1.2, 0), Vector3(0.7, 0.7, 0.7), wd)
+			1:
+				cyl(p + Vector3(0, 0.5, 0), 0.42, 1.0, wd, true)
+				cyl(p + Vector3(0, 0.78, 0), 0.44, 0.06, cop)
+			2:
+				box(p + Vector3(0, 0.45, 0), Vector3(2.0, 0.9, 1.0), wd)
+				manuscript(p + Vector3(0, 0.9, 0))
+			3:
+				box(p + Vector3(0, 1.1, 0), Vector3(0.5, 2.2, 1.8), wd)
+				for k in 3:
+					var sc := cyl(p + Vector3(0.28, 0.5 + k * 0.7, rng.randf_range(-0.6, 0.6)), 0.1, 0.5, plain(Color(0.85, 0.75, 0.55), 0.9))
+					sc.rotation.x = PI / 2
+			4:
+				cyl(p + Vector3(0, 0.6, 0), 0.5, 1.2, cop, true)
+				cyl(p + Vector3(0, 1.3, 0), 0.25, 0.4, cop)
+
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = p
@@ -162,16 +197,16 @@ func tripod(p: Vector3) -> void:
 	s.radius = 0.2
 	s.height = 0.5
 	f.mesh = s
-	f.material_override = plain(Color(1, 0.55, 0.15), 1.0, 0.0, 4.0)
+	f.material_override = plain(lamp_at(p.z), 1.0, 0.0, 4.0)
 	f.position = p + Vector3(0, 2.05, 0)
 	add_child(f)
-	light(p + Vector3(0, 2.3, 0), 2.4, 15.0)
+	light(p + Vector3(0, 2.3, 0), 2.4, 15.0, lamp_at(p.z))
 
 func lantern(p: Vector3, hang: float, sh := false) -> void:
 	cyl(p + Vector3(0, hang / 2.0 + 0.25, 0), 0.015, hang, plain(Color(0.35, 0.3, 0.25), 0.5, 0.9), false, 6)
-	box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(Color(1.0, 0.7, 0.35), 0.7, 0.0, 2.6), false)
+	box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
 	box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
-	light(p, 1.8, 13.0, Color(1.0, 0.66, 0.32), sh)
+	light(p, 1.8, 13.0, lamp_at(p.z), sh)
 
 func brazier(p: Vector3, face: float) -> void:
 	box(p, Vector3(0.9, 0.18, 0.5), plain(Color(0.3, 0.2, 0.1), 0.5, 0.8), false)
@@ -183,10 +218,10 @@ func brazier(p: Vector3, face: float) -> void:
 	s.radius = 0.17
 	s.height = 0.4
 	f.mesh = s
-	f.material_override = plain(Color(1, 0.55, 0.15), 1.0, 0.0, 4.0)
+	f.material_override = plain(lamp_at(p.z), 1.0, 0.0, 4.0)
 	f.position = p + Vector3(0, 0.3, 0)
 	add_child(f)
-	light(p + Vector3(0, 0.6, 0), 1.6, 11.0)
+	light(p + Vector3(0, 0.6, 0), 1.6, 11.0, lamp_at(p.z))
 
 func cog(p: Vector3, r: float, teeth: int, axis: Vector3, spd: float) -> void:
 	var g := Node3D.new()
@@ -380,6 +415,7 @@ func build_workshop() -> void:
 	for p in [Vector3(-9, 0, -90), Vector3(9, 0, -90), Vector3(-9, 0, -103), Vector3(9, 0, -103)]:
 		tripod(p)
 	lantern(Vector3(0, 7.0, -96), 1.5)
+	props(c, 22, 22, 10, 33)
 	box(radio_pos + Vector3(0, 0.45, 0), Vector3(1.6, 0.9, 1.0), mat("wood", 0.4), true)
 	box(radio_pos + Vector3(0, 1.1, 0), Vector3(1.0, 0.5, 0.5), mat("wood", 0.4, Color(0.5, 0.4, 0.3)), false)
 	radio_dial = Node3D.new()
@@ -462,7 +498,8 @@ func use_lever() -> void:
 
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
-	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "marble")
+	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "wall", "cobble")
+	props(Vector3(0, 0, 0), 22, 22, 8, 11)
 	for x in [-6.0, 6.0]:
 		for z in [-6.0, 6.0]:
 			column(Vector3(x, 0, z), 8.6)
@@ -496,6 +533,7 @@ func _ready() -> void:
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
 	build_puzzle()
+	props(Vector3(0, 0, -50), 30, 36, 10, 22)
 	build_workshop()
 	setup_radio_audio()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
