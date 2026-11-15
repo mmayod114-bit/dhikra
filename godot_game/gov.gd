@@ -35,7 +35,9 @@ func _ready() -> void:
 	base_ms = maxf(Time.get_unix_time_from_system() * 1000.0, last_seen)
 	t0 = Time.get_ticks_msec()
 	font = FontFile.new()
-	if FileAccess.file_exists("res://font.ttf"):
+	if ResourceLoader.exists("res://font.ttf"):
+		font = load("res://font.ttf")
+	elif FileAccess.file_exists("res://font.ttf"):
 		font.load_dynamic_font("res://font.ttf")
 	_build_ui()
 

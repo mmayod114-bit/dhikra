@@ -799,10 +799,7 @@ func _ready() -> void:
 	hud_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
 	hud_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	hud_label.add_theme_constant_override("outline_size", 8)
-	var ff := FontFile.new()
-	if FileAccess.file_exists("res://font.ttf"):
-		ff.load_dynamic_font("res://font.ttf")
-		hud_label.add_theme_font_override("font", ff)
+	hud_label.add_theme_font_override("font", Gov.font)
 	cl.add_child(hud_label)
 	chip = Label.new()
 	chip.add_theme_font_override("font", Gov.font)
