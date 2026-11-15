@@ -1,0 +1,19 @@
+name: Explore asset repos
+on:
+  workflow_dispatch:
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List CC0 model repo
+        run: |
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/ToxSam/open-source-3D-assets.git a
+          cd a
+          git ls-tree -r --name-only HEAD > ../files.txt || true
+          wc -l ../files.txt
+          head -40 ../files.txt
+          echo ---KEYWORDS
+          grep -iE "lantern|lamp|torch|vase|jar|pillar|column|arch|gear|cog|door|gate|chest|crate|barrel|table|bench|pipe|wheel|astrolab|telescope|globe|scroll|book|clock|well|fountain|brazier|candle|mosque|dome|minaret|carpet|rug|pot|bowl|lattice|window" ../files.txt | grep -iE "\.(glb|gltf)$" | head -150
+          echo ---LICENSE
+          git show HEAD:LICENSE 2>/dev/null | head -5
+          git ls-tree --name-only HEAD | head -30
