@@ -22,6 +22,7 @@ var radio_done := false
 var freq := 88.0
 var radio_pos := Vector3(-8.0, 0, -96.0)
 var radio_dial: Node3D
+var radio_pb: AudioStreamGeneratorPlayback
 var radio_slab: Node3D
 const TARGET_FREQ := 104.5
 var btn: Button
@@ -279,7 +280,7 @@ func arch(c: Vector3, w: float, spring: float, th: float, yaw: float) -> void:
 func channel(a: Vector3, b: Vector3, w: float) -> MeshInstance3D:
 	var mid := (a + b) / 2.0
 	var len := a.distance_to(b)
-	var stone := mat("stone", 0.3)
+	var stone := mat("plaster", 0.3)
 	box(mid + Vector3(0, -0.2, 0), Vector3(len, 0.4, w + 1.2), stone)
 	box(mid + Vector3(0, 0.15, w / 2.0 + 0.3), Vector3(len, 0.5, 0.6), stone)
 	box(mid + Vector3(0, 0.15, -w / 2.0 - 0.3), Vector3(len, 0.5, 0.6), stone)
@@ -314,7 +315,7 @@ func build_puzzle() -> void:
 	gm.material_override = wd
 	gate.add_child(gm)
 	# رافعة
-	box(Vector3(0, 0.55, -47.4), Vector3(0.6, 1.1, 0.6), mat("stone", 0.3), true)
+	box(Vector3(0, 0.55, -47.4), Vector3(0.6, 1.1, 0.6), mat("plaster", 0.3), true)
 	lever_arm = Node3D.new()
 	lever_arm.position = Vector3(0, 1.15, -47.4)
 	add_child(lever_arm)
@@ -356,17 +357,17 @@ func build_puzzle() -> void:
 		pd.rotation.z = a
 		wheel.add_child(pd)
 	for z in [-52.2, -47.8]:
-		box(Vector3(-8, 1.2, z), Vector3(0.6, 2.4, 0.6), mat("stone", 0.3))
+		box(Vector3(-8, 1.2, z), Vector3(0.6, 2.4, 0.6), mat("plaster", 0.3))
 	# بوابة حجرية ثقيلة تُفتح بعد تشغيل الآلة
-	slab = box(Vector3(0, 2.1, -68.6), Vector3(5, 4.2, 0.8), mat("stone", 0.2, Color(0.8, 0.75, 0.7)))
-	room(Vector3(0, 0, -77), 5, 14, 5.5, {"s": 5.0, "n": 3.6}, "stone", "cobble")
+	slab = box(Vector3(0, 2.1, -68.6), Vector3(5, 4.2, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
+	room(Vector3(0, 0, -77), 5, 14, 5.5, {"s": 5.0, "n": 3.6}, "plaster", "cobble")
 	tripod(Vector3(-1.6, 0, -72))
 	lantern(Vector3(0, 4.2, -77), 1.2)
 	manuscript(Vector3(0, 0, -81))
 
 func build_workshop() -> void:
 	var c := Vector3(0, 0, -96)
-	room(c, 22, 22, 9, {"s": 3.6, "n": 4.0}, "stone", "marble")
+	room(c, 22, 22, 9, {"s": 3.6, "n": 4.0}, "plaster", "cobble")
 	beams(c, 22.0, 22.0, 9.0)
 	var cop := plain(Color(0.72, 0.42, 0.2), 0.35, 0.8)
 	for z in [-90.0, -102.0]:
@@ -401,7 +402,30 @@ func build_workshop() -> void:
 	rl.light_energy = 1.2
 	rl.omni_range = 7.0
 	add_child(rl)
-	radio_slab = box(Vector3(0, 2.2, -107.6), Vector3(4.0, 4.4, 0.8), mat("stone", 0.2, Color(0.8, 0.75, 0.7)))
+	radio_slab = box(Vector3(0, 2.2, -107.6), Vector3(4.0, 4.4, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
+
+func setup_radio_audio() -> void:
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = 22050.0
+	gen.buffer_length = 0.2
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = gen
+	pl.position = radio_pos + Vector3(0, 1.2, 0)
+	pl.unit_size = 4.0
+	pl.max_distance = 14.0
+	add_child(pl)
+	pl.play()
+	radio_pb = pl.get_stream_playback()
+
+func pump_radio() -> void:
+	if radio_pb == null: return
+	var d: float = clamp(abs(freq - TARGET_FREQ) / 8.0, 0.0, 1.0)
+	var amp := 0.0 if radio_done else 0.05 + 0.25 * d
+	var n: int = radio_pb.get_frames_available()
+	for i in n:
+		var v := randf_range(-1.0, 1.0) * amp
+		if int(Time.get_ticks_msec() / 90) % 7 == 0 and not radio_done: v *= 0.3
+		radio_pb.push_frame(Vector2(v, v))
 
 func tune_radio() -> void:
 	if radio_done: return
@@ -462,7 +486,7 @@ func _ready() -> void:
 		arch(Vector3(x, 0, 0), 12.0, 5.2, 0.7, PI / 2)
 	manuscript(Vector3(0, 0, 2))
 	# ---- ممر إلى حي الوراقين ----
-	room(Vector3(0, 0, -21), 5, 20, 5.5, {"n": 0.0, "s": 5.0}, "stone", "cobble")
+	room(Vector3(0, 0, -21), 5, 20, 5.5, {"n": 0.0, "s": 5.0}, "plaster", "cobble")
 	tripod(Vector3(-1.6, 0, -16))
 	tripod(Vector3(1.6, 0, -26))
 	lantern(Vector3(0, 4.2, -21), 1.2)
@@ -473,6 +497,7 @@ func _ready() -> void:
 	west_water.visible = false
 	build_puzzle()
 	build_workshop()
+	setup_radio_audio()
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		column(Vector3(x, 0, -44), 9.6)
 		column(Vector3(x, 0, -56), 9.6)
@@ -629,6 +654,7 @@ func _process(dt: float) -> void:
 	for f in flames:
 		var l: OmniLight3D = f[0]
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
+	pump_radio()
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
 	btn.visible = ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6)
