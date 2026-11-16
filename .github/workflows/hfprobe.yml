@@ -1,0 +1,21 @@
+name: HF probe
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q gradio_client
+      - name: Probe spaces
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          from gradio_client import Client
+          for sp in ["tencent/Hunyuan3D-2", "JeffreyXiang/TRELLIS", "stabilityai/stable-fast-3d", "black-forest-labs/FLUX.1-schnell"]:
+              try:
+                  c = Client(sp)
+                  print("=====", sp)
+                  c.view_api(print_info=True)
+              except Exception as e:
+                  print("FAIL", sp, str(e)[:200])
+          PY
