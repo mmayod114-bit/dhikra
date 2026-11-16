@@ -1,0 +1,51 @@
+name: Images to 3D batch 4
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Setup
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libglu1-mesa libegl1 || true
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          git clone -q --depth 1 https://github.com/VAST-AI-Research/TripoSR.git tsr
+          sed -i '/torch/d;/rembg/d;/gradio/d' tsr/requirements.txt
+          pip install --quiet cmake ninja setuptools wheel pybind11 scikit-build-core
+          pip install --quiet omegaconf einops 'transformers==4.44.2' trimesh huggingface-hub 'imageio[ffmpeg]' xatlas moderngl pillow numpy scipy pymeshlab
+          pip install --quiet --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
+      - name: Prepare images
+        run: |
+          mkdir -p raw
+          for z in incoming/b4/*.zip; do d=raw/$(basename "$z" .zip); mkdir -p "$d"; unzip -qo "$z" -d "$d"; done
+          python3 scripts/prep_img.py raw prep
+          ls prep | wc -l
+      - name: Convert
+        continue-on-error: true
+        run: |
+          cd tsr
+          printf 'def remove(*a, **k):\n    raise RuntimeError\ndef new_session(*a, **k):\n    return None\n' > rembg.py
+          for k in $(seq 0 130); do mkdir -p ../out/$k; done
+          python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 128 --model-save-format glb --output-dir ../out
+          echo vcol > ../MODE
+          cd ..
+          cat MODE
+      - name: Commit
+        if: always()
+        run: |
+          mkdir -p godot_game/models_custom
+          PRE=p
+          k=0; for f in $(ls prep/*.png | sort); do n=$(basename $f .png); [ -f out/$k/mesh.glb ] && cp out/$k/mesh.glb godot_game/models_custom/$PRE$n.glb; k=$((k+1)); done
+          python3 scripts/decimate.py 6000 || true
+          du -sh godot_game/models_custom || true
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/models_custom incoming
+          git commit -m "Image-to-3D models batch 2 (TripoSR)" || exit 0
+          git pull --rebase -q; git push -q
