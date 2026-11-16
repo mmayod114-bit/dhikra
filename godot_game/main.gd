@@ -164,7 +164,7 @@ func glb(nm: String, p: Vector3, h: float, ry := 0.0) -> bool:
 		var bb: AABB = m3.get_aabb()
 		mn = mn.min(bb.position)
 		mx = mx.max(bb.end)
-		m3.material_override = vm
+		if nm.begins_with("p"): m3.material_override = vm
 	var sc: float = h / maxf(0.01, mx.y - mn.y)
 	n.scale = Vector3.ONE * sc
 	n.position = p - Vector3(0, mn.y * sc, 0)
@@ -313,7 +313,7 @@ func lantern(p: Vector3, hang: float, sh := false) -> void:
 	fl.material_override = plain(lamp_at(p.z), 1.0, 0.0, 6.0)
 	fl.position = p
 	add_child(fl)
-	var lnm: String = ["p28", "p45", "p44", "p47"][int(abs(p.x * 3.0 + p.z)) % 4]
+	var lnm: String = ["p28", "h28", "p45", "h45", "p44", "h44", "p47", "h47"][int(abs(p.x * 3.0 + p.z)) % 8]
 	if not glb(lnm, p - Vector3(0, 0.42, 0), 0.95) and not load_model("Lantern_01", p - Vector3(0, 0.42, 0), 1.0, 0.0, 0.95):
 		box(p + Vector3(0, 0, 0), Vector3(0.38, 0.5, 0.38), plain(lamp_at(p.z), 0.7, 0.0, 2.6), false)
 		box(p + Vector3(0, 0.33, 0), Vector3(0.5, 0.1, 0.5), plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false)
