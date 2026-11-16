@@ -15,3 +15,11 @@ renderer/rendering_method.mobile="gl_compatibility"
 limits/opengl/max_renderable_lights=64
 limits/opengl/max_lights_per_object=12
 textures/vram_compression/import_etc2_astc=true
+
+[importer_defaults]
+
+scene={
+"meshes/create_shadow_meshes": false,
+"meshes/generate_lods": false,
+"meshes/light_baking": 0
+}
