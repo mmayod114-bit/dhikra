@@ -1,0 +1,27 @@
+name: Decimate models
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libglu1-mesa libegl1 || true
+          pip install --quiet pymeshlab trimesh numpy scipy
+          python3 scripts/decimate.py 6000
+          du -sh godot_game/models_custom
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/models_custom
+          git commit -m "Decimate converted models to 6k faces" || exit 0
+          git pull --rebase -q; git push -q
