@@ -936,6 +936,62 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--shots" in args:
 		run_shots()
+	else:
+		show_title()
+
+var title_layer: CanvasLayer
+
+func show_title() -> void:
+	title_layer = CanvasLayer.new()
+	title_layer.layer = 50
+	add_child(title_layer)
+	var bg := TextureRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	var img := Image.load_from_file("res://ui/title.jpg")
+	if ResourceLoader.exists("res://ui/title.jpg"):
+		bg.texture = load("res://ui/title.jpg")
+	elif img != null:
+		bg.texture = ImageTexture.create_from_image(img)
+	title_layer.add_child(bg)
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0, 0, 0, 0.18)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(shade)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	box.offset_left = -170
+	box.offset_right = 170
+	box.offset_top = -190
+	box.offset_bottom = -30
+	box.add_theme_constant_override("separation", 14)
+	bg.add_child(box)
+	var go := Button.new()
+	go.text = "ابدأ الرحلة"
+	go.custom_minimum_size = Vector2(340, 64)
+	go.add_theme_font_override("font", Gov.font)
+	go.add_theme_font_size_override("font_size", 30)
+	go.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.32, 0.22, 0.11, 0.88)
+	sb.border_color = Color(0.82, 0.64, 0.34)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(30)
+	go.add_theme_stylebox_override("normal", sb)
+	go.add_theme_stylebox_override("hover", sb)
+	go.add_theme_stylebox_override("pressed", sb)
+	go.pressed.connect(func(): title_layer.queue_free())
+	box.add_child(go)
+	var verse := Label.new()
+	verse.text = "﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾"
+	verse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	verse.add_theme_font_override("font", Gov.font)
+	verse.add_theme_font_size_override("font_size", 22)
+	verse.add_theme_color_override("font_color", Color(0.9, 0.78, 0.52))
+	box.add_child(verse)
 
 func _process(dt: float) -> void:
 	chip_t += dt
