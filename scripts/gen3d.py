@@ -9,7 +9,7 @@ tok = os.environ.get("HF_TOKEN") or None
 def client(name):
     for i in range(4):
         try:
-            return Client(name, hf_token=tok) if tok else Client(name)
+            return Client(name, token=tok) if tok else Client(name)
         except Exception as e:
             print("client fail", name, str(e)[:120]); time.sleep(20)
     raise SystemExit("no client " + name)
