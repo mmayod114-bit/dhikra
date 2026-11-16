@@ -6,7 +6,7 @@ permissions:
 jobs:
   t:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,6 +14,7 @@ jobs:
           python-version: '3.11'
       - name: Setup
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1-mesa-dri libglx-mesa0 libosmesa6 xvfb || true
           pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           git clone -q --depth 1 https://github.com/VAST-AI-Research/TripoSR.git tsr
           sed -i '/torch/d;/rembg/d;/gradio/d' tsr/requirements.txt
@@ -22,24 +23,35 @@ jobs:
           pip install --quiet --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
       - name: Prepare images
         run: |
-          mkdir -p raw && unzip -qo incoming/b2.zip -d raw && unzip -qo incoming/b3.zip -d raw
+          mkdir -p raw
+          for z in incoming/Duroob_HighRes_*.zip; do unzip -qo "$z" -d raw; done
+          find raw -name '*.png' -exec mv {} raw/ \; 2>/dev/null || true
+          rm -f raw/92.png raw/100.png
           python3 scripts/prep_img.py raw prep
+          ls prep | wc -l
       - name: Convert
         continue-on-error: true
         run: |
           cd tsr
           printf 'def remove(*a, **k):\n    raise RuntimeError\ndef new_session(*a, **k):\n    return None\n' > rembg.py
-          for k in $(seq 0 40); do mkdir -p ../out/$k; done
-          python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 160 --model-save-format glb --output-dir ../out
+          for k in $(seq 0 60); do mkdir -p ../out/$k; done
+          if xvfb-run -a python run.py ../prep/63.png --no-remove-bg --device cpu --mc-resolution 192 --model-save-format glb --bake-texture --texture-resolution 1024 --output-dir ../test; then
+            echo bake > ../MODE
+            xvfb-run -a python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 192 --model-save-format glb --bake-texture --texture-resolution 1024 --output-dir ../out
+          else
+            echo vcol > ../MODE
+            python run.py ../prep/*.png --no-remove-bg --device cpu --mc-resolution 192 --model-save-format glb --output-dir ../out
+          fi
           cd ..
-          find out -type f | head -80
+          cat MODE
       - name: Commit
         if: always()
         run: |
           mkdir -p godot_game/models_custom
-          k=0; for f in $(ls prep/*.png | sort); do n=$(basename $f .png); [ -f out/$k/mesh.glb ] && cp out/$k/mesh.glb godot_game/models_custom/p$n.glb; k=$((k+1)); done
+          PRE=p; [ "$(cat MODE 2>/dev/null)" = "bake" ] && PRE=t
+          k=0; for f in $(ls prep/*.png | sort); do n=$(basename $f .png); [ -f out/$k/mesh.glb ] && cp out/$k/mesh.glb godot_game/models_custom/$PRE$n.glb; k=$((k+1)); done
           du -sh godot_game/models_custom || true
           git config user.name github-actions; git config user.email actions@github.com
           git add -f godot_game/models_custom incoming
-          git commit -m "Image-to-3D models (TripoSR)" || exit 0
+          git commit -m "Image-to-3D models batch 2 (TripoSR)" || exit 0
           git pull --rebase -q; git push -q
