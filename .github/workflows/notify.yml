@@ -1,0 +1,12 @@
+name: Notify
+on:
+  workflow_run:
+    workflows: ["Images to 3D batch 4", "Decimate models", "PolyHaven textures", "Web preview", "Godot test"]
+    types: [completed]
+jobs:
+  n:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send phone notification
+        run: |
+          curl -s -H "Title: Duroob build" -d "${{ github.event.workflow_run.name }}: ${{ github.event.workflow_run.conclusion }} - اكتب: اكمل" https://ntfy.sh/duroob-moayed-7k3 || true
