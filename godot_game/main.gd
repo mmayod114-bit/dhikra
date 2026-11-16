@@ -149,6 +149,10 @@ func lamp_at(z: float) -> Color:
 
 func glb(nm: String, p: Vector3, h: float, ry := 0.0) -> bool:
 	var path := "res://models_custom/%s.glb" % nm
+	if nm.is_valid_int():
+		path = "res://models_custom/t%s.glb" % nm
+		if not ResourceLoader.exists(path): path = "res://models_custom/p%s.glb" % nm
+		if nm.is_valid_int() and path.contains("/p"): nm = "p" + nm
 	if not ResourceLoader.exists(path): return false
 	var ps = load(path)
 	if ps == null or not (ps is PackedScene): return false
@@ -209,7 +213,7 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var p := c + Vector3(side * (w / 2.0 - 1.4 - rng.randf() * 1.2), 0, rng.randf_range(-d / 2.0 + 2.5, d / 2.0 - 2.5))
-		match rng.randi() % 10:
+		match rng.randi() % 12:
 			0:
 				box(p + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), wd)
 				if rng.randf() < 0.6:
@@ -233,16 +237,21 @@ func props(c: Vector3, w: float, d: float, n: int, sd: int) -> void:
 				box(p + Vector3(0, 0.25, 0), Vector3(1.6, 0.5, 0.7), mat("plaster", 0.3), true)
 				box(p + Vector3(0, 0.53, 0), Vector3(1.5, 0.06, 0.62), plain(Color(0.55, 0.32, 0.22), 0.95))
 				box(p + Vector3(-0.5, 0.65, 0), Vector3(0.3, 0.2, 0.3), plain(Color(0.75, 0.7, 0.58), 0.95))
-			6:
-				if not glb("p42", p, 1.9, -side * PI / 2.0): box(p + Vector3(0, 0.9, 0), Vector3(0.9, 1.8, 0.6), wd)
-			7:
-				if not glb("p38", p, 1.1, -side * PI / 2.0): box(p + Vector3(0, 0.5, 0), Vector3(0.8, 1.0, 0.8), wd)
-			8:
-				if not glb("p46", p, 0.8, rng.randf() * TAU): box(p + Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 1.2), wd)
-				glb("p40", p + Vector3(0, 0.8, 0), 0.25)
-			9:
-				if not glb("p37", p, 0.35, rng.randf() * TAU): box(p + Vector3(0, 0.15, 0), Vector3(0.8, 0.3, 0.8), plain(Color(0.8, 0.74, 0.6), 0.95))
-				glb("p41", p + Vector3(0.9, 0, 0.3), 0.6)
+			_:
+				var it: Array = PROPS[rng.randi() % PROPS.size()]
+				var yaw := -side * PI / 2.0 if it[2] else rng.randf() * TAU
+				glb(it[0], p, it[1], yaw)
+				if it[0] == "66" or it[0] == "69" or it[0] == "90":
+					glb(["67", "103", "101", "99"][rng.randi() % 4], p + Vector3(0, it[1], 0), 0.22, rng.randf() * TAU)
+
+const PROPS := [
+	["63", 1.0, true], ["64", 2.0, true], ["65", 0.9, true], ["66", 1.1, true], ["75", 1.2, true],
+	["76", 2.0, true], ["77", 2.0, true], ["78", 1.1, true], ["79", 1.0, false], ["81", 1.6, true],
+	["82", 1.3, true], ["83", 1.5, false], ["85", 1.0, false], ["86", 1.2, true], ["87", 1.9, true],
+	["88", 1.0, true], ["89", 1.2, true], ["90", 0.8, true], ["91", 2.2, true], ["93", 1.8, true],
+	["95", 0.5, false], ["102", 0.9, false], ["104", 0.3, false], ["107", 0.5, true], ["p42", 1.9, true],
+	["p38", 1.1, true], ["p46", 0.8, false], ["p37", 0.35, false],
+]
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
