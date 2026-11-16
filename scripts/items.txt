@@ -1,0 +1,63 @@
+waterclock|ornate medieval Islamic water clock with brass balls and gear tower, no figures
+pump2|antique double-piston copper water pump with bronze gears and pipes
+gearset|set of large interlocking brass and wooden gears on an iron axle
+armillary|brass armillary sphere on carved wooden stand
+quadrant|engraved wooden astronomical quadrant instrument
+copperglobe|engraved copper celestial globe on a tripod stand
+astrolabe|large detailed brass astrolabe with engraved rings
+sundial|pocket brass sundial compass with engraved dial
+distill|Islamic glass alembic distillation apparatus with copper cucurbit
+coalstove|stone charcoal stove with ventilation holes and copper pot
+tannour|domed clay bread oven tannour
+cauldron|giant tinned copper cauldron with iron handles
+carpenterbench|heavy wooden carpenter workbench with iron vise
+handsaw|old hand saw with tensioned wooden frame
+chisels|set of old iron chisels and wooden mallets on a rack
+stonedisc|round carved stone disc with concentric circles geometric pattern
+rotatingpillar|carved stone pillar with geometric star pattern and rotating base
+bronzemirror|large polished bronze mirror on adjustable stand
+horseshoearch|carved limestone horseshoe arch gateway
+muqarnas|stucco muqarnas capital ornament, honeycomb vault piece
+arabesque|carved stucco arabesque wall panel
+octadome|small octagonal wooden dome with carved geometric ceiling
+irongate|heavy iron-bound wooden gate with brass rivets
+oakdoor|large studded oak door with iron hinges and brass ring
+stoneballs|three graduated carved stone balls on a stone track
+scale|precise brass balance scale with weights
+inkpots|ceramic black ink pots with reed pens in a wooden tray
+paperpress|wooden screw paper press with a large wheel
+scrollrack|wooden wall rack full of rolled papyrus scrolls
+bookpress|old wooden book press with iron screw
+lectern2|tall carved wooden quran stand folding rehal
+foldtable|small carved wooden folding table inlaid with mother of pearl
+copperbasin|hammered copper hand-washing basin with ewer
+claypots|set of unglazed clay water jars with wooden lids
+oillamp|small glazed clay oil lamp with wick
+chandelier|large hanging brass lantern chandelier with colored glass, amber light
+wallsconce|carved brass wall torch holder with candle
+candelabra|tall brass floor candelabra with five arms
+pillar|thick carved marble column with muqarnas capital
+doublepillar|pair of slender twin marble columns
+stairs|stone spiral staircase going down
+handrail|carved stone balustrade section with posts
+stonebench|long stone bench with woolen cushion
+tilepanel|ceramic geometric tile panel zellige
+mashrabiya|carved wooden mashrabiya lattice screen panel
+fountain|small octagonal stone ablution fountain basin with brass tap
+waterchannel|carved stone water channel section with sluice
+sluicegate|wooden and iron sluice gate valve wheel
+steampipe|copper steam pipe junction with pressure gauge and valves
+pressuregauge|brass pressure gauge dial on pipe
+leverstand|iron lever control stand with brass handle on stone base
+cabinet2|wooden manuscript cabinet with lattice doors
+readingdesk|long wooden study desk with book rests
+globe2|old wooden terrestrial globe on stand
+magnifier|brass hand magnifying glass and reading lens
+leatherbag|leather travel satchel with brass fittings
+rug2|wool prayer rug with geometric pattern, flat
+curtain2|heavy wool door curtain with geometric stripes
+chest2|iron-banded cedar treasure chest with brass lock
+radiohorn|large brass horn speaker on wooden box, vintage radio broadcast device
+radiobox|wooden vintage radio cabinet with brass dial and knobs
+cart|wooden and brass automatic cart with toothed wheels and covered box, no driver
+trafficpost|stone traffic post with copper signal plates and gears
