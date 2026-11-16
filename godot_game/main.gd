@@ -251,6 +251,13 @@ const PROPS := [
 	["88", 1.0, true], ["89", 1.2, true], ["90", 0.8, true], ["91", 2.2, true], ["93", 1.8, true],
 	["95", 0.5, false], ["102", 0.9, false], ["104", 0.3, false], ["107", 0.5, true], ["p42", 1.9, true],
 	["p38", 1.1, true], ["p46", 0.8, false], ["p37", 0.35, false],
+	["108", 0.5, false], ["117", 3.0, false], ["121", 0.6, true], ["122", 0.9, true], ["124", 2.2, true],
+	["127", 2.8, false], ["131", 1.2, true], ["133", 0.4, false], ["161", 0.55, true], ["163", 0.8, false],
+	["164", 0.35, false], ["165", 0.4, false], ["167", 1.4, false], ["168", 0.6, true], ["170", 0.8, true],
+	["171", 0.8, false], ["172", 1.5, true], ["173", 0.9, true], ["174", 0.8, false], ["177", 1.9, true],
+	["178", 1.7, false], ["180", 0.5, false], ["181", 0.5, true], ["185", 1.5, true], ["187", 1.8, true],
+	["191", 0.4, false], ["193", 1.6, true], ["198", 1.2, true], ["199", 0.5, true], ["205", 0.55, true],
+	["210", 1.6, false], ["212", 2.2, true],
 ]
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
@@ -759,7 +766,7 @@ func use_lever() -> void:
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
-	props(Vector3(0, 0, 0), 22, 22, 8, 11)
+	props(Vector3(0, 0, 0), 22, 22, 14, 11)
 	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:
 		for z in [-6.0, 6.0]:
@@ -794,7 +801,7 @@ func _ready() -> void:
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
 	build_puzzle()
-	props(Vector3(0, 0, -50), 30, 36, 10, 22)
+	props(Vector3(0, 0, -50), 30, 36, 24, 22)
 	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
 	build_observatory()
