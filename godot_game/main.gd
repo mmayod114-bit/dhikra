@@ -299,7 +299,7 @@ func center_set(c: Vector3, w: float, d: float, sd: int) -> void:
 			glb(it[0], c + Vector3(x, 0, z + rng.randf_range(-0.8, 0.8)), it[1], rng.randf() * TAU)
 		if rng.randf() < 0.5:
 			glb("p_rug2", c + Vector3(0, 0.02, z), 0.04, 0.0)
-		z += 3.6
+		z += 2.0
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -583,7 +583,7 @@ func build_workshop() -> void:
 	for p in [Vector3(-9, 0, -90), Vector3(9, 0, -90), Vector3(-9, 0, -103), Vector3(9, 0, -103)]:
 		tripod(p)
 	lantern(Vector3(0, 7.0, -96), 1.5)
-	props(c, 22, 22, 26, 33)
+	props(c, 22, 22, 56, 33)
 	center_set(c, 22, 22, 7)
 	niches(c, 22, 22, 9)
 	box(radio_pos + Vector3(0, 0.45, 0), Vector3(1.6, 0.9, 1.0), mat("wood", 0.4), true)
@@ -722,7 +722,7 @@ func build_observatory() -> void:
 	for lp in [Vector3(-8, 6, -114), Vector3(8, 6, -114), Vector3(-8, 6, -130), Vector3(8, 6, -130), Vector3(0, 8, -122)]:
 		light(lp, 2.2, 15.0, Color(0.55, 0.65, 1.0))
 	astro_slab = box(Vector3(0, 2.2, -136.6), Vector3(4.0, 4.4, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
-	props(c, 26, 28, 20, 44)
+	props(c, 26, 28, 44, 44)
 	center_set(c, 26, 28, 8)
 	niches(c, 26, 28, 12)
 
@@ -809,7 +809,7 @@ func use_lever() -> void:
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
-	props(Vector3(0, 0, 0), 22, 22, 30, 11)
+	props(Vector3(0, 0, 0), 22, 22, 64, 11)
 	center_set(Vector3(0, 0, 0), 22, 22, 5)
 	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:
@@ -845,7 +845,7 @@ func _ready() -> void:
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
 	build_puzzle()
-	props(Vector3(0, 0, -50), 30, 36, 56, 22)
+	props(Vector3(0, 0, -50), 30, 36, 120, 22)
 	center_set(Vector3(0, 0, -50), 30, 36, 6)
 	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
@@ -976,6 +976,7 @@ func _ready() -> void:
 	tl.text_direction = Control.TEXT_DIRECTION_RTL
 	tl.name = "T"
 	vb.add_child(tl)
+	vb.add_child(_opt_btn("خريطة الدروب", show_map))
 	vb.add_child(_opt_btn("تغيير المدينة", cycle_city))
 	vb.add_child(_opt_btn("تغيير الجودة", cycle_quality))
 	var cb := Button.new()
@@ -992,6 +993,67 @@ func _ready() -> void:
 		show_title()
 
 var title_layer: CanvasLayer
+
+const DISTRICTS := [
+	["حيّ الوراقين ودار النسخ", "أعد الماء إلى الآلة وأيقظ التروس", Vector3(0, 0.2, 8)],
+	["سوق الموازين والمعاملات", "اضبط الموازين وافتح الطريق", Vector3(0, 0.2, -60)],
+	["رواق الحلقات والمناظرة", "اضبط ترددات الراديو النحاسي", Vector3(-5, 0.2, -90)],
+	["المرصد وخزانة الحكمة", "وجّه العدسات واكشف الأقبية", Vector3(0, 0.2, -114)],
+]
+var map_layer: CanvasLayer
+
+func show_map() -> void:
+	if map_layer != null and is_instance_valid(map_layer):
+		map_layer.queue_free()
+	map_layer = CanvasLayer.new()
+	map_layer.layer = 60
+	add_child(map_layer)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.1, 0.07, 0.04, 0.94)
+	map_layer.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.offset_left = -330
+	box.offset_right = 330
+	box.offset_top = -190
+	box.offset_bottom = 190
+	box.add_theme_constant_override("separation", 10)
+	bg.add_child(box)
+	var t := Label.new()
+	t.text = "خريطة الدروب"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", Gov.font)
+	t.add_theme_font_size_override("font_size", 32)
+	t.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
+	box.add_child(t)
+	var done := [false, gate_open, radio_done, astro_done]
+	for i in DISTRICTS.size():
+		var b := Button.new()
+		b.text = ("%d  %s  —  %s%s" % [i + 1, DISTRICTS[i][0], DISTRICTS[i][1], "  ✔" if done[i] else ""])
+		b.custom_minimum_size = Vector2(0, 62)
+		b.add_theme_font_override("font", Gov.font)
+		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.3, 0.2, 0.1, 0.9)
+		sb.border_color = Color(0.82, 0.64, 0.34)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(14)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("pressed", sb)
+		var pos: Vector3 = DISTRICTS[i][2]
+		b.pressed.connect(func():
+			player.global_position = pos
+			map_layer.queue_free())
+		box.add_child(b)
+	var c := Button.new()
+	c.text = "رجوع"
+	c.add_theme_font_override("font", Gov.font)
+	c.add_theme_font_size_override("font_size", 20)
+	c.pressed.connect(func(): map_layer.queue_free())
+	box.add_child(c)
 
 func show_title() -> void:
 	title_layer = CanvasLayer.new()
@@ -1035,7 +1097,9 @@ func show_title() -> void:
 	go.add_theme_stylebox_override("normal", sb)
 	go.add_theme_stylebox_override("hover", sb)
 	go.add_theme_stylebox_override("pressed", sb)
-	go.pressed.connect(func(): title_layer.queue_free())
+	go.pressed.connect(func():
+		title_layer.queue_free()
+		show_map())
 	box.add_child(go)
 	var verse := Label.new()
 	verse.text = "﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾"
