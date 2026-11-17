@@ -258,6 +258,18 @@ const PROPS := [
 	["178", 1.7, false], ["180", 0.5, false], ["181", 0.5, true], ["185", 1.5, true], ["187", 1.8, true],
 	["191", 0.4, false], ["193", 1.6, true], ["198", 1.2, true], ["199", 0.5, true], ["205", 0.55, true],
 	["210", 1.6, false], ["212", 2.2, true],
+	["p_waterclock", 1.8, true], ["p_pump2", 1.2, true], ["p_gearset", 0.9, false], ["p_armillary", 1.4, false],
+	["p_astrolabe", 0.5, false], ["p_quadrant", 1.0, true], ["p_copperglobe", 0.8, false], ["p_sundial", 0.4, false],
+	["p_distill", 1.0, true], ["p_coalstove", 1.0, true], ["p_tannour", 0.9, false], ["p_cauldron", 0.7, false],
+	["p_copperbasin", 0.4, false], ["p_claypots", 0.6, false], ["p_bookpress", 1.1, true], ["p_paperpress", 1.2, true],
+	["p_inkpots", 0.25, false], ["p_chisels", 0.3, false], ["p_handsaw", 0.4, false], ["p_carpenterbench", 0.9, true],
+	["p_cart", 1.0, true], ["p_chest2", 0.8, true], ["p_cabinet2", 1.8, true], ["p_lectern2", 1.2, true],
+	["p_readingdesk", 0.9, true], ["p_scrollrack", 1.8, true], ["p_foldtable", 0.8, true], ["p_stonebench", 0.5, true],
+	["p_bronzemirror", 0.6, true], ["p_candelabra", 1.6, false], ["p_oillamp", 0.3, false], ["p_magnifier", 0.2, false],
+	["p_scale", 0.8, true], ["p_stoneballs", 0.5, false], ["p_stonedisc", 0.3, false], ["p_leverstand", 1.1, true],
+	["p_pressuregauge", 0.6, true], ["p_radiobox", 0.5, true], ["p_radiohorn", 0.8, false], ["p_trafficpost", 2.2, false],
+	["p_sluicegate", 1.8, true], ["p_steampipe", 1.5, false], ["p_waterchannel", 0.4, true], ["p_leatherbag", 0.4, false],
+	["p_globe2", 0.7, false],
 ]
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
