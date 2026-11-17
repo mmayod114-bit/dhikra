@@ -1,7 +1,7 @@
 name: Notify
 on:
   workflow_run:
-    workflows: ["Images to 3D batch 4", "Decimate models", "PolyHaven textures", "Web preview", "Godot test"]
+    workflows: ["Images to 3D batch 4", "Decimate models", "PolyHaven textures", "Web preview", "Text to 3D on CPU", "Godot test"]
     types: [completed]
 jobs:
   n:
