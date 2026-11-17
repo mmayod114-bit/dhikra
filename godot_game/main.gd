@@ -5,6 +5,11 @@ var texcache := {}
 var mats := {}
 var flames: Array = []
 var vehicles: Array = []
+var bc_got := false
+var bc_prog := 0.0
+var bc_lbl: Label
+var bc_text := "«إنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى» — عمر بن الخطاب رضي الله عنه، متفق عليه"
+const BC_POSTS := [Vector3(-9.8, 0, -172), Vector3(9.8, 0, -208)]
 var ms_seen := {}
 var act_btns := {}
 var book_layer: CanvasLayer
@@ -750,6 +755,17 @@ func build_streets() -> void:
 		add_child(hs)
 		cyl(off + Vector3(0, (15.8 - off.y) / 2.0 + 1.0, 0), 0.03, 15.8 - off.y, brass, false, 6)
 	light(Vector3(0, 9.0, -190), 3.5, 22.0, Color(1.0, 0.8, 0.5), false)
+	for bp in BC_POSTS:
+		cyl(bp + Vector3(0, 0.9, 0), 0.1, 1.8, brass, false, 10)
+		glb("p_radiobox", bp + Vector3(0, 1.8, 0), 0.7)
+		var bl := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = 0.12
+		bm.height = 0.24
+		bl.mesh = bm
+		bl.material_override = plain(Color(1.0, 0.75, 0.3), 1.0, 0.0, 2.4)
+		bl.position = bp + Vector3(0, 2.7, 0)
+		add_child(bl)
 	props(c, 40, 108, 90, 77)
 	# إشارات المرور الميكانيكية الأربع
 	for cx in [-8.5, 8.5]:
@@ -777,6 +793,49 @@ func build_streets() -> void:
 					var vn: Node3D = last_glb
 					vehicles.append([vn, ax, d, lane, t])
 					place_vehicle(vehicles[vehicles.size() - 1])
+					if ax == 0 and k % 2 == 0 and glb("p_radiohorn", Vector3(0, 0, -190), 1.4, 0.0):
+						vehicles[vehicles.size() - 1].append(last_glb)
+						place_vehicle(vehicles[vehicles.size() - 1])
+
+func update_broadcast(dt: float) -> void:
+	if vehicles.is_empty():
+		return
+	if bc_lbl == null:
+		bc_lbl = Label.new()
+		bc_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		bc_lbl.offset_left = -330
+		bc_lbl.offset_right = 330
+		bc_lbl.offset_top = 80
+		bc_lbl.custom_minimum_size = Vector2(660, 0)
+		bc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bc_lbl.text_direction = Control.TEXT_DIRECTION_RTL
+		bc_lbl.add_theme_font_override("font", Gov.font)
+		bc_lbl.add_theme_font_size_override("font_size", 24)
+		bc_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.62))
+		bc_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		bc_lbl.add_theme_constant_override("outline_size", 8)
+		quest.get_parent().add_child(bc_lbl)
+	if bc_got:
+		bc_lbl.text = ""
+		return
+	var near_post := false
+	for pp in BC_POSTS:
+		if player.global_position.distance_to(pp) < 3.6:
+			for v in vehicles:
+				if v.size() > 5 and (v[0] as Node3D).global_position.distance_to(pp) < 14.0:
+					near_post = true
+	if near_post and st_fixed:
+		bc_prog += dt
+		var n := int(bc_text.length() * clampf(bc_prog / 8.0, 0.0, 1.0))
+		bc_lbl.text = "📻  " + bc_text.substr(0, n)
+		if bc_prog >= 8.0:
+			bc_got = true
+			bc_lbl.text = ""
+			Gov.toast.emit("دُوِّن الحديث في دفتر التحصيل")
+			save_game()
+	else:
+		bc_lbl.text = ""
 
 func place_vehicle(v: Array) -> void:
 	var n: Node3D = v[0]
@@ -788,6 +847,8 @@ func place_vehicle(v: Array) -> void:
 	else:
 		n.position.x = t
 		n.position.z = -190.0 + lane
+	if v.size() > 5:
+		(v[5] as Node3D).position = n.position + Vector3(0, 2.0, 0)
 
 func update_street(dt: float) -> void:
 	if vehicles.is_empty():
@@ -1295,6 +1356,7 @@ func save_game() -> void:
 	cf.set_value("p", "radio", radio_done)
 	cf.set_value("p", "astro", astro_done)
 	cf.set_value("p", "street", st_fixed)
+	cf.set_value("p", "bc", bc_got)
 	cf.set_value("p", "ms", ms_seen.keys())
 	cf.set_value("p", "pos", player.global_position)
 	cf.set_value("p", "rot", player.rotation.y)
@@ -1331,6 +1393,7 @@ func load_game() -> void:
 	if bool(cf.get_value("p", "astro", false)) and not astro_done:
 		astro_done = true
 		astro_slab.position.y = 7.2
+	bc_got = bool(cf.get_value("p", "bc", false))
 	if bool(cf.get_value("p", "street", false)) and not st_fixed:
 		for i in st_posts.size():
 			street_set(i)
@@ -1453,6 +1516,7 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	update_broadcast(dt)
 	save_t += dt
 	if save_t > 15.0:
 		save_t = 0.0
