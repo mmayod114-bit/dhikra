@@ -685,7 +685,7 @@ func build_streets() -> void:
 	var c := Vector3(0, 0, -190)
 	room(c, 44, 108, 16, {"s": 5.0}, "sandB", "cobble")
 	beams(c, 44.0, 108.0, 16.0)
-	var road := mat("cobble", 0.12, Color(0.42, 0.4, 0.38))
+	var road := mat("cobble", 0.12, Color(0.66, 0.6, 0.52))
 	box(Vector3(0, 0.03, -190), Vector3(15.0, 0.06, 108.0), road, false)
 	box(Vector3(0, 0.03, -190), Vector3(44.0, 0.06, 15.0), road, false)
 	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
@@ -702,9 +702,9 @@ func build_streets() -> void:
 		for sd in [-1.0, 1.0]:
 			var yaw: float = -float(sd) * PI / 2.0
 			var nm: String = ["p_oakdoor", "p_horseshoearch", "p_oakdoor", "p_irongate"][rng.randi() % 4]
-			glb(nm, Vector3(sd * 21.4, 0, z - 4.0), {"p_oakdoor": 3.2, "p_horseshoearch": 5.0, "p_irongate": 3.6}[nm], yaw)
-			glb("p_mashrabiya", Vector3(sd * 21.5, 5.2, z - 4.0), 3.2, yaw)
-			glb("p_muqarnas", Vector3(sd * 21.3, 9.0, z - 4.0), 2.4, yaw)
+			glb(nm, Vector3(sd * 21.4, 0, z - 4.0), {"p_oakdoor": 4.4, "p_horseshoearch": 7.0, "p_irongate": 4.6}[nm], yaw)
+			glb("p_mashrabiya", Vector3(sd * 21.5, 6.0, z - 4.0), 4.6, yaw)
+			glb("p_muqarnas", Vector3(sd * 21.3, 11.0, z - 4.0), 3.4, yaw)
 	for z in [-150.0, -170.0, -210.0, -232.0]:
 		for sd in [-1.0, 1.0]:
 			lantern(Vector3(sd * 8.0, 13.0, z), 3.0, false)
@@ -718,19 +718,28 @@ func build_streets() -> void:
 		glb("p_armillary", Vector3(sd * 14.0, 0, -190), 4.5)
 		glb("p_waterclock", Vector3(sd * 14.0, 0, -170), 3.2, -float(sd) * PI / 2.0)
 		glb("p_sluicegate", Vector3(sd * 14.0, 0, -210), 3.0, -float(sd) * PI / 2.0)
+	for z in range(-146, -240, -18):
+		for sd in [-1.0, 1.0]:
+			light(Vector3(sd * 12.0, 11.0, z), 3.2, 20.0, Color(1.0, 0.8, 0.5), false)
+			box(Vector3(sd * 12.0, 14.6, z), Vector3(1.6, 0.12, 4.0), plain(Color(1.0, 0.85, 0.55), 1.0, 0.0, 2.6), false)
+	for z in range(-143, -240, -6):
+		for sd in [-1.0, 1.0]:
+			box(Vector3(sd * 21.7, 2.4, z), Vector3(0.1, 1.5, 1.0), plain(Color(1.0, 0.78, 0.45), 1.0, 0.0, 2.2), false)
+			box(Vector3(sd * 21.7, 7.0, z), Vector3(0.1, 1.5, 1.0), plain(Color(1.0, 0.78, 0.45), 1.0, 0.0, 1.8), false)
 	props(c, 40, 108, 90, 77)
 	# إشارات المرور الميكانيكية الأربع
 	for cx in [-8.5, 8.5]:
 		for cz in [-198.5, -181.5]:
 			var pp := Vector3(cx, 0, cz)
-			glb("p_trafficpost", pp, 2.6, 0.0)
+			cyl(Vector3(cx, 1.7, cz), 0.09, 3.4, brass, false, 10)
+			box(Vector3(cx, 3.1, cz), Vector3(0.5, 0.9, 0.3), brass, false)
 			var ind := MeshInstance3D.new()
 			var sm := SphereMesh.new()
 			sm.radius = 0.16
 			sm.height = 0.32
 			ind.mesh = sm
 			ind.material_override = plain(Color(0.9, 0.2, 0.1), 1.0, 0.0, 3.0)
-			ind.position = pp + Vector3(0, 2.8, 0)
+			ind.position = pp + Vector3(0, 3.4, 0)
 			add_child(ind)
 			st_posts.append([pp, ind, false])
 	# المركبات الآلية (بلا ملامح) على أربعة مسارات
@@ -740,7 +749,7 @@ func build_streets() -> void:
 			for k in 4:
 				var t := -45.0 + k * 25.0 + rng.randf() * 5.0
 				var nm: String = ["p_cart", "p_cart"][k % 2]
-				if glb(nm, Vector3(0, 0, -190), 1.2, 0.0 if ax == 0 else PI / 2.0):
+				if glb(nm, Vector3(0, 0, -190), 2.0, 0.0 if ax == 0 else PI / 2.0):
 					var vn: Node3D = last_glb
 					vehicles.append([vn, ax, d, lane, t])
 					place_vehicle(vehicles[vehicles.size() - 1])
