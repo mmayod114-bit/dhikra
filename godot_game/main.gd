@@ -201,7 +201,17 @@ func niches(c: Vector3, w: float, d: float, h: float) -> void:
 	while z < d / 2.0 - 3.0:
 		for side in [-1.0, 1.0]:
 			var p := c + Vector3(side * (w / 2.0 - 0.15), h * 0.5, z)
-			box(p, Vector3(0.25, 0.5, 0.35), plain(lamp_at(c.z), 0.7, 0.0, 2.2), false)
+			var yw := -side * PI / 2.0
+			if not glb("p_wallsconce", Vector3(p.x, p.y - 0.3, p.z), 0.7, yw):
+				cyl(p + Vector3(-side * 0.15, -0.2, 0), 0.05, 0.4, plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false, 8)
+			var fl := MeshInstance3D.new()
+			var fs := SphereMesh.new()
+			fs.radius = 0.07
+			fs.height = 0.2
+			fl.mesh = fs
+			fl.material_override = plain(lamp_at(c.z), 1.0, 0.0, 1.6)
+			fl.position = p + Vector3(-side * 0.25, 0.05, 0)
+			add_child(fl)
 			light(p + Vector3(-side * 0.8, 0, 0), 0.7, 7.0, lamp_at(c.z))
 		z += 7.0
 
@@ -271,6 +281,25 @@ const PROPS := [
 	["p_sluicegate", 1.8, true], ["p_steampipe", 1.5, false], ["p_waterchannel", 0.4, true], ["p_leatherbag", 0.4, false],
 	["p_globe2", 0.7, false],
 ]
+
+const CENTER := [["p_readingdesk", 0.9], ["p_lectern2", 1.2], ["p_foldtable", 0.8], ["p_stonebench", 0.5],
+	["p_scrollrack", 1.8], ["p_chest2", 0.8], ["p_bookpress", 1.1], ["p_candelabra", 1.6], ["p_scale", 0.8],
+	["p_cart", 1.0], ["p_claypots", 0.6], ["p_copperglobe", 0.8], ["p_carpenterbench", 0.9], ["p_paperpress", 1.2]]
+
+func center_set(c: Vector3, w: float, d: float, sd: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = sd
+	var z := -d / 2.0 + 3.0
+	while z < d / 2.0 - 2.5:
+		for xs in [-1.0, 1.0]:
+			var x: float = xs * (3.0 + rng.randf() * 1.3)
+			if abs(abs(x) - 6.0) < 1.0:
+				x = xs * 3.4
+			var it: Array = CENTER[rng.randi() % CENTER.size()]
+			glb(it[0], c + Vector3(x, 0, z + rng.randf_range(-0.8, 0.8)), it[1], rng.randf() * TAU)
+		if rng.randf() < 0.5:
+			glb("p_rug2", c + Vector3(0, 0.02, z), 0.04, 0.0)
+		z += 3.6
 
 func light(p: Vector3, e := 2.0, r := 14.0, c := Color(1.0, 0.66, 0.32), sh := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -554,7 +583,8 @@ func build_workshop() -> void:
 	for p in [Vector3(-9, 0, -90), Vector3(9, 0, -90), Vector3(-9, 0, -103), Vector3(9, 0, -103)]:
 		tripod(p)
 	lantern(Vector3(0, 7.0, -96), 1.5)
-	props(c, 22, 22, 10, 33)
+	props(c, 22, 22, 26, 33)
+	center_set(c, 22, 22, 7)
 	niches(c, 22, 22, 9)
 	box(radio_pos + Vector3(0, 0.45, 0), Vector3(1.6, 0.9, 1.0), mat("wood", 0.4), true)
 	box(radio_pos + Vector3(0, 1.1, 0), Vector3(1.0, 0.5, 0.5), mat("wood", 0.4, Color(0.5, 0.4, 0.3)), false)
@@ -692,7 +722,8 @@ func build_observatory() -> void:
 	for lp in [Vector3(-8, 6, -114), Vector3(8, 6, -114), Vector3(-8, 6, -130), Vector3(8, 6, -130), Vector3(0, 8, -122)]:
 		light(lp, 2.2, 15.0, Color(0.55, 0.65, 1.0))
 	astro_slab = box(Vector3(0, 2.2, -136.6), Vector3(4.0, 4.4, 0.8), mat("plaster", 0.2, Color(0.8, 0.75, 0.7)))
-	props(c, 26, 28, 8, 44)
+	props(c, 26, 28, 20, 44)
+	center_set(c, 26, 28, 8)
 	niches(c, 26, 28, 12)
 
 func show_chapter_end() -> void:
@@ -778,7 +809,8 @@ func use_lever() -> void:
 func _ready() -> void:
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
-	props(Vector3(0, 0, 0), 22, 22, 14, 11)
+	props(Vector3(0, 0, 0), 22, 22, 30, 11)
+	center_set(Vector3(0, 0, 0), 22, 22, 5)
 	niches(Vector3(0, 0, 0), 22, 22, 9)
 	for x in [-6.0, 6.0]:
 		for z in [-6.0, 6.0]:
@@ -813,7 +845,8 @@ func _ready() -> void:
 	west_water = channel(Vector3(-13, 0, -50), Vector3(0, 0, -50), 3.0)
 	west_water.visible = false
 	build_puzzle()
-	props(Vector3(0, 0, -50), 30, 36, 24, 22)
+	props(Vector3(0, 0, -50), 30, 36, 56, 22)
+	center_set(Vector3(0, 0, -50), 30, 36, 6)
 	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
 	build_observatory()
