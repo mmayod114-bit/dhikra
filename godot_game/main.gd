@@ -4,6 +4,11 @@ const Player := preload("res://player.gd")
 var texcache := {}
 var mats := {}
 var flames: Array = []
+var vehicles: Array = []
+var st_posts: Array = []
+var st_fixed := false
+var st_phase := 0.0
+var last_glb: Node3D
 var gears: Array = []
 var player: CharacterBody3D
 var world_env: Environment
@@ -141,6 +146,7 @@ func cyl(p: Vector3, r: float, h: float, m: Material, col := false, seg := 16) -
 	return n
 
 func lamp_at(z: float) -> Color:
+	if z < -140.0: return Color(1.0, 0.82, 0.55)
 	if z > -35.0: return Color(1.0, 0.78, 0.5)
 	if z > -70.0: return Color(0.55, 0.85, 0.8)
 	if z > -88.0: return Color(0.95, 0.8, 0.5)
@@ -174,6 +180,7 @@ func glb(nm: String, p: Vector3, h: float, ry := 0.0) -> bool:
 	n.position = p - Vector3(0, mn.y * sc, 0)
 	n.rotation.y = ry
 	add_child(n)
+	last_glb = n
 	return true
 
 func load_model(id: String, p: Vector3, sc := 1.0, ry := 0.0, target_h := 0.0) -> bool:
@@ -671,6 +678,125 @@ func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
 					img.set_pixel(x, y, c)
 
+func build_streets() -> void:
+	var c := Vector3(0, 0, -190)
+	room(c, 44, 108, 16, {"s": 5.0}, "sandB", "cobble")
+	beams(c, 44.0, 108.0, 16.0)
+	var road := mat("cobble", 0.12, Color(0.42, 0.4, 0.38))
+	box(Vector3(0, 0.03, -190), Vector3(15.0, 0.06, 108.0), road, false)
+	box(Vector3(0, 0.03, -190), Vector3(44.0, 0.06, 15.0), road, false)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	box(Vector3(0, 0.08, -163), Vector3(0.12, 0.04, 50.0), brass, false)
+	box(Vector3(0, 0.08, -217), Vector3(0.12, 0.04, 50.0), brass, false)
+	box(Vector3(-15, 0.08, -190), Vector3(28.0, 0.04, 0.12), brass, false)
+	box(Vector3(15, 0.08, -190), Vector3(28.0, 0.04, 0.12), brass, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	for z in range(-140, -244, -8):
+		column(Vector3(-20.5, 0, z), 15.6)
+		column(Vector3(20.5, 0, z), 15.6)
+	for z in range(-146, -244, -12):
+		for sd in [-1.0, 1.0]:
+			var yaw: float = -float(sd) * PI / 2.0
+			var nm: String = ["p_oakdoor", "p_horseshoearch", "p_oakdoor", "p_irongate"][rng.randi() % 4]
+			glb(nm, Vector3(sd * 21.4, 0, z - 4.0), {"p_oakdoor": 3.2, "p_horseshoearch": 5.0, "p_irongate": 3.6}[nm], yaw)
+			glb("p_mashrabiya", Vector3(sd * 21.5, 5.2, z - 4.0), 3.2, yaw)
+			glb("p_muqarnas", Vector3(sd * 21.3, 9.0, z - 4.0), 2.4, yaw)
+	for z in [-150.0, -170.0, -210.0, -232.0]:
+		for sd in [-1.0, 1.0]:
+			lantern(Vector3(sd * 8.0, 13.0, z), 3.0, false)
+	for z in [-160.0, -190.0, -220.0]:
+		light(Vector3(0, 12.0, z), 2.2, 24.0, Color(1.0, 0.85, 0.6), false)
+		glb("p_chandelier", Vector3(0, 10.2, z), 2.4)
+	for z in [-150.0, -176.0, -204.0, -230.0]:
+		for sd in [-1.0, 1.0]:
+			glb("p_radiohorn", Vector3(sd * 9.5, 5.0, z), 1.4, -float(sd) * PI / 2.0)
+	for sd in [-1.0, 1.0]:
+		glb("p_armillary", Vector3(sd * 14.0, 0, -190), 4.5)
+		glb("p_waterclock", Vector3(sd * 14.0, 0, -170), 3.2, -float(sd) * PI / 2.0)
+		glb("p_sluicegate", Vector3(sd * 14.0, 0, -210), 3.0, -float(sd) * PI / 2.0)
+	props(c, 40, 108, 90, 77)
+	# إشارات المرور الميكانيكية الأربع
+	for cx in [-8.5, 8.5]:
+		for cz in [-198.5, -181.5]:
+			var pp := Vector3(cx, 0, cz)
+			glb("p_trafficpost", pp, 2.6, 0.0)
+			var ind := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.16
+			sm.height = 0.32
+			ind.mesh = sm
+			ind.material_override = plain(Color(0.9, 0.2, 0.1), 1.0, 0.0, 3.0)
+			ind.position = pp + Vector3(0, 2.8, 0)
+			add_child(ind)
+			st_posts.append([pp, ind, false])
+	# المركبات الآلية (بلا ملامح) على أربعة مسارات
+	for lane in [-3.5, 3.5]:
+		for ax in [0, 1]:
+			var d := 1.0 if lane < 0 else -1.0
+			for k in 4:
+				var t := -45.0 + k * 25.0 + rng.randf() * 5.0
+				var nm: String = ["p_cart", "p_cart"][k % 2]
+				if glb(nm, Vector3(0, 0, -190), 1.2, 0.0 if ax == 0 else PI / 2.0):
+					var vn: Node3D = last_glb
+					vehicles.append([vn, ax, d, lane, t])
+					place_vehicle(vehicles[vehicles.size() - 1])
+
+func place_vehicle(v: Array) -> void:
+	var n: Node3D = v[0]
+	var t: float = v[4]
+	var lane: float = v[3]
+	if int(v[1]) == 0:
+		n.position.x = lane
+		n.position.z = -190.0 + t
+	else:
+		n.position.x = t
+		n.position.z = -190.0 + lane
+
+func update_street(dt: float) -> void:
+	if vehicles.is_empty():
+		return
+	if player.global_position.z < -138.0 and not st_fixed:
+		quest.text = "✸ المهمة: اضبط إشارات المرور الأربع (%d/4)\nالمركبات واقفة عند التقاطع" % _posts_done()
+	if not st_fixed:
+		return
+	st_phase += dt
+	var g0 := int(st_phase / 7.0) % 2 == 0
+	for v in vehicles:
+		var ax: int = v[1]
+		var can: bool = g0 if ax == 0 else not g0
+		var t: float = v[4]
+		var d: float = v[2]
+		var nt := t + d * 2.6 * dt
+		if t * d < 0.0 and absf(t) > 6.0 and absf(nt) <= 6.0 and not can:
+			nt = t
+		if nt * d > 52.0:
+			nt = -d * 52.0
+		v[4] = nt
+		place_vehicle(v)
+
+func _posts_done() -> int:
+	var n := 0
+	for p in st_posts:
+		if p[2]: n += 1
+	return n
+
+func street_near() -> int:
+	if st_fixed or st_posts.is_empty():
+		return -1
+	for i in st_posts.size():
+		if (not st_posts[i][2]) and player.global_position.distance_to(st_posts[i][0]) < 2.8:
+			return i
+	return -1
+
+func street_set(i: int) -> void:
+	st_posts[i][2] = true
+	((st_posts[i][1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.3, 0.9, 0.35)
+	((st_posts[i][1] as MeshInstance3D).material_override as StandardMaterial3D).emission = Color(0.3, 0.9, 0.35)
+	if _posts_done() >= 4:
+		st_fixed = true
+		quest.text = "✓ انتظمت حركة المركبات عند التقاطع"
+
 func build_observatory() -> void:
 	var c := Vector3(0, 0, -122)
 	room(c, 26, 28, 12, {"s": 4.0, "n": 4.0}, "blueplaster", "mosaic")
@@ -792,6 +918,8 @@ func interact() -> void:
 		tune_radio()
 	elif (not astro_done) and player.global_position.distance_to(astro_pos) < 2.6:
 		astro_press()
+	elif street_near() >= 0:
+		street_set(street_near())
 
 func use_lever() -> void:
 	if gate_open: return
@@ -850,6 +978,7 @@ func _ready() -> void:
 	niches(Vector3(0, 0, -50), 30, 36, 10)
 	build_workshop()
 	build_observatory()
+	build_streets()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
 	setup_radio_audio()
@@ -999,6 +1128,7 @@ const DISTRICTS := [
 	["سوق الموازين والمعاملات", "اضبط الموازين وافتح الطريق", Vector3(0, 0.2, -60)],
 	["رواق الحلقات والمناظرة", "اضبط ترددات الراديو النحاسي", Vector3(-5, 0.2, -90)],
 	["المرصد وخزانة الحكمة", "وجّه العدسات واكشف الأقبية", Vector3(0, 0.2, -114)],
+	["شوارع المدينة والتقاطعات", "اضبط إشارات المرور الميكانيكية", Vector3(0, 0.2, -142)],
 ]
 var map_layer: CanvasLayer
 
@@ -1016,8 +1146,8 @@ func show_map() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.offset_left = -330
 	box.offset_right = 330
-	box.offset_top = -190
-	box.offset_bottom = 190
+	box.offset_top = -220
+	box.offset_bottom = 220
 	box.add_theme_constant_override("separation", 10)
 	bg.add_child(box)
 	var t := Label.new()
@@ -1027,7 +1157,7 @@ func show_map() -> void:
 	t.add_theme_font_size_override("font_size", 32)
 	t.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
 	box.add_child(t)
-	var done := [false, gate_open, radio_done, astro_done]
+	var done := [false, gate_open, radio_done, astro_done, st_fixed]
 	for i in DISTRICTS.size():
 		var b := Button.new()
 		b.text = ("%d  %s  —  %s%s" % [i + 1, DISTRICTS[i][0], DISTRICTS[i][1], "  ✔" if done[i] else ""])
@@ -1127,9 +1257,10 @@ func _process(dt: float) -> void:
 		var l: OmniLight3D = f[0]
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
+	update_street(dt)
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
-	btn.visible = ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
+	btn.visible = street_near() >= 0 or ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
 	if gate_open:
 		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
@@ -1267,6 +1398,18 @@ func run_shots() -> void:
 	for k in 120:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a2.png"))
+	player.global_position = Vector3(0, 0.2, -143)
+	player.rotation.y = 0.0
+	for k in 120:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st1.png"))
+	for i in 4:
+		street_set(i)
+	player.global_position = Vector3(-11, 0.2, -176)
+	player.rotation.y = -1.2
+	for k in 160:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st2.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
