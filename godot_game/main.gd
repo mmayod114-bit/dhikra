@@ -730,6 +730,26 @@ func build_streets() -> void:
 		box(Vector3(15, 0.1, z + 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
 		box(Vector3(-15, 0.1, z - 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
 		box(Vector3(15, 0.1, z - 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
+	var stone := mat("sandB", 0.2)
+	for bz in [-160.0, -222.0]:
+		box(Vector3(0, 5.2, bz), Vector3(44.0, 0.7, 5.0), stone, false)
+		box(Vector3(0, 6.1, bz - 2.3), Vector3(44.0, 0.18, 0.2), brass, false)
+		box(Vector3(0, 6.1, bz + 2.3), Vector3(44.0, 0.18, 0.2), brass, false)
+		for px in [-10.0, 10.0]:
+			box(Vector3(px, 2.6, bz), Vector3(1.6, 5.2, 4.0), stone, true)
+		box(Vector3(0, 4.8, bz), Vector3(30.0, 0.08, 0.5), plain(Color(1.0, 0.72, 0.38), 1.0, 0.0, 2.0), false)
+		light(Vector3(0, 4.2, bz), 2.4, 14.0, Color(1.0, 0.8, 0.5), false)
+	for off in [Vector3(0, 10.5, -190), Vector3(-3.2, 12.0, -187), Vector3(3.2, 12.0, -193)]:
+		var hs := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 1.1
+		hm.height = 2.2
+		hs.mesh = hm
+		hs.material_override = plain(Color(1.0, 0.75, 0.4), 0.6, 0.0, 2.4)
+		hs.position = off
+		add_child(hs)
+		cyl(off + Vector3(0, (15.8 - off.y) / 2.0 + 1.0, 0), 0.03, 15.8 - off.y, brass, false, 6)
+	light(Vector3(0, 9.0, -190), 3.5, 22.0, Color(1.0, 0.8, 0.5), false)
 	props(c, 40, 108, 90, 77)
 	# إشارات المرور الميكانيكية الأربع
 	for cx in [-8.5, 8.5]:
@@ -1607,6 +1627,11 @@ func run_shots() -> void:
 	for k in 160:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st2.png"))
+	player.global_position = Vector3(0, 0.2, -150)
+	player.rotation.y = 0.0
+	for k in 80:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st3.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
