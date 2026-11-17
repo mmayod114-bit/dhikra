@@ -1403,8 +1403,8 @@ func run_shots() -> void:
 	for k in 120:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st1.png"))
-	for i in 4:
-		street_set(i)
+	for q in 4:
+		street_set(q)
 	player.global_position = Vector3(-11, 0.2, -176)
 	player.rotation.y = -1.2
 	for k in 160:
