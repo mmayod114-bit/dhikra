@@ -5,6 +5,9 @@ var texcache := {}
 var mats := {}
 var flames: Array = []
 var vehicles: Array = []
+var ms_seen := {}
+var act_btns := {}
+var book_layer: CanvasLayer
 var st_posts: Array = []
 var st_fixed := false
 var st_phase := 0.0
@@ -1067,17 +1070,18 @@ func _ready() -> void:
 	btn.text = "تفاعل"
 	btn.add_theme_font_override("font", Gov.font)
 	btn.add_theme_font_size_override("font_size", 28)
-	btn.anchor_left = 1.0
-	btn.anchor_right = 1.0
+	btn.anchor_left = 0.5
+	btn.anchor_right = 0.5
 	btn.anchor_top = 1.0
 	btn.anchor_bottom = 1.0
-	btn.offset_left = -190
-	btn.offset_right = -24
+	btn.offset_left = -83
+	btn.offset_right = 83
 	btn.offset_top = -120
 	btn.offset_bottom = -30
 	btn.visible = false
 	btn.pressed.connect(interact)
 	cl.add_child(btn)
+	build_actions(cl)
 	var mb := Button.new()
 	mb.text = "☰"
 	mb.add_theme_font_size_override("font_size", 28)
@@ -1087,7 +1091,7 @@ func _ready() -> void:
 	mb.offset_right = -14
 	mb.offset_top = 10
 	mb.offset_bottom = 66
-	mb.pressed.connect(toggle_menu)
+	mb.pressed.connect(func(): open_book(1))
 	cl.add_child(mb)
 	menu_panel = PanelContainer.new()
 	menu_panel.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -1185,6 +1189,60 @@ func show_map() -> void:
 	c.pressed.connect(func(): map_layer.queue_free())
 	box.add_child(c)
 
+const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدسة"], ["م", "المفتاح"], ["ف", "الأسطرلاب"], ["ق", "القنديل"], ["ط", "العصا"], ["ص", "الصافرة"]]
+
+func build_actions(cl: CanvasLayer) -> void:
+	for i in ACTS.size():
+		var outer := i >= 4
+		var j := i - (4 if outer else 0)
+		var rad := 175.0 if outer else 105.0
+		var a := PI * (0.5 + j / 3.0 * 0.5)
+		var cx := -110.0 + cos(a) * rad
+		var cy := -110.0 - sin(a) * rad
+		var b := Button.new()
+		b.text = ACTS[i][0]
+		b.anchor_left = 1.0
+		b.anchor_right = 1.0
+		b.anchor_top = 1.0
+		b.anchor_bottom = 1.0
+		b.offset_left = cx - 29
+		b.offset_right = cx + 29
+		b.offset_top = cy - 29
+		b.offset_bottom = cy + 29
+		b.add_theme_font_override("font", Gov.font)
+		b.add_theme_font_size_override("font_size", 28)
+		b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.36, 0.25, 0.12, 0.55)
+		sb.border_color = Color(0.85, 0.65, 0.32, 0.7)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(29)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		var k: String = ACTS[i][0]
+		b.pressed.connect(func(): action_pressed(k))
+		cl.add_child(b)
+		act_btns[k] = b
+
+func action_pressed(k: String) -> void:
+	match k:
+		"س": open_book(1)
+		"م", "ف": interact()
+		_:
+			quest.text = "هذه الأداة تُفعَّل في فصل لاحق"
+
+func open_book(tab: int) -> void:
+	if book_layer != null and is_instance_valid(book_layer):
+		return
+	book_layer = preload("res://book.gd").new()
+	add_child(book_layer)
+	book_layer.call("setup", self, tab)
+	get_tree().paused = true
+
+func book_closed() -> void:
+	book_layer = null
+	get_tree().paused = menu_panel.visible or Gov.is_locked()
+
 func show_title() -> void:
 	title_layer = CanvasLayer.new()
 	title_layer.layer = 50
@@ -1258,6 +1316,8 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	if act_btns.has("م"):
+		(act_btns["م"] as Button).modulate = Color(1.6, 1.3, 0.7) if btn.visible else Color(1, 1, 1, 0.8)
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
 	btn.visible = street_near() >= 0 or ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
@@ -1271,6 +1331,7 @@ func _process(dt: float) -> void:
 	if near and (not near_ms or idx != cur_ms):
 		near_ms = true
 		cur_ms = idx
+		ms_seen[idx] = true
 		show_text(MS[idx][1])
 	elif not near and near_ms:
 		near_ms = false
@@ -1398,6 +1459,13 @@ func run_shots() -> void:
 	for k in 120:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a2.png"))
+	ms_seen[0] = true
+	ms_seen[1] = true
+	open_book(1)
+	for k in 20:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/bk.png"))
+	book_layer.call("close")
 	player.global_position = Vector3(0, 0.2, -143)
 	player.rotation.y = 0.0
 	for k in 120:
