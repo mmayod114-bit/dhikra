@@ -126,6 +126,28 @@ func _item(text: String, detail: String, locked := false, act := Callable()) -> 
 			act.call())
 	left.add_child(b)
 
+func _slider(text: String, mn: float, mx: float, val: float, cb: Callable) -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _sb(Color(0.3, 0.2, 0.1), 8))
+	var v := VBoxContainer.new()
+	pc.add_child(v)
+	var l := Label.new()
+	l.text = "%s: %.2f" % [text, val]
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
+	v.add_child(l)
+	var s := HSlider.new()
+	s.min_value = mn
+	s.max_value = mx
+	s.step = 0.05
+	s.value = val
+	s.custom_minimum_size = Vector2(0, 36)
+	s.value_changed.connect(func(x: float):
+		l.text = "%s: %.2f" % [text, x]
+		cb.call(x))
+	v.add_child(s)
+	left.add_child(pc)
+
 func show_tab(t: int) -> void:
 	for i in tab_btns.size():
 		(tab_btns[i] as Button).add_theme_color_override("font_color", Color(0.55, 0.3, 0.0) if i == t else INK)
@@ -173,6 +195,8 @@ func show_tab(t: int) -> void:
 			for e in g:
 				_item(e[0], e[1])
 		4:
+			_slider("حساسية اللمس والنظر", 0.3, 2.5, float(m.get("sens")), func(x): m.call("set_sens", x))
+			_slider("حجم الأزرار", 0.7, 1.5, float(m.get("ui_scale")), func(x): m.call("set_ui_scale", x))
 			_item("الجودة: " + str((m.get("QN") as Array)[int(m.get("quality"))]), "اضغط لتغيير جودة الرسم.", false, func():
 				m.call("cycle_quality")
 				show_tab(4))

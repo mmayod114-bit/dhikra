@@ -1120,6 +1120,8 @@ func _ready() -> void:
 	vb.add_child(cb)
 	cl.add_child(menu_panel)
 	var args := OS.get_cmdline_user_args()
+	if not ("--shots" in args):
+		load_settings()
 	if "--shots" in args:
 		run_shots()
 	else:
@@ -1241,7 +1243,120 @@ func open_book(tab: int) -> void:
 
 func book_closed() -> void:
 	book_layer = null
+	save_game()
 	get_tree().paused = menu_panel.visible or Gov.is_locked()
+
+const SAVE := "user://save.cfg"
+var sens := 1.0
+var ui_scale := 1.0
+var save_t := 0.0
+
+func _no_save() -> bool:
+	return OS.get_cmdline_user_args().has("--shots")
+
+func save_game() -> void:
+	if _no_save() or player == null:
+		return
+	var cf := ConfigFile.new()
+	cf.set_value("p", "gate", gate_open)
+	cf.set_value("p", "radio", radio_done)
+	cf.set_value("p", "astro", astro_done)
+	cf.set_value("p", "street", st_fixed)
+	cf.set_value("p", "ms", ms_seen.keys())
+	cf.set_value("p", "pos", player.global_position)
+	cf.set_value("p", "rot", player.rotation.y)
+	cf.set_value("s", "sens", sens)
+	cf.set_value("s", "ui", ui_scale)
+	cf.set_value("s", "quality", quality)
+	cf.set_value("s", "city", Gov.city)
+	cf.save(SAVE)
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE)
+
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE) != OK:
+		return
+	set_sens(float(cf.get_value("s", "sens", 1.0)), false)
+	set_ui_scale(float(cf.get_value("s", "ui", 1.0)), false)
+	quality = int(cf.get_value("s", "quality", quality))
+	apply_quality()
+	Gov.city = int(cf.get_value("s", "city", Gov.city))
+
+func load_game() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE) != OK:
+		return
+	for k in cf.get_value("p", "ms", []):
+		ms_seen[int(k)] = true
+	if bool(cf.get_value("p", "gate", false)) and not gate_open:
+		use_lever()
+	if bool(cf.get_value("p", "radio", false)) and not radio_done:
+		radio_done = true
+		radio_slab.position.y = 7.2
+	if bool(cf.get_value("p", "astro", false)) and not astro_done:
+		astro_done = true
+		astro_slab.position.y = 7.2
+	if bool(cf.get_value("p", "street", false)) and not st_fixed:
+		for i in st_posts.size():
+			street_set(i)
+	player.global_position = cf.get_value("p", "pos", Vector3(0, 0.2, 8))
+	player.rotation.y = float(cf.get_value("p", "rot", 0.0))
+
+func set_sens(v: float, store := true) -> void:
+	sens = v
+	if player != null:
+		player.set("sens", v)
+	if store:
+		save_game()
+
+func set_ui_scale(v: float, store := true) -> void:
+	ui_scale = v
+	for k in act_btns:
+		var b: Button = act_btns[k]
+		b.pivot_offset = Vector2(29, 29)
+		b.scale = Vector2(v, v)
+	if store:
+		save_game()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
+func _title_btn(text: String, cb: Callable, primary := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(340, 58 if primary else 50)
+	b.add_theme_font_override("font", Gov.font)
+	b.add_theme_font_size_override("font_size", 28 if primary else 22)
+	b.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.32, 0.22, 0.11, 0.9) if primary else Color(0.2, 0.14, 0.08, 0.78)
+	sb.border_color = Color(0.82, 0.64, 0.34)
+	sb.set_border_width_all(3 if primary else 2)
+	sb.set_corner_radius_all(26)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(cb)
+	return b
+
+func _t_continue() -> void:
+	title_layer.queue_free()
+	load_game()
+
+func _t_new() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	title_layer.queue_free()
+
+func _t_start() -> void:
+	title_layer.queue_free()
+
+func _t_book() -> void:
+	open_book(1)
+
+func _t_set() -> void:
+	open_book(4)
 
 func show_title() -> void:
 	title_layer = CanvasLayer.new()
@@ -1267,28 +1382,17 @@ func show_title() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	box.offset_left = -170
 	box.offset_right = 170
-	box.offset_top = -190
-	box.offset_bottom = -30
-	box.add_theme_constant_override("separation", 14)
+	box.offset_top = -330
+	box.offset_bottom = -20
+	box.add_theme_constant_override("separation", 10)
 	bg.add_child(box)
-	var go := Button.new()
-	go.text = "ابدأ الرحلة"
-	go.custom_minimum_size = Vector2(340, 64)
-	go.add_theme_font_override("font", Gov.font)
-	go.add_theme_font_size_override("font_size", 30)
-	go.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.32, 0.22, 0.11, 0.88)
-	sb.border_color = Color(0.82, 0.64, 0.34)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(30)
-	go.add_theme_stylebox_override("normal", sb)
-	go.add_theme_stylebox_override("hover", sb)
-	go.add_theme_stylebox_override("pressed", sb)
-	go.pressed.connect(func():
-		title_layer.queue_free()
-		show_map())
-	box.add_child(go)
+	if has_save():
+		box.add_child(_title_btn("متابعة الرحلة", _t_continue, true))
+		box.add_child(_title_btn("رحلة جديدة", _t_new))
+	else:
+		box.add_child(_title_btn("ابدأ الرحلة", _t_start, true))
+	box.add_child(_title_btn("سجل التحصيل", _t_book))
+	box.add_child(_title_btn("الإعدادات والسكينة", _t_set))
 	var verse := Label.new()
 	verse.text = "﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾"
 	verse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1316,6 +1420,10 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	save_t += dt
+	if save_t > 15.0:
+		save_t = 0.0
+		save_game()
 	if act_btns.has("م"):
 		(act_btns["م"] as Button).modulate = Color(1.6, 1.3, 0.7) if btn.visible else Color(1, 1, 1, 0.8)
 	for g in gears:
@@ -1459,12 +1567,20 @@ func run_shots() -> void:
 	for k in 120:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/a2.png"))
+	if end_layer != null:
+		end_layer.queue_free()
+		end_layer = null
 	ms_seen[0] = true
 	ms_seen[1] = true
 	open_book(1)
 	for k in 20:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/bk.png"))
+	book_layer.call("close")
+	open_book(4)
+	for k in 20:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/bk2.png"))
 	book_layer.call("close")
 	player.global_position = Vector3(0, 0.2, -143)
 	player.rotation.y = 0.0

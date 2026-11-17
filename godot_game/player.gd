@@ -1,4 +1,5 @@
 extends CharacterBody3D
+var sens := 1.0
 # منظور أول مجرد: لا جسد ولا يدين. مشي هادئ، وتحكم لمسي (يسار: حركة، يمين: نظر).
 var cam: Camera3D
 var move_t := -1
@@ -59,8 +60,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			joy.v = move_v
 			joy.queue_redraw()
 		elif e.index == look_t:
-			rotation.y -= e.relative.x * 0.0075
-			cam.rotation.x = clampf(cam.rotation.x - e.relative.y * 0.006, -1.2, 1.2)
+			rotation.y -= e.relative.x * 0.0075 * sens
+			cam.rotation.x = clampf(cam.rotation.x - e.relative.y * 0.006 * sens, -1.2, 1.2)
 
 func _physics_process(dt: float) -> void:
 	var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
