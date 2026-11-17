@@ -688,7 +688,7 @@ func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 func build_streets() -> void:
 	var c := Vector3(0, 0, -190)
-	room(c, 44, 108, 16, {"s": 5.0}, "sandB", "cobble")
+	room(c, 44, 108, 16, {"s": 5.0, "n": 8.0}, "sandB", "cobble")
 	beams(c, 44.0, 108.0, 16.0)
 	var road := mat("cobble", 0.12, Color(0.34, 0.32, 0.3))
 	box(Vector3(0, 0.03, -190), Vector3(15.0, 0.06, 108.0), road, false)
@@ -836,6 +836,135 @@ func update_broadcast(dt: float) -> void:
 			save_game()
 	else:
 		bc_lbl.text = ""
+
+func cone(p: Vector3, r: float, h: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 12
+	mi.mesh = cm
+	mi.material_override = m
+	mi.position = p
+	add_child(mi)
+	return mi
+
+func dome(p: Vector3, r: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	mi.mesh = sm
+	mi.material_override = m
+	mi.position = p
+	add_child(mi)
+	return mi
+
+func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: float, wallm: Material) -> void:
+	box(Vector3(x, y0 + h / 2.0, z), Vector3(w, h, d), wallm, true)
+	var trim := plain(Color(0.45, 0.32, 0.18), 0.6, 0.1)
+	box(Vector3(x, y0 + h + 0.3, z), Vector3(w + 0.5, 0.6, d + 0.5), trim, false)
+	var fx: float = x + sd * (w / 2.0 + 0.02)
+	var yaw: float = sd * PI / 2.0
+	glb("p_oakdoor", Vector3(fx, y0, z), 3.4, yaw)
+	for fl in range(1, int(h / 3.4)):
+		glb("p_mashrabiya", Vector3(fx, y0 + 3.6 * fl, z + 1.8), 2.8, yaw)
+		var glow := plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.2)
+		box(Vector3(fx, y0 + 3.6 * fl + 1.4, z - 1.8), Vector3(0.08, 1.5, 0.8), glow, false)
+
+func build_upper_city() -> void:
+	var y0 := 14.0
+	var stone := mat("sandB", 0.2)
+	var dark := plain(Color(0.2, 0.15, 0.1), 0.8)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	for i in 40:
+		var hh := (i + 1) * 0.35
+		box(Vector3(0, hh / 2.0, -244.0 - i * 0.7 - 0.35), Vector3(8.0, hh, 0.7), stone, false)
+	var ang := atan2(14.0, 28.0)
+	var rb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(8.4, 0.5, 31.3)
+	cs.shape = bs
+	rb.add_child(cs)
+	rb.position = Vector3(0, 7.0 - 0.25, -258.0)
+	rb.rotation.x = ang
+	add_child(rb)
+	for sd in [-1.0, 1.0]:
+		box(Vector3(sd * 4.5, 10.0, -258.0), Vector3(1.0, 20.0, 28.0), stone, true)
+	box(Vector3(0, 17.4, -258.0), Vector3(10.0, 0.8, 28.0), dark, false)
+	for k in 5:
+		light(Vector3(0, 5.0 + k * 2.6, -248.0 - k * 5.5), 2.0, 9.0, Color(1.0, 0.8, 0.5), false)
+	var fl := mat("cobble", 0.15, Color(0.7, 0.62, 0.5))
+	box(Vector3(0, y0 - 0.5, -312.0), Vector3(90.0, 1.0, 84.0), fl, true)
+	box(Vector3(0, 60.5, -312.0), Vector3(92.0, 1.0, 86.0), dark, false)
+	for bx in range(-40, 41, 10):
+		box(Vector3(bx, 58.6, -312.0), Vector3(1.4, 2.4, 84.0), plain(Color(0.34, 0.22, 0.12), 0.7), false)
+	for sd in [-1.0, 1.0]:
+		box(Vector3(sd * 45.5, 37.0, -312.0), Vector3(1.0, 46.0, 86.0), stone, true)
+		box(Vector3(sd * 25.0, 37.0, -272.5), Vector3(40.0, 46.0, 1.0), stone, true)
+	box(Vector3(0, 37.0, -354.5), Vector3(92.0, 46.0, 1.0), stone, true)
+	for lx in [-30.0, 0.0, 30.0]:
+		for lz in [-290.0, -330.0]:
+			light(Vector3(lx, 42.0, lz), 4.5, 50.0, Color(1.0, 0.88, 0.66), false)
+			dome(Vector3(lx, 54.0, lz), 1.6, plain(Color(1.0, 0.8, 0.5), 0.6, 0.0, 2.2))
+			cyl(Vector3(lx, 57.5, lz), 0.05, 6.0, brass, false, 6)
+	var mz := -338.0
+	var mw := plain(Color(0.88, 0.82, 0.68), 0.8)
+	var green := plain(Color(0.22, 0.45, 0.4), 0.4, 0.3)
+	box(Vector3(0, y0 + 8.0, mz), Vector3(24.0, 16.0, 20.0), mw, true)
+	box(Vector3(0, y0 + 16.3, mz), Vector3(25.0, 0.6, 21.0), brass, false)
+	dome(Vector3(0, y0 + 16.0, mz), 9.0, green)
+	cyl(Vector3(0, y0 + 26.6, mz), 0.15, 3.4, brass, false, 8)
+	dome(Vector3(0, y0 + 28.4, mz), 0.6, brass)
+	for sd in [-1.0, 1.0]:
+		cyl(Vector3(sd * 14.0, y0 + 19.0, mz + 7.0), 1.25, 38.0, mw, true, 14)
+		cyl(Vector3(sd * 14.0, y0 + 31.0, mz + 7.0), 1.9, 0.7, brass, false, 14)
+		cyl(Vector3(sd * 14.0, y0 + 36.0, mz + 7.0), 1.15, 9.0, mw, false, 14)
+		cone(Vector3(sd * 14.0, y0 + 42.5, mz + 7.0), 1.5, 4.5, green)
+		box(Vector3(sd * 14.0, y0 + 5.0, mz + 7.0 + 1.25), Vector3(1.6, 3.4, 0.2), dark, false)
+		for wy in [10.0, 16.0, 22.0, 27.0]:
+			box(Vector3(sd * 14.0, y0 + wy, mz + 8.27), Vector3(0.5, 1.3, 0.1), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.3), false)
+	box(Vector3(0, y0 + 3.6, mz + 10.1), Vector3(7.0, 7.2, 0.3), dark, false)
+	glb("p_horseshoearch", Vector3(0, y0, mz + 10.3), 9.0, 0.0)
+	for wx in [-8.5, 8.5]:
+		box(Vector3(wx, y0 + 7.0, mz + 10.1), Vector3(2.0, 5.0, 0.2), dark, false)
+		box(Vector3(wx, y0 + 7.0, mz + 10.2), Vector3(1.2, 4.2, 0.08), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.1), false)
+	light(Vector3(0, y0 + 6.0, mz + 13.0), 3.0, 22.0, Color(1.0, 0.82, 0.55), false)
+	glb("p_waterclock", Vector3(0, y0, -300.0), 5.5)
+	for sd in [-1.0, 1.0]:
+		glb("p_armillary", Vector3(sd * 8.0, y0, -290.0), 4.0)
+		glb("p_sundial", Vector3(sd * 8.0, y0, -312.0), 1.2)
+		for z in [-286.0, -300.0, -314.0, -328.0]:
+			glb("p_stonebench", Vector3(sd * 6.0, y0, z), 0.6, -sd * PI / 2.0)
+			cyl(Vector3(sd * 10.5, y0 + 2.2, z), 0.1, 4.4, brass, false, 8)
+			var lamp := MeshInstance3D.new()
+			var lm := SphereMesh.new()
+			lm.radius = 0.28
+			lm.height = 0.56
+			lamp.mesh = lm
+			lamp.material_override = plain(Color(1.0, 0.75, 0.38), 0.6, 0.0, 2.0)
+			lamp.position = Vector3(sd * 10.5, y0 + 4.6, z)
+			add_child(lamp)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 313
+	var wallsets := [plain(Color(0.86, 0.8, 0.66), 0.85), plain(Color(0.8, 0.7, 0.55), 0.85), plain(Color(0.9, 0.84, 0.72), 0.85), mat("brownf", 0.2)]
+	for sd in [-1.0, 1.0]:
+		for i in 6:
+			var z := -284.0 - i * 11.5
+			var h := 7.0 + float(rng.randi() % 3) * 3.6
+			house(sd * 26.0, z, y0, 12.0, 10.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
+		for i in 3:
+			var z := -288.0 - i * 20.0
+			var h := 8.0 + float(rng.randi() % 2) * 3.6
+			house(sd * 40.0, z, y0, 8.0, 14.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
+	for sd in [-1.0, 1.0]:
+		for z in [-290.0, -318.0]:
+			light(Vector3(sd * 18.0, y0 + 5.0, z), 2.2, 14.0, Color(1.0, 0.8, 0.5), false)
+	light(Vector3(0, y0 + 12.0, mz + 16.0), 3.0, 30.0, Color(0.85, 0.95, 1.0), false)
 
 func place_vehicle(v: Array) -> void:
 	var n: Node3D = v[0]
@@ -1076,6 +1205,7 @@ func _ready() -> void:
 	build_workshop()
 	build_observatory()
 	build_streets()
+	build_upper_city()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
 	setup_radio_audio()
@@ -1229,6 +1359,7 @@ const DISTRICTS := [
 	["رواق الحلقات والمناظرة", "اضبط ترددات الراديو النحاسي", Vector3(-5, 0.2, -90)],
 	["المرصد وخزانة الحكمة", "وجّه العدسات واكشف الأقبية", Vector3(0, 0.2, -114)],
 	["شوارع المدينة والتقاطعات", "اضبط إشارات المرور الميكانيكية", Vector3(0, 0.2, -142)],
+	["المدينة العليا: المسجد والبيوت", "اصعد الدرج الكبير واستكشف الحيّ", Vector3(0, 14.2, -280)],
 ]
 var map_layer: CanvasLayer
 
@@ -1696,6 +1827,21 @@ func run_shots() -> void:
 	for k in 80:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st3.png"))
+	player.global_position = Vector3(0, 14.2, -282)
+	player.rotation.y = 0.0
+	for k in 100:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/up1.png"))
+	player.global_position = Vector3(0, 0.2, -243)
+	player.rotation.y = 0.0
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/up2.png"))
+	player.global_position = Vector3(-14, 14.2, -300)
+	player.rotation.y = 1.4
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/up3.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
