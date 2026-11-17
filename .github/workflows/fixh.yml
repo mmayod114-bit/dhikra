@@ -1,0 +1,21 @@
+name: Fix h models
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  f:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet trimesh numpy pillow scipy networkx
+      - run: python3 scripts/fix_h.py
+      - name: Commit
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/models_custom
+          git commit -m "Fix invalid h models for Godot 4.7" || exit 0
+          git pull --rebase -q; git push -q
