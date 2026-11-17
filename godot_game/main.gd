@@ -201,7 +201,7 @@ func niches(c: Vector3, w: float, d: float, h: float) -> void:
 	while z < d / 2.0 - 3.0:
 		for side in [-1.0, 1.0]:
 			var p := c + Vector3(side * (w / 2.0 - 0.15), h * 0.5, z)
-			var yw := -side * PI / 2.0
+			var yw: float = -float(side) * PI / 2.0
 			if not glb("p_wallsconce", Vector3(p.x, p.y - 0.3, p.z), 0.7, yw):
 				cyl(p + Vector3(-side * 0.15, -0.2, 0), 0.05, 0.4, plain(Color(0.4, 0.28, 0.1), 0.4, 0.8), false, 8)
 			var fl := MeshInstance3D.new()
