@@ -892,7 +892,7 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	var th: float = nf * fh
 	var trim := plain(Color(0.45, 0.32, 0.18), 0.6, 0.1)
 	var woodm := plain(Color(0.42, 0.28, 0.15), 0.8)
-	var slabm := plain(Color(0.55, 0.42, 0.28), 0.85)
+	var slabm: Material = stone_mat(Color(0.62, 0.5, 0.36))
 	box(Vector3(x - sd * (w / 2.0 - 0.2), y0 + th / 2.0, z), Vector3(0.4, th, d), wallm, true)
 	for s in [-1.0, 1.0]:
 		box(Vector3(x, y0 + th / 2.0, z + s * (d / 2.0 - 0.2)), Vector3(w, th, 0.4), wallm, true)
@@ -1054,7 +1054,7 @@ const TABS := [["i46", 0.8, 0.9], ["i66", 1.0, 0.7], ["i69", 1.1, 0.9], ["i89", 
 const SEATS := [["i33", 0.5, 0.4], ["i63", 1.2, 0.6], ["i78", 1.3, 0.6], ["i88", 1.0, 0.7], ["i65", 0.9, 0.9], ["i122", 1.1, 0.9]]
 const SMALLS := [["i106", 0.45, 0.2], ["i80", 0.5, 0.25], ["i79", 0.45, 0.2], ["i101", 0.12, 0.25], ["i102", 0.4, 0.25], ["i103", 0.2, 0.2], ["i108", 0.5, 0.2], ["i85", 0.5, 0.3]]
 const LAMPF := [["i34", 1.6, 0.45], ["i23", 1.4, 0.4], ["i83", 1.2, 0.35]]
-const WALLD := ["i71", "i72", "i84"]
+const WALLD := ["i71", "i72", "i84", "i153", "i158", "i157", "i159"]
 const FURN2 := [["f03", 2.2, 0.6], ["f04", 0.8, 0.6], ["f05", 0.85, 0.8], ["f06", 1.0, 0.5], ["f07", 2.0, 0.4], ["f10", 1.2, 0.5], ["f09", 0.6, 0.6]]
 
 func build_facades() -> void:
@@ -1171,6 +1171,16 @@ func mosque_audio() -> void:
 		mq_a = true
 		sfx("adhan", Vector3.INF, -8.0)
 
+func stone_mat(tint: Color, sc := 0.28) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists("res://fac/i203.png"):
+		m.albedo_texture = load("res://fac/i203.png")
+	m.albedo_color = tint
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(sc, sc, sc)
+	m.roughness = 0.92
+	return m
+
 func door_near() -> int:
 	for i in doors.size():
 		if player.global_position.distance_to(doors[i]["pos"]) < 2.8:
@@ -1261,7 +1271,7 @@ func build_upper_city() -> void:
 			add_child(lamp)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 313
-	var wallsets := [plain(Color(0.86, 0.8, 0.66), 0.85), plain(Color(0.8, 0.7, 0.55), 0.85), plain(Color(0.9, 0.84, 0.72), 0.85), mat("brownf", 0.2)]
+	var wallsets := [stone_mat(Color(1.0, 0.94, 0.8)), stone_mat(Color(0.95, 0.82, 0.62)), stone_mat(Color(1.0, 0.9, 0.76)), stone_mat(Color(0.86, 0.74, 0.58))]
 	for sd in [-1.0, 1.0]:
 		for i in 6:
 			var z := -284.0 - i * 11.5
@@ -1770,6 +1780,8 @@ func show_map() -> void:
 
 const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدسة"], ["م", "المفتاح"], ["ف", "الأسطرلاب"], ["ق", "القنديل"], ["ط", "العصا"], ["ص", "الصافرة"]]
 
+const ICONS := {"س": "i101", "ر": "i67", "ع": "i99", "م": "i131", "ف": "i102", "ق": "i18", "ط": "i98", "ص": "i124"}
+
 func build_actions(cl: CanvasLayer) -> void:
 	for i in ACTS.size():
 		var outer := i >= 4
@@ -1779,26 +1791,57 @@ func build_actions(cl: CanvasLayer) -> void:
 		var cx := -110.0 + cos(a) * rad
 		var cy := -110.0 - sin(a) * rad
 		var b := Button.new()
-		b.text = ACTS[i][0]
 		b.anchor_left = 1.0
 		b.anchor_right = 1.0
 		b.anchor_top = 1.0
 		b.anchor_bottom = 1.0
-		b.offset_left = cx - 29
-		b.offset_right = cx + 29
-		b.offset_top = cy - 29
-		b.offset_bottom = cy + 29
-		b.add_theme_font_override("font", Gov.font)
-		b.add_theme_font_size_override("font_size", 28)
-		b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.36, 0.25, 0.12, 0.55)
-		sb.border_color = Color(0.85, 0.65, 0.32, 0.7)
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(29)
-		for st in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(st, sb)
+		b.offset_left = cx - 33
+		b.offset_right = cx + 33
+		b.offset_top = cy - 33
+		b.offset_bottom = cy + 33
 		var k: String = ACTS[i][0]
+		var live: bool = k in ["س", "م", "ف"]
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.07, 0.04, 0.78)
+		sb.border_color = Color(0.9, 0.7, 0.36, 0.95 if live else 0.45)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(33)
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 6
+		var sbp := sb.duplicate() as StyleBoxFlat
+		sbp.bg_color = Color(0.3, 0.2, 0.09, 0.92)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("focus", sb)
+		b.add_theme_stylebox_override("pressed", sbp)
+		var ip: String = "res://fac/%s.png" % ICONS[k]
+		if ResourceLoader.exists(ip):
+			var tr := TextureRect.new()
+			tr.texture = load(ip)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			tr.offset_left = 11
+			tr.offset_right = -11
+			tr.offset_top = 9
+			tr.offset_bottom = -15
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tr.modulate = Color(1, 1, 1, 1.0 if live else 0.5)
+			b.add_child(tr)
+		var lb := Label.new()
+		lb.text = str(ACTS[i][1])
+		lb.add_theme_font_override("font", Gov.font)
+		lb.add_theme_font_size_override("font_size", 11)
+		lb.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+		lb.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
+		lb.add_theme_constant_override("shadow_offset_x", 1)
+		lb.add_theme_constant_override("shadow_offset_y", 1)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		lb.offset_top = -17
+		lb.offset_bottom = -1
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lb)
 		b.pressed.connect(func(): action_pressed(k))
 		cl.add_child(b)
 		act_btns[k] = b
@@ -1894,7 +1937,7 @@ func set_ui_scale(v: float, store := true) -> void:
 	ui_scale = v
 	for k in act_btns:
 		var b: Button = act_btns[k]
-		b.pivot_offset = Vector2(29, 29)
+		b.pivot_offset = Vector2(33, 33)
 		b.scale = Vector2(v, v)
 	if store:
 		save_game()
