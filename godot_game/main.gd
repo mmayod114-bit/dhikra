@@ -944,6 +944,7 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 		dm.roughness = 0.8
 		dmi.material_override = dm
 	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
+	house_r.append([Rect2(x - w / 2.0 + 0.5, z - d / 2.0 + 0.5, w - 1.0, d - 1.0), y0])
 	var rugc := [Color(0.5, 0.15, 0.12), Color(0.12, 0.3, 0.35), Color(0.45, 0.35, 0.12)]
 	for k in nf:
 		var by: float = y0 + k * fh
@@ -1043,6 +1044,91 @@ func build_facades() -> void:
 			fz -= wq + 1.5
 			i += 1
 		k += 4
+
+var cut_seen := {}
+var cut_on := false
+var house_r: Array = []
+const CUTS := {
+	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
+	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
+	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+}
+
+func cut_check() -> void:
+	if cut_on or player == null or end_layer != null or OS.get_cmdline_user_args().has("--shots"):
+		return
+	var pp: Vector3 = player.global_position
+	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
+		play_cut("street")
+	elif pp.y > 13.0 and pp.z < -268.0 and not cut_seen.has("upper"):
+		play_cut("upper")
+	else:
+		for hr in house_r:
+			var rc: Rect2 = hr[0]
+			if rc.has_point(Vector2(pp.x, pp.z)) and pp.y > hr[1] - 0.5 and pp.y < hr[1] + 12.0 and not cut_seen.has("house"):
+				play_cut("house")
+				break
+
+func play_cut(id: String) -> void:
+	cut_seen[id] = true
+	cut_on = true
+	var lines: Array = CUTS[id]
+	var cl := CanvasLayer.new()
+	cl.layer = 60
+	add_child(cl)
+	var top := ColorRect.new()
+	top.color = Color(0, 0, 0, 1)
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.custom_minimum_size = Vector2(0, 0)
+	top.size = Vector2(0, 0)
+	cl.add_child(top)
+	var bot := ColorRect.new()
+	bot.color = Color(0, 0, 0, 1)
+	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	cl.add_child(bot)
+	var lab := Label.new()
+	lab.add_theme_font_override("font", Gov.font)
+	lab.add_theme_font_size_override("font_size", 26)
+	lab.add_theme_color_override("font_color", Color(0.96, 0.9, 0.74))
+	lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
+	lab.add_theme_constant_override("shadow_offset_x", 2)
+	lab.add_theme_constant_override("shadow_offset_y", 2)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lab.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lab.offset_top = -120
+	lab.offset_bottom = -30
+	lab.offset_left = 40
+	lab.offset_right = -40
+	cl.add_child(lab)
+	var vh: float = get_viewport().get_visible_rect().size.y
+	top.offset_bottom = 0.0
+	bot.offset_top = 0.0
+	var bar: float = vh * 0.12
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(top, "offset_bottom", bar, 0.6)
+	tw.tween_property(bot, "offset_top", -bar, 0.6)
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+	var fov0: float = player.cam.fov
+	create_tween().tween_property(player.cam, "fov", fov0 - 12.0, 3.0 * lines.size())
+	lab.offset_top = -bar - 90.0
+	lab.offset_bottom = -bar - 10.0
+	for ln in lines:
+		lab.text = str(ln)
+		lab.modulate.a = 0.0
+		var t2 := create_tween()
+		t2.tween_property(lab, "modulate:a", 1.0, 0.5)
+		await get_tree().create_timer(3.0).timeout
+	var tw2 := create_tween().set_parallel(true)
+	tw2.tween_property(top, "offset_bottom", 0.0, 0.5)
+	tw2.tween_property(bot, "offset_top", 0.0, 0.5)
+	tw2.tween_property(player.cam, "fov", fov0, 0.5)
+	await get_tree().create_timer(0.6).timeout
+	cl.queue_free()
+	player.set_physics_process(true)
+	player.set_process_unhandled_input(true)
+	cut_on = false
 
 func door_near() -> int:
 	for i in doors.size():
@@ -1871,6 +1957,7 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	cut_check()
 	update_broadcast(dt)
 	save_t += dt
 	if save_t > 15.0:
