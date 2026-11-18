@@ -900,18 +900,19 @@ func build_upper_city() -> void:
 		light(Vector3(0, 5.0 + k * 2.6, -248.0 - k * 5.5), 2.0, 9.0, Color(1.0, 0.8, 0.5), false)
 	var fl := mat("cobble", 0.15, Color(0.7, 0.62, 0.5))
 	box(Vector3(0, y0 - 0.5, -312.0), Vector3(90.0, 1.0, 84.0), fl, true)
-	box(Vector3(0, 60.5, -312.0), Vector3(92.0, 1.0, 86.0), dark, false)
+	box(Vector3(0, 1000.5, -312.0), Vector3(92.0, 1.0, 86.0), dark, false)
 	for bx in range(-40, 41, 10):
 		box(Vector3(bx, 58.6, -312.0), Vector3(1.4, 2.4, 84.0), plain(Color(0.34, 0.22, 0.12), 0.7), false)
 	for sd in [-1.0, 1.0]:
-		box(Vector3(sd * 45.5, 37.0, -312.0), Vector3(1.0, 46.0, 86.0), stone, true)
-		box(Vector3(sd * 25.0, 37.0, -272.5), Vector3(40.0, 46.0, 1.0), stone, true)
-	box(Vector3(0, 37.0, -354.5), Vector3(92.0, 46.0, 1.0), stone, true)
+		box(Vector3(sd * 45.5, 507.0, -312.0), Vector3(1.0, 986.0, 86.0), stone, true)
+		box(Vector3(sd * 25.0, 507.0, -272.5), Vector3(40.0, 986.0, 1.0), stone, true)
+	box(Vector3(0, 507.0, -354.5), Vector3(92.0, 986.0, 1.0), stone, true)
 	for lx in [-30.0, 0.0, 30.0]:
 		for lz in [-290.0, -330.0]:
 			light(Vector3(lx, 42.0, lz), 4.5, 50.0, Color(1.0, 0.88, 0.66), false)
 			dome(Vector3(lx, 54.0, lz), 1.6, plain(Color(1.0, 0.8, 0.5), 0.6, 0.0, 2.2))
-			cyl(Vector3(lx, 57.5, lz), 0.05, 6.0, brass, false, 6)
+			if lx == 0.0:
+				light(Vector3(lx, 150.0, lz), 3.0, 260.0, Color(1.0, 0.9, 0.75), false)
 	var mz := -338.0
 	var mw := plain(Color(0.88, 0.82, 0.68), 0.8)
 	var green := plain(Color(0.22, 0.45, 0.4), 0.4, 0.3)
