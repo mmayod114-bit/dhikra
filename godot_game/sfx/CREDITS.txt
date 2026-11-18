@@ -34,3 +34,13 @@ hum_2.ogg | machine hum | AlaskaRobotics | CC0 | https://freesound.org/people/Al
 hum_3.ogg | low_machine_hum.wav | Foxicity | CC0 | https://freesound.org/people/Foxicity/sounds/587617/
 lever_0.ogg | Brass_Switches_and_Levers_Steampunk/Dieslpunk | SoundsofTheMachine | CC0 | https://freesound.org/people/SoundsofTheMachine/sounds/797930/
 lever_1.ogg | Pulling a lever.mp3 | A_Kuha | CC0 | https://freesound.org/people/A_Kuha/sounds/676412/
+adhan_0.ogg | ICR Friday Prayer 1st Adhan 17th May 2024 9th Dhul Qadah 1445 By Asim Javed | archive.org/icr-friday-prayer-1st-adhan-17th-may-2024-9th-dhul-qadah-1445-by-asim-javed | https://creativecommons.org/publicdomain/zero/1.0/
+adhan_1.ogg | Makkah Azan | archive.org/MakkahAzan_201711 | http://creativecommons.org/publicdomain/mark/1.0/
+adhan_2.ogg | ул. Малыгина, 60/6, Махачкала, Респ. Дагестан, Россия, 367013 - evening adhan | archive.org/aporee_51290_58535 | http://creativecommons.org/publicdomain/mark/1.0/
+quran_0.ogg | Quran By Qari AbdulAli Anoun | archive.org/QariAbdulAliAnoun | http://creativecommons.org/publicdomain/mark/1.0/
+quran_1.ogg | Audio Quran verse by verse. by Syed Sadaqat Ali, Surah 1, Al-Fatihah | archive.org/surah_1 | https://creativecommons.org/publicdomain/mark/1.0/
+quran_2.ogg | Qur'an recited by Idriss Abkar | archive.org/Idris_Abkar | http://creativecommons.org/publicdomain/mark/1.0/
+bc_hadith.ogg | Piper TTS ar_JO-kareem-medium (MIT/open voice) | generated
+bc_notice.ogg | Piper TTS ar_JO-kareem-medium (MIT/open voice) | generated
+bc_water.ogg | Piper TTS ar_JO-kareem-medium (MIT/open voice) | generated
+bc_time.ogg | Piper TTS ar_JO-kareem-medium (MIT/open voice) | generated

@@ -52,5 +52,21 @@
  "lever": [
   "lever_0.ogg",
   "lever_1.ogg"
+ ],
+ "adhan": [
+  "adhan_0.ogg",
+  "adhan_1.ogg",
+  "adhan_2.ogg"
+ ],
+ "quran": [
+  "quran_0.ogg",
+  "quran_1.ogg",
+  "quran_2.ogg"
+ ],
+ "speech": [
+  "bc_hadith.ogg",
+  "bc_notice.ogg",
+  "bc_water.ogg",
+  "bc_time.ogg"
  ]
 }
