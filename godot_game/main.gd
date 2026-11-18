@@ -938,6 +938,247 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	db.add_child(dmi)
 	db.position = Vector3(0, 1.4, -0.9)
 	pv.add_child(db)
+	var dtx: Texture2D = load("res://fac/f01.png") if ResourceLoader.exists("res://fac/f01.png") else null
+	if dtx != null:
+		var dm := StandardMaterial3D.new()
+		dm.albedo_texture = dtx
+		dm.roughness = 0.8
+		dmi.material_override = dm
+		dmi.scale = Vector3(1.0, 1.0, 1.0)
+	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
+	var rugc := [Color(0.5, 0.15, 0.12), Color(0.12, 0.3, 0.35), Color(0.45, 0.35, 0.12)]
+	for k in nf:
+		var by: float = y0 + k * fh
+		box(Vector3(x - sd * 0.5, by + 0.03, z + 1.5), Vector3(w * 0.45, 0.05, d * 0.35), plain(rugc[rng.randi() % 3], 0.95), false)
+		var nfu: int = 3 + rng.randi() % 3
+		for q in nfu:
+			var f: Array = FURN2[rng.randi() % FURN2.size()]
+			var tt: float = lerpf(-w / 2.0 + 1.4, w / 2.0 - 1.8, (q + 0.5) / float(nfu))
+			var zz: float = z + d / 2.0 - 0.7
+			furn(str(f[0]), Vector3(x + sd * tt, by + 0.05, zz), float(f[1]), float(f[2]), PI)
+		glb("p_chandelier", Vector3(0, 10.2, z), 2.4)
+	for z in [-150.0, -176.0, -204.0, -230.0]:
+		for sd in [-1.0, 1.0]:
+			glb("p_radiohorn", Vector3(sd * 9.5, 5.0, z), 1.4, -float(sd) * PI / 2.0)
+	for sd in [-1.0, 1.0]:
+		glb("p_armillary", Vector3(sd * 14.0, 0, -190), 4.5)
+		glb("p_waterclock", Vector3(sd * 14.0, 0, -170), 3.2, -float(sd) * PI / 2.0)
+		glb("p_sluicegate", Vector3(sd * 14.0, 0, -210), 3.0, -float(sd) * PI / 2.0)
+	for z in range(-146, -240, -18):
+		for sd in [-1.0, 1.0]:
+			light(Vector3(sd * 12.0, 11.0, z), 3.2, 20.0, Color(1.0, 0.8, 0.5), false)
+			box(Vector3(sd * 12.0, 14.6, z), Vector3(1.6, 0.12, 4.0), plain(Color(1.0, 0.7, 0.35), 1.0, 0.0, 1.5), false)
+	var curb := plain(Color(0.55, 0.45, 0.32), 0.7, 0.1)
+	for sd in [-1.0, 1.0]:
+		box(Vector3(sd * 7.7, 0.1, -190), Vector3(0.4, 0.2, 108.0), curb, false)
+	for z in [-190.0]:
+		box(Vector3(-15, 0.1, z + 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
+		box(Vector3(15, 0.1, z + 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
+		box(Vector3(-15, 0.1, z - 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
+		box(Vector3(15, 0.1, z - 7.7), Vector3(28.0, 0.2, 0.4), curb, false)
+	var stone := mat("sandB", 0.2)
+	for bz in [-160.0, -222.0]:
+		box(Vector3(0, 5.2, bz), Vector3(44.0, 0.7, 5.0), stone, false)
+		box(Vector3(0, 6.1, bz - 2.3), Vector3(44.0, 0.18, 0.2), brass, false)
+		box(Vector3(0, 6.1, bz + 2.3), Vector3(44.0, 0.18, 0.2), brass, false)
+		for px in [-10.0, 10.0]:
+			box(Vector3(px, 2.6, bz), Vector3(1.6, 5.2, 4.0), stone, true)
+		box(Vector3(0, 4.8, bz), Vector3(30.0, 0.08, 0.5), plain(Color(1.0, 0.72, 0.38), 1.0, 0.0, 2.0), false)
+		light(Vector3(0, 4.2, bz), 2.4, 14.0, Color(1.0, 0.8, 0.5), false)
+	for off in [Vector3(0, 10.5, -190), Vector3(-3.2, 12.0, -187), Vector3(3.2, 12.0, -193)]:
+		var hs := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 1.1
+		hm.height = 2.2
+		hs.mesh = hm
+		hs.material_override = plain(Color(1.0, 0.75, 0.4), 0.6, 0.0, 2.4)
+		hs.position = off
+		add_child(hs)
+		cyl(off + Vector3(0, (15.8 - off.y) / 2.0 + 1.0, 0), 0.03, 15.8 - off.y, brass, false, 6)
+	light(Vector3(0, 9.0, -190), 3.5, 22.0, Color(1.0, 0.8, 0.5), false)
+	for bp in BC_POSTS:
+		cyl(bp + Vector3(0, 0.9, 0), 0.1, 1.8, brass, false, 10)
+		glb("p_radiobox", bp + Vector3(0, 1.8, 0), 0.7)
+		var bl := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = 0.12
+		bm.height = 0.24
+		bl.mesh = bm
+		bl.material_override = plain(Color(1.0, 0.75, 0.3), 1.0, 0.0, 2.4)
+		bl.position = bp + Vector3(0, 2.7, 0)
+		add_child(bl)
+	props(c, 40, 108, 90, 77)
+	# إشارات المرور الميكانيكية الأربع
+	for cx in [-8.5, 8.5]:
+		for cz in [-198.5, -181.5]:
+			var pp := Vector3(cx, 0, cz)
+			cyl(Vector3(cx, 1.7, cz), 0.09, 3.4, brass, false, 10)
+			box(Vector3(cx, 3.1, cz), Vector3(0.5, 0.9, 0.3), brass, false)
+			var ind := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.16
+			sm.height = 0.32
+			ind.mesh = sm
+			ind.material_override = plain(Color(0.9, 0.2, 0.1), 1.0, 0.0, 3.0)
+			ind.position = pp + Vector3(0, 3.4, 0)
+			add_child(ind)
+			st_posts.append([pp, ind, false])
+	# المركبات الآلية (بلا ملامح) على أربعة مسارات
+	for lane in [-3.5, 3.5]:
+		for ax in [0, 1]:
+			var d := 1.0 if lane < 0 else -1.0
+			for k in 4:
+				var t := -45.0 + k * 25.0 + rng.randf() * 5.0
+				var nm: String = ["p_cart", "p_cart"][k % 2]
+				if glb(nm, Vector3(0, 0, -190), 2.0, 0.0 if ax == 0 else PI / 2.0):
+					var vn: Node3D = last_glb
+					vehicles.append([vn, ax, d, lane, t])
+					place_vehicle(vehicles[vehicles.size() - 1])
+					if ax == 0 and k % 2 == 0 and glb("p_radiohorn", Vector3(0, 0, -190), 1.4, 0.0):
+						vehicles[vehicles.size() - 1].append(last_glb)
+						place_vehicle(vehicles[vehicles.size() - 1])
+
+func update_broadcast(dt: float) -> void:
+	if vehicles.is_empty():
+		return
+	if bc_lbl == null:
+		bc_lbl = Label.new()
+		bc_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		bc_lbl.offset_left = -330
+		bc_lbl.offset_right = 330
+		bc_lbl.offset_top = 80
+		bc_lbl.custom_minimum_size = Vector2(660, 0)
+		bc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bc_lbl.text_direction = Control.TEXT_DIRECTION_RTL
+		bc_lbl.add_theme_font_override("font", Gov.font)
+		bc_lbl.add_theme_font_size_override("font_size", 24)
+		bc_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.62))
+		bc_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		bc_lbl.add_theme_constant_override("outline_size", 8)
+		quest.get_parent().add_child(bc_lbl)
+	if bc_got:
+		bc_lbl.text = ""
+		return
+	var near_post := false
+	for pp in BC_POSTS:
+		if player.global_position.distance_to(pp) < 3.6:
+			for v in vehicles:
+				if v.size() > 5 and (v[0] as Node3D).global_position.distance_to(pp) < 14.0:
+					near_post = true
+	if near_post and st_fixed:
+		bc_prog += dt
+		var n := int(bc_text.length() * clampf(bc_prog / 8.0, 0.0, 1.0))
+		bc_lbl.text = "📻  " + bc_text.substr(0, n)
+		if bc_prog >= 8.0:
+			bc_got = true
+			bc_lbl.text = ""
+			Gov.toast.emit("دُوِّن الحديث في دفتر التحصيل")
+			save_game()
+	else:
+		bc_lbl.text = ""
+
+func cone(p: Vector3, r: float, h: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 12
+	mi.mesh = cm
+	mi.material_override = m
+	mi.position = p
+	add_child(mi)
+	return mi
+
+func dome(p: Vector3, r: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	mi.mesh = sm
+	mi.material_override = m
+	mi.position = p
+	add_child(mi)
+	return mi
+
+var doors: Array = []
+const FURN := [["p_cabinet2", 2.0], ["p_chest2", 0.8], ["p_readingdesk", 1.0], ["p_foldtable", 0.8], ["p_claypots", 0.7], ["p_scrollrack", 1.6], ["p_lectern2", 1.3], ["p_copperbasin", 0.5], ["p_tannour", 1.0], ["p_oillamp", 0.5]]
+
+func ramp(c: Vector3, ln: float, wd: float, rz: float, m: Material) -> void:
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(ln, 0.5, wd)
+	cs.shape = bs
+	sb.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = bs.size
+	mi.mesh = bm
+	mi.material_override = m
+	sb.add_child(mi)
+	sb.position = c
+	sb.rotation.z = rz
+	add_child(sb)
+
+func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: float, wallm: Material) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(x * 31.0 + z * 17.0)) + 7
+	var fh := 3.6
+	var nf: int = maxi(1, int(h / fh))
+	var th: float = nf * fh
+	var trim := plain(Color(0.45, 0.32, 0.18), 0.6, 0.1)
+	var woodm := plain(Color(0.42, 0.28, 0.15), 0.8)
+	var slabm := plain(Color(0.55, 0.42, 0.28), 0.85)
+	box(Vector3(x - sd * (w / 2.0 - 0.2), y0 + th / 2.0, z), Vector3(0.4, th, d), wallm, true)
+	for s in [-1.0, 1.0]:
+		box(Vector3(x, y0 + th / 2.0, z + s * (d / 2.0 - 0.2)), Vector3(w, th, 0.4), wallm, true)
+		var seg: float = d / 2.0 - 0.9
+		box(Vector3(x + sd * (w / 2.0 - 0.2), y0 + th / 2.0, z + s * (0.9 + seg / 2.0)), Vector3(0.4, th, seg), wallm, true)
+	box(Vector3(x + sd * (w / 2.0 - 0.2), y0 + 2.8 + (th - 2.8) / 2.0, z), Vector3(0.4, th - 2.8, 1.8), wallm, true)
+	box(Vector3(x, y0 + th + 0.15, z), Vector3(w, 0.3, d), slabm, true)
+	box(Vector3(x, y0 + th + 0.6, z), Vector3(w + 0.5, 0.6, d + 0.5), trim, false)
+	if rng.randf() < 0.35:
+		dome(Vector3(x, y0 + th + 0.9, z), minf(w, d) / 3.0, plain(Color(0.25, 0.45, 0.4), 0.4, 0.3))
+	var zb0: float = z - d / 2.0 + 0.4
+	var zb1: float = zb0 + 1.8
+	var ln: float = w - 3.0
+	var t0: float = -w / 2.0 + 0.6
+	var t1: float = t0 + ln
+	var th_a: float = atan2(fh, ln)
+	for k in range(1, nf):
+		var yy: float = y0 + k * fh - 0.15
+		var za: float = zb1
+		var zbend: float = z + d / 2.0 - 0.4
+		box(Vector3(x, yy, (za + zbend) / 2.0), Vector3(w - 0.8, 0.3, zbend - za), slabm, true)
+		var lt: float = w / 2.0 - 0.4 - t1
+		box(Vector3(x + sd * (t1 + lt / 2.0), yy, zb0 + 0.9), Vector3(lt, 0.3, 1.8), slabm, true)
+	for k in range(0, nf - 1):
+		var tm: float = (t0 + t1) / 2.0
+		var nx: float = -sd * sin(th_a)
+		var ny: float = cos(th_a)
+		var mid := Vector3(x + sd * tm, y0 + k * fh + fh / 2.0, zb0 + 0.9)
+		ramp(mid - 0.25 * Vector3(nx, ny, 0.0), sqrt(ln * ln + fh * fh) + 0.2, 1.8, sd * th_a, woodm)
+	var pv := Node3D.new()
+	pv.position = Vector3(x + sd * (w / 2.0 - 0.2), y0, z + 0.9)
+	add_child(pv)
+	var db := StaticBody3D.new()
+	var dcs := CollisionShape3D.new()
+	var dbs := BoxShape3D.new()
+	dbs.size = Vector3(0.12, 2.8, 1.8)
+	dcs.shape = dbs
+	db.add_child(dcs)
+	var dmi := MeshInstance3D.new()
+	var dbm := BoxMesh.new()
+	dbm.size = dbs.size
+	dmi.mesh = dbm
+	dmi.material_override = woodm
+	db.add_child(dmi)
+	db.position = Vector3(0, 1.4, -0.9)
+	pv.add_child(db)
 	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
 	var rugc := [Color(0.5, 0.15, 0.12), Color(0.12, 0.3, 0.35), Color(0.45, 0.35, 0.12)]
 	for k in nf:
@@ -949,14 +1190,95 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 			var tt: float = lerpf(-w / 2.0 + 1.4, w / 2.0 - 1.8, (q + 0.5) / float(nfu))
 			var zz: float = z + d / 2.0 - 0.9
 			glb(str(f[0]), Vector3(x + sd * tt, by + 0.1, zz), float(f[1]), PI)
-		glb("p_chandelier", Vector3(x - sd * 0.5, by + fh - 1.6, z + 1.5), 1.2)
 	light(Vector3(x, y0 + 2.8, z), 1.6, 9.0, Color(1.0, 0.8, 0.5), false)
 	var fx: float = x + sd * (w / 2.0 + 0.02)
 	var yaw: float = sd * PI / 2.0
 	for fl in range(0, nf):
-		glb("p_mashrabiya", Vector3(fx, y0 + fh * fl + (0.8 if fl > 0 else 0.6), z + 3.2), 2.6, yaw)
+		fac_quad("f08", Vector3(fx + sd * 0.02, y0 + fh * fl + 0.7, z + 3.2), 2.2, yaw - PI / 2.0 + PI / 2.0)
 		var glow := plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.2)
 		box(Vector3(fx, y0 + fh * fl + 1.9, z - 3.2), Vector3(0.08, 1.5, 0.8), glow, false)
+
+func fac_quad(nm: String, c: Vector3, h: float, yaw: float, glow := 0.0) -> MeshInstance3D:
+	var path := "res://fac/%s.png" % nm
+	if not ResourceLoader.exists(path):
+		return null
+	var tx: Texture2D = load(path)
+	var ar: float = float(tx.get_width()) / float(tx.get_height())
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(h * ar, h)
+	mi.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tx
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.85
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission_texture = tx
+		m.emission_energy_multiplier = glow
+	mi.material_override = m
+	mi.position = c + Vector3(0, h / 2.0, 0)
+	mi.rotation.y = yaw
+	add_child(mi)
+	return mi
+
+func furn(nm: String, p: Vector3, h: float, dp: float, yaw: float) -> void:
+	var path := "res://fac/%s.png" % nm
+	if not ResourceLoader.exists(path):
+		return
+	var tx: Texture2D = load(path)
+	var wd: float = h * float(tx.get_width()) / float(tx.get_height())
+	var body := plain(Color(0.36, 0.24, 0.13), 0.8)
+	var root := Node3D.new()
+	root.position = p
+	root.rotation.y = yaw
+	add_child(root)
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(wd, h, dp)
+	cs.shape = bs
+	sb.add_child(cs)
+	sb.position = Vector3(0, h / 2.0, 0)
+	root.add_child(sb)
+	var bm := MeshInstance3D.new()
+	var bx := BoxMesh.new()
+	bx.size = Vector3(wd * 0.98, h * 0.98, dp * 0.98)
+	bm.mesh = bx
+	bm.material_override = body
+	bm.position = Vector3(0, h / 2.0, 0)
+	root.add_child(bm)
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(wd, h)
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tx
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.roughness = 0.8
+	q.material_override = m
+	q.position = Vector3(0, h / 2.0, dp / 2.0 + 0.012)
+	root.add_child(q)
+
+const FURN2 := [["f03", 2.2, 0.6], ["f04", 0.8, 0.6], ["f05", 0.85, 0.8], ["f06", 1.0, 0.5], ["f07", 2.0, 0.4], ["f10", 1.2, 0.5], ["f09", 0.6, 0.6]]
+
+func build_facades() -> void:
+	var k := 0
+	for side in [-1.0, 1.0]:
+		var z := -148.0
+		var i := 0
+		while z > -236.0:
+			var nm := "b%02d" % (1 + (i * 3 + k) % 10)
+			var q := fac_quad(nm, Vector3(side * 21.85, 0.0, z), 9.0, -side * PI / 2.0, 0.35)
+			var wq: float = 12.0
+			if q != null:
+				wq = (q.mesh as QuadMesh).size.x
+			z -= wq + 1.5
+			i += 1
+		k += 4
 
 func door_near() -> int:
 	for i in doors.size():
@@ -1341,6 +1663,7 @@ func _ready() -> void:
 	build_workshop()
 	build_observatory()
 	build_streets()
+	build_facades()
 	build_upper_city()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
