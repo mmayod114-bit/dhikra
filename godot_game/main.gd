@@ -863,17 +863,113 @@ func dome(p: Vector3, r: float, m: Material) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+var doors: Array = []
+const FURN := [["p_cabinet2", 2.0], ["p_chest2", 0.8], ["p_readingdesk", 1.0], ["p_foldtable", 0.8], ["p_claypots", 0.7], ["p_scrollrack", 1.6], ["p_lectern2", 1.3], ["p_copperbasin", 0.5], ["p_tannour", 1.0], ["p_oillamp", 0.5]]
+
+func ramp(c: Vector3, ln: float, wd: float, rz: float, m: Material) -> void:
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(ln, 0.5, wd)
+	cs.shape = bs
+	sb.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = bs.size
+	mi.mesh = bm
+	mi.material_override = m
+	sb.add_child(mi)
+	sb.position = c
+	sb.rotation.z = rz
+	add_child(sb)
+
 func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: float, wallm: Material) -> void:
-	box(Vector3(x, y0 + h / 2.0, z), Vector3(w, h, d), wallm, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(x * 31.0 + z * 17.0)) + 7
+	var fh := 3.6
+	var nf: int = maxi(1, int(h / fh))
+	var th: float = nf * fh
 	var trim := plain(Color(0.45, 0.32, 0.18), 0.6, 0.1)
-	box(Vector3(x, y0 + h + 0.3, z), Vector3(w + 0.5, 0.6, d + 0.5), trim, false)
+	var woodm := plain(Color(0.42, 0.28, 0.15), 0.8)
+	var slabm := plain(Color(0.55, 0.42, 0.28), 0.85)
+	box(Vector3(x - sd * (w / 2.0 - 0.2), y0 + th / 2.0, z), Vector3(0.4, th, d), wallm, true)
+	for s in [-1.0, 1.0]:
+		box(Vector3(x, y0 + th / 2.0, z + s * (d / 2.0 - 0.2)), Vector3(w, th, 0.4), wallm, true)
+		var seg: float = d / 2.0 - 0.9
+		box(Vector3(x + sd * (w / 2.0 - 0.2), y0 + th / 2.0, z + s * (0.9 + seg / 2.0)), Vector3(0.4, th, seg), wallm, true)
+	box(Vector3(x + sd * (w / 2.0 - 0.2), y0 + 2.8 + (th - 2.8) / 2.0, z), Vector3(0.4, th - 2.8, 1.8), wallm, true)
+	box(Vector3(x, y0 + th + 0.15, z), Vector3(w, 0.3, d), slabm, true)
+	box(Vector3(x, y0 + th + 0.6, z), Vector3(w + 0.5, 0.6, d + 0.5), trim, false)
+	if rng.randf() < 0.35:
+		dome(Vector3(x, y0 + th + 0.9, z), minf(w, d) / 3.0, plain(Color(0.25, 0.45, 0.4), 0.4, 0.3))
+	var zb0: float = z - d / 2.0 + 0.4
+	var zb1: float = zb0 + 1.8
+	var ln: float = w - 3.0
+	var t0: float = -w / 2.0 + 0.6
+	var t1: float = t0 + ln
+	var th_a: float = atan2(fh, ln)
+	for k in range(1, nf):
+		var yy: float = y0 + k * fh - 0.15
+		var za: float = zb1
+		var zbend: float = z + d / 2.0 - 0.4
+		box(Vector3(x, yy, (za + zbend) / 2.0), Vector3(w - 0.8, 0.3, zbend - za), slabm, true)
+		var lt: float = w / 2.0 - 0.4 - t1
+		box(Vector3(x + sd * (t1 + lt / 2.0), yy, zb0 + 0.9), Vector3(lt, 0.3, 1.8), slabm, true)
+	for k in range(0, nf - 1):
+		var tm: float = (t0 + t1) / 2.0
+		var nx: float = -sd * sin(th_a)
+		var ny: float = cos(th_a)
+		var mid := Vector3(x + sd * tm, y0 + k * fh + fh / 2.0, zb0 + 0.9)
+		ramp(mid - 0.25 * Vector3(nx, ny, 0.0), sqrt(ln * ln + fh * fh) + 0.2, 1.8, sd * th_a, woodm)
+	var pv := Node3D.new()
+	pv.position = Vector3(x + sd * (w / 2.0 - 0.2), y0, z + 0.9)
+	add_child(pv)
+	var db := StaticBody3D.new()
+	var dcs := CollisionShape3D.new()
+	var dbs := BoxShape3D.new()
+	dbs.size = Vector3(0.12, 2.8, 1.8)
+	dcs.shape = dbs
+	db.add_child(dcs)
+	var dmi := MeshInstance3D.new()
+	var dbm := BoxMesh.new()
+	dbm.size = dbs.size
+	dmi.mesh = dbm
+	dmi.material_override = woodm
+	db.add_child(dmi)
+	db.position = Vector3(0, 1.4, -0.9)
+	pv.add_child(db)
+	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
+	var rugc := [Color(0.5, 0.15, 0.12), Color(0.12, 0.3, 0.35), Color(0.45, 0.35, 0.12)]
+	for k in nf:
+		var by: float = y0 + k * fh
+		box(Vector3(x - sd * 0.5, by + 0.03, z + 1.5), Vector3(w * 0.45, 0.05, d * 0.35), plain(rugc[rng.randi() % 3], 0.95), false)
+		var nfu: int = 3 + rng.randi() % 3
+		for q in nfu:
+			var f: Array = FURN[rng.randi() % FURN.size()]
+			var tt: float = lerpf(-w / 2.0 + 1.4, w / 2.0 - 1.8, (q + 0.5) / float(nfu))
+			var zz: float = z + d / 2.0 - 0.9
+			glb(str(f[0]), Vector3(x + sd * tt, by + 0.1, zz), float(f[1]), PI)
+		glb("p_chandelier", Vector3(x - sd * 0.5, by + fh - 1.6, z + 1.5), 1.2)
+	light(Vector3(x, y0 + 2.8, z), 1.6, 9.0, Color(1.0, 0.8, 0.5), false)
 	var fx: float = x + sd * (w / 2.0 + 0.02)
 	var yaw: float = sd * PI / 2.0
-	glb("p_oakdoor", Vector3(fx, y0, z), 3.4, yaw)
-	for fl in range(1, int(h / 3.4)):
-		glb("p_mashrabiya", Vector3(fx, y0 + 3.6 * fl, z + 1.8), 2.8, yaw)
+	for fl in range(0, nf):
+		glb("p_mashrabiya", Vector3(fx, y0 + fh * fl + (0.8 if fl > 0 else 0.6), z + 3.2), 2.6, yaw)
 		var glow := plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.2)
-		box(Vector3(fx, y0 + 3.6 * fl + 1.4, z - 1.8), Vector3(0.08, 1.5, 0.8), glow, false)
+		box(Vector3(fx, y0 + fh * fl + 1.9, z - 3.2), Vector3(0.08, 1.5, 0.8), glow, false)
+
+func door_near() -> int:
+	for i in doors.size():
+		if player.global_position.distance_to(doors[i]["pos"]) < 2.8:
+			return i
+	return -1
+
+func toggle_door(i: int) -> void:
+	var dd: Dictionary = doors[i]
+	dd["open"] = not dd["open"]
+	var a: float = -float(dd["sd"]) * PI / 2.0 * 0.95 if dd["open"] else 0.0
+	create_tween().tween_property(dd["pv"], "rotation:y", a, 0.7)
+	sfx("door", Vector3.INF, -6.0)
 
 func build_upper_city() -> void:
 	var y0 := 14.0
@@ -1181,6 +1277,8 @@ func interact() -> void:
 		astro_press()
 	elif street_near() >= 0:
 		street_set(street_near())
+	elif door_near() >= 0:
+		toggle_door(door_near())
 
 func use_lever() -> void:
 	if gate_open: return
@@ -1881,6 +1979,21 @@ func run_shots() -> void:
 	for k in 60:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/up3.png"))
+	toggle_door(0)
+	player.global_position = Vector3(-15, 14.2, -284)
+	player.rotation.y = 1.5708
+	for k in 80:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/hs1.png"))
+	player.global_position = Vector3(-23.5, 14.2, -284)
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/hs2.png"))
+	player.global_position = Vector3(-24, 17.9, -285)
+	player.rotation.y = 1.5708
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/hs3.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
