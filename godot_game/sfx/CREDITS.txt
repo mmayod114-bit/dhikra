@@ -2,3 +2,39 @@ water_0.ogg | File:Flowing-water-100019.ogg | Fg2 | Public domain | https://comm
 water_1.ogg | File:Pouring water in mug in sink.ogg | earthcalling | Public domain | https://commons.wikimedia.org/wiki/File:Pouring_water_in_mug_in_sink.ogg
 water_2.ogg | File:Brook sound.ogg | TwoWings | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Brook_sound.ogg
 water_3.ogg | File:Hemlock stream.ogg | Dirtslayer | Public domain | https://commons.wikimedia.org/wiki/File:Hemlock_stream.ogg
+water_0.ogg | Water Fountain_ small fountain.wav | ARodLRU2018 | CC0 | https://freesound.org/people/ARodLRU2018/sounds/662321/
+water_1.ogg | Water Fountain | ishaanbidaye01 | CC0 | https://freesound.org/people/ishaanbidaye01/sounds/790041/
+water_2.ogg | WaterRunning01.wav | Shain_T | CC0 | https://freesound.org/people/Shain_T/sounds/352961/
+water_3.ogg | water flowing from a pipe into the sewer.mp3 | FartMuffin | CC0 | https://freesound.org/people/FartMuffin/sounds/571551/
+gear_0.ogg | Running Gear | Vurca | CC0 | https://freesound.org/people/Vurca/sounds/315753/
+gear_1.ogg | mechanism.mp3 | Rhulk | CC0 | https://freesound.org/people/Rhulk/sounds/245462/
+clock_0.ogg | TickingClock.wav | derjuli | CC0 | https://freesound.org/people/derjuli/sounds/824114/
+clock_1.ogg | pocket_watch | wjb_88 | CC0 | https://freesound.org/people/wjb_88/sounds/828866/
+clock_2.ogg | Clockwork Distortion | kkenny101 | CC0 | https://freesound.org/people/kkenny101/sounds/852177/
+clock_3.ogg | clock.wav | Narjara | CC0 | https://freesound.org/people/Narjara/sounds/527517/
+door_0.ogg | Wooden door open-close | Ryding | CC0 | https://freesound.org/people/Ryding/sounds/125958/
+door_1.ogg | wooden door open, close | doppido01 | CC0 | https://freesound.org/people/doppido01/sounds/805974/
+door_2.ogg | Light Hollow Wooden Door Open Close.wav | SpliceSound | CC0 | https://freesound.org/people/SpliceSound/sounds/153558/
+door_3.ogg | Door - wooden interior door being opened and closed.wav | jodybruchon | CC0 | https://freesound.org/people/jodybruchon/sounds/433872/
+gate_0.ogg | cemeterygate12.aif | celadon_noise | CC0 | https://freesound.org/people/celadon_noise/sounds/399445/
+gate_1.ogg | cemeterygate15.aif | celadon_noise | CC0 | https://freesound.org/people/celadon_noise/sounds/399450/
+gate_2.ogg | cemeterygate11.aif | celadon_noise | CC0 | https://freesound.org/people/celadon_noise/sounds/399446/
+gate_3.ogg | cemeterygate3.aif | celadon_noise | CC0 | https://freesound.org/people/celadon_noise/sounds/399453/
+step_0.ogg | Footsteps - Stone, Rock, Concrete, Cement | SecureSubset | CC0 | https://freesound.org/people/SecureSubset/sounds/813622/
+step_1.ogg | footsteps on stone patio 1.wav | soundmary | CC0 | https://freesound.org/people/soundmary/sounds/117628/
+step_2.ogg | footsteps on stone patio.wav | soundmary | CC0 | https://freesound.org/people/soundmary/sounds/117629/
+step_3.ogg | Footsteps_Boots_Gritty_Ground_Stones_Leaves_Mono.wav | Nox_Sound | CC0 | https://freesound.org/people/Nox_Sound/sounds/530384/
+radio_0.ogg | Radio French FM Stations Scan Tuning 1 | Vtrmrll | CC0 | https://freesound.org/people/Vtrmrll/sounds/720652/
+radio_1.ogg | Radio tuning-static-interference | quantumriver | CC0 | https://freesound.org/people/quantumriver/sounds/552160/
+radio_2.ogg | COMRadio_Static AM Transmission | harrisonlace | CC0 | https://freesound.org/people/harrisonlace/sounds/812929/
+radio_3.ogg | Radio FM search tuning whistling pulsating | Nimlos | CC0 | https://freesound.org/people/Nimlos/sounds/432812/
+hum_0.ogg | Electric machine engine large air-conditioner hum noise | kentspublicdomain | CC0 | https://freesound.org/people/kentspublicdomain/sounds/324665/
+hum_1.ogg | Refridgerator electric machine engine noise | kentspublicdomain | CC0 | https://freesound.org/people/kentspublicdomain/sounds/324666/
+hum_2.ogg | machine hum | AlaskaRobotics | CC0 | https://freesound.org/people/AlaskaRobotics/sounds/221566/
+hum_3.ogg | low_machine_hum.wav | Foxicity | CC0 | https://freesound.org/people/Foxicity/sounds/587617/
+lever_0.ogg | Brass_Switches_and_Levers_Steampunk/Dieslpunk | SoundsofTheMachine | CC0 | https://freesound.org/people/SoundsofTheMachine/sounds/797930/
+lever_1.ogg | Pulling a lever.mp3 | A_Kuha | CC0 | https://freesound.org/people/A_Kuha/sounds/676412/
+bell_0.ogg | brass_bell_01_take4 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331671/
+bell_1.ogg | brass_bell_01_take5 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331670/
+bell_2.ogg | brass_bell_01_take6 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331669/
+bell_3.ogg | brass_bell_01_take3 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331672/

@@ -3,6 +3,60 @@
   "water_0.ogg",
   "water_1.ogg",
   "water_2.ogg",
+  "water_3.ogg",
+  "water_0.ogg",
+  "water_1.ogg",
+  "water_2.ogg",
   "water_3.ogg"
+ ],
+ "gear": [
+  "gear_0.ogg",
+  "gear_1.ogg"
+ ],
+ "clock": [
+  "clock_0.ogg",
+  "clock_1.ogg",
+  "clock_2.ogg",
+  "clock_3.ogg"
+ ],
+ "door": [
+  "door_0.ogg",
+  "door_1.ogg",
+  "door_2.ogg",
+  "door_3.ogg"
+ ],
+ "gate": [
+  "gate_0.ogg",
+  "gate_1.ogg",
+  "gate_2.ogg",
+  "gate_3.ogg"
+ ],
+ "step": [
+  "step_0.ogg",
+  "step_1.ogg",
+  "step_2.ogg",
+  "step_3.ogg"
+ ],
+ "radio": [
+  "radio_0.ogg",
+  "radio_1.ogg",
+  "radio_2.ogg",
+  "radio_3.ogg"
+ ],
+ "hum": [
+  "hum_0.ogg",
+  "hum_1.ogg",
+  "hum_2.ogg",
+  "hum_3.ogg"
+ ],
+ "lever": [
+  "lever_0.ogg",
+  "lever_1.ogg"
+ ],
+ "bell": [
+  "bell_0.ogg",
+  "bell_1.ogg",
+  "bell_2.ogg",
+  "bell_3.ogg"
  ]
 }
