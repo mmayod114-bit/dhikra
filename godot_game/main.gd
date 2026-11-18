@@ -831,6 +831,7 @@ func update_broadcast(dt: float) -> void:
 		bc_lbl.text = "📻  " + bc_text.substr(0, n)
 		if bc_prog >= 8.0:
 			bc_got = true
+			sfx("bc_hadith", Vector3.INF, -3.0)
 			bc_lbl.text = ""
 			Gov.toast.emit("دُوِّن الحديث في دفتر التحصيل")
 			save_game()
@@ -1130,6 +1131,20 @@ func play_cut(id: String) -> void:
 	player.set_process_unhandled_input(true)
 	cut_on = false
 
+var mq_q: AudioStreamPlayer = null
+var mq_a := false
+func mosque_audio() -> void:
+	if player == null:
+		return
+	var d: float = player.global_position.distance_to(Vector3(0, 14.0, -338.0))
+	if mq_q == null:
+		mq_q = sfx("quran", Vector3.INF, -60.0, true)
+		return
+	mq_q.volume_db = lerpf(-60.0, -13.0, clampf(1.0 - d / 50.0, 0.0, 1.0))
+	if d < 30.0 and not mq_a:
+		mq_a = true
+		sfx("adhan", Vector3.INF, -8.0)
+
 func door_near() -> int:
 	for i in doors.size():
 		if player.global_position.distance_to(doors[i]["pos"]) < 2.8:
@@ -1412,6 +1427,8 @@ func sfx(cat: String, pos: Vector3 = Vector3.INF, vol := 0.0, loop := false) -> 
 	while ResourceLoader.exists("res://sfx/%s_%d.ogg" % [cat, n + 1]):
 		n += 1
 	var path := "res://sfx/%s_%d.ogg" % [cat, randi() % (n + 1)]
+	if ResourceLoader.exists("res://sfx/%s.ogg" % cat):
+		path = "res://sfx/%s.ogg" % cat
 	if not ResourceLoader.exists(path):
 		return null
 	var st = load(path)
@@ -1958,6 +1975,7 @@ func _process(dt: float) -> void:
 	pump_radio()
 	update_street(dt)
 	cut_check()
+	mosque_audio()
 	update_broadcast(dt)
 	save_t += dt
 	if save_t > 15.0:
