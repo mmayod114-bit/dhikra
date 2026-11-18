@@ -1138,6 +1138,40 @@ func tune_radio() -> void:
 		var d: float = abs(freq - TARGET_FREQ)
 		quest.text = "✸ المهمة: اضبط التردد حتى تصفو الإشارة\nالتردد %.1f — %s" % [freq, "تشويش خفيف" if d < 6.0 else "تشويش شديد"]
 
+var step_t := 0.0
+func sfx(cat: String, pos: Vector3 = Vector3.INF, vol := 0.0, loop := false) -> AudioStreamPlayer:
+	var n := 0
+	while ResourceLoader.exists("res://sfx/%s_%d.ogg" % [cat, n + 1]):
+		n += 1
+	var path := "res://sfx/%s_%d.ogg" % [cat, randi() % (n + 1)]
+	if not ResourceLoader.exists(path):
+		return null
+	var st = load(path)
+	if st == null:
+		return null
+	if loop and st is AudioStreamOggVorbis:
+		st.loop = true
+	var pl := AudioStreamPlayer.new()
+	pl.stream = st
+	pl.volume_db = vol
+	add_child(pl)
+	pl.play()
+	if not loop:
+		pl.finished.connect(pl.queue_free)
+	return pl
+
+func sfx_ambient() -> void:
+	sfx("hum", Vector3.INF, -22.0, true)
+	sfx("water", Vector3.INF, -26.0, true)
+
+func sfx_steps(dt: float) -> void:
+	if player == null: return
+	var v := Vector2(player.velocity.x, player.velocity.z).length()
+	step_t -= dt
+	if v > 1.0 and player.is_on_floor() and step_t <= 0.0:
+		step_t = 0.55 if v < 5.0 else 0.38
+		sfx("step", Vector3.INF, -14.0)
+
 func interact() -> void:
 	if (not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4:
 		use_lever()
@@ -1151,6 +1185,8 @@ func interact() -> void:
 func use_lever() -> void:
 	if gate_open: return
 	gate_open = true
+	sfx("lever", Vector3.INF, -4.0)
+	sfx("gate", Vector3.INF, -4.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(gate, "position:y", 3.0, 1.6)
 	tw.tween_property(lever_arm, "rotation:x", 0.7, 0.6)
@@ -1162,6 +1198,7 @@ func use_lever() -> void:
 	Gov.toast.emit("فُتح الباب الحجري إلى مراصد النجوم")
 
 func _ready() -> void:
+	sfx_ambient()
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
 	props(Vector3(0, 0, 0), 22, 22, 64, 11)
@@ -1630,6 +1667,7 @@ func show_title() -> void:
 	box.add_child(verse)
 
 func _process(dt: float) -> void:
+	sfx_steps(dt)
 	chip_t += dt
 	if chip_t > 1.0:
 		chip_t = 0.0
