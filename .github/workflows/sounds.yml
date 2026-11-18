@@ -1,0 +1,18 @@
+name: Fetch sounds
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch from Wikimedia Commons
+        run: python3 scripts/fetch_sounds.py
+      - name: Commit
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add -f godot_game/sfx
+          git commit -m "Add licensed sound effects and recitations (Wikimedia Commons)" || exit 0
+          git pull --rebase -q; git push -q
