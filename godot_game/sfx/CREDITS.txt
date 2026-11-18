@@ -34,7 +34,3 @@ hum_2.ogg | machine hum | AlaskaRobotics | CC0 | https://freesound.org/people/Al
 hum_3.ogg | low_machine_hum.wav | Foxicity | CC0 | https://freesound.org/people/Foxicity/sounds/587617/
 lever_0.ogg | Brass_Switches_and_Levers_Steampunk/Dieslpunk | SoundsofTheMachine | CC0 | https://freesound.org/people/SoundsofTheMachine/sounds/797930/
 lever_1.ogg | Pulling a lever.mp3 | A_Kuha | CC0 | https://freesound.org/people/A_Kuha/sounds/676412/
-bell_0.ogg | brass_bell_01_take4 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331671/
-bell_1.ogg | brass_bell_01_take5 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331670/
-bell_2.ogg | brass_bell_01_take6 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331669/
-bell_3.ogg | brass_bell_01_take3 | nicola_ariutti | CC0 | https://freesound.org/people/nicola_ariutti/sounds/331672/

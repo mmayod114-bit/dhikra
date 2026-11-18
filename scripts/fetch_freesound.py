@@ -4,7 +4,7 @@ BAD = re.compile(r"music|song|melod|piano|guitar|sing|chant|drum|violin|choir|bi
 CATS = {"water": "water flowing fountain", "gear": "gears mechanism machine", "clock": "clock ticking mechanical",
         "door": "wooden door open close", "gate": "heavy iron gate", "step": "footsteps stone",
         "radio": "radio static tuning", "hum": "machine hum industrial", "pump": "pump steam machine",
-        "lever": "lever switch mechanical", "bell": "brass bell"}
+        "lever": "lever switch mechanical"}
 OUT = "godot_game/sfx"
 os.makedirs(OUT, exist_ok=True)
 man = json.load(open(OUT + "/manifest.json")) if os.path.exists(OUT + "/manifest.json") else {}
