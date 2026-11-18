@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Fetch from Wikimedia Commons
         run: python3 scripts/fetch_sounds.py
       - name: Commit
