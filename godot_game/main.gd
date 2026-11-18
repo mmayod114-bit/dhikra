@@ -939,9 +939,9 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	db.add_child(dmi)
 	db.position = Vector3(0, 1.4, -0.9)
 	pv.add_child(db)
-	if ResourceLoader.exists("res://fac/f01.png"):
+	if ResourceLoader.exists("res://fac/i129.png"):
 		var dm := StandardMaterial3D.new()
-		dm.albedo_texture = load("res://fac/f01.png")
+		dm.albedo_texture = load("res://fac/i129.png")
 		dm.roughness = 0.8
 		dmi.material_override = dm
 	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
@@ -950,17 +950,32 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	for k in nf:
 		var by: float = y0 + k * fh
 		box(Vector3(x - sd * 0.5, by + 0.03, z + 1.5), Vector3(w * 0.45, 0.05, d * 0.35), plain(rugc[rng.randi() % 3], 0.95), false)
-		var nfu: int = 3 + rng.randi() % 3
+		var nfu: int = 3 + rng.randi() % 2
+		var zz: float = z + d / 2.0 - 0.7
 		for q in nfu:
-			var f: Array = FURN2[rng.randi() % FURN2.size()]
-			var tt: float = lerpf(-w / 2.0 + 1.4, w / 2.0 - 1.8, (q + 0.5) / float(nfu))
-			var zz: float = z + d / 2.0 - 0.7
+			var f: Array = STOR[rng.randi() % STOR.size()]
+			var tt: float = lerpf(-w / 2.0 + 1.6, w / 2.0 - 2.0, (q + 0.5) / float(nfu + 1))
 			furn(str(f[0]), Vector3(x + sd * tt, by + 0.05, zz), float(f[1]), float(f[2]), PI)
+		var lf: Array = LAMPF[rng.randi() % LAMPF.size()]
+		furn(str(lf[0]), Vector3(x + sd * (w / 2.0 - 1.8), by + 0.05, zz), float(lf[1]), float(lf[2]), PI)
+		var tb: Array = TABS[rng.randi() % TABS.size()]
+		var tx0: float = x + sd * rng.randf_range(-1.0, 1.5)
+		var tz0: float = z - 0.4
+		furn(str(tb[0]), Vector3(tx0, by + 0.05, tz0), float(tb[1]), float(tb[2]), 0.0)
+		var sm: Array = SMALLS[rng.randi() % SMALLS.size()]
+		furn(str(sm[0]), Vector3(tx0, by + 0.05 + float(tb[1]), tz0), float(sm[1]), float(sm[2]), 0.0)
+		var st1: Array = SEATS[rng.randi() % SEATS.size()]
+		furn(str(st1[0]), Vector3(tx0, by + 0.05, tz0 - 1.1), float(st1[1]), float(st1[2]), 0.0)
+		var st2: Array = SEATS[rng.randi() % SEATS.size()]
+		furn(str(st2[0]), Vector3(tx0, by + 0.05, tz0 + 1.1), float(st2[1]), float(st2[2]), PI)
+		fac_quad(str(WALLD[rng.randi() % WALLD.size()]), Vector3(x - sd * (w / 2.0 - 0.45), by + 1.2, z + rng.randf_range(-1.5, 1.5)), 1.0, sd * PI / 2.0)
 	light(Vector3(x, y0 + 2.8, z), 1.6, 9.0, Color(1.0, 0.8, 0.5), false)
 	var fx: float = x + sd * (w / 2.0 + 0.02)
 	var yaw: float = sd * PI / 2.0
+	for fz in [-3.6, 0.0, 3.6]:
+		fac_quad("i142", Vector3(fx + sd * 0.03, y0 + th - 0.9, z + fz), 0.55, yaw)
 	for fl in range(0, nf):
-		fac_quad("f08", Vector3(fx + sd * 0.02, y0 + fh * fl + 0.7, z + 3.2), 2.2, yaw)
+		fac_quad("i145", Vector3(fx + sd * 0.02, y0 + fh * fl + 0.6, z + 3.2), 2.2, yaw)
 		var glow := plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.2)
 		box(Vector3(fx, y0 + fh * fl + 1.9, z - 3.2), Vector3(0.08, 1.5, 0.8), glow, false)
 
@@ -1029,6 +1044,12 @@ func furn(nm: String, p: Vector3, h: float, dp: float, yaw: float) -> void:
 	q.position = Vector3(0, h / 2.0, dp / 2.0 + 0.012)
 	root.add_child(q)
 
+const STOR := [["i64", 2.2, 0.6], ["i42", 1.6, 0.5], ["i76", 2.0, 0.5], ["i77", 2.0, 0.4], ["i81", 2.0, 0.4], ["i35", 2.0, 0.35], ["i87", 1.8, 0.5], ["i93", 1.3, 0.45], ["i82", 1.2, 0.5], ["i74", 0.7, 0.6], ["i86", 0.6, 0.5], ["i107", 0.6, 0.5]]
+const TABS := [["i46", 0.8, 0.9], ["i66", 1.0, 0.7], ["i69", 1.1, 0.9], ["i89", 1.2, 0.9], ["i90", 0.9, 0.8], ["i92", 0.8, 0.8]]
+const SEATS := [["i33", 0.5, 0.4], ["i63", 1.2, 0.6], ["i78", 1.3, 0.6], ["i88", 1.0, 0.7], ["i65", 0.9, 0.9], ["i122", 1.1, 0.9]]
+const SMALLS := [["i106", 0.45, 0.2], ["i80", 0.5, 0.25], ["i79", 0.45, 0.2], ["i101", 0.12, 0.25], ["i102", 0.4, 0.25], ["i103", 0.2, 0.2], ["i108", 0.5, 0.2], ["i85", 0.5, 0.3]]
+const LAMPF := [["i34", 1.6, 0.45], ["i23", 1.4, 0.4], ["i83", 1.2, 0.35]]
+const WALLD := ["i71", "i72", "i84"]
 const FURN2 := [["f03", 2.2, 0.6], ["f04", 0.8, 0.6], ["f05", 0.85, 0.8], ["f06", 1.0, 0.5], ["f07", 2.0, 0.4], ["f10", 1.2, 0.5], ["f09", 0.6, 0.6]]
 
 func build_facades() -> void:
