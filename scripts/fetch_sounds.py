@@ -34,7 +34,7 @@ def clean(s):
 for cat, terms in CATS.items():
     got = 0
     for term in terms:
-        if got >= 5:
+        if got >= 3:
             break
         try:
             d = api({"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
@@ -44,7 +44,7 @@ for cat, terms in CATS.items():
             print("api fail", term, e)
             continue
         for pg in (d.get("query", {}).get("pages", {})).values():
-            if got >= 5:
+            if got >= 3:
                 break
             ii = (pg.get("imageinfo") or [{}])[0]
             title = pg.get("title", "")
@@ -57,11 +57,17 @@ for cat, terms in CATS.items():
             if ii.get("size", 0) > 6_000_000 or not ii.get("mime", "").startswith(("audio", "application/ogg")):
                 continue
             raw = "/tmp/raw_%s_%d" % (cat, got)
-            try:
-                req = urllib.request.Request(ii["url"], headers=UA)
-                open(raw, "wb").write(urllib.request.urlopen(req, timeout=120).read())
-            except Exception as e:
-                print("dl fail", title, e)
+            okd = False
+            for wait in (6, 20, 45):
+                time.sleep(wait)
+                try:
+                    req = urllib.request.Request(ii["url"], headers=UA)
+                    open(raw, "wb").write(urllib.request.urlopen(req, timeout=120).read())
+                    okd = True
+                    break
+                except Exception as e:
+                    print("dl fail", title, str(e)[:40])
+            if not okd:
                 continue
             dst = "%s/%s_%d.ogg" % (OUT, cat, got)
             secs = "60" if cat in ("quran", "adhan", "speech") else "25"
