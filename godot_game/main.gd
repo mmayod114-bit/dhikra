@@ -959,15 +959,14 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 		var lf: Array = LAMPF[rng.randi() % LAMPF.size()]
 		furn(str(lf[0]), Vector3(x + sd * (w / 2.0 - 1.8), by + 0.05, zz), float(lf[1]), float(lf[2]), PI)
 		var tb: Array = TABS[rng.randi() % TABS.size()]
-		var tx0: float = x + sd * rng.randf_range(-1.0, 1.5)
-		var tz0: float = z - 0.4
-		furn(str(tb[0]), Vector3(tx0, by + 0.05, tz0), float(tb[1]), float(tb[2]), 0.0)
+		var wx: float = x - sd * (w / 2.0 - 1.0)
+		var tz0: float = z + rng.randf_range(-1.0, 0.5)
+		var wy: float = sd * PI / 2.0
+		furn(str(tb[0]), Vector3(wx, by + 0.05, tz0), float(tb[1]), float(tb[2]), wy)
 		var sm: Array = SMALLS[rng.randi() % SMALLS.size()]
-		furn(str(sm[0]), Vector3(tx0, by + 0.05 + float(tb[1]), tz0), float(sm[1]), float(sm[2]), 0.0)
+		furn(str(sm[0]), Vector3(wx, by + 0.05 + float(tb[1]), tz0), float(sm[1]), float(sm[2]), wy)
 		var st1: Array = SEATS[rng.randi() % SEATS.size()]
-		furn(str(st1[0]), Vector3(tx0, by + 0.05, tz0 - 1.1), float(st1[1]), float(st1[2]), 0.0)
-		var st2: Array = SEATS[rng.randi() % SEATS.size()]
-		furn(str(st2[0]), Vector3(tx0, by + 0.05, tz0 + 1.1), float(st2[1]), float(st2[2]), PI)
+		furn(str(st1[0]), Vector3(wx, by + 0.05, tz0 + 1.7), float(st1[1]), float(st1[2]), wy)
 		fac_quad(str(WALLD[rng.randi() % WALLD.size()]), Vector3(x - sd * (w / 2.0 - 0.45), by + 1.2, z + rng.randf_range(-1.5, 1.5)), 1.0, sd * PI / 2.0)
 	light(Vector3(x, y0 + 2.8, z), 1.6, 9.0, Color(1.0, 0.8, 0.5), false)
 	var fx: float = x + sd * (w / 2.0 + 0.02)
@@ -1026,7 +1025,7 @@ func furn(nm: String, p: Vector3, h: float, dp: float, yaw: float) -> void:
 	root.add_child(sb)
 	var bm := MeshInstance3D.new()
 	var bx := BoxMesh.new()
-	bx.size = Vector3(wd * 0.98, h * 0.98, dp * 0.98)
+	bx.size = Vector3(wd * 0.96, h * 0.96, dp * 0.4)
 	bm.mesh = bx
 	bm.material_override = body
 	bm.position = Vector3(0, h / 2.0, 0)
@@ -1041,8 +1040,14 @@ func furn(nm: String, p: Vector3, h: float, dp: float, yaw: float) -> void:
 	m.alpha_scissor_threshold = 0.5
 	m.roughness = 0.8
 	q.material_override = m
-	q.position = Vector3(0, h / 2.0, dp / 2.0 + 0.012)
+	q.position = Vector3(0, h / 2.0, dp * 0.2 + 0.012)
 	root.add_child(q)
+	var q2 := MeshInstance3D.new()
+	q2.mesh = qm
+	q2.material_override = m
+	q2.position = Vector3(0, h / 2.0, -dp * 0.2 - 0.012)
+	q2.rotation.y = PI
+	root.add_child(q2)
 
 const STOR := [["i64", 2.2, 0.6], ["i42", 1.6, 0.5], ["i76", 2.0, 0.5], ["i77", 2.0, 0.4], ["i81", 2.0, 0.4], ["i35", 2.0, 0.35], ["i87", 1.8, 0.5], ["i93", 1.3, 0.45], ["i82", 1.2, 0.5], ["i74", 0.7, 0.6], ["i86", 0.6, 0.5], ["i107", 0.6, 0.5]]
 const TABS := [["i46", 0.8, 0.9], ["i66", 1.0, 0.7], ["i69", 1.1, 0.9], ["i89", 1.2, 0.9], ["i90", 0.9, 0.8], ["i92", 0.8, 0.8]]
