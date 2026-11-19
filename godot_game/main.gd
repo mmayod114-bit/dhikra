@@ -721,8 +721,10 @@ func build_streets() -> void:
 			glb("p_radiohorn", Vector3(sd * 9.5, 5.0, z), 1.4, -float(sd) * PI / 2.0)
 	for sd in [-1.0, 1.0]:
 		glb("p_armillary", Vector3(sd * 14.0, 0, -190), 4.5)
-		glb("p_waterclock", Vector3(sd * 14.0, 0, -170), 3.2, -float(sd) * PI / 2.0)
-		glb("p_sluicegate", Vector3(sd * 14.0, 0, -210), 3.0, -float(sd) * PI / 2.0)
+		cyl(Vector3(sd * 14.0, 0.4, -170), 1.8, 0.8, stone_mat(Color(1.0, 0.92, 0.78)), true, 20)
+		cyl(Vector3(sd * 14.0, 0.76, -170), 1.6, 0.06, plain(Color(0.2, 0.45, 0.6), 0.1, 0.3, 0.4), false, 20)
+		furn("i167", Vector3(sd * 14.0, 0.8, -170), 2.6, 0.4, -float(sd) * PI / 2.0)
+		furn("i186", Vector3(sd * 14.0, 0, -210), 3.0, 0.5, -float(sd) * PI / 2.0)
 	for z in range(-146, -240, -18):
 		for sd in [-1.0, 1.0]:
 			light(Vector3(sd * 12.0, 11.0, z), 3.2, 20.0, Color(1.0, 0.8, 0.5), false)
@@ -1234,7 +1236,30 @@ func build_upper_city() -> void:
 	var mz := -338.0
 	var mw := plain(Color(0.88, 0.82, 0.68), 0.8)
 	var green := plain(Color(0.22, 0.45, 0.4), 0.4, 0.3)
-	box(Vector3(0, y0 + 8.0, mz), Vector3(24.0, 16.0, 20.0), mw, true)
+	var mst: Material = stone_mat(Color(1.0, 0.94, 0.82), 0.22)
+	box(Vector3(0, y0 + 8.0, mz - 9.7), Vector3(24.0, 16.0, 0.6), mst, true)
+	for sdw in [-1.0, 1.0]:
+		box(Vector3(sdw * 11.7, y0 + 8.0, mz), Vector3(0.6, 16.0, 20.0), mst, true)
+		box(Vector3(sdw * 7.5, y0 + 8.0, mz + 9.7), Vector3(9.0, 16.0, 0.6), mst, true)
+	box(Vector3(0, y0 + 11.0, mz + 9.7), Vector3(6.0, 10.0, 0.6), mst, true)
+	box(Vector3(0, y0 + 15.7, mz), Vector3(24.0, 0.6, 20.0), plain(Color(0.35, 0.24, 0.13), 0.8), false)
+	for rx in [-8.0, -4.0, 0.0, 4.0, 8.0]:
+		box(Vector3(rx, y0 + 0.03, mz + 1.0), Vector3(2.4, 0.05, 15.0), plain(Color(0.1, 0.32, 0.3), 0.95), false)
+		box(Vector3(rx, y0 + 0.06, mz + 1.0), Vector3(2.0, 0.03, 14.4), plain(Color(0.55, 0.42, 0.18), 0.9), false)
+	for cz in [mz + 5.0, mz - 1.0, mz - 6.5]:
+		for cx in [-6.0, 6.0]:
+			cyl(Vector3(cx, y0 + 6.5, cz), 0.55, 13.0, mst, true, 14)
+			cyl(Vector3(cx, y0 + 0.2, cz), 0.8, 0.4, brass, false, 14)
+			cyl(Vector3(cx, y0 + 13.1, cz), 0.8, 0.4, brass, false, 14)
+	fac_quad("i201", Vector3(0, y0, mz - 9.35), 7.5, 0.0)
+	furn("i168", Vector3(7.2, y0, mz - 8.6), 4.2, 1.4, 0.0)
+	for qx in [-9.0, -3.0, 3.0]:
+		furn("i164", Vector3(qx, y0, mz - 2.0), 0.9, 0.5, 0.0)
+	for lx2 in [-8.5, 8.5]:
+		for lz2 in [mz + 5.0, mz - 4.0]:
+			furn("i188", Vector3(lx2, y0, lz2), 1.2, 0.5, 0.0)
+	for lz3 in [mz + 4.0, mz - 5.0]:
+		light(Vector3(0, y0 + 9.0, lz3), 3.2, 20.0, Color(1.0, 0.85, 0.6), false)
 	box(Vector3(0, y0 + 16.3, mz), Vector3(25.0, 0.6, 21.0), brass, false)
 	dome(Vector3(0, y0 + 16.0, mz), 9.0, green)
 	cyl(Vector3(0, y0 + 26.6, mz), 0.15, 3.4, brass, false, 8)
@@ -1247,8 +1272,6 @@ func build_upper_city() -> void:
 		box(Vector3(sd * 14.0, y0 + 5.0, mz + 7.0 + 1.25), Vector3(1.6, 3.4, 0.2), dark, false)
 		for wy in [10.0, 16.0, 22.0, 27.0]:
 			box(Vector3(sd * 14.0, y0 + wy, mz + 8.27), Vector3(0.5, 1.3, 0.1), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.3), false)
-	box(Vector3(0, y0 + 3.6, mz + 10.1), Vector3(7.0, 7.2, 0.3), dark, false)
-	fac_quad("i207", Vector3(0, y0, mz + 10.35), 8.0, 0.0)
 	for wx in [-8.5, 8.5]:
 		box(Vector3(wx, y0 + 7.0, mz + 10.1), Vector3(2.0, 5.0, 0.2), dark, false)
 		box(Vector3(wx, y0 + 7.0, mz + 10.2), Vector3(1.2, 4.2, 0.08), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.1), false)
@@ -2256,6 +2279,16 @@ func run_shots() -> void:
 	for k in 60:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/hs3.png"))
+	player.global_position = Vector3(0, 14.2, -330)
+	player.rotation.y = 0.0
+	for k in 70:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/ms1.png"))
+	player.global_position = Vector3(-14, 0.2, -170)
+	player.rotation.y = 1.5708
+	for k in 70:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st4.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
