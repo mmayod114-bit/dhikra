@@ -32,7 +32,7 @@ for key, q in QUERIES.items():
                 break
             name = m["name"]
             tags = " ".join(t["name"] for t in m.get("tags", []))
-            cats = {c["slug"] for c in m.get("categories", [])}
+            cats = {re.sub(r"[^a-z]+", "-", (c.get("slug") or c.get("name", "")).lower()).strip("-") for c in m.get("categories", [])}
             if BAD_WORDS.search(name + " " + tags) or cats & BAD_CATS or m.get("isAgeRestricted"):
                 continue
             try:
