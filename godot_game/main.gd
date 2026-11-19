@@ -939,9 +939,9 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	db.add_child(dmi)
 	db.position = Vector3(0, 1.4, -0.9)
 	pv.add_child(db)
-	if ResourceLoader.exists("res://fac/i129.png"):
+	if ResourceLoader.exists("res://fac/i186.png"):
 		var dm := StandardMaterial3D.new()
-		dm.albedo_texture = load("res://fac/i129.png")
+		dm.albedo_texture = load("res://fac/i186.png")
 		dm.roughness = 0.8
 		dmi.material_override = dm
 	doors.append({"pv": pv, "open": false, "sd": sd, "pos": Vector3(x + sd * (w / 2.0), y0 + 1.0, z)})
