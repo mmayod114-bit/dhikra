@@ -159,7 +159,7 @@ func show_tab(t: int) -> void:
 	match t:
 		0:
 			var dist: Array = m.get("DISTRICTS")
-			var done: Array = [false, m.get("gate_open"), m.get("radio_done"), m.get("astro_done"), m.get("st_fixed")]
+			var done: Array = [false, m.get("gate_open"), m.get("radio_done"), m.get("astro_done"), m.get("st_fixed"), false, m.get("h3_open")]
 			for i in dist.size():
 				var pos: Vector3 = dist[i][2]
 				_item(("%d. %s%s" % [i + 1, dist[i][0], "  ✔" if done[i] else ""]), "المهمة: " + str(dist[i][1]) + "\n\nاضغط لتنتقل إلى الحيّ.", false, func():

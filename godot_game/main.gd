@@ -1080,6 +1080,7 @@ const CUTS := {
 	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
 	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+	"fort": ["الفصل الثالث: حصن الأصول.", "«وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
 }
 
 func cut_check() -> void:
@@ -1088,6 +1089,8 @@ func cut_check() -> void:
 	var pp: Vector3 = player.global_position
 	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
 		play_cut("street")
+	elif pp.y > 13.0 and pp.x > -46.0 and pp.x < -26.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("fort"):
+		play_cut("fort")
 	elif pp.y > 13.0 and pp.z < -268.0 and not cut_seen.has("upper"):
 		play_cut("upper")
 	else:
@@ -1182,6 +1185,165 @@ func stone_mat(tint: Color, sc := 0.28) -> StandardMaterial3D:
 	m.roughness = 0.92
 	return m
 
+var h3_open := false
+var h3_on := [false, false, false]
+var h3_doors: Array = []
+var h3_stones: Array = []
+var h3_beam: Node3D
+var h3_pl: Node3D
+var h3_pr: Node3D
+const H3_V := [1, 2, 3]
+const H3_TOP := 15.0
+
+func slab(c: Vector3, sz: Vector3, m: Material, col := true) -> Node3D:
+	var sb := StaticBody3D.new()
+	if col:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = sz
+		cs.shape = bs
+		sb.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = m
+	sb.add_child(mi)
+	sb.position = c
+	add_child(sb)
+	return sb
+
+func build_fortress() -> void:
+	var y0 := 14.0
+	var stone := stone_mat(Color(0.95, 0.86, 0.7), 0.2)
+	var dark := plain(Color(0.2, 0.15, 0.1), 0.8)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	# gate doors (two leaves) closed
+	for sd in [-1.0, 1.0]:
+		var lf := slab(Vector3(-45.0, y0 + 4.5, -312.0 + sd * 2.0), Vector3(0.5, 9.0, 4.0), plain(Color(0.4, 0.27, 0.14), 0.8))
+		h3_doors.append(lf)
+		var q1 := fac_quad("i186", Vector3(-44.7, y0 + 0.2, -312.0 + sd * 2.0), 8.6, -PI / 2.0)
+		var q2 := fac_quad("i186", Vector3(-45.3, y0 + 0.2, -312.0 + sd * 2.0), 8.6, PI / 2.0)
+		if q1 != null:
+			q1.reparent(lf)
+			q2.reparent(lf)
+	# balance in front of the gate
+	var bx := -37.0
+	cyl(Vector3(bx, y0 + 2.5, -312.0), 0.35, 5.0, brass, true, 12)
+	h3_beam = Node3D.new()
+	h3_beam.position = Vector3(bx, y0 + 5.0, -312.0)
+	add_child(h3_beam)
+	var bm := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(0.3, 0.3, 7.0)
+	bm.mesh = bb
+	bm.material_override = brass
+	h3_beam.add_child(bm)
+	h3_pl = Node3D.new()
+	h3_pl.position = Vector3(0, -1.8, -3.2)
+	h3_beam.add_child(h3_pl)
+	h3_pr = Node3D.new()
+	h3_pr.position = Vector3(0, -1.8, 3.2)
+	h3_beam.add_child(h3_pr)
+	for pn in [h3_pl, h3_pr]:
+		var pm := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.3
+		cm.bottom_radius = 1.0
+		cm.height = 0.2
+		pm.mesh = cm
+		pm.material_override = brass
+		pn.add_child(pm)
+		for zz in [-0.9, 0.9]:
+			var ch := MeshInstance3D.new()
+			var chm := BoxMesh.new()
+			chm.size = Vector3(0.04, 1.8, 0.04)
+			ch.mesh = chm
+			ch.material_override = brass
+			ch.position = Vector3(0, 0.9, zz)
+			pn.add_child(ch)
+	# fixed weight (3) on the left pan
+	var fw := MeshInstance3D.new()
+	var fb := BoxMesh.new()
+	fb.size = Vector3(1.0, 1.0, 1.0)
+	fw.mesh = fb
+	fw.material_override = plain(Color(0.3, 0.3, 0.34), 0.5, 0.6)
+	fw.position = Vector3(0, 0.6, 0)
+	h3_pl.add_child(fw)
+	# three loose weights on the floor
+	for i in 3:
+		var sz: float = 0.5 + 0.2 * H3_V[i]
+		var wm := slab(Vector3(bx + 4.0, y0 + sz / 2.0, -318.0 + i * 3.0), Vector3(sz, sz, sz), plain(Color(0.42 + 0.1 * i, 0.3, 0.2), 0.6, 0.4), false)
+		h3_stones.append(wm)
+	light(Vector3(bx, y0 + 6.0, -312.0), 2.5, 14.0, Color(1.0, 0.85, 0.6), false)
+	# fortress hall behind the gate
+	var cx := -90.0
+	box(Vector3(cx, y0 - 0.5, -312.0), Vector3(90.0, 1.0, 60.0), mat("cobble", 0.15, Color(0.7, 0.62, 0.5)), true)
+	box(Vector3(cx, 100.5, -312.0), Vector3(92.0, 1.0, 62.0), dark, false)
+	box(Vector3(-135.5, 57.0, -312.0), Vector3(1.0, 86.0, 62.0), stone, true)
+	for zz in [-342.5, -281.5]:
+		box(Vector3(cx, 57.0, zz), Vector3(91.0, 86.0, 1.0), stone, true)
+	for colx in [-60.0, -80.0, -100.0, -120.0]:
+		for colz in [-326.0, -298.0]:
+			cyl(Vector3(colx, y0 + 15.0, colz), 1.1, 30.0, stone, true, 16)
+			cyl(Vector3(colx, y0 + 0.3, colz), 1.6, 0.6, brass, false, 16)
+	for lx in [-60.0, -90.0, -120.0]:
+		light(Vector3(lx, y0 + 18.0, -312.0), 3.5, 45.0, Color(1.0, 0.82, 0.58), false)
+	var shelf := ["i35", "i76", "i77", "i81", "i64", "i87"]
+	var n := 0
+	for sx in range(-64, -132, -6):
+		furn(shelf[n % shelf.size()], Vector3(sx, y0, -341.4), 2.4, 0.5, 0.0)
+		furn(shelf[(n + 3) % shelf.size()], Vector3(sx, y0, -282.6), 2.4, 0.5, PI)
+		n += 1
+	for tx in [-75.0, -105.0]:
+		furn("i174", Vector3(tx, y0, -312.0), 0.9, 0.9, 0.0)
+		furn("i175", Vector3(tx + 6.0, y0, -312.0), 0.7, 1.2, 0.0)
+		furn("i188", Vector3(tx - 3.0, y0, -314.0), 1.2, 0.5, 0.0)
+	fac_quad("i201", Vector3(-134.9, y0, -312.0), 9.0, PI / 2.0)
+	fac_quad("i153", Vector3(-134.9, y0 + 11.0, -320.0), 3.0, PI / 2.0)
+
+func h3_update() -> void:
+	var sum := 0
+	for i in 3:
+		if h3_on[i]:
+			sum += H3_V[i]
+	var diff := 3 - sum
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(h3_beam, "rotation:x", clampf(float(diff), -3.0, 3.0) * 0.06, 0.6)
+	tw.tween_property(h3_pl, "position:y", -1.8 - clampf(float(diff), -3.0, 3.0) * 0.14, 0.6)
+	tw.tween_property(h3_pr, "position:y", -1.8 + clampf(float(diff), -3.0, 3.0) * 0.14, 0.6)
+	if diff == 0 and not h3_open:
+		h3_open = true
+		sfx("lever", Vector3.INF, -4.0)
+		sfx("gate", Vector3.INF, -2.0)
+		quest.text = "اتزن الميزان بالقسط: انفتح باب الحصن"
+		for i in 2:
+			var d: Node3D = h3_doors[i]
+			var tz: float = (-312.0 + (2.0 if i == 1 else -2.0)) + (4.5 if i == 1 else -4.5)
+			create_tween().tween_property(d, "position:z", tz, 3.0)
+
+func h3_near() -> int:
+	for i in 3:
+		var st: Node3D = h3_stones[i]
+		if player.global_position.distance_to(st.global_position) < 2.6:
+			return i
+	return -1
+
+func h3_toggle(i: int) -> void:
+	if h3_open:
+		return
+	h3_on[i] = not h3_on[i]
+	var st: Node3D = h3_stones[i]
+	var sz: float = 0.5 + 0.2 * H3_V[i]
+	var tgt: Vector3
+	if h3_on[i]:
+		tgt = h3_pr.global_position + Vector3(0.0, 0.2 + sz / 2.0, -0.5 + i * 0.5)
+	else:
+		tgt = Vector3(-33.0, 14.0 + sz / 2.0, -318.0 + i * 3.0)
+	create_tween().tween_property(st, "global_position", tgt, 0.6)
+	sfx("lever", Vector3.INF, -8.0)
+	get_tree().create_timer(0.7).timeout.connect(h3_update)
+
 func door_near() -> int:
 	for i in doors.size():
 		if player.global_position.distance_to(doors[i]["pos"]) < 2.8:
@@ -1224,7 +1386,12 @@ func build_upper_city() -> void:
 	for bx in range(-40, 41, 10):
 		box(Vector3(bx, 58.6, -312.0), Vector3(1.4, 2.4, 84.0), plain(Color(0.34, 0.22, 0.12), 0.7), false)
 	for sd in [-1.0, 1.0]:
-		box(Vector3(sd * 45.5, 507.0, -312.0), Vector3(1.0, 986.0, 86.0), stone, true)
+		if sd < 0.0:
+			box(Vector3(-45.5, 507.0, -333.5), Vector3(1.0, 986.0, 43.0), stone, true)
+			box(Vector3(-45.5, 507.0, -290.5), Vector3(1.0, 986.0, 43.0), stone, true)
+			box(Vector3(-45.5, 509.0, -312.0), Vector3(1.0, 982.0, 8.0), stone, false)
+		else:
+			box(Vector3(45.5, 507.0, -312.0), Vector3(1.0, 986.0, 86.0), stone, true)
 		box(Vector3(sd * 25.0, 507.0, -272.5), Vector3(40.0, 986.0, 1.0), stone, true)
 	box(Vector3(0, 507.0, -354.5), Vector3(92.0, 986.0, 1.0), stone, true)
 	for lx in [-30.0, 0.0, 30.0]:
@@ -1526,6 +1693,8 @@ func interact() -> void:
 		astro_press()
 	elif street_near() >= 0:
 		street_set(street_near())
+	elif h3_stones.size() == 3 and h3_near() >= 0:
+		h3_toggle(h3_near())
 	elif door_near() >= 0:
 		toggle_door(door_near())
 
@@ -1592,6 +1761,7 @@ func _ready() -> void:
 	build_streets()
 	build_facades()
 	build_upper_city()
+	build_fortress()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
 	setup_radio_audio()
@@ -1746,6 +1916,7 @@ const DISTRICTS := [
 	["المرصد وخزانة الحكمة", "وجّه العدسات واكشف الأقبية", Vector3(0, 0.2, -114)],
 	["شوارع المدينة والتقاطعات", "اضبط إشارات المرور الميكانيكية", Vector3(0, 0.2, -142)],
 	["المدينة العليا: المسجد والبيوت", "اصعد الدرج الكبير واستكشف الحيّ", Vector3(0, 14.2, -280)],
+	["حصن الأصول: قلعة المخطوطات", "وازن الأثقال بالقسط ليُفتح باب الحصن", Vector3(-30, 14.2, -312)],
 ]
 var map_layer: CanvasLayer
 
@@ -2289,6 +2460,18 @@ func run_shots() -> void:
 	for k in 70:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/st4.png"))
+	player.global_position = Vector3(-30, 14.2, -312)
+	player.rotation.y = 1.5708
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/fs1.png"))
+	h3_toggle(2)
+	for k in 260:
+		await get_tree().process_frame
+	player.global_position = Vector3(-62, 14.2, -312)
+	for k in 40:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/fs2.png"))
 	show_chapter_end()
 	for k in 20:
 		await get_tree().process_frame
