@@ -975,8 +975,7 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 		fac_quad("i142", Vector3(fx + sd * 0.03, y0 + th - 0.9, z + fz), 0.55, yaw)
 	for fl in range(0, nf):
 		fac_quad("i145", Vector3(fx + sd * 0.02, y0 + fh * fl + 0.6, z + 3.2), 2.2, yaw)
-		var glow := plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.2)
-		box(Vector3(fx, y0 + fh * fl + 1.9, z - 3.2), Vector3(0.08, 1.5, 0.8), glow, false)
+		fac_quad("i145", Vector3(fx + sd * 0.02, y0 + fh * fl + 0.6, z - 3.2), 2.2, yaw)
 
 func fac_quad(nm: String, c: Vector3, h: float, yaw: float, glow := 0.0) -> MeshInstance3D:
 	var path := "res://fac/%s.png" % nm
@@ -1259,7 +1258,6 @@ func build_upper_city() -> void:
 	furn("i167", Vector3(0, y0 + 0.9, -300.0), 3.4, 0.5, 0.0)
 	light(Vector3(0, y0 + 3.0, -300.0), 2.0, 12.0, Color(0.6, 0.85, 1.0), false)
 	for sd in [-1.0, 1.0]:
-		furn("i210", Vector3(sd * 8.0, y0, -290.0), 3.0, 0.4, sd * PI / 2.0)
 		cyl(Vector3(sd * 8.0, y0 + 0.4, -312.0), 1.0, 0.8, stone_mat(Color(1.0, 0.92, 0.78)), true, 16)
 		for z in [-286.0, -300.0, -314.0, -328.0]:
 			furn("i161", Vector3(sd * 6.0, y0, z), 0.9, 0.5, -sd * PI / 2.0)
