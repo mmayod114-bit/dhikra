@@ -1249,17 +1249,20 @@ func build_upper_city() -> void:
 		for wy in [10.0, 16.0, 22.0, 27.0]:
 			box(Vector3(sd * 14.0, y0 + wy, mz + 8.27), Vector3(0.5, 1.3, 0.1), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.3), false)
 	box(Vector3(0, y0 + 3.6, mz + 10.1), Vector3(7.0, 7.2, 0.3), dark, false)
-	glb("p_horseshoearch", Vector3(0, y0, mz + 10.3), 9.0, 0.0)
+	fac_quad("i207", Vector3(0, y0, mz + 10.35), 8.0, 0.0)
 	for wx in [-8.5, 8.5]:
 		box(Vector3(wx, y0 + 7.0, mz + 10.1), Vector3(2.0, 5.0, 0.2), dark, false)
 		box(Vector3(wx, y0 + 7.0, mz + 10.2), Vector3(1.2, 4.2, 0.08), plain(Color(1.0, 0.72, 0.36), 1.0, 0.0, 1.1), false)
 	light(Vector3(0, y0 + 6.0, mz + 13.0), 3.0, 22.0, Color(1.0, 0.82, 0.55), false)
-	glb("p_waterclock", Vector3(0, y0, -300.0), 5.5)
+	cyl(Vector3(0, y0 + 0.45, -300.0), 3.0, 0.9, stone_mat(Color(1.0, 0.92, 0.78)), true, 24)
+	cyl(Vector3(0, y0 + 0.86, -300.0), 2.7, 0.08, plain(Color(0.2, 0.45, 0.6), 0.1, 0.3, 0.4), false, 24)
+	furn("i167", Vector3(0, y0 + 0.9, -300.0), 3.4, 0.5, 0.0)
+	light(Vector3(0, y0 + 3.0, -300.0), 2.0, 12.0, Color(0.6, 0.85, 1.0), false)
 	for sd in [-1.0, 1.0]:
-		glb("p_armillary", Vector3(sd * 8.0, y0, -290.0), 4.0)
-		glb("p_sundial", Vector3(sd * 8.0, y0, -312.0), 1.2)
+		furn("i210", Vector3(sd * 8.0, y0, -290.0), 3.0, 0.4, sd * PI / 2.0)
+		cyl(Vector3(sd * 8.0, y0 + 0.4, -312.0), 1.0, 0.8, stone_mat(Color(1.0, 0.92, 0.78)), true, 16)
 		for z in [-286.0, -300.0, -314.0, -328.0]:
-			glb("p_stonebench", Vector3(sd * 6.0, y0, z), 0.6, -sd * PI / 2.0)
+			furn("i161", Vector3(sd * 6.0, y0, z), 0.9, 0.5, -sd * PI / 2.0)
 			cyl(Vector3(sd * 10.5, y0 + 2.2, z), 0.1, 4.4, brass, false, 8)
 			var lamp := MeshInstance3D.new()
 			var lm := SphereMesh.new()
