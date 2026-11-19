@@ -1467,10 +1467,14 @@ func build_upper_city() -> void:
 		for i in 6:
 			var z := -284.0 - i * 11.5
 			var h := 7.0 + float(rng.randi() % 3) * 3.6
+			if sd < 0.0 and (i == 2 or i == 3):
+				continue
 			house(sd * 26.0, z, y0, 12.0, 10.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
 		for i in 3:
 			var z := -288.0 - i * 20.0
 			var h := 8.0 + float(rng.randi() % 2) * 3.6
+			if sd < 0.0 and i == 1:
+				continue
 			house(sd * 40.0, z, y0, 8.0, 14.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
 	for sd in [-1.0, 1.0]:
 		for z in [-290.0, -318.0]:
