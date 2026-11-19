@@ -994,6 +994,7 @@ func fac_quad(nm: String, c: Vector3, h: float, yaw: float, glow := 0.0) -> Mesh
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.roughness = 0.85
 	if glow > 0.0:
 		m.emission_enabled = true
@@ -1175,7 +1176,7 @@ func mosque_audio() -> void:
 		mq_a = true
 		sfx("adhan", Vector3.INF, -8.0)
 
-func stone_mat(tint: Color, sc := 0.28) -> StandardMaterial3D:
+func stone_mat(tint: Color, sc := 0.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	if ResourceLoader.exists("res://fac/i203.png"):
 		m.albedo_texture = load("res://fac/i203.png")
@@ -1183,6 +1184,7 @@ func stone_mat(tint: Color, sc := 0.28) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(sc, sc, sc)
 	m.roughness = 0.92
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
 var h3_open := false
@@ -2286,7 +2288,8 @@ func apply_quality() -> void:
 	e.ssao_enabled = quality >= 2 and str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) != "gl_compatibility"
 	e.volumetric_fog_enabled = e.ssao_enabled
 	if not OS.get_cmdline_user_args().has("--shots"):
-		get_viewport().scaling_3d_scale = [0.85, 0.9, 1.0][quality]
+		get_viewport().scaling_3d_scale = [1.0, 1.0, 1.0][quality]
+	get_viewport().msaa_3d = Viewport.MSAA_2X if quality == 1 else (Viewport.MSAA_4X if quality == 2 else Viewport.MSAA_DISABLED)
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 func _opt_btn(text: String, cb: Callable) -> Button:
