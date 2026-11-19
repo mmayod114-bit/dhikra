@@ -723,7 +723,7 @@ func build_streets() -> void:
 		glb("p_armillary", Vector3(sd * 14.0, 0, -190), 4.5)
 		cyl(Vector3(sd * 14.0, 0.4, -170), 1.8, 0.8, stone_mat(Color(1.0, 0.92, 0.78)), true, 20)
 		cyl(Vector3(sd * 14.0, 0.76, -170), 1.6, 0.06, plain(Color(0.2, 0.45, 0.6), 0.1, 0.3, 0.4), false, 20)
-		furn("i167", Vector3(sd * 14.0, 0.8, -170), 2.6, 0.4, -float(sd) * PI / 2.0)
+		furn("i183", Vector3(sd * 14.0, 0.8, -170), 1.0, 0.4, -float(sd) * PI / 2.0)
 		furn("i186", Vector3(sd * 14.0, 0, -210), 3.0, 0.5, -float(sd) * PI / 2.0)
 	for z in range(-146, -240, -18):
 		for sd in [-1.0, 1.0]:
@@ -1195,7 +1195,7 @@ var h3_pr: Node3D
 const H3_V := [1, 2, 3]
 const H3_TOP := 15.0
 
-func slab(c: Vector3, sz: Vector3, m: Material, col := true) -> Node3D:
+func blk(c: Vector3, sz: Vector3, m: Material, col := true) -> Node3D:
 	var sb := StaticBody3D.new()
 	if col:
 		var cs := CollisionShape3D.new()
@@ -1220,7 +1220,7 @@ func build_fortress() -> void:
 	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
 	# gate doors (two leaves) closed
 	for sd in [-1.0, 1.0]:
-		var lf := slab(Vector3(-45.0, y0 + 4.5, -312.0 + sd * 2.0), Vector3(0.5, 9.0, 4.0), plain(Color(0.4, 0.27, 0.14), 0.8))
+		var lf := blk(Vector3(-45.0, y0 + 4.5, -312.0 + sd * 2.0), Vector3(0.5, 9.0, 4.0), plain(Color(0.4, 0.27, 0.14), 0.8))
 		h3_doors.append(lf)
 		var q1 := fac_quad("i186", Vector3(-44.7, y0 + 0.2, -312.0 + sd * 2.0), 8.6, -PI / 2.0)
 		var q2 := fac_quad("i186", Vector3(-45.3, y0 + 0.2, -312.0 + sd * 2.0), 8.6, PI / 2.0)
@@ -1273,7 +1273,7 @@ func build_fortress() -> void:
 	# three loose weights on the floor
 	for i in 3:
 		var sz: float = 0.5 + 0.2 * H3_V[i]
-		var wm := slab(Vector3(bx + 4.0, y0 + sz / 2.0, -318.0 + i * 3.0), Vector3(sz, sz, sz), plain(Color(0.42 + 0.1 * i, 0.3, 0.2), 0.6, 0.4), false)
+		var wm := blk(Vector3(bx + 4.0, y0 + sz / 2.0, -318.0 + i * 3.0), Vector3(sz, sz, sz), plain(Color(0.42 + 0.1 * i, 0.3, 0.2), 0.6, 0.4), false)
 		h3_stones.append(wm)
 	light(Vector3(bx, y0 + 6.0, -312.0), 2.5, 14.0, Color(1.0, 0.85, 0.6), false)
 	# fortress hall behind the gate
@@ -1445,7 +1445,7 @@ func build_upper_city() -> void:
 	light(Vector3(0, y0 + 6.0, mz + 13.0), 3.0, 22.0, Color(1.0, 0.82, 0.55), false)
 	cyl(Vector3(0, y0 + 0.45, -300.0), 3.0, 0.9, stone_mat(Color(1.0, 0.92, 0.78)), true, 24)
 	cyl(Vector3(0, y0 + 0.86, -300.0), 2.7, 0.08, plain(Color(0.2, 0.45, 0.6), 0.1, 0.3, 0.4), false, 24)
-	furn("i167", Vector3(0, y0 + 0.9, -300.0), 3.4, 0.5, 0.0)
+	furn("i183", Vector3(0, y0 + 0.9, -300.0), 1.6, 0.5, 0.0)
 	light(Vector3(0, y0 + 3.0, -300.0), 2.0, 12.0, Color(0.6, 0.85, 1.0), false)
 	for sd in [-1.0, 1.0]:
 		cyl(Vector3(sd * 8.0, y0 + 0.4, -312.0), 1.0, 0.8, stone_mat(Color(1.0, 0.92, 0.78)), true, 16)
