@@ -13,9 +13,16 @@ QUERIES = {
 BAD_WORDS = re.compile(r"horse|bird|animal|cat|dog|human|man|woman|girl|boy|character|skull|statue|face|head|bell|music|piano|guitar|violin|drum|cross|church|christmas|zodiac|plant|tree|flower|leaf|palm|dragon|lion|eagle|fish|skeleton|gun|weapon|sword|dice|casino|card", re.I)
 BAD_CATS = {"animals-pets", "characters-creatures", "nature-plants", "people", "weapons-military", "food-drink"}
 def get(u, raw=False):
-    r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60)
-    d = r.read()
-    return d if raw else json.loads(d)
+    for i in range(5):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=90)
+            d = r.read()
+            return d if raw else json.loads(d)
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or i == 4:
+                raise
+            w = int(e.headers.get("Retry-After", "0") or 0)
+            time.sleep(max(w, 30 * (i + 1)))
 man = []
 for key, q in QUERIES.items():
     got = 0
@@ -35,6 +42,7 @@ for key, q in QUERIES.items():
             cats = {re.sub(r"[^a-z]+", "-", (c.get("slug") or c.get("name", "")).lower()).strip("-") for c in m.get("categories", [])}
             if BAD_WORDS.search(name + " " + tags) or cats & BAD_CATS or m.get("isAgeRestricted"):
                 continue
+            time.sleep(8)
             try:
                 dl = get("https://api.sketchfab.com/v3/models/%s/download" % m["uid"])
                 url = (dl.get("gltf") or {}).get("url")
@@ -50,6 +58,6 @@ for key, q in QUERIES.items():
             man.append({"dir": d, "name": name, "author": m["user"]["displayName"], "license": m["license"]["label"] if m.get("license") else lic, "url": m["viewerUrl"]})
             print("ok", d, name)
             got += 1
-            time.sleep(1)
+            time.sleep(20)
 json.dump(man, open(OUT + "/manifest.json", "w"), ensure_ascii=False, indent=1)
 open(OUT + "/CREDITS.txt", "w").write("\n".join("%s — %s by %s (%s) %s" % (x["dir"], x["name"], x["author"], x["license"], x["url"]) for x in man))
