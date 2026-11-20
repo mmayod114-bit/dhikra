@@ -2,6 +2,11 @@ config_version=5
 [application]
 config/name="دروب العلم"
 run/main_scene="res://main.tscn"
+config/icon="res://icon.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.04, 0.03, 0.02, 1)
+boot_splash/fullsize=false
+boot_splash/minimum_display_time=0
 [autoload]
 Gov="*res://gov.gd"
 [display]
