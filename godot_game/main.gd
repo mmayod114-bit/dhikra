@@ -791,7 +791,7 @@ func build_streets() -> void:
 			for k in 4:
 				var t := -45.0 + k * 25.0 + rng.randf() * 5.0
 				var nm: String = ["p_cart", "p_cart"][k % 2]
-				if glb(nm, Vector3(0, 0, -190), 2.0, 0.0 if ax == 0 else PI / 2.0):
+				if nm != "" and make_cart(0.0 if ax == 0 else PI / 2.0):
 					var vn: Node3D = last_glb
 					vehicles.append([vn, ax, d, lane, t])
 					place_vehicle(vehicles[vehicles.size() - 1])
@@ -1482,6 +1482,51 @@ func build_upper_city() -> void:
 		for z in [-290.0, -318.0]:
 			light(Vector3(sd * 18.0, y0 + 5.0, z), 2.2, 14.0, Color(1.0, 0.8, 0.5), false)
 	light(Vector3(0, y0 + 12.0, mz + 16.0), 3.0, 30.0, Color(0.85, 0.95, 1.0), false)
+
+func make_cart(ry: float) -> bool:
+	var c := Node3D.new()
+	var body := plain(Color(0.45, 0.3, 0.16), 0.6, 0.3)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	var dark := plain(Color(0.14, 0.11, 0.09), 0.7, 0.4)
+	var parts := [
+		[Vector3(0, 0.75, 0), Vector3(1.7, 0.6, 3.0), body],
+		[Vector3(0, 1.25, -0.3), Vector3(1.5, 0.45, 1.9), brass],
+		[Vector3(0, 2.0, -0.3), Vector3(1.9, 0.12, 2.3), dark],
+		[Vector3(0, 1.85, 1.15), Vector3(0.5, 0.35, 0.3), brass],
+	]
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = pt[1]
+		mi.mesh = bm
+		mi.material_override = pt[2]
+		mi.position = pt[0]
+		c.add_child(mi)
+	for px in [-0.7, 0.7]:
+		var pm := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.1, 0.8, 0.1)
+		pm.mesh = cm
+		pm.material_override = dark
+		pm.position = Vector3(px, 1.6, -1.1)
+		c.add_child(pm)
+	for wx in [-0.95, 0.95]:
+		for wz in [-1.0, 1.0]:
+			var w := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.45
+			cy.bottom_radius = 0.45
+			cy.height = 0.25
+			cy.radial_segments = 14
+			w.mesh = cy
+			w.material_override = dark
+			w.rotation.z = PI / 2.0
+			w.position = Vector3(wx, 0.45, wz)
+			c.add_child(w)
+	c.rotation.y = ry
+	add_child(c)
+	last_glb = c
+	return true
 
 func place_vehicle(v: Array) -> void:
 	var n: Node3D = v[0]
