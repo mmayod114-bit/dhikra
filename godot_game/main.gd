@@ -2121,7 +2121,7 @@ func show_map() -> void:
 	c.pressed.connect(func(): map_layer.queue_free())
 	box.add_child(c)
 
-const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدسة"], ["م", "المفتاح"], ["ف", "الأسطرلاب"], ["ق", "القنديل"], ["ط", "العصا"], ["ص", "الصافرة"]]
+const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدسة"], ["م", "المفتاح"], ["ف", "الأسطرلاب"], ["ق", "القنديل"], ["ط", "الخطاف"], ["ص", "الصافرة"]]
 
 const ICONS := {"س": "i101", "ر": "i67", "ع": "i99", "م": "i131", "ف": "i102", "ق": "i18", "ط": "i98", "ص": "i124"}
 
@@ -2143,7 +2143,7 @@ func build_actions(cl: CanvasLayer) -> void:
 		b.offset_top = cy - 33
 		b.offset_bottom = cy + 33
 		var k: String = ACTS[i][0]
-		var live: bool = k in ["س", "م", "ف"]
+		var live: bool = k in ["س", "م", "ف", "ط"]
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.1, 0.07, 0.04, 0.78)
 		sb.border_color = Color(0.9, 0.7, 0.36, 0.95 if live else 0.45)
@@ -2188,11 +2188,40 @@ func build_actions(cl: CanvasLayer) -> void:
 		b.pressed.connect(func(): action_pressed(k))
 		cl.add_child(b)
 		act_btns[k] = b
+	var jb := Button.new()
+	jb.anchor_left = 1.0
+	jb.anchor_right = 1.0
+	jb.anchor_top = 1.0
+	jb.anchor_bottom = 1.0
+	jb.offset_left = -150
+	jb.offset_right = -70
+	jb.offset_top = -150
+	jb.offset_bottom = -70
+	var jsb := StyleBoxFlat.new()
+	jsb.bg_color = Color(0.25, 0.17, 0.08, 0.85)
+	jsb.border_color = Color(0.95, 0.75, 0.38)
+	jsb.set_border_width_all(3)
+	jsb.set_corner_radius_all(40)
+	for st in ["normal", "hover", "focus", "pressed"]:
+		jb.add_theme_stylebox_override(st, jsb)
+	jb.text = "قفز"
+	jb.add_theme_font_override("font", Gov.font)
+	jb.add_theme_font_size_override("font_size", 20)
+	jb.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+	jb.pressed.connect(func(): player.jump())
+	cl.add_child(jb)
 
 func action_pressed(k: String) -> void:
 	match k:
 		"س": open_book(1)
 		"م", "ف": interact()
+		"ط":
+			if seal_n < 3:
+				quest.text = "اجمع 3 أختام ذهبية لتنال الخطاف (%d/3)" % seal_n
+			elif player.fire_hook():
+				sfx("lever", Vector3.INF, -6.0)
+			else:
+				quest.text = "وجّه الكاميرا إلى جدار أو حافة قريبة ثم أطلق الخطاف"
 		_:
 			quest.text = "هذه الأداة تُفعَّل في فصل لاحق"
 

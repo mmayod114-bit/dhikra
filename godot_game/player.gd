@@ -75,5 +75,47 @@ func _physics_process(dt: float) -> void:
 	var dir := (global_transform.basis * Vector3(v.x, 0, v.y)) * sp
 	velocity.x = dir.x
 	velocity.z = dir.z
+	if Input.is_key_pressed(KEY_SPACE):
+		jump()
+	hook_cd = maxf(hook_cd - dt, 0.0)
+	if hooking:
+		var to := hook_to - global_position
+		if to.length() < 0.5 or hook_life <= 0.0:
+			hooking = false
+			velocity.y = 0.0
+		else:
+			hook_life -= dt
+			velocity = to.normalized() * 15.0
+			move_and_slide()
+			return
 	velocity.y = velocity.y - 18.0 * dt if not is_on_floor() else 0.0
+	if want_jump and is_on_floor():
+		velocity.y = 6.4
+	want_jump = false
 	move_and_slide()
+
+var want_jump := false
+var hooking := false
+var hook_to := Vector3.ZERO
+var hook_life := 0.0
+var hook_cd := 0.0
+
+func jump() -> void:
+	want_jump = true
+
+func fire_hook() -> bool:
+	if hook_cd > 0.0 or hooking:
+		return false
+	var from := cam.global_position
+	var to := from - cam.global_transform.basis.z * 24.0
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.exclude = [get_rid()]
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty():
+		return false
+	var n: Vector3 = h.normal
+	hook_to = h.position + n * 0.8 + Vector3(0, 0.1 if n.y >= 0.6 else -0.2, 0)
+	hooking = true
+	hook_life = 2.5
+	hook_cd = 1.2
+	return true
