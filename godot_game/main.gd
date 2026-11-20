@@ -1483,6 +1483,102 @@ func build_upper_city() -> void:
 			light(Vector3(sd * 18.0, y0 + 5.0, z), 2.2, 14.0, Color(1.0, 0.8, 0.5), false)
 	light(Vector3(0, y0 + 12.0, mz + 16.0), 3.0, 30.0, Color(0.85, 0.95, 1.0), false)
 
+var seals: Array = []
+var seal_n := 0
+var mlbl: Label
+var run_state := 0
+var run_t := 0.0
+var run_wins := 0
+const SEAL_AT := [Vector3(-13, 1.2, -160), Vector3(13, 1.2, -172), Vector3(-13, 1.2, -186), Vector3(13, 1.2, -200), Vector3(-13, 1.2, -214), Vector3(13, 1.2, -228),
+	Vector3(8, 15.2, -296), Vector3(-8, 15.2, -306), Vector3(30, 15.2, -318), Vector3(-30, 15.2, -330),
+	Vector3(-70, 15.2, -300), Vector3(-118, 15.2, -326)]
+const RUN_A := Vector3(-17, 0, -150)
+const RUN_B := Vector3(17, 0, -232)
+
+func build_missions() -> void:
+	var gold := plain(Color(0.95, 0.72, 0.25), 0.25, 0.9)
+	gold.emission_enabled = true
+	gold.emission = Color(1.0, 0.7, 0.2)
+	gold.emission_energy_multiplier = 1.6
+	for p in SEAL_AT:
+		var n := Node3D.new()
+		n.position = p
+		var d := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.38
+		cm.bottom_radius = 0.38
+		cm.height = 0.1
+		d.mesh = cm
+		d.material_override = gold
+		d.rotation.x = PI / 2.0
+		n.add_child(d)
+		var r2 := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.3, 0.3, 0.14)
+		r2.mesh = bm
+		r2.material_override = gold
+		r2.rotation.z = PI / 4.0
+		n.add_child(r2)
+		add_child(n)
+		seals.append(n)
+	for pt in [RUN_A, RUN_B]:
+		var pl := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 1.4
+		cy.bottom_radius = 1.4
+		cy.height = 0.08
+		pl.mesh = cy
+		pl.material_override = gold
+		pl.position = pt + Vector3(0, 0.05, 0)
+		add_child(pl)
+
+func update_missions(dt: float) -> void:
+	if player == null or quest == null:
+		return
+	if mlbl == null:
+		mlbl = Label.new()
+		mlbl.add_theme_font_override("font", Gov.font)
+		mlbl.add_theme_font_size_override("font_size", 17)
+		mlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
+		mlbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		mlbl.add_theme_constant_override("outline_size", 6)
+		mlbl.position = Vector2(16, 124)
+		mlbl.text = "الأختام الذهبية: 0/%d" % SEAL_AT.size()
+		(quest.get_parent() as Node).add_child(mlbl)
+	var t := Time.get_ticks_msec() / 1000.0
+	var pp := player.global_position
+	for i in seals.size():
+		var n: Node3D = seals[i]
+		if not n.visible:
+			continue
+		n.rotation.y = t * 2.0
+		n.position.y = SEAL_AT[i].y + sin(t * 2.5 + i) * 0.12
+		if n.global_position.distance_to(pp + Vector3(0, 1.0, 0)) < 1.7:
+			n.visible = false
+			seal_n += 1
+			sfx("lever", Vector3.INF, -6.0)
+			var msg := "الأختام الذهبية: %d/%d" % [seal_n, SEAL_AT.size()]
+			if seal_n == SEAL_AT.size():
+				msg += "  ✓ جمعتها كلها! أنت من أهل الاستقصاء"
+			mlbl.text = msg
+	# سباق الآلات: من القرص الأول إلى الثاني خلال 30 ثانية
+	if run_state == 0 and pp.distance_to(RUN_A) < 1.6:
+		run_state = 1
+		run_t = 30.0
+	elif run_state == 1:
+		run_t -= dt
+		mlbl.text = "سباق الآلات: %.0f ثانية — اركض إلى القرص الذهبي الآخر\nالأختام: %d/%d" % [maxf(run_t, 0.0), seal_n, SEAL_AT.size()]
+		if pp.distance_to(RUN_B) < 1.8:
+			run_state = 2
+			run_wins += 1
+			sfx("gate", Vector3.INF, -8.0)
+			mlbl.text = "✓ فزت بسباق الآلات (بقي %.0f ث)\nالأختام: %d/%d" % [run_t, seal_n, SEAL_AT.size()]
+		elif run_t <= 0.0:
+			run_state = 3
+			mlbl.text = "انتهى الوقت! عد إلى القرص الأول وحاول ثانية\nالأختام: %d/%d" % [seal_n, SEAL_AT.size()]
+	elif run_state >= 2 and pp.distance_to(RUN_A) > 4.0 and pp.distance_to(RUN_B) > 4.0:
+		run_state = 0
+
 func make_cart(ry: float) -> bool:
 	var c := Node3D.new()
 	var body := plain(Color(0.45, 0.3, 0.16), 0.6, 0.3)
@@ -1813,6 +1909,7 @@ func _ready() -> void:
 	build_facades()
 	build_upper_city()
 	build_fortress()
+	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
 	setup_radio_audio()
@@ -2289,6 +2386,7 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	update_missions(dt)
 	cut_check()
 	mosque_audio()
 	update_broadcast(dt)
@@ -2531,6 +2629,15 @@ func run_shots() -> void:
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/e1.png"))
 	end_layer.queue_free()
 	end_layer = null
+	player.global_position = SEAL_AT[0] + Vector3(2.5, -1.0, 0.0)
+	player.rotation.y = -PI / 2.0
+	for k in 30:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/sl1.png"))
+	player.global_position = RUN_A
+	for k in 40:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/sl2.png"))
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
