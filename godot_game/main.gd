@@ -1100,6 +1100,7 @@ const CUTS := {
 	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
 	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+	"falaj": ["الفصل الرابع: قاعة الأفلاج.", "«وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ».", "الماء يجري من العين الأم: افتح البوابة الأولى، وأغلق بوابة التصريف، وافتح الثالثة."],
 	"fort": ["الفصل الثالث: حصن الأصول.", "«وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
 }
 
@@ -1109,6 +1110,8 @@ func cut_check() -> void:
 	var pp: Vector3 = player.global_position
 	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
 		play_cut("street")
+	elif pp.y > 13.0 and pp.x > 26.0 and pp.x < 46.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("falaj"):
+		play_cut("falaj")
 	elif pp.y > 13.0 and pp.x > -46.0 and pp.x < -26.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("fort"):
 		play_cut("fort")
 	elif pp.y > 13.0 and pp.z < -268.0 and not cut_seen.has("upper"):
@@ -1412,7 +1415,9 @@ func build_upper_city() -> void:
 			box(Vector3(-45.5, 507.0, -290.5), Vector3(1.0, 986.0, 43.0), stone, true)
 			box(Vector3(-45.5, 509.0, -312.0), Vector3(1.0, 982.0, 8.0), stone, false)
 		else:
-			box(Vector3(45.5, 507.0, -312.0), Vector3(1.0, 986.0, 86.0), stone, true)
+			box(Vector3(45.5, 507.0, -333.5), Vector3(1.0, 986.0, 43.0), stone, true)
+			box(Vector3(45.5, 507.0, -290.5), Vector3(1.0, 986.0, 43.0), stone, true)
+			box(Vector3(45.5, 509.0, -312.0), Vector3(1.0, 982.0, 8.0), stone, false)
 		box(Vector3(sd * 25.0, 507.0, -272.5), Vector3(40.0, 986.0, 1.0), stone, true)
 	box(Vector3(0, 507.0, -354.5), Vector3(92.0, 986.0, 1.0), stone, true)
 	for lx in [-30.0, 0.0, 30.0]:
@@ -1488,13 +1493,13 @@ func build_upper_city() -> void:
 		for i in 6:
 			var z := -284.0 - i * 11.5
 			var h := 7.0 + float(rng.randi() % 3) * 3.6
-			if sd < 0.0 and (i == 2 or i == 3):
+			if i == 2 or i == 3:
 				continue
 			house(sd * 26.0, z, y0, 12.0, 10.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
 		for i in 3:
 			var z := -288.0 - i * 20.0
 			var h := 8.0 + float(rng.randi() % 2) * 3.6
-			if sd < 0.0 and i == 1:
+			if i == 1:
 				continue
 			house(sd * 40.0, z, y0, 8.0, 14.0, h, -sd, wallsets[rng.randi() % wallsets.size()])
 	for sd in [-1.0, 1.0]:
@@ -1599,6 +1604,125 @@ func update_missions(dt: float) -> void:
 			mlbl.text = "انتهى الوقت! عد إلى القرص الأول وحاول ثانية\nالأختام: %d/%d" % [seal_n, SEAL_AT.size()]
 	elif run_state >= 2 and pp.distance_to(RUN_A) > 4.0 and pp.distance_to(RUN_B) > 4.0:
 		run_state = 0
+
+var fl_v := [false, true, false]
+var fl_x := [54.0, 76.0, 100.0]
+var fl_z := [-306.0, -299.0, -306.0]
+var fl_wheel: Array = []
+var fl_seg: Array = []
+var fl_water: MeshInstance3D
+var fl_wall: Node3D
+var fl_done := false
+var fl_mw: StandardMaterial3D
+var fl_md: StandardMaterial3D
+
+func build_falaj() -> void:
+	var y0 := 14.0
+	var stone := stone_mat(Color(0.93, 0.84, 0.68), 0.2)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	fl_mw = plain(Color(0.15, 0.5, 0.75), 0.1, 0.2)
+	fl_mw.emission_enabled = true
+	fl_mw.emission = Color(0.1, 0.4, 0.7)
+	fl_md = plain(Color(0.12, 0.1, 0.08), 0.9)
+	var cx := 91.0
+	box(Vector3(cx, y0 - 0.5, -312.0), Vector3(90.0, 1.0, 60.0), mat("cobble", 0.15, Color(0.7, 0.62, 0.5)), true)
+	box(Vector3(cx, 100.5, -312.0), Vector3(92.0, 1.0, 62.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
+	box(Vector3(136.5, 57.0, -312.0), Vector3(1.0, 86.0, 62.0), stone, true)
+	for zz in [-342.5, -281.5]:
+		box(Vector3(cx, 57.0, zz), Vector3(91.0, 86.0, 1.0), stone, true)
+	for colx in [62.0, 84.0, 106.0, 126.0]:
+		for colz in [-328.0, -296.0]:
+			cyl(Vector3(colx, y0 + 15.0, colz), 1.0, 30.0, stone, true, 16)
+	for lx in [60.0, 90.0, 120.0]:
+		light(Vector3(lx, y0 + 16.0, -312.0), 3.2, 45.0, Color(0.7, 0.9, 1.0), false)
+	# قناة الفلج: مصدر ثم ثلاثة مقاطع وفرع تصريف
+	var defs := [[Vector3(63.0, 0, -312.0), Vector3(28.0, 0.08, 3.0)], [Vector3(76.0, 0, -304.0), Vector3(3.0, 0.08, 16.0)], [Vector3(88.0, 0, -312.0), Vector3(24.0, 0.08, 3.0)], [Vector3(112.0, 0, -312.0), Vector3(24.0, 0.08, 3.0)]]
+	for dd in defs:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = dd[1]
+		m.mesh = bm
+		m.material_override = fl_md
+		m.position = Vector3(dd[0].x, y0 + 0.05, dd[0].z)
+		add_child(m)
+		fl_seg.append(m)
+	var src := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(8.0, 0.08, 3.0)
+	src.mesh = sbm
+	src.material_override = fl_mw
+	src.position = Vector3(50.0, y0 + 0.05, -312.0)
+	add_child(src)
+	for i in 3:
+		cyl(Vector3(fl_x[i], y0 + 0.9, fl_z[i]), 0.12, 1.8, brass, true, 8)
+		var w := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.7
+		cm.bottom_radius = 0.7
+		cm.height = 0.12
+		cm.radial_segments = 12
+		w.mesh = cm
+		w.material_override = brass
+		w.rotation.x = PI / 2.0
+		w.position = Vector3(fl_x[i], y0 + 1.7, fl_z[i])
+		add_child(w)
+		var sp := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(1.3, 0.12, 0.12)
+		sp.mesh = sm
+		sp.material_override = brass
+		sp.position = w.position
+		add_child(sp)
+		fl_wheel.append(sp)
+	# الحوض النهائي
+	cyl(Vector3(126.0, y0 + 0.6, -312.0), 3.0, 1.2, stone, true, 24)
+	fl_water = MeshInstance3D.new()
+	var wc := CylinderMesh.new()
+	wc.top_radius = 2.6
+	wc.bottom_radius = 2.6
+	wc.height = 0.1
+	fl_water.mesh = wc
+	fl_water.material_override = fl_mw
+	fl_water.position = Vector3(126.0, y0 + 0.2, -312.0)
+	add_child(fl_water)
+	# جدار الخزانة الخلفية يهبط عند التمام
+	fl_wall = blk(Vector3(131.5, y0 + 5.0, -312.0), Vector3(1.0, 10.0, 12.0), stone, true)
+	fac_quad("i201", Vector3(136.0, y0, -312.0), 9.0, -PI / 2.0)
+	for sx in [-1.0, 1.0]:
+		furn("i64", Vector3(134.0, y0, -312.0 + sx * 7.0), 2.2, 0.6, -PI / 2.0)
+	for sx in range(52, 130, 12):
+		furn("i76", Vector3(sx, y0, -341.4), 2.4, 0.5, 0.0)
+		furn("i81", Vector3(sx + 6, y0, -282.6), 2.4, 0.5, PI)
+	fac_quad("i183", Vector3(60.0, y0, -341.2), 3.0, 0.0)
+	fl_update()
+
+func fl_near() -> int:
+	for i in 3:
+		if player.global_position.distance_to(Vector3(fl_x[i], player.global_position.y, fl_z[i])) < 2.4 and player.global_position.y > 13.0:
+			return i
+	return -1
+
+func fl_toggle(i: int) -> void:
+	if fl_done:
+		return
+	fl_v[i] = not fl_v[i]
+	sfx("lever", Vector3.INF, -6.0)
+	fl_update()
+
+func fl_update() -> void:
+	var a: bool = fl_v[0]
+	var main_flow: bool = a and not fl_v[1]
+	var flows := [a, a and fl_v[1], main_flow, main_flow and fl_v[2]]
+	for k in 4:
+		(fl_seg[k] as MeshInstance3D).material_override = fl_mw if flows[k] else fl_md
+	for i in 3:
+		(fl_wheel[i] as Node3D).rotation.y = (PI / 2.0 if fl_v[i] else 0.0)
+	if flows[3] and not fl_done:
+		fl_done = true
+		sfx("gate", Vector3.INF, -2.0)
+		create_tween().tween_property(fl_water, "position:y", 14.0 + 1.3, 3.0)
+		create_tween().tween_property(fl_wall, "position:y", 14.0 - 6.0, 4.0)
+		quest.text = "✓ جرى الماء في الفلج وامتلأ الحوض: انفتحت الخزانة"
 
 func make_cart(ry: float) -> bool:
 	var c := Node3D.new()
@@ -1863,6 +1987,8 @@ func interact() -> void:
 		street_set(street_near())
 	elif h3_stones.size() == 3 and h3_near() >= 0:
 		h3_toggle(h3_near())
+	elif fl_wheel.size() == 3 and fl_near() >= 0:
+		fl_toggle(fl_near())
 	elif door_near() >= 0:
 		toggle_door(door_near())
 
@@ -1930,6 +2056,7 @@ func _ready() -> void:
 	build_facades()
 	build_upper_city()
 	build_fortress()
+	build_falaj()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2086,6 +2213,7 @@ const DISTRICTS := [
 	["شوارع المدينة والتقاطعات", "اضبط إشارات المرور الميكانيكية", Vector3(0, 0.2, -142)],
 	["المدينة العليا: المسجد والبيوت", "اصعد الدرج الكبير واستكشف الحيّ", Vector3(0, 14.2, -280)],
 	["حصن الأصول: قلعة المخطوطات", "وازن الأثقال بالقسط ليُفتح باب الحصن", Vector3(-30, 14.2, -312)],
+	["قاعة الأفلاج: هندسة الري", "افتح البوابات المناسبة حتى يمتلئ الحوض", Vector3(30, 14.2, -312)],
 ]
 var map_layer: CanvasLayer
 
@@ -2537,9 +2665,27 @@ func show_text(s: String) -> void:
 		hud_label.text += ch
 		await get_tree().create_timer(0.03).timeout
 
+func fl_shots() -> void:
+	player.global_position = Vector3(48.0, 14.2, -312.0)
+	player.rotation.y = -PI / 2.0
+	for k in 30:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/fl1.png"))
+	fl_toggle(0)
+	fl_toggle(1)
+	fl_toggle(2)
+	player.global_position = Vector3(112.0, 14.2, -312.0)
+	for k in 200:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/fl2.png"))
+
 func run_shots() -> void:
 	Gov.jump_hour(15.5)
 	Gov.lock_end = 0.0
+	if OS.get_cmdline_user_args().has("--onlyfl"):
+		await fl_shots()
+		get_tree().quit()
+		return
 	var spots := [
 		[Vector3(0, 0.2, 10), 0.0, -0.05, ""],
 		[Vector3(0, 0.2, -37), 0.0, -0.05, ""],
@@ -2696,6 +2842,7 @@ func run_shots() -> void:
 	for k in 40:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/sl2.png"))
+	await fl_shots()
 	Gov.jump_to("dhuhr", 2.0)
 	for k in 150:
 		await get_tree().process_frame
