@@ -1510,6 +1510,7 @@ func build_upper_city() -> void:
 var seals: Array = []
 var seal_n := 0
 var seal_got: Array = []
+var fl_amb: AudioStreamPlayer
 var mlbl: Label
 var run_state := 0
 var run_t := 0.0
@@ -1572,6 +1573,12 @@ func update_missions(dt: float) -> void:
 		(quest.get_parent() as Node).add_child(mlbl)
 	var t := Time.get_ticks_msec() / 1000.0
 	var pp := player.global_position
+	var inf: bool = pp.y > 13.0 and pp.x > 46.0 and pp.x < 136.0 and fl_v[0]
+	if inf and fl_amb == null:
+		fl_amb = sfx("water", Vector3.INF, -12.0, true)
+	elif not inf and fl_amb != null:
+		fl_amb.queue_free()
+		fl_amb = null
 	for i in seals.size():
 		var n: Node3D = seals[i]
 		if not n.visible:
@@ -1582,6 +1589,7 @@ func update_missions(dt: float) -> void:
 			n.visible = false
 			seal_n += 1
 			seal_got.append(i)
+			sfx("clock", Vector3.INF, -8.0)
 			sfx("lever", Vector3.INF, -6.0)
 			var msg := "الأختام الذهبية: %d/%d" % [seal_n, SEAL_AT.size()]
 			if seal_n == SEAL_AT.size():
@@ -2357,7 +2365,10 @@ func build_actions(cl: CanvasLayer) -> void:
 	jb.add_theme_font_override("font", Gov.font)
 	jb.add_theme_font_size_override("font_size", 20)
 	jb.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
-	jb.pressed.connect(func(): player.jump())
+	jb.pressed.connect(func():
+		if player.is_on_floor() and not player.in_sacred(player.global_position):
+			sfx("step", Vector3.INF, -8.0)
+		player.jump())
 	cl.add_child(jb)
 
 func action_pressed(k: String) -> void:
@@ -2368,7 +2379,7 @@ func action_pressed(k: String) -> void:
 			if seal_n < 3:
 				quest.text = "اجمع 3 أختام ذهبية لتنال الخطاف (%d/3)" % seal_n
 			elif player.fire_hook():
-				sfx("lever", Vector3.INF, -6.0)
+				sfx("gear", Vector3.INF, -6.0)
 			elif player.sacred_hit:
 				quest.text = "للمسجد حرمته: لا يُتسلَّق ولا يُقفز فيه"
 			else:
