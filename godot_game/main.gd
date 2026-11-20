@@ -1100,6 +1100,7 @@ const CUTS := {
 	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
 	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+	"mir": ["الفصل الخامس: طرق القوافل.", "«وَعَلَامَاتٍ وَبِالنَّجْمِ هُمْ يَهْتَدُونَ».", "أدر المرايا النحاسية لتوجّه شعاع الفانوس إلى المستقبِل في آخر القاعة."],
 	"falaj": ["الفصل الرابع: قاعة الأفلاج.", "«وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ».", "الماء يجري من العين الأم: افتح البوابة الأولى، وأغلق بوابة التصريف، وافتح الثالثة."],
 	"fort": ["الفصل الثالث: حصن الأصول.", "«وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
 }
@@ -1110,6 +1111,8 @@ func cut_check() -> void:
 	var pp: Vector3 = player.global_position
 	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
 		play_cut("street")
+	elif pp.y > 13.0 and pp.x > 46.0 and pp.x < 136.0 and pp.z < -346.0 and pp.z > -380.0 and not cut_seen.has("mir"):
+		play_cut("mir")
 	elif pp.y > 13.0 and pp.x > 26.0 and pp.x < 46.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("falaj"):
 		play_cut("falaj")
 	elif pp.y > 13.0 and pp.x > -46.0 and pp.x < -26.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("fort"):
@@ -1636,8 +1639,10 @@ func build_falaj() -> void:
 	box(Vector3(cx, y0 - 0.5, -312.0), Vector3(90.0, 1.0, 60.0), mat("cobble", 0.15, Color(0.7, 0.62, 0.5)), true)
 	box(Vector3(cx, 100.5, -312.0), Vector3(92.0, 1.0, 62.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
 	box(Vector3(136.5, 57.0, -312.0), Vector3(1.0, 86.0, 62.0), stone, true)
-	for zz in [-342.5, -281.5]:
-		box(Vector3(cx, 57.0, zz), Vector3(91.0, 86.0, 1.0), stone, true)
+	box(Vector3(cx, 57.0, -281.5), Vector3(91.0, 86.0, 1.0), stone, true)
+	box(Vector3(76.75, 57.0, -342.5), Vector3(62.5, 86.0, 1.0), stone, true)
+	box(Vector3(126.25, 57.0, -342.5), Vector3(20.5, 86.0, 1.0), stone, true)
+	box(Vector3(112.0, 62.0, -342.5), Vector3(8.0, 76.0, 1.0), stone, false)
 	for colx in [62.0, 84.0, 106.0, 126.0]:
 		for colz in [-328.0, -296.0]:
 			cyl(Vector3(colx, y0 + 15.0, colz), 1.0, 30.0, stone, true, 16)
@@ -1730,7 +1735,152 @@ func fl_update() -> void:
 		sfx("gate", Vector3.INF, -2.0)
 		create_tween().tween_property(fl_water, "position:y", 14.0 + 1.3, 3.0)
 		create_tween().tween_property(fl_wall, "position:y", 14.0 - 6.0, 4.0)
+		create_tween().tween_property(mr_gate, "position:y", 14.0 - 6.0, 4.0)
 		quest.text = "✓ جرى الماء في الفلج وامتلأ الحوض: انفتحت الخزانة"
+
+const MR_POS := [Vector2(80, -352), Vector2(80, -390), Vector2(112, -390), Vector2(96, -390)]
+const MR_SRC := Vector2(52, -352)
+const MR_TGT := Vector2(112, -424)
+var mr_st := [0, 0, 0, 0]
+var mr_node: Array = []
+var mr_beams: Node3D
+var mr_gate: Node3D
+var mr_wall: Node3D
+var mr_done := false
+var mr_mat: StandardMaterial3D
+
+func build_mirrors() -> void:
+	var y0 := 14.0
+	var stone := stone_mat(Color(0.93, 0.84, 0.68), 0.2)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	var glass := plain(Color(0.85, 0.9, 0.95), 0.05, 1.0)
+	mr_mat = plain(Color(1.0, 0.85, 0.4), 0.2)
+	mr_mat.emission_enabled = true
+	mr_mat.emission = Color(1.0, 0.8, 0.3)
+	mr_mat.emission_energy_multiplier = 2.5
+	mr_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# فتحة في جدار الأفلاج الشمالي (تُغلق ببوابة حتى يمتلئ الحوض)
+	mr_gate = blk(Vector3(112.0, y0 + 5.0, -342.5), Vector3(8.0, 10.0, 1.0), stone, true)
+	var cx := 91.0
+	box(Vector3(cx, y0 - 0.5, -388.5), Vector3(90.0, 1.0, 91.0), mat("cobble", 0.15, Color(0.7, 0.62, 0.5)), true)
+	box(Vector3(cx, 100.5, -388.5), Vector3(92.0, 1.0, 93.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
+	box(Vector3(136.5, 57.0, -388.5), Vector3(1.0, 86.0, 91.0), stone, true)
+	box(Vector3(45.5, 57.0, -400.0), Vector3(1.0, 86.0, 90.0), stone, true)
+	box(Vector3(cx, 57.0, -434.5), Vector3(92.0, 86.0, 1.0), stone, true)
+	for sx in [-1.0, 1.0]:
+		cyl(Vector3(cx + sx * 40.0, y0 + 15.0, -345.0), 1.0, 30.0, stone, true, 16)
+	var lcols := [Color(1.0, 0.78, 0.5), Color(0.8, 0.9, 1.0), Color(1.0, 0.7, 0.4)]
+	var li := 0
+	for lz in [-362.0, -390.0, -420.0]:
+		for lx in [62.0, 91.0, 124.0]:
+			light(Vector3(lx, y0 + 8.0, lz), 5.0, 34.0, lcols[li % 3], false)
+			li += 1
+	# منبع الضوء الصناعي (فانوس نحاسي)
+	cyl(Vector3(MR_SRC.x - 1.0, y0 + 0.5, MR_SRC.y), 0.6, 1.0, brass, true, 12)
+	var lamp := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.7
+	lamp.mesh = sm
+	lamp.material_override = mr_mat
+	lamp.position = Vector3(MR_SRC.x - 1.0, y0 + 1.4, MR_SRC.y)
+	add_child(lamp)
+	for i in MR_POS.size():
+		var n := Node3D.new()
+		n.position = Vector3(MR_POS[i].x, y0, MR_POS[i].y)
+		cyl(Vector3(MR_POS[i].x, y0 + 0.5, MR_POS[i].y), 0.45, 1.0, brass, true, 12)
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.2, 1.8, 0.1)
+		m.mesh = bm
+		m.material_override = glass
+		m.position = Vector3(0, 1.5, 0)
+		n.add_child(m)
+		add_child(n)
+		mr_node.append(m)
+	# المستقبِل
+	cyl(Vector3(MR_TGT.x, y0 + 0.5, MR_TGT.y), 0.9, 1.0, brass, true, 16)
+	var tg := MeshInstance3D.new()
+	var tc := CylinderMesh.new()
+	tc.top_radius = 0.7
+	tc.bottom_radius = 0.7
+	tc.height = 0.12
+	tg.mesh = tc
+	tg.material_override = brass
+	tg.rotation.x = PI / 2.0
+	tg.position = Vector3(MR_TGT.x, y0 + 1.5, MR_TGT.y + 0.5)
+	add_child(tg)
+	mr_wall = blk(Vector3(112.0, y0 + 5.0, -432.0), Vector3(10.0, 10.0, 1.0), stone, true)
+	fac_quad("i201", Vector3(112.0, y0, -433.9), 7.0, PI)
+	for sx in range(52, 130, 12):
+		furn("i76", Vector3(sx, y0, -346.0), 2.4, 0.5, PI)
+		furn("i81", Vector3(sx + 6, y0, -433.5), 2.4, 0.5, PI)
+	fac_quad("i183", Vector3(46.2, y0, -392.0), 3.0, -PI / 2.0)
+	mr_beams = Node3D.new()
+	add_child(mr_beams)
+	mr_update()
+
+func mr_near() -> int:
+	var pp := player.global_position
+	if pp.y < 13.0 or pp.z > -345.0:
+		return -1
+	for i in MR_POS.size():
+		if Vector2(pp.x, pp.z).distance_to(MR_POS[i]) < 2.4:
+			return i
+	return -1
+
+func mr_toggle(i: int) -> void:
+	if mr_done:
+		return
+	mr_st[i] = (mr_st[i] + 1) % (3 if i == 3 else 2)
+	sfx("lever", Vector3.INF, -6.0)
+	mr_update()
+
+func mr_update() -> void:
+	for i in MR_POS.size():
+		var rot: float = [-PI / 4.0, PI / 4.0, 0.0][mr_st[i]]
+		(mr_node[i] as Node3D).rotation.y = rot
+	for c in mr_beams.get_children():
+		c.queue_free()
+	var pos := MR_SRC + Vector2(2.0, 0.0)
+	var dir := Vector2(1, 0)
+	var hit := false
+	for it in 8:
+		var best := 999.0
+		var bi := -1
+		for i in MR_POS.size():
+			if mr_st[i] == 2:
+				continue
+			var d: Vector2 = MR_POS[i] - pos
+			var along: float = d.dot(dir)
+			var side: float = absf(d.x * dir.y - d.y * dir.x)
+			if along > 0.5 and side < 0.3 and along < best:
+				best = along
+				bi = i
+		var tlen := 70.0
+		if bi >= 0:
+			tlen = best
+		var td := MR_TGT - pos
+		if td.dot(dir) > 0.0 and absf(td.x * dir.y - td.y * dir.x) < 0.3 and td.dot(dir) < tlen and dir.x == 0.0:
+			tlen = td.dot(dir)
+			hit = true
+		var seg := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(maxf(absf(dir.x) * tlen, 0.08), 0.08, maxf(absf(dir.y) * tlen, 0.08))
+		seg.mesh = bm
+		seg.material_override = mr_mat
+		var mid := pos + dir * (tlen / 2.0)
+		seg.position = Vector3(mid.x, 15.4, mid.y)
+		mr_beams.add_child(seg)
+		if hit or bi < 0:
+			break
+		pos = MR_POS[bi]
+		dir = Vector2(dir.y, dir.x) if mr_st[bi] == 0 else Vector2(-dir.y, -dir.x)
+	if hit and not mr_done:
+		mr_done = true
+		sfx("gate", Vector3.INF, -2.0)
+		create_tween().tween_property(mr_wall, "position:y", 14.0 - 6.0, 4.0)
+		quest.text = "✓ بلغ الضوء المستقبِل: انفتحت محطة القوافل"
 
 func make_cart(ry: float) -> bool:
 	var c := Node3D.new()
@@ -1997,6 +2147,8 @@ func interact() -> void:
 		h3_toggle(h3_near())
 	elif fl_wheel.size() == 3 and fl_near() >= 0:
 		fl_toggle(fl_near())
+	elif mr_node.size() == 4 and mr_near() >= 0:
+		mr_toggle(mr_near())
 	elif door_near() >= 0:
 		toggle_door(door_near())
 
@@ -2065,6 +2217,7 @@ func _ready() -> void:
 	build_upper_city()
 	build_fortress()
 	build_falaj()
+	build_mirrors()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2222,6 +2375,7 @@ const DISTRICTS := [
 	["المدينة العليا: المسجد والبيوت", "اصعد الدرج الكبير واستكشف الحيّ", Vector3(0, 14.2, -280)],
 	["حصن الأصول: قلعة المخطوطات", "وازن الأثقال بالقسط ليُفتح باب الحصن", Vector3(-30, 14.2, -312)],
 	["قاعة الأفلاج: هندسة الري", "افتح البوابات المناسبة حتى يمتلئ الحوض", Vector3(30, 14.2, -312)],
+	["محطة القوافل: مرايا التوجيه", "وجّه شعاع الفانوس بالمرايا إلى المستقبِل", Vector3(112, 14.2, -338)],
 ]
 var map_layer: CanvasLayer
 
@@ -2676,6 +2830,23 @@ func show_text(s: String) -> void:
 		hud_label.text += ch
 		await get_tree().create_timer(0.03).timeout
 
+func mr_shots() -> void:
+	fl_done = true
+	mr_gate.position.y = 8.0
+	player.global_position = Vector3(60.0, 14.2, -352.0)
+	player.rotation.y = -PI / 2.0
+	for k in 40:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/mr1.png"))
+	for t in [[0, 1], [1, 1], [2, 1], [3, 2]]:
+		mr_st[t[0]] = t[1]
+	mr_update()
+	player.global_position = Vector3(124.0, 14.2, -352.0)
+	player.rotation.y = PI * 0.75
+	for k in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/mr2.png"))
+
 func fl_shots() -> void:
 	player.global_position = Vector3(48.0, 14.2, -312.0)
 	player.rotation.y = -PI / 2.0
@@ -2695,6 +2866,7 @@ func run_shots() -> void:
 	Gov.lock_end = 0.0
 	if OS.get_cmdline_user_args().has("--onlyfl"):
 		await fl_shots()
+		await mr_shots()
 		get_tree().quit()
 		return
 	var spots := [
