@@ -2220,6 +2220,8 @@ func action_pressed(k: String) -> void:
 				quest.text = "اجمع 3 أختام ذهبية لتنال الخطاف (%d/3)" % seal_n
 			elif player.fire_hook():
 				sfx("lever", Vector3.INF, -6.0)
+			elif player.sacred_hit:
+				quest.text = "للمسجد حرمته: لا يُتسلَّق ولا يُقفز فيه"
 			else:
 				quest.text = "وجّه الكاميرا إلى جدار أو حافة قريبة ثم أطلق الخطاف"
 		_:

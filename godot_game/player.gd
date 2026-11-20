@@ -100,11 +100,22 @@ var hook_to := Vector3.ZERO
 var hook_life := 0.0
 var hook_cd := 0.0
 
+var sacred_hit := false
+
+func in_sacred(q: Vector3) -> bool:
+	return q.y > 13.0 and q.x > -16.0 and q.x < 16.0 and q.z > -353.0 and q.z < -324.0
+
 func jump() -> void:
+	if in_sacred(global_position):
+		return
 	want_jump = true
 
 func fire_hook() -> bool:
+	sacred_hit = false
 	if hook_cd > 0.0 or hooking:
+		return false
+	if in_sacred(global_position):
+		sacred_hit = true
 		return false
 	var from := cam.global_position
 	var to := from - cam.global_transform.basis.z * 24.0
@@ -112,6 +123,9 @@ func fire_hook() -> bool:
 	q.exclude = [get_rid()]
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
+		return false
+	if in_sacred(h.position):
+		sacred_hit = true
 		return false
 	var n: Vector3 = h.normal
 	hook_to = h.position + n * 0.8 + Vector3(0, 0.1 if n.y >= 0.6 else -0.2, 0)
