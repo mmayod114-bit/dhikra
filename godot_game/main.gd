@@ -905,6 +905,25 @@ func house(x: float, z: float, y0: float, w: float, d: float, h: float, sd: floa
 	box(Vector3(x, y0 + th + 0.6, z), Vector3(w + 0.5, 0.6, d + 0.5), trim, false)
 	if rng.randf() < 0.35:
 		dome(Vector3(x, y0 + th + 0.9, z), minf(w, d) / 3.0, plain(Color(0.25, 0.45, 0.4), 0.4, 0.3))
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = int(absf(x * 13.0 + z * 29.0)) + 3
+	var sty: int = r2.randi() % 4
+	var ry: float = y0 + th + 0.9
+	if sty == 1:
+		for k in range(int(w / 1.6)):
+			var bx: float = x - w / 2.0 + 0.8 + k * 1.6
+			box(Vector3(bx, ry + 0.15, z - d / 2.0 + 0.2), Vector3(0.8, 0.7, 0.4), wallm, false)
+			box(Vector3(bx, ry + 0.15, z + d / 2.0 - 0.2), Vector3(0.8, 0.7, 0.4), wallm, false)
+	elif sty == 2:
+		box(Vector3(x - sd * 1.0, ry + 1.3, z), Vector3(w * 0.45, 2.6, d * 0.4), wallm, true)
+		box(Vector3(x - sd * 1.0, ry + 2.75, z), Vector3(w * 0.5, 0.3, d * 0.45), trim, false)
+		cyl(Vector3(x + sd * (w / 4.0), ry + 0.8, z + d / 4.0), 0.9, 1.6, plain(Color(0.55, 0.38, 0.22), 0.6, 0.5), true, 14)
+	elif sty == 3 and nf >= 2:
+		var by: float = y0 + fh + 0.1
+		box(Vector3(x + sd * (w / 2.0 + 0.6), by, z), Vector3(1.4, 0.2, d * 0.45), slabm, true)
+		box(Vector3(x + sd * (w / 2.0 + 1.25), by + 0.55, z), Vector3(0.1, 0.9, d * 0.45), trim, false)
+		for sbz in [-1.0, 1.0]:
+			box(Vector3(x + sd * (w / 2.0 + 0.6), by - 0.55, z + sbz * d * 0.2), Vector3(0.2, 1.1, 0.2), trim, false)
 	var zb0: float = z - d / 2.0 + 0.4
 	var zb1: float = zb0 + 1.8
 	var ln: float = w - 3.0
