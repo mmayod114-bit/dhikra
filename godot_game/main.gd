@@ -1485,6 +1485,7 @@ func build_upper_city() -> void:
 
 var seals: Array = []
 var seal_n := 0
+var seal_got: Array = []
 var mlbl: Label
 var run_state := 0
 var run_t := 0.0
@@ -1556,6 +1557,7 @@ func update_missions(dt: float) -> void:
 		if n.global_position.distance_to(pp + Vector3(0, 1.0, 0)) < 1.7:
 			n.visible = false
 			seal_n += 1
+			seal_got.append(i)
 			sfx("lever", Vector3.INF, -6.0)
 			var msg := "الأختام الذهبية: %d/%d" % [seal_n, SEAL_AT.size()]
 			if seal_n == SEAL_AT.size():
@@ -2258,6 +2260,7 @@ func save_game() -> void:
 	cf.set_value("p", "street", st_fixed)
 	cf.set_value("p", "bc", bc_got)
 	cf.set_value("p", "ms", ms_seen.keys())
+	cf.set_value("p", "seals", seal_got)
 	cf.set_value("p", "pos", player.global_position)
 	cf.set_value("p", "rot", player.rotation.y)
 	cf.set_value("s", "sens", sens)
@@ -2285,6 +2288,12 @@ func load_game() -> void:
 		return
 	for k in cf.get_value("p", "ms", []):
 		ms_seen[int(k)] = true
+	for k in cf.get_value("p", "seals", []):
+		var si := int(k)
+		if si < seals.size() and not seal_got.has(si):
+			(seals[si] as Node3D).visible = false
+			seal_got.append(si)
+			seal_n += 1
 	if bool(cf.get_value("p", "gate", false)) and not gate_open:
 		use_lever()
 	if bool(cf.get_value("p", "radio", false)) and not radio_done:
