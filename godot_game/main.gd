@@ -1100,6 +1100,7 @@ const CUTS := {
 	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
 	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+	"mt": ["الفصل السادس: جبال الصمت.", "«وَالْجِبَالَ أَوْتَاداً».", "اخطُ على أحجار الضغط بالترتيب: من الأصغر حجمًا إلى الأكبر."],
 	"mir": ["الفصل الخامس: طرق القوافل.", "«وَعَلَامَاتٍ وَبِالنَّجْمِ هُمْ يَهْتَدُونَ».", "أدر المرايا النحاسية لتوجّه شعاع الفانوس إلى المستقبِل في آخر القاعة."],
 	"falaj": ["الفصل الرابع: قاعة الأفلاج.", "«وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ».", "الماء يجري من العين الأم: افتح البوابة الأولى، وأغلق بوابة التصريف، وافتح الثالثة."],
 	"fort": ["الفصل الثالث: حصن الأصول.", "«وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
@@ -1111,6 +1112,8 @@ func cut_check() -> void:
 	var pp: Vector3 = player.global_position
 	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
 		play_cut("street")
+	elif pp.y > 13.0 and pp.x > 140.0 and pp.x < 227.0 and pp.z < -346.0 and not cut_seen.has("mt"):
+		play_cut("mt")
 	elif pp.y > 13.0 and pp.x > 46.0 and pp.x < 136.0 and pp.z < -346.0 and pp.z > -380.0 and not cut_seen.has("mir"):
 		play_cut("mir")
 	elif pp.y > 13.0 and pp.x > 26.0 and pp.x < 46.0 and pp.z < -300.0 and pp.z > -324.0 and not cut_seen.has("falaj"):
@@ -1745,6 +1748,7 @@ var mr_st := [0, 0, 0, 0]
 var mr_node: Array = []
 var mr_beams: Node3D
 var mr_gate: Node3D
+var mr_gate2: Node3D
 var mr_wall: Node3D
 var mr_done := false
 var mr_mat: StandardMaterial3D
@@ -1764,7 +1768,10 @@ func build_mirrors() -> void:
 	var cx := 91.0
 	box(Vector3(cx, y0 - 0.5, -388.5), Vector3(90.0, 1.0, 91.0), mat("cobble", 0.15, Color(0.7, 0.62, 0.5)), true)
 	box(Vector3(cx, 100.5, -388.5), Vector3(92.0, 1.0, 93.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
-	box(Vector3(136.5, 57.0, -388.5), Vector3(1.0, 86.0, 91.0), stone, true)
+	box(Vector3(136.5, 57.0, -414.0), Vector3(1.0, 86.0, 40.0), stone, true)
+	box(Vector3(136.5, 57.0, -364.5), Vector3(1.0, 86.0, 43.0), stone, true)
+	box(Vector3(136.5, 62.0, -390.0), Vector3(1.0, 76.0, 8.0), stone, false)
+	mr_gate2 = blk(Vector3(136.5, y0 + 5.0, -390.0), Vector3(1.0, 10.0, 8.0), stone, true)
 	box(Vector3(45.5, 57.0, -400.0), Vector3(1.0, 86.0, 90.0), stone, true)
 	box(Vector3(cx, 57.0, -434.5), Vector3(92.0, 86.0, 1.0), stone, true)
 	for sx in [-1.0, 1.0]:
@@ -1880,7 +1887,85 @@ func mr_update() -> void:
 		mr_done = true
 		sfx("gate", Vector3.INF, -2.0)
 		create_tween().tween_property(mr_wall, "position:y", 14.0 - 6.0, 4.0)
+		create_tween().tween_property(mr_gate2, "position:y", 14.0 - 6.0, 4.0)
 		quest.text = "✓ بلغ الضوء المستقبِل: انفتحت محطة القوافل"
+
+const PL_X := [160.0, 175.0, 190.0, 205.0]
+const PL_SZ := [3, 1, 4, 2]
+var pl_node: Array = []
+var pl_next := 1
+var pl_lock := 0.0
+var pl_dn := [false, false, false, false]
+var pl_done := false
+var pl_gate: Node3D
+var pl_wall: Node3D
+
+func build_plates() -> void:
+	var y0 := 14.0
+	var stone := stone_mat(Color(0.9, 0.82, 0.66), 0.2)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	var cx := 182.0
+	box(Vector3(cx, y0 - 0.5, -388.5), Vector3(90.0, 1.0, 91.0), mat("cobble", 0.15, Color(0.62, 0.56, 0.48)), true)
+	box(Vector3(cx, 100.5, -388.5), Vector3(92.0, 1.0, 93.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
+	box(Vector3(227.5, 57.0, -414.0), Vector3(1.0, 86.0, 40.0), stone, true)
+	box(Vector3(227.5, 57.0, -364.5), Vector3(1.0, 86.0, 43.0), stone, true)
+	box(Vector3(227.5, 62.0, -390.0), Vector3(1.0, 76.0, 8.0), stone, false)
+	for zz in [-343.0, -434.5]:
+		box(Vector3(cx, 57.0, zz), Vector3(92.0, 86.0, 1.0), stone, true)
+	pl_gate = blk(Vector3(227.5, y0 + 5.0, -390.0), Vector3(1.0, 10.0, 8.0), stone, true)
+	for colx in [150.0, 182.0, 214.0]:
+		for colz in [-360.0, -418.0]:
+			cyl(Vector3(colx, y0 + 15.0, colz), 1.3, 30.0, stone, true, 16)
+			cyl(Vector3(colx, y0 + 0.3, colz), 1.8, 0.6, brass, false, 16)
+	var lc := [Color(0.85, 0.92, 1.0), Color(1.0, 0.75, 0.45), Color(0.9, 0.85, 1.0)]
+	var li := 0
+	for lz in [-362.0, -390.0, -420.0]:
+		for lx in [155.0, 182.0, 212.0]:
+			light(Vector3(lx, y0 + 8.0, lz), 5.0, 34.0, lc[li % 3], false)
+			li += 1
+	for i in 4:
+		var sz: int = PL_SZ[i]
+		var pn := cyl(Vector3(PL_X[i], y0 + 0.15, -390.0), 0.7 + sz * 0.3, 0.3, stone, false, 24)
+		pl_node.append(pn)
+		cyl(Vector3(PL_X[i], y0 + 0.32, -390.0), 0.4 + sz * 0.3, 0.05, brass, false, 24)
+	for sx in range(140, 222, 12):
+		furn("i76", Vector3(sx, y0, -342.4), 2.4, 0.5, PI)
+		furn("i81", Vector3(sx + 6, y0, -433.6), 2.4, 0.5, 0.0)
+	pl_wall = blk(Vector3(214.0, y0 + 5.0, -433.0), Vector3(10.0, 10.0, 1.0), stone, true)
+	fac_quad("i201", Vector3(214.0, y0, -433.9), 7.0, PI)
+	fac_quad("i183", Vector3(137.2, y0, -420.0), 3.0, -PI / 2.0)
+
+func pl_update() -> void:
+	if pl_node.size() != 4 or pl_done:
+		return
+	var pp := player.global_position
+	if pp.y < 13.0 or pp.x < 138.0 or pp.x > 227.0 or pp.z > -343.0:
+		return
+	if Time.get_ticks_msec() / 1000.0 < pl_lock:
+		return
+	for i in 4:
+		var pn: Node3D = pl_node[i]
+		if absf(pp.x - PL_X[i]) < 1.6 and absf(pp.z + 390.0) < 1.6 and not pl_dn[i]:
+			if PL_SZ[i] == pl_next:
+				pl_dn[i] = true
+				create_tween().tween_property(pn, "position:y", 14.04, 0.3)
+				sfx("lever", Vector3.INF, -5.0)
+				pl_next += 1
+				quest.text = "أحسنت (%d/4)" % (pl_next - 1)
+				if pl_next > 4:
+					pl_done = true
+					sfx("gate", Vector3.INF, -2.0)
+					create_tween().tween_property(pl_wall, "position:y", 14.0 - 6.0, 4.0)
+					create_tween().tween_property(pl_gate, "position:y", 14.0 - 6.0, 4.0)
+					quest.text = "✓ اتزن الضغط وانفتحت بوابة العزل"
+			else:
+				pl_next = 1
+				pl_lock = Time.get_ticks_msec() / 1000.0 + 1.5
+				for k in 4:
+					pl_dn[k] = false
+					create_tween().tween_property(pl_node[k], "position:y", 14.15, 0.3)
+				sfx("gear", Vector3.INF, -6.0)
+				quest.text = "اختلّ الترتيب: ابدأ من الأخفّ حجمًا فالأكبر"
 
 func make_cart(ry: float) -> bool:
 	var c := Node3D.new()
@@ -2218,6 +2303,7 @@ func _ready() -> void:
 	build_fortress()
 	build_falaj()
 	build_mirrors()
+	build_plates()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2376,6 +2462,7 @@ const DISTRICTS := [
 	["حصن الأصول: قلعة المخطوطات", "وازن الأثقال بالقسط ليُفتح باب الحصن", Vector3(-30, 14.2, -312)],
 	["قاعة الأفلاج: هندسة الري", "افتح البوابات المناسبة حتى يمتلئ الحوض", Vector3(30, 14.2, -312)],
 	["محطة القوافل: مرايا التوجيه", "وجّه شعاع الفانوس بالمرايا إلى المستقبِل", Vector3(112, 14.2, -338)],
+	["جبال الصمت: بوابة العزل", "اخطُ على أحجار الضغط من الأخفّ إلى الأثقل", Vector3(145, 14.2, -390)],
 ]
 var map_layer: CanvasLayer
 
@@ -2739,6 +2826,7 @@ func _process(dt: float) -> void:
 	pump_radio()
 	update_street(dt)
 	update_missions(dt)
+	pl_update()
 	cut_check()
 	mosque_audio()
 	update_broadcast(dt)
@@ -2847,6 +2935,24 @@ func mr_shots() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/mr2.png"))
 
+func pl_shots() -> void:
+	mr_done = true
+	mr_gate2.position.y = 8.0
+	player.global_position = Vector3(146.0, 14.2, -390.0)
+	player.rotation.y = -PI / 2.0
+	for k in 40:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/pl1.png"))
+	for sz in [1, 2, 3, 4]:
+		player.global_position = Vector3(PL_X[PL_SZ.find(sz)], 14.2, -390.0)
+		for k in 25:
+			await get_tree().process_frame
+	player.global_position = Vector3(190.0, 14.2, -380.0)
+	player.rotation.y = -PI / 2.0
+	for k in 120:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/pl2.png"))
+
 func fl_shots() -> void:
 	player.global_position = Vector3(48.0, 14.2, -312.0)
 	player.rotation.y = -PI / 2.0
@@ -2865,8 +2971,7 @@ func run_shots() -> void:
 	Gov.jump_hour(15.5)
 	Gov.lock_end = 0.0
 	if OS.get_cmdline_user_args().has("--onlyfl"):
-		await fl_shots()
-		await mr_shots()
+		await pl_shots()
 		get_tree().quit()
 		return
 	var spots := [
