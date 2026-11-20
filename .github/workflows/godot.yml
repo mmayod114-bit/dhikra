@@ -12,11 +12,11 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends xvfb libgl1 libxcursor1 libxinerama1 libxi6 mesa-vulkan-drivers unzip
-          curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
           unzip -q g.zip
           curl -fsSL -o godot_game/font.ttf https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf || echo FONTFAIL
-          timeout 300 ./Godot_v4.7-stable_linux.x86_64 --headless --path godot_game --import || true
-          timeout 1100 xvfb-run -a -s "-screen 0 960x440x24" ./Godot_v4.7-stable_linux.x86_64 --path godot_game --rendering-driver opengl3 --resolution 960x440 -- --shots 2>&1 | tail -25
+          timeout 300 ./redot.linuxbsd.editor.x86_64 --headless --path godot_game --import || true
+          timeout 1100 xvfb-run -a -s "-screen 0 960x440x24" ./redot.linuxbsd.editor.x86_64 --path godot_game --rendering-driver opengl3 --resolution 960x440 -- --shots 2>&1 | tail -25
           ls godot_game
       - name: Commit
         if: always()

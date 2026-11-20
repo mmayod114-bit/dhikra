@@ -8,18 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Export Godot web
+      - name: Export web
         run: |
-          curl -sL -o g.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          curl -sL -o t.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          curl -sL -o t.tpz https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_export_templates.tpz
           unzip -q g.zip
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p ~/.local/share/redot/export_templates/26.3.stable
           unzip -q t.tpz -d tt
-          cp tt/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          cp tt/templates/* ~/.local/share/redot/export_templates/26.3.stable/
           curl -fsSL -o godot_game/font.ttf https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf || echo FONTFAIL
           mkdir -p build
-          ./Godot_v4.3-stable_linux.x86_64 --headless --path godot_game --import || true
-          ./Godot_v4.3-stable_linux.x86_64 --headless --path godot_game --export-release Web ../build/index.html 2>&1 | tail -15
+          ./redot.linuxbsd.editor.x86_64 --headless --path godot_game --import || true
+          ./redot.linuxbsd.editor.x86_64 --headless --path godot_game --export-release Web ../build/index.html 2>&1 | tail -15
           cd build && zip -q -r ../duroob-web.zip . && cd ..
           ls -la duroob-web.zip
       - name: Publish zip to release
@@ -27,4 +27,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete web-preview -y --cleanup-tag || true
-          gh release create web-preview duroob-web.zip --title "Web preview (itch.io zip)" --notes "Godot web build. Upload this zip to itch.io as an HTML project."
+          gh release create web-preview duroob-web.zip --title "Web preview (itch.io zip)" --notes "Web build. Upload this zip to itch.io as an HTML project."
