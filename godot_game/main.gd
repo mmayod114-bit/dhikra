@@ -3068,7 +3068,10 @@ func lib_shots() -> void:
 	for k in 420:
 		await get_tree().process_frame
 	player.rotation.y = 0.0
-	(player.get_node("Cam") as Camera3D).rotation.x = 0.22
+	player.cam.rotation.x = 0.25
+	player.global_position += Vector3(0, 0, 4.0)
+	for k in 20:
+		await get_tree().process_frame
 	print("LIBY ", player.global_position, " plat ", el_plat.position.y)
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lb2.png"))
 
