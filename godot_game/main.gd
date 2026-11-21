@@ -1580,7 +1580,7 @@ func update_missions(dt: float) -> void:
 		mlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
 		mlbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		mlbl.add_theme_constant_override("outline_size", 6)
-		mlbl.position = Vector2(16, 176)
+		mlbl.position = Vector2(12, 200)
 		mlbl.text = "الأختام الذهبية: 0/%d" % SEAL_AT.size()
 		(quest.get_parent() as Node).add_child(mlbl)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -2527,7 +2527,9 @@ func _ready() -> void:
 	quest.add_theme_color_override("font_color", Color(0.9, 0.95, 0.8))
 	quest.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	quest.add_theme_constant_override("outline_size", 6)
-	quest.position = Vector2(16, 44)
+	quest.position = Vector2(12, 54)
+	panel_style(quest)
+	panel_style(chip, Color(0.5, 0.8, 0.75))
 	cl.add_child(quest)
 	btn = Button.new()
 	btn.text = "تفاعل"
@@ -2667,6 +2669,23 @@ const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدس�
 
 const ICONS := {"س": "i101", "ر": "i67", "ع": "i99", "م": "i131", "ف": "i102", "ق": "i18", "ط": "i98", "ص": "i124"}
 
+func panel_style(lbl: Label, accent := Color(0.9, 0.7, 0.36)) -> void:
+	var p := StyleBoxFlat.new()
+	p.bg_color = Color(0.07, 0.06, 0.05, 0.72)
+	p.border_color = accent
+	p.border_width_left = 4
+	p.border_width_bottom = 1
+	p.border_width_top = 1
+	p.border_width_right = 1
+	p.set_corner_radius_all(12)
+	p.content_margin_left = 14
+	p.content_margin_right = 14
+	p.content_margin_top = 6
+	p.content_margin_bottom = 6
+	p.shadow_color = Color(0, 0, 0, 0.45)
+	p.shadow_size = 5
+	lbl.add_theme_stylebox_override("normal", p)
+
 func build_actions(cl: CanvasLayer) -> void:
 	for i in ACTS.size():
 		var outer := i >= 4
@@ -2755,8 +2774,55 @@ func build_actions(cl: CanvasLayer) -> void:
 			sfx("step", Vector3.INF, -8.0)
 		player.jump())
 	cl.add_child(jb)
+	# حقيبة الأدوات: الأدوات الثانوية مخفية وتنبثق بأنيميشن عند فتحها
+	var sec := ["س", "ر", "ع", "ف", "ق", "ص"]
+	for kk in sec:
+		var bb: Button = act_btns[kk]
+		bb.pivot_offset = Vector2(33, 33)
+		bb.visible = false
+		bb.scale = Vector2(0.3, 0.3)
+		bb.modulate.a = 0.0
+	var bag := Button.new()
+	bag.anchor_left = 1.0
+	bag.anchor_right = 1.0
+	bag.anchor_top = 1.0
+	bag.anchor_bottom = 1.0
+	bag.offset_left = -250
+	bag.offset_right = -180
+	bag.offset_top = -62
+	bag.offset_bottom = 8
+	bag.pivot_offset = Vector2(35, 35)
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.12, 0.2, 0.22, 0.88)
+	bsb.border_color = Color(0.9, 0.7, 0.36)
+	bsb.set_border_width_all(3)
+	bsb.set_corner_radius_all(35)
+	bsb.shadow_color = Color(0, 0, 0, 0.5)
+	bsb.shadow_size = 6
+	for st2 in ["normal", "hover", "focus", "pressed"]:
+		bag.add_theme_stylebox_override(st2, bsb)
+	bag.text = "الحقيبة"
+	bag.add_theme_font_override("font", Gov.font)
+	bag.add_theme_font_size_override("font_size", 16)
+	bag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+	bag.pressed.connect(func():
+		bag_open = not bag_open
+		sfx("lever", Vector3.INF, -12.0)
+		for kk2 in sec:
+			var b2: Button = act_btns[kk2]
+			var tw := create_tween()
+			if bag_open:
+				b2.visible = true
+				tw.tween_property(b2, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.parallel().tween_property(b2, "modulate:a", 1.0, 0.2)
+			else:
+				tw.tween_property(b2, "scale", Vector2(0.3, 0.3), 0.15)
+				tw.parallel().tween_property(b2, "modulate:a", 0.0, 0.15)
+				tw.tween_callback(func(): b2.visible = false))
+	cl.add_child(bag)
 
 var lamp: OmniLight3D
+var bag_open := false
 var guide_ping := 0.0
 var g_beam: MeshInstance3D
 var g_arrow: Label
@@ -2919,6 +2985,7 @@ func update_guide(dt: float) -> void:
 		g_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		g_lbl.custom_minimum_size = Vector2(640, 0)
 		g_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel_style(g_lbl, Color(1.0, 0.82, 0.35))
 		par.add_child(g_lbl)
 		g_beam = MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -2949,10 +3016,10 @@ func update_guide(dt: float) -> void:
 	var loc := player.global_transform.basis.inverse() * (tp - pp)
 	g_arrow.visible = dist > 3.0
 	g_arrow.rotation = atan2(loc.x, -loc.z)
-	g_arrow.position = Vector2(vs.x * 0.5 - 30.0, 6.0)
+	g_arrow.position = Vector2(vs.x - 270.0, 50.0)
 	g_lbl.visible = true
 	g_lbl.text = "%s  —  %d م" % [str(g[1]), int(dist)]
-	g_lbl.position = Vector2(16.0, 136.0)
+	g_lbl.position = Vector2(12.0, quest.position.y + quest.size.y + 8.0)
 	g_beam.visible = true
 	g_beam.global_position = Vector3(tp.x, tp.y + 35.0, tp.z)
 	update_trail(int(g[2]), pp, tp)
