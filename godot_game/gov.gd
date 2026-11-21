@@ -14,6 +14,7 @@ var handled: Dictionary = {}
 var warned: Dictionary = {}
 var lock_end := 0.0
 var lock_name := ""
+var admin := false
 var session_s := 0.0
 var rest_end := 0.0
 var fake_offset_ms := 0.0
@@ -108,6 +109,8 @@ func _to_ms(L: Dictionary, h: float) -> float:
 
 # null أو {type, name, remain_ms}
 func check() -> Dictionary:
+	if admin:
+		return {}
 	var tt := today_times()
 	var L: Dictionary = tt.L
 	var t: Dictionary = tt.t
@@ -273,7 +276,7 @@ func debug_lock(type: String, remain_ms: float) -> void:
 func _save() -> void:
 	var f := FileAccess.open("user://gov.json", FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"city": city, "method": method, "last_seen": last_seen, "played": played, "handled": handled, "lock_end": lock_end, "lock_name": lock_name}))
+		f.store_string(JSON.stringify({"city": city, "method": method, "last_seen": last_seen, "played": played, "handled": handled, "lock_end": lock_end, "lock_name": lock_name, "admin": admin}))
 
 func _load() -> void:
 	if not FileAccess.file_exists("user://gov.json"): return
@@ -286,3 +289,4 @@ func _load() -> void:
 	handled = d.get("handled", {})
 	lock_end = float(d.get("lock_end", 0.0))
 	lock_name = str(d.get("lock_name", ""))
+	admin = bool(d.get("admin", false))

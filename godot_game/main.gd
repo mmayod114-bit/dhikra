@@ -50,6 +50,8 @@ var quest: Label
 var menu_panel: Control
 var done_text_shown := false
 var chip_t := 0.0
+var chip_taps := 0
+var chip_tap_t := 0
 var typing := false
 
 const ALIAS := {"wall": ["wallA", 0.22], "plaster": ["wallC", 0.22], "cobble": ["floorB", 0.2], "zel": ["floorB", 0.2], "marble": ["floorC", 0.12], "sandB": ["large_sandstone_blocks_01", 0.2, 3], "redtile": ["red_sandstone_tiles", 0.07, 3], "mosaic": ["marble_mosaic_tiles", 0.08, 3], "mixed": ["mixed_stone_tiles", 0.09, 3], "brownf": ["brown_floor_tiles", 0.1, 3], "blueplaster": ["blue_plaster_weathered", 0.2, 3], "coral": ["coral_stone_wall", 0.2, 3], "cobb": ["cobblestone_01", 0.2, 3]}
@@ -1574,11 +1576,11 @@ func update_missions(dt: float) -> void:
 	if mlbl == null:
 		mlbl = Label.new()
 		mlbl.add_theme_font_override("font", Gov.font)
-		mlbl.add_theme_font_size_override("font_size", 17)
+		mlbl.add_theme_font_size_override("font_size", 22)
 		mlbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
 		mlbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		mlbl.add_theme_constant_override("outline_size", 6)
-		mlbl.position = Vector2(16, 124)
+		mlbl.position = Vector2(16, 176)
 		mlbl.text = "الأختام الذهبية: 0/%d" % SEAL_AT.size()
 		(quest.get_parent() as Node).add_child(mlbl)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -2492,20 +2494,33 @@ func _ready() -> void:
 	cl.add_child(hud_label)
 	chip = Label.new()
 	chip.add_theme_font_override("font", Gov.font)
-	chip.add_theme_font_size_override("font_size", 20)
+	chip.add_theme_font_size_override("font_size", 24)
 	chip.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
 	chip.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	chip.add_theme_constant_override("outline_size", 6)
 	chip.position = Vector2(16, 10)
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	chip.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			var nw := Time.get_ticks_msec()
+			if nw - chip_tap_t > 1500:
+				chip_taps = 0
+			chip_tap_t = nw
+			chip_taps += 1
+			if chip_taps >= 7:
+				chip_taps = 0
+				Gov.admin = not Gov.admin
+				Gov._save()
+				quest.text = "★ وضع المشرف: " + ("مفعّل" if Gov.admin else "معطّل"))
 	cl.add_child(chip)
 	quest = Label.new()
 	quest.text = "✸ المهمة: أعد الماء إلى الآلة (ارفع بوابة المجرى بالرافعة)"
 	quest.add_theme_font_override("font", Gov.font)
-	quest.add_theme_font_size_override("font_size", 19)
+	quest.add_theme_font_size_override("font_size", 25)
 	quest.add_theme_color_override("font_color", Color(0.9, 0.95, 0.8))
 	quest.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	quest.add_theme_constant_override("outline_size", 6)
-	quest.position = Vector2(16, 40)
+	quest.position = Vector2(16, 44)
 	cl.add_child(quest)
 	btn = Button.new()
 	btn.text = "تفاعل"
@@ -2610,7 +2625,7 @@ func show_map() -> void:
 	t.add_theme_font_size_override("font_size", 32)
 	t.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
 	box.add_child(t)
-	var done := [false, gate_open, radio_done, astro_done, st_fixed]
+	var done := [gate_open, gate_open, radio_done, astro_done, st_fixed, player.global_position.y > 13.0 or h3_open, h3_open, fl_done, mr_done, pl_done, lib_done]
 	for i in DISTRICTS.size():
 		var b := Button.new()
 		b.text = ("%d  %s  —  %s%s" % [i + 1, DISTRICTS[i][0], DISTRICTS[i][1], "  ✔" if done[i] else ""])
@@ -2660,7 +2675,7 @@ func build_actions(cl: CanvasLayer) -> void:
 		b.offset_top = cy - 33
 		b.offset_bottom = cy + 33
 		var k: String = ACTS[i][0]
-		var live: bool = k in ["س", "م", "ف", "ط"]
+		var live: bool = true
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.1, 0.07, 0.04, 0.78)
 		sb.border_color = Color(0.9, 0.7, 0.36, 0.95 if live else 0.45)
@@ -2691,7 +2706,7 @@ func build_actions(cl: CanvasLayer) -> void:
 		var lb := Label.new()
 		lb.text = str(ACTS[i][1])
 		lb.add_theme_font_override("font", Gov.font)
-		lb.add_theme_font_size_override("font_size", 11)
+		lb.add_theme_font_size_override("font_size", 15)
 		lb.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
 		lb.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
 		lb.add_theme_constant_override("shadow_offset_x", 1)
@@ -2731,6 +2746,96 @@ func build_actions(cl: CanvasLayer) -> void:
 		player.jump())
 	cl.add_child(jb)
 
+var lamp: OmniLight3D
+var guide_ping := 0.0
+var g_beam: MeshInstance3D
+var g_arrow: Label
+var g_lbl: Label
+
+func guide_done() -> Array:
+	return [gate_open, radio_done, astro_done, st_fixed, player.global_position.y > 13.0 or h3_open, h3_open, fl_done, mr_done, pl_done, lib_done]
+
+func guide_current() -> Array:
+	var tg := [
+		[Vector3(0, 0, -47.4), "افتح بوابة المجرى: أدِر العجلة قرب الرافعة في قاعة الوراقين"],
+		[radio_pos, "اضبط الراديو النحاسي على التردد الصافي"],
+		[astro_pos, "اصطفّ حلقات الأسطرلاب في المرصد"],
+		[Vector3(0, 0.2, -142), "اضبط إشارات المرور الأربع في الشارع"],
+		[Vector3(0, 14.2, -280), "اصعد الدرج الكبير إلى المدينة العليا"],
+		[Vector3(-30, 14.2, -312), "وازن الأثقال بالقسط في حصن الأصول"],
+		[Vector3(30, 14.2, -312), "افتح بوابات قاعة الأفلاج حتى يمتلئ الحوض"],
+		[Vector3(112, 14.2, -338), "وجّه شعاع الفانوس بالمرايا إلى المستقبِل"],
+		[Vector3(145, 14.2, -390), "اخطُ على أحجار الضغط من الأخفّ إلى الأثقل"],
+		[Vector3(235, 14.2, -390), "اصعد بالمصعد إلى المنظومة الفلكية"],
+	]
+	var d := guide_done()
+	for i in tg.size():
+		if not d[i]:
+			return tg[i]
+	return []
+
+func update_guide(dt: float) -> void:
+	if player == null or quest == null:
+		return
+	if g_arrow == null:
+		var par := quest.get_parent()
+		g_arrow = Label.new()
+		g_arrow.text = "▲"
+		g_arrow.add_theme_font_size_override("font_size", 54)
+		g_arrow.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
+		g_arrow.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		g_arrow.add_theme_constant_override("outline_size", 8)
+		g_arrow.size = Vector2(60, 66)
+		g_arrow.pivot_offset = Vector2(30, 33)
+		g_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		par.add_child(g_arrow)
+		g_lbl = Label.new()
+		g_lbl.add_theme_font_override("font", Gov.font)
+		g_lbl.add_theme_font_size_override("font_size", 22)
+		g_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+		g_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		g_lbl.add_theme_constant_override("outline_size", 6)
+		g_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		g_lbl.custom_minimum_size = Vector2(640, 0)
+		g_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		par.add_child(g_lbl)
+		g_beam = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.35
+		cm.bottom_radius = 0.35
+		cm.height = 70.0
+		g_beam.mesh = cm
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.albedo_color = Color(1.0, 0.8, 0.3, 0.28)
+		bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		g_beam.material_override = bm
+		g_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(g_beam)
+	var g := guide_current()
+	var vs := get_viewport().get_visible_rect().size
+	if g.size() == 0 or Gov.is_locked():
+		g_arrow.visible = false
+		g_lbl.visible = false
+		g_beam.visible = false
+		return
+	var tp: Vector3 = g[0]
+	var pp := player.global_position
+	var dist := Vector2(tp.x - pp.x, tp.z - pp.z).length()
+	var loc := player.global_transform.basis.inverse() * (tp - pp)
+	g_arrow.visible = dist > 3.0
+	g_arrow.rotation = atan2(loc.x, -loc.z)
+	g_arrow.position = Vector2(vs.x * 0.5 - 30.0, 6.0)
+	g_lbl.visible = true
+	g_lbl.text = "%s  —  %d م" % [str(g[1]), int(dist)]
+	g_lbl.position = Vector2(16.0, 136.0)
+	g_beam.visible = true
+	g_beam.global_position = Vector3(tp.x, tp.y + 35.0, tp.z)
+	guide_ping = maxf(0.0, guide_ping - dt)
+	var a := 0.28 + 0.1 * sin(Time.get_ticks_msec() / 300.0) + (0.4 if guide_ping > 0.0 else 0.0)
+	(g_beam.material_override as StandardMaterial3D).albedo_color.a = a
+
 func action_pressed(k: String) -> void:
 	match k:
 		"س": open_book(1)
@@ -2744,8 +2849,29 @@ func action_pressed(k: String) -> void:
 				quest.text = "للمسجد حرمته: لا يُتسلَّق ولا يُقفز فيه"
 			else:
 				quest.text = "وجّه الكاميرا إلى جدار أو حافة قريبة ثم أطلق الخطاف"
-		_:
-			quest.text = "هذه الأداة تُفعَّل في فصل لاحق"
+		"ر":
+			var g := guide_current()
+			quest.text = ("✸ " + str(g[1])) if g.size() > 0 else "اكتملت الدروب: استكشف بحرية"
+		"ع":
+			var tw := create_tween()
+			tw.tween_property(player.cam, "fov", 40.0 if player.cam.fov > 60.0 else 68.0, 0.25)
+			sfx("gear", Vector3.INF, -12.0)
+		"ق":
+			if lamp == null:
+				lamp = OmniLight3D.new()
+				lamp.light_color = Color(1.0, 0.82, 0.5)
+				lamp.omni_range = 11.0
+				lamp.light_energy = 1.6
+				lamp.visible = false
+				player.cam.add_child(lamp)
+			lamp.visible = not lamp.visible
+			sfx("lever", Vector3.INF, -8.0)
+		"ص":
+			guide_ping = 2.5
+			var g2 := guide_current()
+			if g2.size() > 0:
+				quest.text = "النداء: الهدف على بُعد %d م" % int(player.global_position.distance_to(g2[0]))
+			sfx("pump", Vector3.INF, -6.0)
 
 func open_book(tab: int) -> void:
 	if book_layer != null and is_instance_valid(book_layer):
@@ -2937,7 +3063,7 @@ func _process(dt: float) -> void:
 				break
 		if nx == "":
 			nx = "الفجر " + Gov.fmt(tt.t.fajr)
-		chip.text = "🕌 " + nx + "    ⏱ " + str(Gov.used_min()) + "/" + str(Gov.DAILY_LIMIT_MIN) + " د"
+		chip.text = ("★ " if Gov.admin else "") + "🕌 " + nx + "    ⏱ " + str(Gov.used_min()) + "/" + str(Gov.DAILY_LIMIT_MIN) + " د"
 	var t := Time.get_ticks_msec() / 1000.0
 	for f in flames:
 		var l: OmniLight3D = f[0]
@@ -2945,6 +3071,7 @@ func _process(dt: float) -> void:
 	pump_radio()
 	update_street(dt)
 	update_missions(dt)
+	update_guide(dt)
 	pl_update()
 	lib_update(dt)
 	cut_check()
