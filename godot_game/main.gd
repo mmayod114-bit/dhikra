@@ -2307,6 +2307,8 @@ func sfx(cat: String, pos: Vector3 = Vector3.INF, vol := 0.0, loop := false) -> 
 	var path := "res://sfx/%s_%d.ogg" % [cat, randi() % (n + 1)]
 	if ResourceLoader.exists("res://sfx/%s.ogg" % cat):
 		path = "res://sfx/%s.ogg" % cat
+	if cat == "adhan":
+		path = "res://sfx/adhan_1.ogg"  # أذان مكة المكرمة
 	if not ResourceLoader.exists(path):
 		return null
 	var st = load(path)
@@ -2778,9 +2780,9 @@ func guide_current() -> Array:
 	]
 	var d := guide_done()
 	if not gate_open:
-		return tg[0]
+		return tg[0] + [0]
 	if guide_manual >= 0 and guide_manual < tg.size() and not d[guide_manual]:
-		return tg[guide_manual]
+		return tg[guide_manual] + [guide_manual]
 	var best := -1
 	var bd := 1.0e9
 	for i in tg.size():
@@ -2790,9 +2792,97 @@ func guide_current() -> Array:
 		if di < bd:
 			bd = di
 			best = i
-	return tg[best] if best >= 0 else []
+	return (tg[best] + [best]) if best >= 0 else []
 
 var guide_manual := -1
+var g_trail: Array = []
+
+func route_for(idx: int, pp: Vector3, tp: Vector3) -> Array:
+	var spine: Array = [Vector3(0, 0, -47.4), Vector3(0, 0, -142), Vector3(0, 0, -232), Vector3(0, 14.2, -280), Vector3(0, 14.2, -312)]
+	var r: Array = []
+	match idx:
+		0, 1, 2:
+			r = [pp, tp]
+		3:
+			r = [Vector3(0, 0, -47.4), tp]
+		4:
+			r = spine.slice(0, 4)
+			r.append(tp)
+		5:
+			r = spine + [tp]
+		6:
+			r = spine + [Vector3(46, 14.2, -312), tp]
+		7:
+			r = spine + [Vector3(112, 14.2, -312), tp]
+		8:
+			r = spine + [Vector3(112, 14.2, -312), Vector3(112, 14.2, -390), tp]
+		_:
+			r = spine + [Vector3(112, 14.2, -312), Vector3(112, 14.2, -390), Vector3(200, 14.2, -390), tp]
+	return r
+
+func update_trail(idx: int, pp: Vector3, tp: Vector3) -> void:
+	if g_trail.is_empty():
+		var tm := StandardMaterial3D.new()
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tm.albedo_color = Color(1.0, 0.82, 0.3, 0.85)
+		tm.no_depth_test = false
+		for k in 16:
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.3
+			cm.bottom_radius = 0.3
+			cm.height = 0.03
+			mi.mesh = cm
+			mi.material_override = tm.duplicate()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			g_trail.append(mi)
+	var pts: Array = route_for(idx, pp, tp)
+	# أقرب نقطة على المسار إلى اللاعب
+	var bi := 0
+	var bt := 0.0
+	var bd := 1.0e9
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var ab := b - a
+		var tt := clampf((pp - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var dd := (a + ab * tt).distance_to(pp)
+		if dd < bd:
+			bd = dd
+			bi = i
+			bt = tt
+	var dist_ahead := 3.0 + fmod(Time.get_ticks_msec() / 1000.0 * 2.0, 2.5)
+	var seg := bi
+	var cur: Vector3 = (pts[bi] as Vector3).lerp(pts[bi + 1], bt)
+	var k := 0
+	while k < g_trail.size():
+		var mi: MeshInstance3D = g_trail[k]
+		var rem := dist_ahead
+		var p := cur
+		var sg := seg
+		var ok := true
+		while rem > 0.0:
+			var nxt: Vector3 = pts[sg + 1]
+			var dl := p.distance_to(nxt)
+			if dl >= rem:
+				p = p.move_toward(nxt, rem)
+				rem = 0.0
+			else:
+				rem -= dl
+				p = nxt
+				sg += 1
+				if sg >= pts.size() - 1:
+					ok = false
+					break
+		mi.visible = ok
+		if ok:
+			mi.global_position = Vector3(p.x, p.y + 0.06, p.z)
+			var al := clampf(1.0 - float(k) / float(g_trail.size()), 0.15, 1.0)
+			((mi.material_override) as StandardMaterial3D).albedo_color.a = al * 0.9
+		dist_ahead += 2.6
+		k += 1
 
 func guide_cycle() -> void:
 	var d := guide_done()
@@ -2850,6 +2940,8 @@ func update_guide(dt: float) -> void:
 		g_arrow.visible = false
 		g_lbl.visible = false
 		g_beam.visible = false
+		for mm in g_trail:
+			(mm as Node3D).visible = false
 		return
 	var tp: Vector3 = g[0]
 	var pp := player.global_position
@@ -2863,6 +2955,7 @@ func update_guide(dt: float) -> void:
 	g_lbl.position = Vector2(16.0, 136.0)
 	g_beam.visible = true
 	g_beam.global_position = Vector3(tp.x, tp.y + 35.0, tp.z)
+	update_trail(int(g[2]), pp, tp)
 	guide_ping = maxf(0.0, guide_ping - dt)
 	var a := 0.28 + 0.1 * sin(Time.get_ticks_msec() / 300.0) + (0.4 if guide_ping > 0.0 else 0.0)
 	(g_beam.material_override as StandardMaterial3D).albedo_color.a = a
@@ -3360,12 +3453,14 @@ func update_life(t: float) -> void:
 			n.position = (m[1] as Vector3) + (m[2] as Vector3) * (sin(t * float(m[4]) + float(m[5])) * float(m[3]))
 
 func life_shots() -> void:
-	st_fixed = true
-	player.global_position = Vector3(-8.0, 1.3, -158.0)
-	player.rotation.y = 0.9
+	gate_open = true
+	radio_done = true
+	astro_done = true
+	st_fixed = false
+	player.global_position = Vector3(0.0, 1.3, -60.0)
+	player.rotation.y = 0.0
 	lamp_use(0)
 	lamp_use(1)
-	travel_to(Vector3(-8.0, 1.3, -158.0), "اختبار")
 	for k in 90:
 		await get_tree().process_frame
 	player.cam.rotation.x = 0.1
