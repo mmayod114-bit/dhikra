@@ -2342,6 +2342,8 @@ func interact() -> void:
 		tune_radio()
 	elif (not astro_done) and player.global_position.distance_to(astro_pos) < 2.6:
 		astro_press()
+	elif lamp_near() >= 0:
+		lamp_use(lamp_near())
 	elif street_near() >= 0:
 		street_set(street_near())
 	elif h3_stones.size() == 3 and h3_near() >= 0:
@@ -2425,6 +2427,7 @@ func _ready() -> void:
 	build_plates()
 	build_library()
 	build_life()
+	build_lamps()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2644,9 +2647,11 @@ func show_map() -> void:
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
 		var pos: Vector3 = DISTRICTS[i][2]
+		var dname: String = str(DISTRICTS[i][0])
 		b.pressed.connect(func():
-			player.global_position = pos
-			map_layer.queue_free())
+			map_layer.queue_free()
+			get_tree().paused = menu_panel.visible or Gov.is_locked()
+			travel_to(pos, dname))
 		box.add_child(b)
 	var c := Button.new()
 	c.text = "رجوع"
@@ -2907,6 +2912,8 @@ func save_game() -> void:
 	cf.set_value("p", "bc", bc_got)
 	cf.set_value("p", "ms", ms_seen.keys())
 	cf.set_value("p", "seals", seal_got)
+	cf.set_value("p", "lamps", lamps_lit)
+	cf.set_value("p", "chapters", [fl_done, mr_done, pl_done, lib_done, h3_open])
 	cf.set_value("p", "pos", player.global_position)
 	cf.set_value("p", "rot", player.rotation.y)
 	cf.set_value("s", "sens", sens)
@@ -2934,6 +2941,11 @@ func load_game() -> void:
 		return
 	for k in cf.get_value("p", "ms", []):
 		ms_seen[int(k)] = true
+	for k in cf.get_value("p", "lamps", []):
+		var li := int(k)
+		if li < lamps.size() and not lamps_lit.has(li):
+			lamps_lit.append(li)
+			lamp_set_lit(li)
 	for k in cf.get_value("p", "seals", []):
 		var si := int(k)
 		if si < seals.size() and not seal_got.has(si):
@@ -3084,7 +3096,7 @@ func _process(dt: float) -> void:
 		(act_btns["م"] as Button).modulate = Color(1.6, 1.3, 0.7) if btn.visible else Color(1, 1, 1, 0.8)
 	for g in gears:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, g[1] * dt)
-	btn.visible = street_near() >= 0 or ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
+	btn.visible = lamp_near() >= 0 or street_near() >= 0 or ((not gate_open) and player.global_position.distance_to(Vector3(0, 0, -47.4)) < 2.4) or ((not radio_done) and player.global_position.distance_to(radio_pos) < 2.6) or ((not astro_done) and player.global_position.distance_to(astro_pos) < 2.6)
 	if gate_open:
 		wheel.rotate_z(-1.1 * dt)
 	# مخطوطات: النص يظهر عند الاقتراب
@@ -3324,12 +3336,109 @@ func update_life(t: float) -> void:
 
 func life_shots() -> void:
 	st_fixed = true
-	player.global_position = Vector3(0, 1.3, -150.0)
-	player.rotation.y = 0.0
+	player.global_position = Vector3(-8.0, 1.3, -158.0)
+	player.rotation.y = 0.9
+	lamp_use(0)
+	lamp_use(1)
+	travel_to(Vector3(-8.0, 1.3, -158.0), "اختبار")
 	for k in 90:
 		await get_tree().process_frame
 	player.cam.rotation.x = 0.1
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/life1.png"))
+
+var lamps: Array = []
+var lamps_lit: Array = []
+const LAMP_POS := [Vector3(-12.5, 0, -165), Vector3(12.5, 0, -176), Vector3(-12.5, 0, -214), Vector3(12.5, 0, -226), Vector3(-12.5, 14.2, -275), Vector3(12.5, 14.2, -300), Vector3(-12, 0, -40), Vector3(12, 0, -62)]
+const LAMP_COL := [Color(1.0, 0.75, 0.35), Color(0.5, 0.9, 0.8), Color(1.0, 0.55, 0.35), Color(0.7, 0.8, 1.0)]
+
+func build_lamps() -> void:
+	var iron := plain(Color(0.3, 0.27, 0.25), 0.5, 0.8)
+	for i in LAMP_POS.size():
+		var p: Vector3 = LAMP_POS[i]
+		box(p + Vector3(0, 0.25, 0), Vector3(0.6, 0.5, 0.6), iron, false)
+		cyl(p + Vector3(0, 1.2, 0), 0.1, 1.8, iron)
+		var gm := plain(Color(0.25, 0.22, 0.2), 0.3, 0.2)
+		var gl := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.32
+		sm.height = 0.64
+		gl.mesh = sm
+		gl.material_override = gm
+		gl.position = p + Vector3(0, 2.3, 0)
+		add_child(gl)
+		var li := OmniLight3D.new()
+		li.light_color = LAMP_COL[i % LAMP_COL.size()]
+		li.omni_range = 12.0
+		li.light_energy = 2.2
+		li.visible = false
+		li.position = p + Vector3(0, 2.4, 0)
+		add_child(li)
+		lamps.append([p, gl, li, LAMP_COL[i % LAMP_COL.size()]])
+
+func lamp_set_lit(i: int) -> void:
+	var l: Array = lamps[i]
+	var m := plain(l[3], 0.3, 0.0, 3.0)
+	(l[1] as MeshInstance3D).material_override = m
+	(l[2] as OmniLight3D).visible = true
+
+func lamp_near() -> int:
+	if player == null:
+		return -1
+	for i in lamps.size():
+		if lamps_lit.has(i):
+			continue
+		if (lamps[i][0] as Vector3).distance_to(player.global_position) < 2.8:
+			return i
+	return -1
+
+func lamp_use(i: int) -> void:
+	lamps_lit.append(i)
+	lamp_set_lit(i)
+	sfx("lever", Vector3.INF, -4.0)
+	if lamps_lit.size() >= lamps.size():
+		quest.text = "✓ أُضيئت مصابيح المدينة كلها (%d/%d): أحسنت" % [lamps_lit.size(), lamps.size()]
+	else:
+		quest.text = "أُضيء مصباح (%d/%d): ابحث عن بقية المصابيح في الشوارع والمدينة العليا" % [lamps_lit.size(), lamps.size()]
+	save_game()
+
+var travel_layer: CanvasLayer
+
+func travel_to(pos: Vector3, name: String) -> void:
+	if travel_layer != null and is_instance_valid(travel_layer):
+		return
+	travel_layer = CanvasLayer.new()
+	travel_layer.layer = 99
+	travel_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(travel_layer)
+	var cr := ColorRect.new()
+	cr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cr.color = Color(0.04, 0.03, 0.02, 0.0)
+	travel_layer.add_child(cr)
+	var lb := Label.new()
+	lb.text = name
+	lb.set_anchors_preset(Control.PRESET_CENTER)
+	lb.custom_minimum_size = Vector2(800, 80)
+	lb.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 400.0, get_viewport().get_visible_rect().size.y * 0.45)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_theme_font_override("font", Gov.font)
+	lb.add_theme_font_size_override("font_size", 44)
+	lb.add_theme_color_override("font_color", Color(0.96, 0.82, 0.5))
+	lb.modulate.a = 0.0
+	travel_layer.add_child(lb)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(cr, "color:a", 1.0, 0.35)
+	tw.parallel().tween_property(lb, "modulate:a", 1.0, 0.35)
+	tw.tween_callback(func():
+		player.global_position = pos
+		player.velocity = Vector3.ZERO
+		sfx("gear", Vector3.INF, -6.0))
+	tw.tween_interval(0.7)
+	tw.tween_property(cr, "color:a", 0.0, 0.5)
+	tw.parallel().tween_property(lb, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func():
+		travel_layer.queue_free()
+		travel_layer = null)
 
 func lib_shots() -> void:
 	pl_done = true
