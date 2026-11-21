@@ -2147,13 +2147,12 @@ func update_street(dt: float) -> void:
 		return
 	if player.global_position.z < -138.0 and not st_fixed:
 		quest.text = "✸ المهمة: اضبط إشارات المرور الأربع (%d/4)\nالمركبات واقفة عند التقاطع" % _posts_done()
-	if not st_fixed:
-		return
-	st_phase += dt
+	if st_fixed:
+		st_phase += dt
 	var g0 := int(st_phase / 7.0) % 2 == 0
 	for v in vehicles:
 		var ax: int = v[1]
-		var can: bool = g0 if ax == 0 else not g0
+		var can: bool = (g0 if ax == 0 else not g0) and st_fixed
 		var t: float = v[4]
 		var d: float = v[2]
 		var nt := t + d * 2.6 * dt
@@ -2372,6 +2371,7 @@ func use_lever() -> void:
 	Gov.toast.emit("فُتح الباب الحجري إلى مراصد النجوم")
 
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	sfx_ambient()
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
 	room(Vector3(0, 0, 0), 22, 22, 9, {"n": 5.0}, "sandB", "redtile")
@@ -2424,6 +2424,7 @@ func _ready() -> void:
 	build_mirrors()
 	build_plates()
 	build_library()
+	build_life()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2566,6 +2567,7 @@ func _ready() -> void:
 	tl.name = "T"
 	vb.add_child(tl)
 	vb.add_child(_opt_btn("خريطة الدروب", show_map))
+	vb.add_child(_opt_btn("خروج من اللعبة", ask_quit))
 	vb.add_child(_opt_btn("تغيير المدينة", cycle_city))
 	vb.add_child(_opt_btn("تغيير الجودة", cycle_quality))
 	var cb := Button.new()
@@ -2969,10 +2971,6 @@ func set_ui_scale(v: float, store := true) -> void:
 	if store:
 		save_game()
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save_game()
-
 func _title_btn(text: String, cb: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -3070,6 +3068,7 @@ func _process(dt: float) -> void:
 		l.light_energy = f[1] * (0.88 + 0.12 * sin(t * 9.0 + f[2]) * sin(t * 4.3 + f[2]))
 	pump_radio()
 	update_street(dt)
+	update_life(t)
 	update_missions(dt)
 	update_guide(dt)
 	pl_update()
@@ -3121,6 +3120,60 @@ func apply_quality() -> void:
 		get_viewport().scaling_3d_scale = [1.0, 1.0, 1.0][quality]
 	if not OS.get_cmdline_user_args().has("--shots"):
 		get_viewport().msaa_3d = Viewport.MSAA_2X if quality == 1 else (Viewport.MSAA_4X if quality == 2 else Viewport.MSAA_DISABLED)
+
+var quit_layer: CanvasLayer
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		save_game()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if quit_layer != null and is_instance_valid(quit_layer):
+			close_quit()
+		else:
+			ask_quit()
+
+func close_quit() -> void:
+	if quit_layer != null and is_instance_valid(quit_layer):
+		quit_layer.queue_free()
+	quit_layer = null
+	get_tree().paused = menu_panel.visible or Gov.is_locked()
+
+func ask_quit() -> void:
+	if quit_layer != null and is_instance_valid(quit_layer):
+		return
+	quit_layer = CanvasLayer.new()
+	quit_layer.layer = 95
+	quit_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(quit_layer)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.05, 0.03, 0.02, 0.88)
+	quit_layer.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.offset_left = -260
+	box.offset_right = 260
+	box.offset_top = -110
+	box.offset_bottom = 110
+	box.add_theme_constant_override("separation", 16)
+	bg.add_child(box)
+	var t := Label.new()
+	t.text = "هل تريد الخروج من اللعبة؟\nيُحفظ تقدمك تلقائيًا"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", Gov.font)
+	t.add_theme_font_size_override("font_size", 30)
+	t.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	box.add_child(t)
+	var stay := _opt_btn("البقاء في اللعبة", close_quit)
+	stay.custom_minimum_size = Vector2(0, 70)
+	box.add_child(stay)
+	var out := _opt_btn("خروج", func():
+		save_game()
+		Gov._save()
+		get_tree().quit())
+	out.custom_minimum_size = Vector2(0, 70)
+	box.add_child(out)
+	get_tree().paused = true
 
 func _opt_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
@@ -3182,6 +3235,102 @@ func mr_shots() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/mr2.png"))
 
+var movers: Array = []
+
+func build_life() -> void:
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	var dark := plain(Color(0.2, 0.15, 0.11), 0.6, 0.5)
+	var iron := plain(Color(0.35, 0.33, 0.32), 0.5, 0.8)
+	# مكابس على جانبي الشارع
+	for side in [-1.0, 1.0]:
+		var zz := -150.0
+		while zz > -232.0:
+			box(Vector3(side * 15.9, 0.5, zz), Vector3(1.0, 1.0, 1.4), dark, false)
+			var rod := cyl(Vector3(side * 15.9, 1.6, zz), 0.28, 2.2, brass)
+			movers.append([rod, rod.position, Vector3.UP, 0.9, 1.6 + fmod(zz, 3.0) * 0.1, zz * 0.37])
+			zz -= 5.5
+	# عربات علوية على قضبان تعبر الشارع
+	var zz2 := -150.0
+	while zz2 > -230.0:
+		box(Vector3(0, 7.6, zz2), Vector3(34, 0.25, 0.35), iron, false)
+		var tr := Node3D.new()
+		tr.position = Vector3(0, 6.9, zz2)
+		add_child(tr)
+		var tb := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.6, 0.9, 1.1)
+		tb.mesh = bm
+		tb.material_override = brass
+		tr.add_child(tb)
+		var ch := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.08, 0.7, 0.08)
+		ch.mesh = cm
+		ch.material_override = dark
+		ch.position = Vector3(0, 0.8, 0)
+		tr.add_child(ch)
+		movers.append([tr, tr.position, Vector3.RIGHT, 14.0, 0.5 + fmod(absf(zz2), 7.0) * 0.05, zz2])
+		zz2 -= 13.0
+	# بندولات معلّقة
+	for zp in [-158.0, -176.0, -206.0, -224.0]:
+		for xp in [-9.0, 9.0]:
+			box(Vector3(xp, 7.6, zp), Vector3(0.3, 0.3, 0.3), iron, false)
+			var pv := Node3D.new()
+			pv.position = Vector3(xp, 7.5, zp)
+			add_child(pv)
+			var arm := MeshInstance3D.new()
+			var am := CylinderMesh.new()
+			am.top_radius = 0.04
+			am.bottom_radius = 0.04
+			am.height = 2.6
+			arm.mesh = am
+			arm.material_override = dark
+			arm.position = Vector3(0, -1.3, 0)
+			pv.add_child(arm)
+			var bob := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.4
+			sm.height = 0.8
+			bob.mesh = sm
+			bob.material_override = brass
+			bob.position = Vector3(0, -2.7, 0)
+			pv.add_child(bob)
+			movers.append([pv, Vector3.ZERO, Vector3.FORWARD, 0.5, 1.9, xp + zp])
+	# عجلات تروس على الجدران
+	for zc in [-160.0, -184.0, -212.0]:
+		cog(Vector3(-16.4, 4.0, zc), 1.7, 14, Vector3.RIGHT, 0.5)
+		cog(Vector3(16.4, 4.0, zc + 6.0), 1.3, 11, Vector3.RIGHT, -0.7)
+	# المدينة العليا: عربات علوية وبندولات
+	for zu in [-268.0, -284.0, -300.0, -316.0]:
+		box(Vector3(0, 21.8, zu), Vector3(40, 0.25, 0.35), iron, false)
+		var tu := Node3D.new()
+		tu.position = Vector3(0, 21.1, zu)
+		add_child(tu)
+		var tub := MeshInstance3D.new()
+		var tum := BoxMesh.new()
+		tum.size = Vector3(1.8, 1.0, 1.2)
+		tub.mesh = tum
+		tub.material_override = brass
+		tu.add_child(tub)
+		movers.append([tu, tu.position, Vector3.RIGHT, 16.0, 0.45 + fmod(absf(zu), 5.0) * 0.04, zu])
+
+func update_life(t: float) -> void:
+	for m in movers:
+		var n: Node3D = m[0]
+		if m[2] == Vector3.FORWARD:
+			n.rotation.x = sin(t * float(m[4]) + float(m[5])) * float(m[3])
+		else:
+			n.position = (m[1] as Vector3) + (m[2] as Vector3) * (sin(t * float(m[4]) + float(m[5])) * float(m[3]))
+
+func life_shots() -> void:
+	st_fixed = true
+	player.global_position = Vector3(0, 1.3, -150.0)
+	player.rotation.y = 0.0
+	for k in 90:
+		await get_tree().process_frame
+	player.cam.rotation.x = 0.1
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/life1.png"))
+
 func lib_shots() -> void:
 	pl_done = true
 	pl_gate.position.y = 8.0
@@ -3238,7 +3387,7 @@ func run_shots() -> void:
 	Gov.jump_hour(15.5)
 	Gov.lock_end = 0.0
 	if OS.get_cmdline_user_args().has("--onlyfl"):
-		await lib_shots()
+		await life_shots()
 		get_tree().quit()
 		return
 	var spots := [
