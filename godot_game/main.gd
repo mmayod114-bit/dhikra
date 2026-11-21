@@ -2428,6 +2428,7 @@ func _ready() -> void:
 	build_library()
 	build_life()
 	build_lamps()
+	open_world_gates()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2776,10 +2777,33 @@ func guide_current() -> Array:
 		[Vector3(235, 14.2, -390), "اصعد بالمصعد إلى المنظومة الفلكية"],
 	]
 	var d := guide_done()
+	if not gate_open:
+		return tg[0]
+	if guide_manual >= 0 and guide_manual < tg.size() and not d[guide_manual]:
+		return tg[guide_manual]
+	var best := -1
+	var bd := 1.0e9
 	for i in tg.size():
-		if not d[i]:
-			return tg[i]
-	return []
+		if d[i]:
+			continue
+		var di: float = (tg[i][0] as Vector3).distance_to(player.global_position)
+		if di < bd:
+			bd = di
+			best = i
+	return tg[best] if best >= 0 else []
+
+var guide_manual := -1
+
+func guide_cycle() -> void:
+	var d := guide_done()
+	var n := d.size()
+	var start := guide_manual if guide_manual >= 0 else -1
+	for k in range(1, n + 1):
+		var i := (start + k) % n
+		if not d[i] and i != 0:
+			guide_manual = i
+			return
+	guide_manual = -1
 
 func update_guide(dt: float) -> void:
 	if player == null or quest == null:
@@ -2857,6 +2881,7 @@ func action_pressed(k: String) -> void:
 			else:
 				quest.text = "وجّه الكاميرا إلى جدار أو حافة قريبة ثم أطلق الخطاف"
 		"ر":
+			guide_cycle()
 			var g := guide_current()
 			quest.text = ("✸ " + str(g[1])) if g.size() > 0 else "اكتملت الدروب: استكشف بحرية"
 		"ع":
@@ -3350,6 +3375,12 @@ var lamps: Array = []
 var lamps_lit: Array = []
 const LAMP_POS := [Vector3(-12.5, 0, -165), Vector3(12.5, 0, -176), Vector3(-12.5, 0, -214), Vector3(12.5, 0, -226), Vector3(-12.5, 14.2, -275), Vector3(12.5, 14.2, -300), Vector3(-12, 0, -40), Vector3(12, 0, -62)]
 const LAMP_COL := [Color(1.0, 0.75, 0.35), Color(0.5, 0.9, 0.8), Color(1.0, 0.55, 0.35), Color(0.7, 0.8, 1.0)]
+
+func open_world_gates() -> void:
+	# عالم مفتوح: كل البوابات بين الأحياء مفتوحة من البداية، والمهام تُنجَز بأي ترتيب
+	for n in [fl_wall, mr_gate, mr_wall, mr_gate2, pl_wall, pl_gate]:
+		if n != null:
+			(n as Node3D).position.y = 8.0
 
 func build_lamps() -> void:
 	var iron := plain(Color(0.3, 0.27, 0.25), 0.5, 0.8)
