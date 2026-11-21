@@ -1100,6 +1100,8 @@ const CUTS := {
 	"street": ["الشوارع: مدينة مغلقة تحت سقف واحد.", "الآلات تدير الإشارات، وصوت الإذاعة يمرّ بين الأحياء.", "اقترب من محطات الاستماع حين تمرّ المركبة الإذاعية."],
 	"upper": ["المدينة العليا: صعدتَ الدرج الكبير.", "هنا المسجد والبيوت القديمة، والسقف بعيد حتى لا يُرى.", "ادخل البيوت، وافتح أبوابها، واصعد أدوارها."],
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
+	"lib": ["الفصل السابع: مكتبة الحكمة الكبرى.", "«وَقُل رَّبِّ زِدْنِي عِلْماً».", "اصعد بالمصعد الميكانيكي إلى المنظومة المركزية: قف على المنصّة واضغط زر التفاعل."],
+	"end": ["ختام الرحلة.", "«وَمَا أُوتِيتُم مِّنَ الْعِلْمِ إِلَّا قَلِيلاً».", "بلغتَ مسرج الحكمة الكبرى. تُفتح الآن المدن كلها بوضع التفكر والاستكشاف الكامل."],
 	"mt": ["الفصل السادس: جبال الصمت.", "«وَالْجِبَالَ أَوْتَاداً».", "اخطُ على أحجار الضغط بالترتيب: من الأصغر حجمًا إلى الأكبر."],
 	"mir": ["الفصل الخامس: طرق القوافل.", "«وَعَلَامَاتٍ وَبِالنَّجْمِ هُمْ يَهْتَدُونَ».", "أدر المرايا النحاسية لتوجّه شعاع الفانوس إلى المستقبِل في آخر القاعة."],
 	"falaj": ["الفصل الرابع: قاعة الأفلاج.", "«وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ».", "الماء يجري من العين الأم: افتح البوابة الأولى، وأغلق بوابة التصريف، وافتح الثالثة."],
@@ -1112,6 +1114,8 @@ func cut_check() -> void:
 	var pp: Vector3 = player.global_position
 	if pp.y < 5.0 and pp.z < -146.0 and pp.z > -236.0 and not cut_seen.has("street"):
 		play_cut("street")
+	elif pp.y > 13.0 and pp.x > 232.0 and pp.x < 318.0 and pp.z < -346.0 and not cut_seen.has("lib"):
+		play_cut("lib")
 	elif pp.y > 13.0 and pp.x > 140.0 and pp.x < 227.0 and pp.z < -346.0 and not cut_seen.has("mt"):
 		play_cut("mt")
 	elif pp.y > 13.0 and pp.x > 46.0 and pp.x < 136.0 and pp.z < -346.0 and pp.z > -380.0 and not cut_seen.has("mir"):
@@ -1967,6 +1971,117 @@ func pl_update() -> void:
 				sfx("gear", Vector3.INF, -6.0)
 				quest.text = "اختلّ الترتيب: ابدأ من الأخفّ حجمًا فالأكبر"
 
+var el_plat: Node3D
+var el_up := false
+var el_busy := false
+var el_t := 0.0
+var lib_rings: Array = []
+var lib_done := false
+const EL_C := Vector2(273.0, -388.0)
+
+func build_library() -> void:
+	var y0 := 14.0
+	var stone := stone_mat(Color(0.95, 0.88, 0.72), 0.2)
+	var brass := plain(Color(0.78, 0.55, 0.25), 0.3, 0.85)
+	var cx := 273.0
+	box(Vector3(cx, y0 - 0.5, -388.5), Vector3(90.0, 1.0, 91.0), mat("cobble", 0.15, Color(0.75, 0.66, 0.52)), true)
+	box(Vector3(cx, 100.5, -388.5), Vector3(92.0, 1.0, 93.0), plain(Color(0.2, 0.15, 0.1), 0.8), false)
+	box(Vector3(318.5, 57.0, -388.5), Vector3(1.0, 86.0, 91.0), stone, true)
+	for zz in [-343.0, -434.5]:
+		box(Vector3(cx, 57.0, zz), Vector3(92.0, 86.0, 1.0), stone, true)
+	for colx in [240.0, 306.0]:
+		for colz in [-360.0, -418.0]:
+			cyl(Vector3(colx, y0 + 15.0, colz), 1.3, 30.0, stone, true, 16)
+			cyl(Vector3(colx, y0 + 0.3, colz), 1.8, 0.6, brass, false, 16)
+	var lc := [Color(1.0, 0.82, 0.55), Color(0.85, 0.92, 1.0), Color(1.0, 0.72, 0.42)]
+	var li := 0
+	for lz in [-362.0, -390.0, -420.0]:
+		for lx in [245.0, 273.0, 303.0]:
+			light(Vector3(lx, y0 + 8.0, lz), 5.0, 34.0, lc[li % 3], false)
+			li += 1
+	light(Vector3(273.0, 38.0, -402.0), 4.0, 22.0, Color(1.0, 0.85, 0.5), false)
+	for gl in [Vector2(258, -374), Vector2(288, -374), Vector2(258, -402), Vector2(288, -402)]:
+		light(Vector3(gl.x, 38.0, gl.y), 3.5, 20.0, Color(1.0, 0.78, 0.5), false)
+	for sx in range(236, 316, 8):
+		furn("i76", Vector3(sx, y0, -342.4), 2.4, 0.5, PI)
+		furn("i81", Vector3(sx + 4, y0, -433.6), 2.4, 0.5, 0.0)
+		furn("i64", Vector3(318.0, y0, -350.0 - (sx - 236) * 1.0), 2.2, 0.6, -PI / 2.0)
+	# المصعد الميكانيكي
+	el_plat = blk(Vector3(EL_C.x, y0 + 0.15, EL_C.y), Vector3(6.0, 0.3, 6.0), brass, true)
+	for px in [-2.8, 2.8]:
+		for pz in [-2.8, 2.8]:
+			cyl(Vector3(EL_C.x + px, y0 + 1.0, EL_C.y + pz), 0.1, 2.0, brass, false, 8)
+	var gy := 34.0
+	var gm := stone_mat(Color(0.85, 0.74, 0.55), 0.3)
+	box(Vector3(259.5, gy - 0.25, -388.0), Vector3(19.0, 0.5, 48.0), gm, true)
+	box(Vector3(286.5, gy - 0.25, -388.0), Vector3(19.0, 0.5, 48.0), gm, true)
+	box(Vector3(273.0, gy - 0.25, -374.0), Vector3(8.0, 0.5, 20.0), gm, true)
+	box(Vector3(273.0, gy - 0.25, -402.0), Vector3(8.0, 0.5, 20.0), gm, true)
+	for sz2 in [-364.0, -412.0]:
+		box(Vector3(273.0, gy + 0.55, sz2), Vector3(46.0, 1.1, 0.3), brass, true)
+	for sx2 in [250.0, 296.0]:
+		box(Vector3(sx2, gy + 0.55, -388.0), Vector3(0.3, 1.1, 48.0), brass, true)
+	# المنظومة الفلكية المركزية: حلقات نحاسية دوّارة
+	cyl(Vector3(273.0, gy + 0.4, -402.0), 2.6, 0.8, stone, true, 24)
+	var rmat := plain(Color(0.9, 0.62, 0.25), 0.3, 0.2)
+	rmat.emission_enabled = true
+	rmat.emission = Color(0.8, 0.5, 0.15)
+	rmat.emission_energy_multiplier = 1.2
+	for k in 3:
+		var tm := MeshInstance3D.new()
+		var tr := TorusMesh.new()
+		tr.outer_radius = 2.4 - k * 0.5
+		tr.inner_radius = tr.outer_radius - 0.12
+		tm.mesh = tr
+		tm.material_override = rmat
+		tm.position = Vector3(273.0, gy + 3.2, -402.0)
+		tm.rotation = Vector3(k * 1.05, 0.0, k * 0.6)
+		add_child(tm)
+		lib_rings.append(tm)
+	var core := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	core.mesh = sm
+	var cm := plain(Color(1.0, 0.8, 0.4), 0.2)
+	cm.emission_enabled = true
+	cm.emission = Color(1.0, 0.7, 0.2)
+	core.material_override = cm
+	core.position = Vector3(273.0, gy + 3.2, -402.0)
+	add_child(core)
+	fac_quad("i183", Vector3(250.2, gy, -388.0), 3.0, -PI / 2.0)
+
+func el_near() -> bool:
+	var pp := player.global_position
+	return Vector2(pp.x, pp.z).distance_to(EL_C) < 3.6 and pp.x > 228.0 and absf(pp.y - el_plat.position.y) < 1.5
+
+func el_go() -> void:
+	if el_busy:
+		return
+	el_busy = true
+	el_up = not el_up
+	sfx("gear", Vector3.INF, -4.0)
+	var ty := 34.15 if el_up else 14.15
+	var tw := create_tween()
+	tw.tween_property(el_plat, "position:y", ty, 6.0)
+	tw.tween_callback(func(): el_busy = false)
+
+func lib_update(dt: float) -> void:
+	if el_plat == null or player == null:
+		return
+	for k in lib_rings.size():
+		(lib_rings[k] as Node3D).rotate_y(dt * (0.5 + k * 0.3))
+		(lib_rings[k] as Node3D).rotate_x(dt * 0.25)
+	if el_busy:
+		var pp := player.global_position
+		if Vector2(pp.x, pp.z).distance_to(EL_C) < 4.2:
+			player.global_position = Vector3(pp.x, el_plat.position.y + 0.17, pp.z)
+			player.velocity.y = 0.0
+	var q := player.global_position
+	if q.y > 33.0 and Vector2(q.x, q.z).distance_to(Vector2(273.0, -402.0)) < 7.0 and not cut_seen.has("end"):
+		lib_done = true
+		play_cut("end")
+
 func make_cart(ry: float) -> bool:
 	var c := Node3D.new()
 	var body := plain(Color(0.45, 0.3, 0.16), 0.6, 0.3)
@@ -2234,6 +2349,8 @@ func interact() -> void:
 		fl_toggle(fl_near())
 	elif mr_node.size() == 4 and mr_near() >= 0:
 		mr_toggle(mr_near())
+	elif el_plat != null and el_near():
+		el_go()
 	elif door_near() >= 0:
 		toggle_door(door_near())
 
@@ -2304,6 +2421,7 @@ func _ready() -> void:
 	build_falaj()
 	build_mirrors()
 	build_plates()
+	build_library()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
 	manuscript(Vector3(-8, 0, -118))
@@ -2463,6 +2581,7 @@ const DISTRICTS := [
 	["قاعة الأفلاج: هندسة الري", "افتح البوابات المناسبة حتى يمتلئ الحوض", Vector3(30, 14.2, -312)],
 	["محطة القوافل: مرايا التوجيه", "وجّه شعاع الفانوس بالمرايا إلى المستقبِل", Vector3(112, 14.2, -338)],
 	["جبال الصمت: بوابة العزل", "اخطُ على أحجار الضغط من الأخفّ إلى الأثقل", Vector3(145, 14.2, -390)],
+	["مكتبة الحكمة الكبرى", "اصعد بالمصعد إلى المنظومة الفلكية المركزية", Vector3(235, 14.2, -390)],
 ]
 var map_layer: CanvasLayer
 
@@ -2827,6 +2946,7 @@ func _process(dt: float) -> void:
 	update_street(dt)
 	update_missions(dt)
 	pl_update()
+	lib_update(dt)
 	cut_check()
 	mosque_audio()
 	update_broadcast(dt)
@@ -2935,6 +3055,23 @@ func mr_shots() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/mr2.png"))
 
+func lib_shots() -> void:
+	pl_done = true
+	pl_gate.position.y = 8.0
+	player.global_position = Vector3(262.0, 14.2, -388.0)
+	player.rotation.y = -PI / 2.0
+	for k in 40:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lb1.png"))
+	player.global_position = Vector3(EL_C.x, 14.3, EL_C.y)
+	el_go()
+	for k in 420:
+		await get_tree().process_frame
+	player.rotation.y = 0.0
+	(player.get_node("Cam") as Camera3D).rotation.x = 0.22
+	print("LIBY ", player.global_position, " plat ", el_plat.position.y)
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/lb2.png"))
+
 func pl_shots() -> void:
 	mr_done = true
 	mr_gate2.position.y = 8.0
@@ -2971,7 +3108,7 @@ func run_shots() -> void:
 	Gov.jump_hour(15.5)
 	Gov.lock_end = 0.0
 	if OS.get_cmdline_user_args().has("--onlyfl"):
-		await pl_shots()
+		await lib_shots()
 		get_tree().quit()
 		return
 	var spots := [
