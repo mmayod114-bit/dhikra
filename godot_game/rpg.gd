@@ -6,6 +6,13 @@ var lvl := 1
 var pts := 0
 var skills := {"spd": 0, "jmp": 0, "hook": 0, "lamp": 0}
 var skin := 0
+var shake := 0.0
+var punch := 0.0
+var combo := 0
+var combo_t := 0.0
+var grade: ColorRect
+var combo_l: Label
+var flash: ColorRect
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -39,6 +46,11 @@ const SQ := [
 	{"id": "up_tour", "name": "طواف الساحة العليا", "start": Vector3(0, 14.2, -272), "rings": [Vector3(10, 15.4, -280), Vector3(10, 15.4, -300), Vector3(-10, 15.4, -300), Vector3(-10, 15.4, -280), Vector3(0, 15.4, -290)], "time": 40.0, "xp": 80},
 	{"id": "up_race", "name": "سباق المدينة العليا", "start": Vector3(0, 14.2, -274), "rings": [Vector3(0, 15.4, -284), Vector3(0, 15.4, -296), Vector3(0, 15.4, -308), Vector3(0, 15.4, -318)], "time": 20.0, "xp": 70},
 	{"id": "up_jump", "name": "قفزة الأسطح", "start": Vector3(-12, 14.2, -276), "rings": [Vector3(-6, 16.3, -284), Vector3(6, 16.3, -294), Vector3(-6, 16.3, -304)], "time": 30.0, "xp": 90},
+	{"id": "gear_run", "name": "عدو التروس الكبرى", "start": Vector3(0, 0, -152), "rings": [Vector3(-8, 4.5, -164), Vector3(8, 4.5, -178), Vector3(-8, 4.5, -192), Vector3(8, 4.5, -206), Vector3(0, 4.5, -220)], "time": 34.0, "xp": 110},
+	{"id": "pipe_run", "name": "ممر الأنابيب", "start": Vector3(-14, 14.2, -276), "rings": [Vector3(-8, 15.4, -284), Vector3(-2, 17.0, -292), Vector3(4, 15.4, -300), Vector3(10, 17.0, -308), Vector3(4, 15.4, -316)], "time": 30.0, "xp": 100},
+	{"id": "plaza_circle", "name": "دوّامة الساحة", "start": Vector3(10, 14.2, -290), "rings": [Vector3(7.1, 15.4, -282.9), Vector3(0.0, 15.4, -280.0), Vector3(-7.1, 15.4, -282.9), Vector3(-10.0, 15.4, -290.0), Vector3(-7.1, 15.4, -297.1), Vector3(-0.0, 15.4, -300.0), Vector3(7.1, 15.4, -297.1), Vector3(10, 15.4, -290)], "time": 36.0, "xp": 120},
+	{"id": "hall_zig", "name": "تعرّج الوراقين", "start": Vector3(0, 0, -8), "rings": [Vector3(-6, 1.3, -14), Vector3(6, 1.3, -20), Vector3(-6, 1.3, -26), Vector3(6, 1.3, -32), Vector3(-6, 1.3, -38), Vector3(0, 1.3, -44)], "time": 28.0, "xp": 60},
+	{"id": "street_sprint", "name": "عدو الشارع الأخير", "start": Vector3(0, 0, -150), "rings": [Vector3(0, 1.3, -170), Vector3(0, 1.3, -195), Vector3(0, 1.3, -220), Vector3(0, 1.3, -232)], "time": 14.0, "xp": 130},
 	{"id": "disc_fort", "name": "اكتشاف حصن الأصول", "start": Vector3(-40, 14.2, -312), "rings": [Vector3(-60, 15.4, -312)], "time": 0.0, "xp": 40},
 	{"id": "disc_falaj", "name": "اكتشاف قاعة الأفلاج", "start": Vector3(40, 14.2, -312), "rings": [Vector3(60, 15.4, -312)], "time": 0.0, "xp": 40},
 	{"id": "disc_mir", "name": "اكتشاف محطة المرايا", "start": Vector3(112, 14.2, -338), "rings": [Vector3(112, 15.4, -362)], "time": 0.0, "xp": 40},
@@ -107,9 +119,95 @@ func _ready() -> void:
 			open_map())
 	par.add_child(mini)
 	_build_marks()
+	_build_juice(par)
 	apply_skills()
 	apply_skin()
 	_refresh_hud()
+
+func _build_juice(par: Node) -> void:
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nuniform float pulse = 0.0;\nvoid fragment(){ vec2 u = UV - 0.5; float v = smoothstep(0.35, 0.95, length(u) * 1.25); vec3 tint = vec3(1.0, 0.72, 0.4); COLOR = vec4(mix(vec3(0.02,0.01,0.0), tint, pulse), v * 0.5 + pulse * 0.12); }"
+	var gm := ShaderMaterial.new()
+	gm.shader = sh
+	grade = ColorRect.new()
+	grade.material = gm
+	grade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	par.add_child(grade)
+	par.move_child(grade, 0)
+	flash = ColorRect.new()
+	flash.color = Color(1, 0.9, 0.55, 0.0)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	par.add_child(flash)
+	combo_l = Label.new()
+	combo_l.add_theme_font_override("font", Gov.font)
+	combo_l.add_theme_font_size_override("font_size", 46)
+	combo_l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	combo_l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	combo_l.add_theme_constant_override("outline_size", 8)
+	combo_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_l.modulate.a = 0.0
+	par.add_child(combo_l)
+
+func burst(pos: Vector3, col: Color, n := 28) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = n
+	p.lifetime = 0.7
+	p.explosiveness = 1.0
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3(0, -6, 0)
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.14, 0.14)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mt.albedo_color = col
+	qm.material = mt
+	p.mesh = qm
+	p.position = pos
+	m.add_child(p)
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
+
+func hit(power: float, col := Color(1.0, 0.85, 0.4)) -> void:
+	shake = maxf(shake, power)
+	punch = maxf(punch, power * 6.0)
+	flash.color = Color(col.r, col.g, col.b, 0.22)
+
+func combo_add() -> void:
+	combo = combo + 1 if combo_t > 0.0 else 1
+	combo_t = 3.0
+	if combo >= 2:
+		combo_l.text = "×%d  تتابع!" % combo
+		combo_l.modulate.a = 1.0
+		combo_l.scale = Vector2(1.4, 1.4)
+		combo_l.pivot_offset = Vector2(100, 24)
+
+func _juice(dt: float) -> void:
+	var p: CharacterBody3D = m.player
+	var cam: Camera3D = p.cam
+	shake = maxf(shake - dt * 1.6, 0.0)
+	punch = maxf(punch - dt * 40.0, 0.0)
+	combo_t = maxf(combo_t - dt, 0.0)
+	if combo_t <= 0.0:
+		combo = 0
+	combo_l.modulate.a = clampf(combo_t, 0.0, 1.0) if combo >= 2 else 0.0
+	combo_l.scale = combo_l.scale.lerp(Vector2.ONE, 0.2)
+	var vs: Vector2 = m.get_viewport().get_visible_rect().size
+	combo_l.position = Vector2(vs.x * 0.5 - 100.0, 210.0)
+	flash.color.a = maxf(flash.color.a - dt * 0.8, 0.0)
+	var sp := Vector2(p.velocity.x, p.velocity.z).length()
+	var tf := 68.0 + clampf((sp - 3.0) * 2.2, 0.0, 6.0) + punch * 0.4
+	if not m.get("fov_zoom"):
+		cam.fov = lerpf(cam.fov, tf, 0.12)
+	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.12
+	cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.12
+	(grade.material as ShaderMaterial).set_shader_parameter("pulse", clampf(flash.color.a * 1.5, 0.0, 0.4))
 
 func to_dict() -> Dictionary:
 	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin}
@@ -138,6 +236,8 @@ func add_xp(n: int, why := "") -> void:
 		lvl += 1
 		pts += 1
 		say("ارتقيتَ إلى المستوى %d  ✦  نقطة مهارة جديدة" % lvl)
+		hit(0.8, Color(1, 0.95, 0.6))
+		burst(m.player.global_position + Vector3(0, 1.2, 0), Color(1, 0.9, 0.4), 60)
 		m.sfx("gear", Vector3.INF, -4.0)
 	if why != "" and toast_t <= 0.0:
 		say("+%d خبرة  %s" % [n, why])
@@ -257,6 +357,7 @@ func _process(dt: float) -> void:
 		return
 	var pp: Vector3 = m.player.global_position
 	toast_t -= dt
+	_juice(dt)
 	toast.modulate.a = clampf(toast_t, 0.0, 1.0)
 	toast.position = Vector2(m.get_viewport().get_visible_rect().size.x * 0.5 - 350.0, 150.0)
 	var vs: Vector2 = m.get_viewport().get_visible_rect().size
@@ -319,6 +420,11 @@ func _process(dt: float) -> void:
 	if (pp + Vector3(0, 1.0, 0)).distance_to(tgt) < 2.3:
 		sq_step += 1
 		m.sfx("clock", Vector3.INF, -2.0)
+		burst(tgt, Color(1.0, 0.85, 0.35))
+		hit(0.35)
+		combo_add()
+		if float(q["time"]) > 0.0:
+			sq_t += 2.0
 		if sq_step >= rings.size():
 			sq_done.append(q["id"])
 			sq_marks[sq_active].visible = false

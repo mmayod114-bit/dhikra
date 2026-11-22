@@ -2902,6 +2902,7 @@ var g_lbl: Label
 func guide_done() -> Array:
 	return [gate_open, radio_done, astro_done, st_fixed, player.global_position.y > 13.0 or h3_open, h3_open, fl_done, mr_done, pl_done, lib_done]
 
+var fov_zoom := false
 var g_target_override := Vector3.INF
 var guide_custom := Vector3.INF
 var guide_custom_name := ""
@@ -3130,7 +3131,8 @@ func action_pressed(k: String) -> void:
 			quest.text = ("✸ " + str(g[1])) if g.size() > 0 else "اكتملت الدروب: استكشف بحرية"
 		"ع":
 			var tw := create_tween()
-			tw.tween_property(player.cam, "fov", 40.0 if player.cam.fov > 60.0 else 68.0, 0.25)
+			fov_zoom = not fov_zoom
+			tw.tween_property(player.cam, "fov", 40.0 if fov_zoom else 68.0, 0.25)
 			sfx("gear", Vector3.INF, -12.0)
 		"ق":
 			if lamp == null:
