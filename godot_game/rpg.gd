@@ -5,6 +5,7 @@ var xp := 0
 var lvl := 1
 var pts := 0
 var skills := {"spd": 0, "jmp": 0, "hook": 0, "lamp": 0}
+var skin := 0
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -107,10 +108,11 @@ func _ready() -> void:
 	par.add_child(mini)
 	_build_marks()
 	apply_skills()
+	apply_skin()
 	_refresh_hud()
 
 func to_dict() -> Dictionary:
-	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc}
+	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin}
 
 func from_dict(d: Variant) -> void:
 	if not (d is Dictionary):
@@ -124,6 +126,7 @@ func from_dict(d: Variant) -> void:
 			skills[k] = int(sk.get(k, 0))
 	sq_done = d.get("sq", [])
 	disc = d.get("disc", [])
+	skin = int(d.get("skin", 0))
 
 func need(l: int) -> int:
 	return int(80.0 * pow(float(l), 1.4))
@@ -154,6 +157,35 @@ func apply_skills() -> void:
 	p.set("hook_rng", 24.0 + 5.0 * float(skills["hook"]))
 	if m.lamp != null:
 		m.lamp.omni_range = 11.0 + 3.0 * float(skills["lamp"])
+
+const SKINS := [
+	["نحاسي", 1, Color(0.85, 0.5, 0.25), Color(0.12, 0.07, 0.04, 0.82), Color(0, 0, 0, 0.5), 3],
+	["فضي", 3, Color(0.82, 0.88, 0.95), Color(0.07, 0.09, 0.12, 0.85), Color(0.5, 0.7, 1.0, 0.45), 4],
+	["ذهبي مزخرف", 6, Color(1.0, 0.82, 0.3), Color(0.16, 0.1, 0.03, 0.88), Color(1.0, 0.75, 0.2, 0.7), 5],
+]
+
+func skin_ok(i: int) -> bool:
+	return lvl >= int(SKINS[i][1]) or Gov.admin
+
+func apply_skin() -> void:
+	var sk: Array = SKINS[skin]
+	var par: Node = m.quest.get_parent()
+	for kk in m.act_btns.keys():
+		var b: Button = m.act_btns[kk]
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = sk[3]
+		sb.border_color = sk[2]
+		sb.set_border_width_all(int(sk[5]))
+		sb.set_corner_radius_all(33)
+		sb.shadow_color = sk[4]
+		sb.shadow_size = 8 if skin > 0 else 6
+		if skin == 2:
+			sb.border_blend = true
+		var sp := sb.duplicate() as StyleBoxFlat
+		sp.bg_color = (sk[2] as Color).darkened(0.55)
+		for st in ["normal", "hover", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override("pressed", sp)
 
 func _refresh_hud() -> void:
 	if hud == null:
@@ -575,6 +607,29 @@ func _skills_ui(bg: Control) -> void:
 			_skills_ui(bg))
 		hb.add_child(b)
 		vb.add_child(hb)
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 12)
+	for si in SKINS.size():
+		var sbt := Button.new()
+		var okk := skin_ok(si)
+		sbt.text = str(SKINS[si][0]) + ("" if okk else "  🔒 م%d" % int(SKINS[si][1]))
+		sbt.disabled = not okk
+		sbt.add_theme_font_override("font", Gov.font)
+		sbt.add_theme_font_size_override("font_size", 22)
+		if si == skin:
+			sbt.add_theme_color_override("font_color", SKINS[si][2])
+		sbt.pressed.connect(func():
+			skin = si
+			apply_skin()
+			m.save_game()
+			_skills_ui(bg))
+		sh.add_child(sbt)
+	var sl := Label.new()
+	sl.text = "مظهر الأدوات:"
+	sl.add_theme_font_override("font", Gov.font)
+	sl.add_theme_font_size_override("font_size", 24)
+	vb.add_child(sl)
+	vb.add_child(sh)
 	var done := Label.new()
 	done.text = "المهام الجانبية المنجزة: %d/%d    ·    الأحياء المكتشفة: %d/%d" % [sq_done.size(), SQ.size(), disc.size(), m.DISTRICTS.size()]
 	done.add_theme_font_override("font", Gov.font)
