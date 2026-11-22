@@ -56,6 +56,7 @@ var map_c := Vector2(130, -215)
 var map_z := 0.9
 var map_sel := -1
 var map_info: Control
+var ui_theme: Theme
 
 const SK_NAMES := {"spd": "السرعة", "jmp": "القفز", "hook": "مدى الخطاف", "lamp": "ضوء القنديل"}
 const SQ := [
@@ -139,6 +140,8 @@ func _ready() -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			open_map())
 	par.add_child(mini)
+	_build_theme()
+	_style_menu()
 	_build_marks()
 	_build_juice(par)
 	_build_world(par)
@@ -161,6 +164,87 @@ func _ready() -> void:
 	apply_skills()
 	apply_skin()
 	_refresh_hud()
+	if "--uishots" in OS.get_cmdline_user_args():
+		_ui_shots()
+
+func _sb(bg: Color, border: Color, bw: int, rad: int, mx := 14, my := 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(rad)
+	sb.content_margin_left = mx
+	sb.content_margin_right = mx
+	sb.content_margin_top = my
+	sb.content_margin_bottom = my
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 6
+	return sb
+
+func _build_theme() -> void:
+	var th := Theme.new()
+	th.default_font = Gov.font
+	var brass := Color(0.82, 0.62, 0.3)
+	th.set_stylebox("normal", "Button", _sb(Color(0.15, 0.1, 0.055, 0.96), brass, 2, 10))
+	th.set_stylebox("hover", "Button", _sb(Color(0.24, 0.16, 0.08, 0.98), Color(1.0, 0.82, 0.45), 2, 10))
+	th.set_stylebox("pressed", "Button", _sb(Color(0.08, 0.055, 0.03, 1.0), Color(1.0, 0.9, 0.6), 3, 10))
+	th.set_stylebox("disabled", "Button", _sb(Color(0.1, 0.09, 0.08, 0.85), Color(0.4, 0.36, 0.3), 2, 10))
+	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_color("font_color", "Button", Color(0.97, 0.9, 0.72))
+	th.set_color("font_hover_color", "Button", Color(1, 1, 1))
+	th.set_color("font_disabled_color", "Button", Color(0.55, 0.5, 0.42))
+	th.set_stylebox("panel", "PanelContainer", _sb(Color(0.065, 0.047, 0.032, 0.98), brass, 3, 16, 18, 14))
+	th.set_constant("separation", "VBoxContainer", 8)
+	ui_theme = th
+	m.get_tree().root.theme = th
+	m.menu_panel.theme = th
+	m.menu_panel.z_index = 60
+
+func _frame(bg: Control) -> void:
+	var f := Panel.new()
+	f.set_anchors_preset(Control.PRESET_FULL_RECT)
+	f.offset_left = 8
+	f.offset_top = 8
+	f.offset_right = -8
+	f.offset_bottom = -8
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0), Color(0.82, 0.62, 0.3), 3, 14, 0, 0))
+	bg.add_child(f)
+	var f2 := Panel.new()
+	f2.set_anchors_preset(Control.PRESET_FULL_RECT)
+	f2.offset_left = 16
+	f2.offset_top = 16
+	f2.offset_right = -16
+	f2.offset_bottom = -16
+	f2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f2.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0), Color(0.5, 0.36, 0.17), 1, 10, 0, 0))
+	bg.add_child(f2)
+
+func _style_menu() -> void:
+	var mp: PanelContainer = m.menu_panel
+	mp.offset_left = -300
+	mp.offset_right = 300
+	mp.offset_top = -200
+	mp.offset_bottom = 200
+	var vb: Control = mp.get_child(0)
+	mp.remove_child(vb)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mp.add_child(sc)
+	sc.add_child(vb)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ch in vb.get_children():
+		if ch is Button:
+			(ch as Button).custom_minimum_size = Vector2(0, 46)
+
+func _ui_shots() -> void:
+	await get_tree().create_timer(2.0).timeout
+	var steps := [["map", open_map], ["menu", func(): close_map(); m.menu_panel.visible = true], ["journal", func(): m.menu_panel.visible = false; open_journal()], ["skills", func(): jr_layer.queue_free(); jr_layer = null; open_skills()]]
+	for st in steps:
+		st[1].call()
+		await get_tree().create_timer(0.8).timeout
+		m.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/ui_%s.png" % st[0]))
+	get_tree().quit()
 
 func _build_juice(par: Node) -> void:
 	var sh := Shader.new()
@@ -667,17 +751,20 @@ func open_journal() -> void:
 	m.add_child(jr_layer)
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.045, 0.03, 0.95)
+	bg.color = Color(0.055, 0.04, 0.028, 1.0)
+	bg.theme = ui_theme
 	jr_layer.add_child(bg)
+	_frame(bg)
 	var sc := ScrollContainer.new()
 	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sc.offset_left = 30
-	sc.offset_right = -30
-	sc.offset_top = 20
-	sc.offset_bottom = -20
+	sc.offset_left = 40
+	sc.offset_right = -40
+	sc.offset_top = 30
+	sc.offset_bottom = -30
 	bg.add_child(sc)
 	var vb := VBoxContainer.new()
-	vb.custom_minimum_size = Vector2(760, 0)
+	vb.custom_minimum_size = Vector2(860, 0)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 6)
 	sc.add_child(vb)
 	var d: Array = m.guide_done()
@@ -688,6 +775,7 @@ func open_journal() -> void:
 		l.add_theme_font_size_override("font_size", size)
 		l.add_theme_color_override("font_color", col)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if size < 30 else HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(l)
 	add.call("سجل المهام", 36, Color(1.0, 0.88, 0.5))
 	add.call("المهام الرئيسية", 28, Color(0.95, 0.75, 0.4))
@@ -878,7 +966,7 @@ func _marks() -> Array:
 
 func _icon(cv: Control, k: String, p: Vector2, ok: bool, r := 1.0) -> void:
 	var gold := Color(0.95, 0.8, 0.35)
-	var dim := Color(0.5, 0.5, 0.5, 0.8)
+	var dim := Color(0.55, 0.5, 0.45, 0.9)
 	match k:
 		"d":
 			var c := gold if ok else Color(1.0, 0.95, 0.7)
@@ -930,10 +1018,11 @@ func open_map() -> void:
 	map_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	m.add_child(map_layer)
 	var cv := Control.new()
+	cv.theme = ui_theme
 	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_layer.add_child(cv)
-	map_c = Vector2(m.player.global_position.x, m.player.global_position.z)
-	map_z = 1.0
+	map_c = Vector2(90.0, -215.0)
+	map_z = 0.88
 	map_sel = -1
 	var state := {"down": false, "moved": 0.0}
 	cv.draw.connect(func(): _map_draw(cv))
@@ -965,6 +1054,7 @@ func open_map() -> void:
 	close.add_theme_font_size_override("font_size", 24)
 	close.position = Vector2(14, 12)
 	close.custom_minimum_size = Vector2(190, 56)
+	close.theme = ui_theme
 	close.pressed.connect(close_map)
 	map_layer.add_child(close)
 	for sgn in [1, -1]:
@@ -973,6 +1063,7 @@ func open_map() -> void:
 		zb.add_theme_font_size_override("font_size", 34)
 		zb.custom_minimum_size = Vector2(62, 62)
 		zb.position = Vector2(14, 90 if sgn > 0 else 160)
+		zb.theme = ui_theme
 		zb.pressed.connect(func():
 			map_z = clampf(map_z * (1.35 if sgn > 0 else 0.74), 0.35, 8.0)
 			cv.queue_redraw())
@@ -980,6 +1071,7 @@ func open_map() -> void:
 	map_info = Control.new()
 	map_info.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_info.theme = ui_theme
 	map_layer.add_child(map_info)
 	m.get_tree().paused = true
 
@@ -991,45 +1083,69 @@ func close_map() -> void:
 
 func _map_draw(cv: Control) -> void:
 	var ctr: Vector2 = cv.size * 0.5
-	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color(0.09, 0.075, 0.06))
+	var ink := Color(0.22, 0.13, 0.06)
+	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color(0.80, 0.69, 0.48))
+	for k in 6:
+		var rr := cv.size.length() * (0.62 - 0.07 * float(k))
+		cv.draw_arc(ctr, rr, 0.0, TAU, 64, Color(0.35, 0.22, 0.1, 0.07), 60.0, true)
 	for gx in range(-400, 401, 50):
 		var a := _w2s(Vector3(gx, 0, -600), map_c, ctr, map_z)
 		var b := _w2s(Vector3(gx, 0, 100), map_c, ctr, map_z)
-		cv.draw_line(a, b, Color(1, 1, 1, 0.04), 1.0)
+		cv.draw_line(a, b, Color(0.3, 0.2, 0.1, 0.13), 1.0)
 	for gz in range(-600, 101, 50):
 		var a2 := _w2s(Vector3(-400, 0, gz), map_c, ctr, map_z)
 		var b2 := _w2s(Vector3(400, 0, gz), map_c, ctr, map_z)
-		cv.draw_line(a2, b2, Color(1, 1, 1, 0.04), 1.0)
+		cv.draw_line(a2, b2, Color(0.3, 0.2, 0.1, 0.13), 1.0)
 	var font: Font = Gov.font
 	for r in RECTS:
 		var p0 := _w2s(Vector3(r[0], 0, r[1]), map_c, ctr, map_z)
 		var p1 := _w2s(Vector3(r[2], 0, r[3]), map_c, ctr, map_z)
 		var rc := Rect2(p0, p1 - p0).abs()
 		var col: Color = r[5]
-		col.a = 0.6
+		col = col.darkened(0.15)
+		col.a = 0.55
 		cv.draw_rect(rc, col)
-		cv.draw_rect(rc, Color(0.95, 0.8, 0.4, 0.7), false, 2.0)
-		if map_z > 0.5:
-			cv.draw_string(font, rc.position + Vector2(8, 24), str(r[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.95, 0.8))
+		cv.draw_rect(rc, ink, false, 2.0)
+		if rc.size.x > 50.0:
+			cv.draw_string(font, rc.position + Vector2(0, rc.size.y * 0.5 + 6.0), str(r[4]), HORIZONTAL_ALIGNMENT_CENTER, rc.size.x, 17, ink)
 	var mks := _marks()
 	for i in mks.size():
 		var mk: Dictionary = mks[i]
 		var sp := _w2s(mk["p"], map_c, ctr, map_z)
-		_icon(cv, str(mk["k"]), sp, bool(mk["ok"]), 1.4)
+		cv.draw_circle(sp, 10.0 if str(mk["k"]) != "d" else 13.0, Color(0.18, 0.1, 0.04, 0.55))
+		_icon(cv, str(mk["k"]), sp, bool(mk["ok"]), 1.2)
 	var tg: Array = m.guide_current()
 	if tg.size() > 0:
 		var tp := _w2s(tg[0], map_c, ctr, map_z)
-		var pr := 14.0 + 4.0 * sin(Time.get_ticks_msec() / 200.0)
-		cv.draw_arc(tp, pr, 0.0, TAU, 24, Color(1.0, 0.5, 0.25), 3.0, true)
+		var pr := 16.0 + 4.0 * sin(Time.get_ticks_msec() / 200.0)
+		cv.draw_arc(tp, pr, 0.0, TAU, 24, Color(0.85, 0.25, 0.1), 4.0, true)
 	var pp: Vector3 = m.player.global_position
 	var ps := _w2s(pp, map_c, ctr, map_z)
 	var yaw: float = m.player.rotation.y
 	var f := Vector2(-sin(yaw), -cos(yaw))
 	var rt := Vector2(-f.y, f.x)
-	cv.draw_colored_polygon(PackedVector2Array([ps + f * 14.0, ps - f * 9.0 + rt * 8.0, ps - f * 9.0 - rt * 8.0]), Color(1, 1, 1))
+	var arrow := PackedVector2Array([ps + f * 15.0, ps - f * 10.0 + rt * 9.0, ps - f * 10.0 - rt * 9.0])
+	cv.draw_colored_polygon(arrow, Color(1, 1, 1))
+	cv.draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[0]]), ink, 2.5)
 	if map_sel >= 0 and map_sel < mks.size():
 		var sp2 := _w2s(mks[map_sel]["p"], map_c, ctr, map_z)
-		cv.draw_arc(sp2, 18.0, 0.0, TAU, 24, Color(1, 1, 0.6), 3.0, true)
+		cv.draw_arc(sp2, 20.0, 0.0, TAU, 24, Color(0.1, 0.1, 0.6), 3.5, true)
+	# إطار وعنوان وبوصلة ومفتاح
+	cv.draw_rect(Rect2(Vector2(6, 6), cv.size - Vector2(12, 12)), Color(0.35, 0.2, 0.08), false, 6.0)
+	cv.draw_rect(Rect2(Vector2(14, 14), cv.size - Vector2(28, 28)), Color(0.55, 0.36, 0.14), false, 2.0)
+	cv.draw_string(font, Vector2(0, 46), "خريطة المدينة", HORIZONTAL_ALIGNMENT_CENTER, cv.size.x, 34, ink)
+	var cc := Vector2(cv.size.x - 70.0, cv.size.y - 70.0)
+	for k in 2:
+		var ang := PI / 4.0 * float(k)
+		cv.draw_colored_polygon(PackedVector2Array([cc + Vector2(0, -34).rotated(ang), cc + Vector2(7, 0).rotated(ang), cc + Vector2(0, 34).rotated(ang), cc + Vector2(-7, 0).rotated(ang)]), Color(0.3, 0.17, 0.07, 0.85) if k == 0 else Color(0.55, 0.36, 0.14, 0.8))
+	cv.draw_arc(cc, 40.0, 0.0, TAU, 32, ink, 2.0, true)
+	cv.draw_string(font, cc + Vector2(-8, -42), "ش", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	var lg := Vector2(34, cv.size.y - 30.0)
+	var items := [["d", "حي"], ["l", "مصباح"], ["s", "ختم"], ["q", "مهمة"]]
+	for it in items:
+		_icon(cv, str(it[0]), lg + Vector2(0, -6), false, 0.9)
+		cv.draw_string(font, lg + Vector2(14, 0), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+		lg.x += 86.0
 	cv.queue_redraw()
 
 func _map_tap(pos: Vector2, ctr: Vector2) -> void:
@@ -1090,7 +1206,8 @@ func open_skills() -> void:
 	m.add_child(sk_layer)
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.05, 0.04, 0.03, 0.93)
+	bg.color = Color(0.055, 0.04, 0.028, 1.0)
+	bg.theme = ui_theme
 	sk_layer.add_child(bg)
 	_skills_ui(bg)
 	m.get_tree().paused = true
@@ -1098,26 +1215,34 @@ func open_skills() -> void:
 func _skills_ui(bg: Control) -> void:
 	for ch in bg.get_children():
 		ch.queue_free()
+	_frame(bg)
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(60, 24)
-	vb.custom_minimum_size = Vector2(700, 0)
-	vb.add_theme_constant_override("separation", 12)
-	bg.add_child(vb)
+	var scs := ScrollContainer.new()
+	scs.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scs.offset_left = 30
+	scs.offset_right = -30
+	scs.offset_top = 26
+	scs.offset_bottom = -26
+	bg.add_child(scs)
+	vb.custom_minimum_size = Vector2(860, 0)
+	vb.add_theme_constant_override("separation", 8)
+	scs.add_child(vb)
 	var t := Label.new()
 	t.text = "المستوى %d   ·   خبرة %d/%d   ·   نقاط المهارة: %d" % [lvl, xp, need(lvl), pts]
 	t.add_theme_font_override("font", Gov.font)
 	t.add_theme_font_size_override("font_size", 28)
 	t.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
 	for k in ["spd", "jmp", "hook", "lamp"]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 16)
 		var l := Label.new()
 		l.text = "%s   %d/5" % [SK_NAMES[k], int(skills[k])]
-		l.custom_minimum_size = Vector2(340, 0)
+		l.custom_minimum_size = Vector2(440, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		l.add_theme_font_override("font", Gov.font)
 		l.add_theme_font_size_override("font_size", 26)
-		hb.add_child(l)
 		var b := Button.new()
 		b.text = "ترقية"
 		b.add_theme_font_override("font", Gov.font)
@@ -1131,6 +1256,8 @@ func _skills_ui(bg: Control) -> void:
 			m.save_game()
 			_skills_ui(bg))
 		hb.add_child(b)
+		hb.add_child(l)
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
 		vb.add_child(hb)
 	var sh := HBoxContainer.new()
 	sh.add_theme_constant_override("separation", 12)
@@ -1153,12 +1280,15 @@ func _skills_ui(bg: Control) -> void:
 	sl.text = "مظهر الأدوات:"
 	sl.add_theme_font_override("font", Gov.font)
 	sl.add_theme_font_size_override("font_size", 24)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sh.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(sl)
 	vb.add_child(sh)
 	var done := Label.new()
 	done.text = "المهام الجانبية المنجزة: %d/%d    ·    الأحياء المكتشفة: %d/%d" % [sq_done.size(), SQ.size(), disc.size(), m.DISTRICTS.size()]
 	done.add_theme_font_override("font", Gov.font)
-	done.add_theme_font_size_override("font_size", 22)
+	done.add_theme_font_size_override("font_size", 20)
+	done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(done)
 	var c := Button.new()
 	c.text = "إغلاق"

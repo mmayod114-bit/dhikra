@@ -3525,7 +3525,7 @@ func toggle_menu() -> void:
 			s += Gov.PN[k] + ": " + Gov.fmt(tt.t[k]) + "\n"
 		s += "\nالجودة: " + QN[quality]
 		s += "\nقفل الصلاة والحد اليومي وإغلاق الليل ثابتة لا تُعطَّل."
-		(menu_panel.get_node("VBoxContainer/T") as Label).text = s
+		(menu_panel.find_child("T", true, false) as Label).text = s
 
 func show_text(s: String) -> void:
 	typing = true
@@ -3808,6 +3808,13 @@ func fl_shots() -> void:
 func run_shots() -> void:
 	Gov.jump_hour(15.5)
 	Gov.lock_end = 0.0
+	if OS.get_cmdline_user_args().has("--uishots"):
+		await get_tree().create_timer(1.0).timeout
+		if rpg == null:
+			make_rpg()
+		await get_tree().create_timer(12.0).timeout
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--onlyfl"):
 		await life_shots()
 		get_tree().quit()
