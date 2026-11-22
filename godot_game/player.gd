@@ -10,6 +10,9 @@ var joy: Control
 var look_v := Vector2.ZERO
 const WALK := 3.0
 const RUN := 5.2
+var spd_mul := 1.0
+var jump_mul := 1.0
+var hook_rng := 24.0
 
 func _ready() -> void:
 	var cs := CollisionShape3D.new()
@@ -72,7 +75,7 @@ func _physics_process(dt: float) -> void:
 	v += move_v
 	v = v.limit_length(1.0)
 	var sp := RUN if (Input.is_key_pressed(KEY_SHIFT) or move_v.length() > 0.92) else WALK
-	var dir := (global_transform.basis * Vector3(v.x, 0, v.y)) * sp
+	var dir := (global_transform.basis * Vector3(v.x, 0, v.y)) * sp * spd_mul
 	velocity.x = dir.x
 	velocity.z = dir.z
 	if Input.is_key_pressed(KEY_SPACE):
@@ -90,7 +93,7 @@ func _physics_process(dt: float) -> void:
 			return
 	velocity.y = velocity.y - 18.0 * dt if not is_on_floor() else 0.0
 	if want_jump and is_on_floor():
-		velocity.y = 6.4
+		velocity.y = 6.4 * jump_mul
 	want_jump = false
 	move_and_slide()
 
@@ -118,7 +121,7 @@ func fire_hook() -> bool:
 		sacred_hit = true
 		return false
 	var from := cam.global_position
-	var to := from - cam.global_transform.basis.z * 24.0
+	var to := from - cam.global_transform.basis.z * hook_rng
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.exclude = [get_rid()]
 	var h := get_world_3d().direct_space_state.intersect_ray(q)

@@ -190,6 +190,7 @@ func glb(nm: String, p: Vector3, h: float, ry := 0.0) -> bool:
 	n.position = p - Vector3(0, mn.y * sc, 0)
 	n.rotation.y = ry
 	add_child(n)
+	n.add_to_group("props_glb")
 	last_glb = n
 	return true
 
@@ -1037,6 +1038,7 @@ func furn(nm: String, p: Vector3, h: float, dp: float, yaw: float) -> void:
 	var root := Node3D.new()
 	root.position = p
 	root.rotation.y = yaw
+	root.add_to_group("props")
 	add_child(root)
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -1104,10 +1106,10 @@ const CUTS := {
 	"house": ["بيتٌ من بيوت أهل العلم.", "في كل طابق مكان للقراءة والتفكر."],
 	"lib": ["الفصل السابع: مكتبة الحكمة الكبرى.", "المخطوطة: سُنن الله في خلقه لا تتبدل؛ فاقرأ في الآفاق وفي نفسك.", "«وَقُل رَّبِّ زِدْنِي عِلْماً».", "اصعد بالمصعد الميكانيكي إلى المنظومة المركزية: قف على المنصّة واضغط زر التفاعل."],
 	"end": ["ختام الرحلة.", "المخطوطة الأخيرة: «رَبَّنَا مَا خَلَقْتَ هَذَا بَاطِلًا».", "«وَمَا أُوتِيتُم مِّنَ الْعِلْمِ إِلَّا قَلِيلاً».", "بلغتَ مسرج الحكمة الكبرى. تُفتح الآن المدن كلها بوضع التفكر والاستكشاف الكامل."],
-	"mt": ["الفصل السادس: جبال الصمت.", "المخطوطة: في الثقل ميزان، وفي الميزان عدل.", "«وَالْجِبَالَ أَوْتَاداً».", "اخطُ على أحجار الضغط بالترتيب: من الأصغر حجمًا إلى الأكبر."],
-	"mir": ["الفصل الخامس: طرق القوافل.", "المخطوطة: الضياء هدى، وبالبصيرة نرى ما لا تراه الأبصار.", "«وَعَلَامَاتٍ وَبِالنَّجْمِ هُمْ يَهْتَدُونَ».", "أدر المرايا النحاسية لتوجّه شعاع الفانوس إلى المستقبِل في آخر القاعة."],
+	"mt": ["الفصل السادس: جبال الصمت.", "المخطوطة: في الثقل ميزان، وفي الميزان عدل.", "«وَأَقِيمُوا الْوَزْنَ بِالْقِسْطِ وَلَا تُخْسِرُوا الْمِيزَانَ».", "اخطُ على أحجار الضغط بالترتيب: من الأصغر حجمًا إلى الأكبر."],
+	"mir": ["الفصل الخامس: طرق القوافل.", "المخطوطة: الضياء هدى، وبالبصيرة نرى ما لا تراه الأبصار.", "أدر المرايا النحاسية لتوجّه شعاع الفانوس إلى المستقبِل في آخر القاعة."],
 	"falaj": ["الفصل الرابع: قاعة الأفلاج.", "المخطوطة: «أَفَرَأَيْتُمُ الْمَاءَ الَّذِي تَشْرَبُونَ»؛ انظر كيف يجري الماء بتقدير.", "«وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ».", "الماء يجري من العين الأم: افتح البوابة الأولى، وأغلق بوابة التصريف، وافتح الثالثة."],
-	"fort": ["الفصل الثالث: حصن الأصول.", "المخطوطة: «وَالسَّمَاءَ رَفَعَهَا وَوَضَعَ الْمِيزَانَ».", "«وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
+	"fort": ["الفصل الثالث: حصن الأصول.", "المخطوطة: «وَالسَّمَاءَ رَفَعَهَا وَوَضَعَ الْمِيزَانَ».", "ضع الأثقال على كفّة الميزان حتى يتعادل مع الثقل المقابل."],
 }
 
 func cut_check() -> void:
@@ -2430,6 +2432,7 @@ func _ready() -> void:
 	build_library()
 	build_life()
 	build_lamps()
+	snap_props.call_deferred()
 	open_world_gates()
 	build_missions()
 	manuscript(Vector3(3, 0, -92))
@@ -2575,6 +2578,8 @@ func _ready() -> void:
 	tl.name = "T"
 	vb.add_child(tl)
 	vb.add_child(_opt_btn("خريطة الدروب", show_map))
+	vb.add_child(_opt_btn("الخريطة الكبرى", func(): rpg.open_map()))
+	vb.add_child(_opt_btn("المستوى والمهارات", func(): rpg.open_skills()))
 	vb.add_child(_opt_btn("خروج من اللعبة", ask_quit))
 	vb.add_child(_opt_btn("تغيير المدينة", cycle_city))
 	vb.add_child(_opt_btn("تغيير الجودة", cycle_quality))
@@ -2668,6 +2673,74 @@ func show_map() -> void:
 const ACTS := [["س", "السجل"], ["ر", "الريشة"], ["ع", "العدسة"], ["م", "المفتاح"], ["ف", "الأسطرلاب"], ["ق", "القنديل"], ["ط", "الخطاف"], ["ص", "الصافرة"]]
 
 const ICONS := {"س": "i101", "ر": "i67", "ع": "i99", "م": "i131", "ف": "i102", "ق": "i18", "ط": "i98", "ص": "i124"}
+
+var bag_down := false
+var bag_hold := 0.0
+var bag_sec := ["س", "ر", "ع", "ف", "ق", "ص"]
+
+func bag_hover_key() -> String:
+	var mp := get_viewport().get_mouse_position()
+	var best := ""
+	var bd := 52.0
+	for kk in bag_sec + ["م", "ط"]:
+		var b: Button = act_btns[kk]
+		if not b.visible:
+			continue
+		var c := b.get_global_rect().get_center()
+		var d := c.distance_to(mp)
+		if d < bd:
+			bd = d
+			best = kk
+	return best
+
+func set_bag(open: bool) -> void:
+	if open == bag_open:
+		return
+	bag_open = open
+	sfx("lever", Vector3.INF, -12.0)
+	for kk2 in bag_sec:
+		var b2: Button = act_btns[kk2]
+		var tw := create_tween()
+		if bag_open:
+			b2.visible = true
+			tw.tween_property(b2, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(b2, "modulate:a", 1.0, 0.2)
+		else:
+			tw.tween_property(b2, "scale", Vector2(0.3, 0.3), 0.15)
+			tw.parallel().tween_property(b2, "modulate:a", 0.0, 0.15)
+			tw.tween_callback(func(): b2.visible = false)
+
+func bag_tick(dt: float) -> void:
+	if not bag_down:
+		return
+	bag_hold += dt
+	if bag_hold >= 0.3 and not bag_open:
+		set_bag(true)
+	if bag_open:
+		var hk := bag_hover_key()
+		for kk in bag_sec + ["م", "ط"]:
+			var b: Button = act_btns[kk]
+			b.pivot_offset = Vector2(33, 33)
+			b.scale = b.scale.lerp(Vector2(1.3, 1.3) if kk == hk else Vector2.ONE, 0.4)
+
+func snap_props() -> void:
+	for k in 4:
+		await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var moved := 0
+	for n in get_tree().get_nodes_in_group("props"):
+		var nd := n as Node3D
+		var p := nd.global_position
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.05, 0), p + Vector3(0, -2.5, 0))
+		var r := space.intersect_ray(q)
+		if r.is_empty():
+			continue
+		var gap := p.y - (r["position"] as Vector3).y
+		if gap > 0.06:
+			nd.global_position.y -= gap
+			moved += 1
+	if OS.get_cmdline_user_args().has("--shots"):
+		print("SNAPPED ", moved, " of ", get_tree().get_nodes_in_group("props").size())
 
 func panel_style(lbl: Label, accent := Color(0.9, 0.7, 0.36)) -> void:
 	var p := StyleBoxFlat.new()
@@ -2805,20 +2878,18 @@ func build_actions(cl: CanvasLayer) -> void:
 	bag.add_theme_font_override("font", Gov.font)
 	bag.add_theme_font_size_override("font_size", 16)
 	bag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
-	bag.pressed.connect(func():
-		bag_open = not bag_open
-		sfx("lever", Vector3.INF, -12.0)
-		for kk2 in sec:
-			var b2: Button = act_btns[kk2]
-			var tw := create_tween()
-			if bag_open:
-				b2.visible = true
-				tw.tween_property(b2, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				tw.parallel().tween_property(b2, "modulate:a", 1.0, 0.2)
-			else:
-				tw.tween_property(b2, "scale", Vector2(0.3, 0.3), 0.15)
-				tw.parallel().tween_property(b2, "modulate:a", 0.0, 0.15)
-				tw.tween_callback(func(): b2.visible = false))
+	bag.button_down.connect(func():
+		bag_down = true
+		bag_hold = 0.0)
+	bag.button_up.connect(func():
+		bag_down = false
+		if bag_hold >= 0.3:
+			var pick := bag_hover_key()
+			set_bag(false)
+			if pick != "":
+				action_pressed(pick)
+		else:
+			set_bag(not bag_open))
 	cl.add_child(bag)
 
 var lamp: OmniLight3D
@@ -2831,7 +2902,20 @@ var g_lbl: Label
 func guide_done() -> Array:
 	return [gate_open, radio_done, astro_done, st_fixed, player.global_position.y > 13.0 or h3_open, h3_open, fl_done, mr_done, pl_done, lib_done]
 
+var g_target_override := Vector3.INF
+var guide_custom := Vector3.INF
+var guide_custom_name := ""
+var rpg_saved: Variant = {}
+var rpg: Node
+
 func guide_current() -> Array:
+	if g_target_override != Vector3.INF:
+		return [g_target_override, "تابع حلقات المهمة الجانبية", 0]
+	if guide_custom != Vector3.INF:
+		if guide_custom.distance_to(player.global_position) < 5.0:
+			guide_custom = Vector3.INF
+		else:
+			return [guide_custom, "هدفك: " + guide_custom_name, 0]
 	var tg := [
 		[Vector3(0, 0, -47.4), "افتح بوابة المجرى: أدِر العجلة قرب الرافعة في قاعة الوراقين"],
 		[radio_pos, "اضبط الراديو النحاسي على التردد الصافي"],
@@ -3056,6 +3140,8 @@ func action_pressed(k: String) -> void:
 				lamp.light_energy = 1.6
 				lamp.visible = false
 				player.cam.add_child(lamp)
+				if rpg != null:
+					rpg.apply_skills()
 			lamp.visible = not lamp.visible
 			sfx("lever", Vector3.INF, -8.0)
 		"ص":
@@ -3099,6 +3185,8 @@ func save_game() -> void:
 	cf.set_value("p", "seals", seal_got)
 	cf.set_value("p", "lamps", lamps_lit)
 	cf.set_value("p", "chapters", [fl_done, mr_done, pl_done, lib_done, h3_open])
+	if rpg != null:
+		cf.set_value("p", "rpg", rpg.to_dict())
 	cf.set_value("p", "pos", player.global_position)
 	cf.set_value("p", "rot", player.rotation.y)
 	cf.set_value("s", "sens", sens)
@@ -3124,6 +3212,7 @@ func load_game() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE) != OK:
 		return
+	rpg_saved = cf.get_value("p", "rpg", {})
 	for k in cf.get_value("p", "ms", []):
 		ms_seen[int(k)] = true
 	for k in cf.get_value("p", "lamps", []):
@@ -3268,6 +3357,9 @@ func _process(dt: float) -> void:
 	update_life(t)
 	update_missions(dt)
 	update_guide(dt)
+	bag_tick(dt)
+	if rpg == null and player != null and quest != null and not Engine.is_editor_hint() and lamps.size() > 0:
+		make_rpg()
 	pl_update()
 	lib_update(dt)
 	cut_check()
@@ -3866,3 +3958,11 @@ func run_shots() -> void:
 	print("GOV today:", Gov.today_times().t, " used=", Gov.used_min(), " locked=", Gov.lock_type)
 	print("SHOTS_DONE")
 	get_tree().quit()
+
+func lamp_ready() -> bool:
+	return lamps.size() > 0 and lamp != null
+
+func make_rpg() -> void:
+	rpg = load("res://rpg.gd").new()
+	rpg.m = self
+	add_child(rpg)
