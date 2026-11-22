@@ -29,6 +29,8 @@ var season_t := 0.0
 var season_hi := false
 var card_layer: CanvasLayer
 var jr_layer: CanvasLayer
+var hazards: Array = []
+var hz_cd := 0.0
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -67,6 +69,7 @@ const SQ := [
 	{"id": "plaza_circle", "name": "دوّامة الساحة", "start": Vector3(10, 14.2, -290), "rings": [Vector3(7.1, 15.4, -282.9), Vector3(0.0, 15.4, -280.0), Vector3(-7.1, 15.4, -282.9), Vector3(-10.0, 15.4, -290.0), Vector3(-7.1, 15.4, -297.1), Vector3(-0.0, 15.4, -300.0), Vector3(7.1, 15.4, -297.1), Vector3(10, 15.4, -290)], "time": 36.0, "xp": 120},
 	{"id": "hall_zig", "name": "تعرّج الوراقين", "start": Vector3(0, 0, -8), "rings": [Vector3(-6, 1.3, -14), Vector3(6, 1.3, -20), Vector3(-6, 1.3, -26), Vector3(6, 1.3, -32), Vector3(-6, 1.3, -38), Vector3(0, 1.3, -44)], "time": 28.0, "xp": 60},
 	{"id": "street_sprint", "name": "عدو الشارع الأخير", "start": Vector3(0, 0, -150), "rings": [Vector3(0, 1.3, -170), Vector3(0, 1.3, -195), Vector3(0, 1.3, -220), Vector3(0, 1.3, -232)], "time": 14.0, "xp": 130},
+	{"id": "machine_arena", "name": "ساحة الآلات", "start": Vector3(0, 0, -98), "rings": [Vector3(0, 1.3, -106), Vector3(0, 1.3, -113), Vector3(0, 1.3, -120), Vector3(0, 1.3, -127), Vector3(0, 1.3, -134)], "time": 45.0, "xp": 150},
 	{"id": "disc_fort", "name": "اكتشاف حصن الأصول", "start": Vector3(-40, 14.2, -312), "rings": [Vector3(-60, 15.4, -312)], "time": 0.0, "xp": 40},
 	{"id": "disc_falaj", "name": "اكتشاف قاعة الأفلاج", "start": Vector3(40, 14.2, -312), "rings": [Vector3(60, 15.4, -312)], "time": 0.0, "xp": 40},
 	{"id": "disc_mir", "name": "اكتشاف محطة المرايا", "start": Vector3(112, 14.2, -338), "rings": [Vector3(112, 15.4, -362)], "time": 0.0, "xp": 40},
@@ -243,7 +246,77 @@ func _build_marks_plaques() -> void:
 		m.add_child(n)
 		mark_nodes.append(n)
 
+func _skin_col() -> Color:
+	return SKINS[skin][2]
+
+func _build_hazards() -> void:
+	var specs := [[-108.0, 1.4, "arm"], [-120.0, -1.9, "arm"], [-113.0, 3.5, "bar"], [-127.0, 4.2, "bar"]]
+	for sp in specs:
+		var n := MeshInstance3D.new()
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = _skin_col().darkened(0.25)
+		mt.metallic = 0.8
+		mt.roughness = 0.35
+		mt.emission_enabled = true
+		mt.emission = _skin_col()
+		mt.emission_energy_multiplier = 0.35
+		var bm := BoxMesh.new()
+		if sp[2] == "arm":
+			bm.size = Vector3(12.0, 0.4, 0.5)
+		else:
+			bm.size = Vector3(4.0, 1.4, 0.5)
+		bm.material = mt
+		n.mesh = bm
+		n.position = Vector3(0.0, 1.0 if sp[2] == "arm" else 0.7, sp[0])
+		m.add_child(n)
+		hazards.append({"n": n, "z": sp[0], "v": sp[1], "k": sp[2], "mt": mt})
+		if sp[2] == "arm":
+			var hub := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.5
+			cm.bottom_radius = 0.5
+			cm.height = 2.0
+			cm.material = mt
+			hub.mesh = cm
+			hub.position = Vector3(0.0, 1.0, sp[0])
+			m.add_child(hub)
+
+func _hazards(dt: float) -> void:
+	if hazards.is_empty():
+		_build_hazards()
+	var t := Time.get_ticks_msec() / 1000.0
+	var pp: Vector3 = m.player.global_position
+	hz_cd = maxf(hz_cd - dt, 0.0)
+	var active: bool = sq_active >= 0 and str(SQ[sq_active]["id"]) == "machine_arena"
+	for h in hazards:
+		var n: MeshInstance3D = h["n"]
+		(h["mt"] as StandardMaterial3D).albedo_color = _skin_col().darkened(0.25)
+		(h["mt"] as StandardMaterial3D).emission = _skin_col()
+		var hit_it := false
+		if h["k"] == "arm":
+			n.rotation.y = t * float(h["v"])
+			var a: float = n.rotation.y
+			var d := Vector3(cos(a), 0, -sin(a))
+			var rel := Vector3(pp.x - n.position.x, 0, pp.z - n.position.z)
+			var along := rel.dot(d)
+			var perp := (rel - d * along).length()
+			hit_it = absf(along) < 6.0 and perp < 0.7 and absf(pp.y - n.position.y) < 1.6
+		else:
+			n.position.x = sin(t * 0.8 * float(h["v"]) * 0.5) * 8.0
+			hit_it = absf(pp.x - n.position.x) < 2.3 and absf(pp.z - n.position.z) < 0.7 and pp.y < 2.2
+		if hit_it and active and hz_cd <= 0.0:
+			hz_cd = 0.9
+			press = maxf(press - 15.0, 1.0)
+			var push: Vector3 = (pp - n.position)
+			push.y = 0.0
+			m.player.velocity += push.normalized() * 9.0 + Vector3(0, 3.0, 0)
+			hit(0.7, Color(1.0, 0.4, 0.3))
+			burst(pp + Vector3(0, 1, 0), _skin_col(), 20)
+			m.sfx("pump", Vector3.INF, -4.0)
+			say("ارتطمتَ بآلة: -15 ضغط")
+
 func _world(dt: float) -> void:
+	_hazards(dt)
 	if mark_nodes.is_empty():
 		_build_marks_plaques()
 	season_t += dt
@@ -466,7 +539,7 @@ func _refresh_hud() -> void:
 const MAIN_NAMES := ["فتح بوابة الورّاقين", "ضبط إشارات الإذاعة", "ضبط الأسطرلاب", "إصلاح إشارات الشارع", "صعود المدينة العليا", "فتح القاعة الثالثة", "قاعة الأفلاج", "محطة المرايا", "جبال الصمت", "مكتبة الحكمة"]
 const CHAPTERS := {0: "الفصل ١ · سكون النحاس", 1: "الفصل ٢ · أبجدية الحبر", 2: "الفصل ٣ · أنفاس البخار", 3: "الفصل ٤ · تروس الذاكرة", 4: "الفصل ٥ · ظل القنديل", 5: "الفصل ٦ · صمت المحراب", 9: "الفصل ٧ · النبض الأخير"}
 const MAIN_STORY := ["انفتح الممر، وعادت المدينة تتنفّس من تحت الأرض.", "بُثّت أول إشارة منذ زمن بعيد، وتردّد صداها في المعدن.", "دار الأسطرلاب حتى استقرّ على اتجاهه الأول.", "تناغمت الإشارات، وتحرّكت العربات على القضبان.", "ارتفعتَ فوق الشارع، فانكشفت المدينة العليا كلها.", "تحرّكت أحجار القاعة الثالثة بلا يد تدفعها.", "جرى الماء في الأفلاج مرة أخرى.", "التقت الأشعة على المرايا فأضاءت المحطة.", "أصغى الصمت أخيرًا لما حملتَه معك.", "فُتحت المكتبة، ووجد العلم من يحفظه."]
-const SQ_STORY := {"street_race": "يقال إن الشارع الكبير بُني ليُقطع في نفَس واحد.", "street_zig": "كل مكبس هنا يحفظ إيقاعه، فاحفظه قبل أن تعبر.", "street_jump": "أضواء معلّقة تعلو كل قفزة قليلًا.", "hall_loop": "دار الورّاقون حول القاعة ألف مرة قبل أن يكتبوا سطرًا.", "up_tour": "من الساحة العليا ترى كل ما حفظته المدينة.", "up_race": "طريق مستقيم بين الأسطح، بلا أعذار.", "up_jump": "الأسطح هنا لا تلتقي إلا لمن يقفز.", "gear_run": "التروس الكبرى تدور فوق رأسك، فاتبع حلقاتها.", "pipe_run": "الأنابيب تحمل الصدى كما تحمل الماء.", "plaza_circle": "دُر حول الساحة كما تدور الساعة.", "hall_zig": "بين رفوف الورّاقين ممرّ يعرفه من يراوغ.", "street_sprint": "آخر الشارع قريب لمن لا يتوقف."}
+const SQ_STORY := {"street_race": "يقال إن الشارع الكبير بُني ليُقطع في نفَس واحد.", "street_zig": "كل مكبس هنا يحفظ إيقاعه، فاحفظه قبل أن تعبر.", "street_jump": "أضواء معلّقة تعلو كل قفزة قليلًا.", "hall_loop": "دار الورّاقون حول القاعة ألف مرة قبل أن يكتبوا سطرًا.", "up_tour": "من الساحة العليا ترى كل ما حفظته المدينة.", "up_race": "طريق مستقيم بين الأسطح، بلا أعذار.", "up_jump": "الأسطح هنا لا تلتقي إلا لمن يقفز.", "gear_run": "التروس الكبرى تدور فوق رأسك، فاتبع حلقاتها.", "pipe_run": "الأنابيب تحمل الصدى كما تحمل الماء.", "plaza_circle": "دُر حول الساحة كما تدور الساعة.", "hall_zig": "بين رفوف الورّاقين ممرّ يعرفه من يراوغ.", "machine_arena": "آلات الاختبار تدور وتنزلق بلا رحمة؛ اعبر بين أذرعها دون أن تلمسها.", "street_sprint": "آخر الشارع قريب لمن لا يتوقف."}
 
 func card(title: String, line: String) -> void:
 	if card_layer != null and is_instance_valid(card_layer):
