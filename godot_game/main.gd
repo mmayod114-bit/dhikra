@@ -1200,17 +1200,24 @@ func play_cut(id: String) -> void:
 
 var mq_q: AudioStreamPlayer = null
 var mq_a := false
+var mq_adh: AudioStreamPlayer = null
 func mosque_audio() -> void:
 	if player == null:
 		return
 	var d: float = player.global_position.distance_to(Vector3(0, 14.0, -338.0))
 	if mq_q == null:
-		mq_q = sfx("quran", Vector3.INF, -60.0, true)
+		mq_q = sfx("quran", Vector3.INF, -80.0, true)
 		return
-	mq_q.volume_db = lerpf(-60.0, -13.0, clampf(1.0 - d / 50.0, 0.0, 1.0))
-	if d < 30.0 and not mq_a:
+	var adhan_on: bool = mq_adh != null and is_instance_valid(mq_adh) and mq_adh.playing
+	var want := lerpf(-60.0, -13.0, clampf(1.0 - d / 50.0, 0.0, 1.0))
+	if adhan_on:
+		want = -80.0
+	mq_q.volume_db = lerpf(mq_q.volume_db, want, 0.06)
+	if d < 30.0 and not mq_a and not adhan_on:
 		mq_a = true
-		sfx("adhan", Vector3.INF, -8.0)
+		mq_adh = sfx("adhan", Vector3.INF, -8.0)
+	elif d > 70.0:
+		mq_a = false
 
 func stone_mat(tint: Color, sc := 0.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
