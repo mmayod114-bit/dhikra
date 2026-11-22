@@ -2309,29 +2309,47 @@ func tune_radio() -> void:
 		quest.text = "✸ المهمة: اضبط التردد حتى تصفو الإشارة\nالتردد %.1f — %s" % [freq, "تشويش خفيف" if d < 6.0 else "تشويش شديد"]
 
 var step_t := 0.0
+var sfx_cache := {}
+var sfx_live := 0
 func sfx(cat: String, pos: Vector3 = Vector3.INF, vol := 0.0, loop := false) -> AudioStreamPlayer:
-	var n := 0
-	while ResourceLoader.exists("res://sfx/%s_%d.ogg" % [cat, n + 1]):
-		n += 1
-	var path := "res://sfx/%s_%d.ogg" % [cat, randi() % (n + 1)]
-	if ResourceLoader.exists("res://sfx/%s.ogg" % cat):
-		path = "res://sfx/%s.ogg" % cat
-	if cat == "adhan":
-		path = "res://sfx/adhan_1.ogg"  # أذان مكة المكرمة
-	if not ResourceLoader.exists(path):
+	if not loop and sfx_live >= 10:
 		return null
-	var st = load(path)
+	var st = null
+	if sfx_cache.has(cat) and true:
+		st = sfx_cache[cat]
 	if st == null:
+		var n := 0
+		while ResourceLoader.exists("res://sfx/%s_%d.ogg" % [cat, n + 1]):
+			n += 1
+		var paths: Array = []
+		if ResourceLoader.exists("res://sfx/%s.ogg" % cat):
+			paths.append("res://sfx/%s.ogg" % cat)
+		for i in range(1, n + 1):
+			paths.append("res://sfx/%s_%d.ogg" % [cat, i])
+		if cat == "adhan":
+			paths = ["res://sfx/adhan_1.ogg"]
+		var arr: Array = []
+		for pth in paths:
+			var r = load(pth)
+			if r != null:
+				arr.append(r)
+		sfx_cache[cat] = arr
+		st = arr
+	if not (st is Array) or (st as Array).is_empty():
 		return null
-	if loop and st is AudioStreamOggVorbis:
-		st.loop = true
+	var stream = (st as Array)[randi() % (st as Array).size()]
+	if loop and stream is AudioStreamOggVorbis:
+		stream.loop = true
 	var pl := AudioStreamPlayer.new()
-	pl.stream = st
+	pl.stream = stream
 	pl.volume_db = vol
 	add_child(pl)
 	pl.play()
 	if not loop:
-		pl.finished.connect(pl.queue_free)
+		sfx_live += 1
+		pl.finished.connect(func():
+			sfx_live -= 1
+			pl.queue_free())
 	return pl
 
 func sfx_ambient() -> void:

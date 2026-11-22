@@ -34,3 +34,7 @@ scene={
 "meshes/generate_lods": false,
 "meshes/light_baking": 0
 }
+
+[audio]
+
+driver/output_latency=90
