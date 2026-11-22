@@ -23,6 +23,10 @@ var last_safe := Vector3(0, 1.3, -6)
 var press_bar: ColorRect
 var press_bg: ColorRect
 var press_l: Label
+var marks_got: Array = []
+var mark_nodes: Array = []
+var season_t := 0.0
+var season_hi := false
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -219,13 +223,53 @@ func _build_world(par: Node) -> void:
 		m.add_child(pd)
 		pads.append(pd)
 
+const MARKS := [Vector3(-14.2, 1.6, -30), Vector3(14.2, 1.6, -44), Vector3(-16.4, 1.6, -100), Vector3(16.4, 1.6, -128), Vector3(-16.4, 1.6, -158), Vector3(16.4, 1.6, -190), Vector3(-16.4, 1.6, -224), Vector3(-44, 15.6, -300), Vector3(44, 15.6, -318), Vector3(136, 15.6, -380)]
+
+func _build_marks_plaques() -> void:
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.albedo_color = Color(0.95, 0.7, 0.3)
+	for i in MARKS.size():
+		var n := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.5, 0.5, 0.06)
+		n.mesh = bm
+		n.material_override = mm
+		n.position = MARKS[i]
+		n.rotation.z = PI / 4.0
+		n.visible = not marks_got.has(i)
+		m.add_child(n)
+		mark_nodes.append(n)
+
 func _world(dt: float) -> void:
+	if mark_nodes.is_empty():
+		_build_marks_plaques()
+	season_t += dt
+	var hi := fmod(season_t, 240.0) > 180.0
+	if hi != season_hi:
+		season_hi = hi
+		say("بدأ موسم الضغط العالي: الاستهلاك أسرع والمكافآت مضاعفة" if hi else "انتهى موسم الضغط العالي")
+		hit(0.4, Color(1.0, 0.5, 0.3))
+	for i in mark_nodes.size():
+		var mn: MeshInstance3D = mark_nodes[i]
+		if mn.visible and mn.global_position.distance_to(m.player.global_position + Vector3(0, 1.0, 0)) < 1.6:
+			mn.visible = false
+			marks_got.append(i)
+			burst(mn.global_position, Color(1, 0.8, 0.4), 20)
+			m.sfx("gear", Vector3.INF, -8.0)
+			if marks_got.size() >= MARKS.size():
+				say("إنجاز «المؤرخ»: جمعتَ علامات الصنّاع كلها")
+				add_xp(300)
+				pts += 1
+			else:
+				say("علامة صانع %d/%d" % [marks_got.size(), MARKS.size()])
+				add_xp(20)
 	var p: CharacterBody3D = m.player
 	var pp: Vector3 = p.global_position
 	var sacred: bool = p.in_sacred(pp)
 	var started: bool = m.gate_open
 	if started and not sacred and not Gov.is_locked():
-		var rate := 0.9 + (0.5 if Vector2(p.velocity.x, p.velocity.z).length() > 4.5 else 0.0)
+		var rate := (1.6 if season_hi else 1.0) * 0.9 + (0.5 if Vector2(p.velocity.x, p.velocity.z).length() > 4.5 else 0.0)
 		press = maxf(press - rate * dt, 0.0)
 	for l in m.lamps_lit:
 		if l < m.lamps.size() and (m.lamps[l][0] as Vector3).distance_to(pp) < 3.0:
@@ -242,7 +286,7 @@ func _world(dt: float) -> void:
 			if n.global_position.distance_to(pp + Vector3(0, 1.0, 0)) < 1.4:
 				n.visible = false
 				ink_got.append(i)
-				press = minf(press + 22.0, press_max)
+				press = minf(press + (44.0 if season_hi else 22.0), press_max)
 				burst(n.global_position, Color(0.5, 0.9, 1.0), 14)
 				m.sfx("water", Vector3.INF, -10.0)
 				if ink_got.size() % 5 == 0:
@@ -268,7 +312,7 @@ func _world(dt: float) -> void:
 		p.velocity = Vector3.ZERO
 	press_bar.size.x = 300.0 * press / press_max
 	press_bar.color = Color(0.45, 0.85, 1.0) if press > press_max * 0.3 else Color(1.0, 0.45, 0.3)
-	press_l.text = "الضغط الجوي %d/%d    قطرات الحبر %d" % [int(press), int(press_max), ink_got.size()]
+	press_l.text = "الضغط الجوي %d/%d    قطرات الحبر %d    العلامات %d/%d%s" % [int(press), int(press_max), ink_got.size(), marks_got.size(), MARKS.size(), "   ★ موسم الضغط العالي" if season_hi else ""]
 
 func burst(pos: Vector3, col: Color, n := 28) -> void:
 	var p := CPUParticles3D.new()
@@ -330,7 +374,7 @@ func _juice(dt: float) -> void:
 	(grade.material as ShaderMaterial).set_shader_parameter("pulse", clampf(flash.color.a * 1.5, 0.0, 0.4))
 
 func to_dict() -> Dictionary:
-	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin, "ink": ink_got}
+	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin, "ink": ink_got, "marks": marks_got}
 
 func from_dict(d: Variant) -> void:
 	if not (d is Dictionary):
@@ -346,6 +390,7 @@ func from_dict(d: Variant) -> void:
 	disc = d.get("disc", [])
 	skin = int(d.get("skin", 0))
 	ink_got = d.get("ink", [])
+	marks_got = d.get("marks", [])
 	press_max = 100.0 + 10.0 * float(ink_got.size() / 5)
 	press = press_max
 
