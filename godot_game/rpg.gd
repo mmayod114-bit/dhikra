@@ -27,6 +27,8 @@ var marks_got: Array = []
 var mark_nodes: Array = []
 var season_t := 0.0
 var season_hi := false
+var card_layer: CanvasLayer
+var jr_layer: CanvasLayer
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -461,6 +463,121 @@ func _refresh_hud() -> void:
 	hud.text = "المستوى %d    خبرة %d/%d%s" % [lvl, xp, need(lvl), ("    ✦ نقاط: %d" % pts) if pts > 0 else ""]
 	bar.size.x = 300.0 * float(xp) / float(need(lvl))
 
+const MAIN_NAMES := ["فتح بوابة الورّاقين", "ضبط إشارات الإذاعة", "ضبط الأسطرلاب", "إصلاح إشارات الشارع", "صعود المدينة العليا", "فتح القاعة الثالثة", "قاعة الأفلاج", "محطة المرايا", "جبال الصمت", "مكتبة الحكمة"]
+const MAIN_STORY := ["انفتح الممر، وعادت المدينة تتنفّس من تحت الأرض.", "بُثّت أول إشارة منذ زمن بعيد، وتردّد صداها في المعدن.", "دار الأسطرلاب حتى استقرّ على اتجاهه الأول.", "تناغمت الإشارات، وتحرّكت العربات على القضبان.", "ارتفعتَ فوق الشارع، فانكشفت المدينة العليا كلها.", "تحرّكت أحجار القاعة الثالثة بلا يد تدفعها.", "جرى الماء في الأفلاج مرة أخرى.", "التقت الأشعة على المرايا فأضاءت المحطة.", "أصغى الصمت أخيرًا لما حملتَه معك.", "فُتحت المكتبة، ووجد العلم من يحفظه."]
+const SQ_STORY := {"street_race": "يقال إن الشارع الكبير بُني ليُقطع في نفَس واحد.", "street_zig": "كل مكبس هنا يحفظ إيقاعه، فاحفظه قبل أن تعبر.", "street_jump": "أضواء معلّقة تعلو كل قفزة قليلًا.", "hall_loop": "دار الورّاقون حول القاعة ألف مرة قبل أن يكتبوا سطرًا.", "up_tour": "من الساحة العليا ترى كل ما حفظته المدينة.", "up_race": "طريق مستقيم بين الأسطح، بلا أعذار.", "up_jump": "الأسطح هنا لا تلتقي إلا لمن يقفز.", "gear_run": "التروس الكبرى تدور فوق رأسك، فاتبع حلقاتها.", "pipe_run": "الأنابيب تحمل الصدى كما تحمل الماء.", "plaza_circle": "دُر حول الساحة كما تدور الساعة.", "hall_zig": "بين رفوف الورّاقين ممرّ يعرفه من يراوغ.", "street_sprint": "آخر الشارع قريب لمن لا يتوقف."}
+
+func card(title: String, line: String) -> void:
+	if card_layer != null and is_instance_valid(card_layer):
+		card_layer.queue_free()
+	card_layer = CanvasLayer.new()
+	card_layer.layer = 80
+	m.add_child(card_layer)
+	var vs: Vector2 = m.get_viewport().get_visible_rect().size
+	var top := ColorRect.new()
+	var bot := ColorRect.new()
+	for b in [top, bot]:
+		b.color = Color(0, 0, 0, 0.92)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_layer.add_child(b)
+	top.size = Vector2(vs.x, vs.y * 0.12)
+	bot.size = Vector2(vs.x, vs.y * 0.12)
+	top.position = Vector2(0, -vs.y * 0.12)
+	bot.position = Vector2(0, vs.y)
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_override("font", Gov.font)
+	t.add_theme_font_size_override("font_size", 40)
+	t.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	t.add_theme_constant_override("outline_size", 8)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.size = Vector2(vs.x, 60)
+	t.position = Vector2(0, vs.y * 0.80)
+	t.modulate.a = 0.0
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_layer.add_child(t)
+	var l := Label.new()
+	l.text = line
+	l.add_theme_font_override("font", Gov.font)
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", Color(0.9, 0.85, 0.75))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	l.add_theme_constant_override("outline_size", 6)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(vs.x, 40)
+	l.position = Vector2(0, vs.y * 0.80 + 52)
+	l.modulate.a = 0.0
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_layer.add_child(l)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(top, "position:y", 0.0, 0.5)
+	tw.tween_property(bot, "position:y", vs.y * 0.88, 0.5)
+	tw.tween_property(t, "modulate:a", 1.0, 0.6).set_delay(0.3)
+	tw.tween_property(l, "modulate:a", 1.0, 0.6).set_delay(0.7)
+	var tw2 := create_tween()
+	tw2.tween_interval(4.2)
+	tw2.set_parallel(true)
+	tw2.tween_property(top, "position:y", -vs.y * 0.12, 0.5)
+	tw2.tween_property(bot, "position:y", vs.y, 0.5)
+	tw2.tween_property(t, "modulate:a", 0.0, 0.4)
+	tw2.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw2.chain().tween_callback(func():
+		if is_instance_valid(card_layer):
+			card_layer.queue_free())
+
+func open_journal() -> void:
+	if jr_layer != null and is_instance_valid(jr_layer):
+		return
+	jr_layer = CanvasLayer.new()
+	jr_layer.layer = 91
+	jr_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	m.add_child(jr_layer)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.06, 0.045, 0.03, 0.95)
+	jr_layer.add_child(bg)
+	var sc := ScrollContainer.new()
+	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sc.offset_left = 30
+	sc.offset_right = -30
+	sc.offset_top = 20
+	sc.offset_bottom = -20
+	bg.add_child(sc)
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = Vector2(760, 0)
+	vb.add_theme_constant_override("separation", 6)
+	sc.add_child(vb)
+	var d: Array = m.guide_done()
+	var add := func(txt: String, size: int, col: Color):
+		var l := Label.new()
+		l.text = txt
+		l.add_theme_font_override("font", Gov.font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", col)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(l)
+	add.call("سجل المهام", 36, Color(1.0, 0.88, 0.5))
+	add.call("المهام الرئيسية", 28, Color(0.95, 0.75, 0.4))
+	for i in MAIN_NAMES.size():
+		var ok: bool = d[i] if i < d.size() else false
+		add.call(("✓ " if ok else "○ ") + MAIN_NAMES[i] + ("\n    " + MAIN_STORY[i] if ok else ""), 22, Color(0.7, 0.9, 0.6) if ok else Color(0.85, 0.8, 0.7))
+	add.call("المهام الجانبية (%d/%d)" % [sq_done.size(), SQ.size()], 28, Color(0.95, 0.75, 0.4))
+	for q in SQ:
+		var ok2: bool = sq_done.has(q["id"])
+		add.call(("✓ " if ok2 else "○ ") + str(q["name"]) + "   (%d خبرة)" % int(q["xp"]), 22, Color(0.7, 0.9, 0.6) if ok2 else Color(0.85, 0.8, 0.7))
+	add.call("علامات الصنّاع %d/%d    قطرات الحبر %d" % [marks_got.size(), MARKS.size(), ink_got.size()], 22, Color(0.6, 0.85, 1.0))
+	var c := Button.new()
+	c.text = "إغلاق"
+	c.add_theme_font_override("font", Gov.font)
+	c.add_theme_font_size_override("font_size", 26)
+	c.pressed.connect(func():
+		jr_layer.queue_free()
+		jr_layer = null
+		m.get_tree().paused = m.menu_panel.visible or Gov.is_locked())
+	vb.add_child(c)
+	m.get_tree().paused = true
+
 func _build_marks() -> void:
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -539,6 +656,7 @@ func _process(dt: float) -> void:
 	for i in d.size():
 		if d[i] and not prev_done[i]:
 			add_xp(120, "إنجاز مهمة رئيسية")
+			card("إنجاز: " + MAIN_NAMES[i], MAIN_STORY[i])
 	prev_done = d.duplicate()
 	# اكتشاف الأحياء
 	for i in m.DISTRICTS.size():
@@ -561,7 +679,7 @@ func _process(dt: float) -> void:
 					sq_step = 0
 					sq_t = float(SQ[i]["time"])
 					m.sfx("lever", Vector3.INF, -4.0)
-					say("بدأت: " + str(SQ[i]["name"]))
+					card(str(SQ[i]["name"]), str(SQ_STORY.get(SQ[i]["id"], "")))
 					break
 		return
 	var q: Dictionary = SQ[sq_active]

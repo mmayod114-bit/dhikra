@@ -2604,6 +2604,7 @@ func _ready() -> void:
 	vb.add_child(tl)
 	vb.add_child(_opt_btn("خريطة الدروب", show_map))
 	vb.add_child(_opt_btn("الخريطة الكبرى", func(): rpg.open_map()))
+	vb.add_child(_opt_btn("سجل المهام", func(): rpg.open_journal()))
 	vb.add_child(_opt_btn("المستوى والمهارات", func(): rpg.open_skills()))
 	vb.add_child(_opt_btn("خروج من اللعبة", ask_quit))
 	vb.add_child(_opt_btn("تغيير المدينة", cycle_city))
