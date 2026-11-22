@@ -299,7 +299,7 @@ func _world(dt: float) -> void:
 		var on: bool = ph < 1.0
 		(pd.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.4) if on else Color(0.35, 0.25, 0.12)
 		if on and pad_cd <= 0.0 and Vector2(pd.position.x - pp.x, pd.position.z - pp.z).length() < 1.1 and absf(pp.y - pd.position.y) < 1.2:
-			p.velocity.y = 13.0
+			p.boost = 13.0
 			pad_cd = 1.0
 			burst(pd.position + Vector3(0, 0.2, 0), Color(1, 0.9, 0.6), 24)
 			hit(0.25)

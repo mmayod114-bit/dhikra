@@ -76,8 +76,14 @@ func _physics_process(dt: float) -> void:
 	v = v.limit_length(1.0)
 	var sp := RUN if (Input.is_key_pressed(KEY_SHIFT) or move_v.length() > 0.92) else WALK
 	var dir := (global_transform.basis * Vector3(v.x, 0, v.y)) * sp * spd_mul
-	velocity.x = dir.x
-	velocity.z = dir.z
+	var acc := 14.0 if is_on_floor() else 5.0
+	velocity.x = lerpf(velocity.x, dir.x, clampf(acc * dt, 0.0, 1.0))
+	velocity.z = lerpf(velocity.z, dir.z, clampf(acc * dt, 0.0, 1.0))
+	if is_on_floor():
+		coyote = 0.12
+	else:
+		coyote = maxf(coyote - dt, 0.0)
+	buffer_t = maxf(buffer_t - dt, 0.0)
 	if Input.is_key_pressed(KEY_SPACE):
 		jump()
 	hook_cd = maxf(hook_cd - dt, 0.0)
@@ -92,12 +98,41 @@ func _physics_process(dt: float) -> void:
 			move_and_slide()
 			return
 	velocity.y = velocity.y - 18.0 * dt if not is_on_floor() else 0.0
-	if want_jump and is_on_floor():
-		velocity.y = 6.4 * jump_mul
+	if want_jump:
+		buffer_t = 0.12
 	want_jump = false
+	if buffer_t > 0.0 and coyote > 0.0:
+		velocity.y = 6.4 * jump_mul
+		buffer_t = 0.0
+		coyote = 0.0
+	if boost > 0.0:
+		velocity.y = boost
+		boost = 0.0
+		coyote = 0.0
+	var was_air := not is_on_floor()
+	var fall_v := velocity.y
 	move_and_slide()
+	if was_air and is_on_floor() and fall_v < -6.0:
+		dip = clampf(-fall_v * 0.03, 0.05, 0.3)
+	_feel(dt)
 
 var want_jump := false
+var coyote := 0.0
+var buffer_t := 0.0
+var boost := 0.0
+var dip := 0.0
+var bob_t := 0.0
+var cam_y0 := -1.0
+
+func _feel(dt: float) -> void:
+	if cam_y0 == -1.0:
+		cam_y0 = cam.position.y
+	var sp2 := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and sp2 > 1.0:
+		bob_t += dt * (7.0 + sp2)
+	dip = maxf(dip - dt * 0.8, 0.0)
+	var amp := clampf(sp2 * 0.006, 0.0, 0.04) if is_on_floor() else 0.0
+	cam.position.y = cam_y0 + sin(bob_t) * amp - dip
 var hooking := false
 var hook_to := Vector3.ZERO
 var hook_life := 0.0
