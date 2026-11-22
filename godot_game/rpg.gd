@@ -31,6 +31,8 @@ var card_layer: CanvasLayer
 var jr_layer: CanvasLayer
 var hazards: Array = []
 var hz_cd := 0.0
+var pulse_cd := 0.0
+var pulse_btn: Button
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -140,6 +142,22 @@ func _ready() -> void:
 	_build_marks()
 	_build_juice(par)
 	_build_world(par)
+	pulse_btn = Button.new()
+	pulse_btn.text = "نبضة"
+	pulse_btn.add_theme_font_override("font", Gov.font)
+	pulse_btn.add_theme_font_size_override("font_size", 22)
+	pulse_btn.custom_minimum_size = Vector2(96, 96)
+	pulse_btn.position = Vector2(16, m.get_viewport().get_visible_rect().size.y - 175.0)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.1, 0.08, 0.05, 0.8)
+	psb.border_color = Color(0.5, 0.85, 1.0)
+	psb.set_border_width_all(3)
+	psb.set_corner_radius_all(48)
+	pulse_btn.add_theme_stylebox_override("normal", psb)
+	pulse_btn.add_theme_stylebox_override("pressed", psb)
+	pulse_btn.add_theme_stylebox_override("disabled", psb)
+	pulse_btn.pressed.connect(fire_pulse)
+	par.add_child(pulse_btn)
 	apply_skills()
 	apply_skin()
 	_refresh_hud()
@@ -269,7 +287,7 @@ func _build_hazards() -> void:
 		n.mesh = bm
 		n.position = Vector3(0.0, 1.0 if sp[2] == "arm" else 0.7, sp[0])
 		m.add_child(n)
-		hazards.append({"n": n, "z": sp[0], "v": sp[1], "k": sp[2], "mt": mt})
+		hazards.append({"ph": 0.0, "fz": 0.0, "n": n, "z": sp[0], "v": sp[1], "k": sp[2], "mt": mt})
 		if sp[2] == "arm":
 			var hub := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
@@ -281,7 +299,42 @@ func _build_hazards() -> void:
 			hub.position = Vector3(0.0, 1.0, sp[0])
 			m.add_child(hub)
 
+func fire_pulse() -> void:
+	if pulse_cd > 0.0 or press < 9.0 or Gov.is_locked():
+		return
+	var p: CharacterBody3D = m.player
+	if p.in_sacred(p.global_position):
+		say("لا يُستعمل هنا احترامًا للمكان")
+		return
+	pulse_cd = 2.5
+	press -= 8.0
+	var from: Vector3 = p.cam.global_position
+	var dirv: Vector3 = -p.cam.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(from, from + dirv * 30.0)
+	q.exclude = [p.get_rid()]
+	var r := p.get_world_3d().direct_space_state.intersect_ray(q)
+	var endp: Vector3 = r.position if not r.is_empty() else from + dirv * 30.0
+	for i in 10:
+		burst(from + dirv * (3.0 + 2.6 * float(i)) + Vector3(0, -0.3, 0), _skin_col(), 4)
+	burst(endp, Color(1, 0.9, 0.6), 30)
+	hit(0.3, _skin_col())
+	m.sfx("pump", Vector3.INF, -2.0)
+	var froze := 0
+	for h in hazards:
+		var n: MeshInstance3D = h["n"]
+		var rel: Vector3 = n.global_position - from
+		var along := rel.dot(dirv)
+		if along > 0.0 and along < 31.0 and (rel - dirv * along).length() < 4.5:
+			h["fz"] = 7.0
+			froze += 1
+	if froze > 0:
+		say("نبضة البخار عطّلت الآلات 7 ثوانٍ")
+
 func _hazards(dt: float) -> void:
+	pulse_cd = maxf(pulse_cd - dt, 0.0)
+	if pulse_btn != null:
+		pulse_btn.disabled = pulse_cd > 0.0
+		pulse_btn.text = "نبضة" if pulse_cd <= 0.0 else str(int(ceil(pulse_cd)))
 	if hazards.is_empty():
 		_build_hazards()
 	var t := Time.get_ticks_msec() / 1000.0
@@ -293,8 +346,13 @@ func _hazards(dt: float) -> void:
 		(h["mt"] as StandardMaterial3D).albedo_color = _skin_col().darkened(0.25)
 		(h["mt"] as StandardMaterial3D).emission = _skin_col()
 		var hit_it := false
+		h["fz"] = maxf(float(h["fz"]) - dt, 0.0)
+		if float(h["fz"]) <= 0.0:
+			h["ph"] = float(h["ph"]) + dt
+		var tt: float = float(h["ph"])
+		(h["mt"] as StandardMaterial3D).emission_energy_multiplier = 1.4 if float(h["fz"]) > 0.0 else 0.35
 		if h["k"] == "arm":
-			n.rotation.y = t * float(h["v"])
+			n.rotation.y = tt * float(h["v"])
 			var a: float = n.rotation.y
 			var d := Vector3(cos(a), 0, -sin(a))
 			var rel := Vector3(pp.x - n.position.x, 0, pp.z - n.position.z)
@@ -302,7 +360,7 @@ func _hazards(dt: float) -> void:
 			var perp := (rel - d * along).length()
 			hit_it = absf(along) < 6.0 and perp < 0.7 and absf(pp.y - n.position.y) < 1.6
 		else:
-			n.position.x = sin(t * 0.8 * float(h["v"]) * 0.5) * 8.0
+			n.position.x = sin(tt * 0.4 * float(h["v"])) * 8.0
 			hit_it = absf(pp.x - n.position.x) < 2.3 and absf(pp.z - n.position.z) < 0.7 and pp.y < 2.2
 		if hit_it and active and hz_cd <= 0.0:
 			hz_cd = 0.9
