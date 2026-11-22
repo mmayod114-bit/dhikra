@@ -13,6 +13,16 @@ var combo_t := 0.0
 var grade: ColorRect
 var combo_l: Label
 var flash: ColorRect
+var press := 100.0
+var press_max := 100.0
+var ink_got: Array = []
+var ink_nodes: Array = []
+var pads: Array = []
+var pad_cd := 0.0
+var last_safe := Vector3(0, 1.3, -6)
+var press_bar: ColorRect
+var press_bg: ColorRect
+var press_l: Label
 var sq_done: Array = []
 var disc: Array = []
 var prev_done: Array = []
@@ -120,6 +130,7 @@ func _ready() -> void:
 	par.add_child(mini)
 	_build_marks()
 	_build_juice(par)
+	_build_world(par)
 	apply_skills()
 	apply_skin()
 	_refresh_hud()
@@ -149,6 +160,115 @@ func _build_juice(par: Node) -> void:
 	combo_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combo_l.modulate.a = 0.0
 	par.add_child(combo_l)
+
+func _build_world(par: Node) -> void:
+	press_bg = ColorRect.new()
+	press_bg.color = Color(0, 0, 0, 0.5)
+	press_bg.size = Vector2(300, 9)
+	press_bg.position = Vector2(14, 82)
+	par.add_child(press_bg)
+	press_bar = ColorRect.new()
+	press_bar.color = Color(0.45, 0.85, 1.0)
+	press_bar.size = Vector2(300, 9)
+	press_bar.position = Vector2(14, 82)
+	par.add_child(press_bar)
+	press_l = Label.new()
+	press_l.add_theme_font_override("font", Gov.font)
+	press_l.add_theme_font_size_override("font_size", 14)
+	press_l.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
+	press_l.position = Vector2(14, 90)
+	press_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	par.add_child(press_l)
+	m.quest.position.y = 112.0
+	m.mlbl.position.y = 250.0
+	var ink_pts: Array = []
+	for i in 14:
+		ink_pts.append(Vector3(-9.0 if i % 2 == 0 else 9.0, 1.1, -62.0 - 12.0 * float(i)))
+	for i in 8:
+		ink_pts.append(Vector3(-8.0 + 16.0 * float(i % 2), 15.3, -262.0 - 8.0 * float(i)))
+	ink_pts += [Vector3(-12, 1.1, -20), Vector3(12, 1.1, -34), Vector3(-6, 1.1, -12), Vector3(-60, 15.3, -312), Vector3(60, 15.3, -312), Vector3(112, 15.3, -380)]
+	var im := StandardMaterial3D.new()
+	im.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	im.albedo_color = Color(0.5, 0.9, 1.0)
+	for i in ink_pts.size():
+		var n := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.28
+		sm.height = 0.56
+		sm.radial_segments = 12
+		sm.rings = 6
+		n.mesh = sm
+		n.material_override = im
+		n.position = ink_pts[i]
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visible = not ink_got.has(i)
+		m.add_child(n)
+		ink_nodes.append(n)
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.albedo_color = Color(1.0, 0.7, 0.3)
+	for i in 8:
+		var pd := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.0
+		cm.bottom_radius = 1.0
+		cm.height = 0.08
+		pd.mesh = cm
+		pd.material_override = pm.duplicate()
+		pd.position = Vector3(0.0 if i % 2 == 0 else (-4.0 if i % 4 == 1 else 4.0), 0.06, -72.0 - 19.0 * float(i))
+		m.add_child(pd)
+		pads.append(pd)
+
+func _world(dt: float) -> void:
+	var p: CharacterBody3D = m.player
+	var pp: Vector3 = p.global_position
+	var sacred: bool = p.in_sacred(pp)
+	var started: bool = m.gate_open
+	if started and not sacred and not Gov.is_locked():
+		var rate := 0.9 + (0.5 if Vector2(p.velocity.x, p.velocity.z).length() > 4.5 else 0.0)
+		press = maxf(press - rate * dt, 0.0)
+	for l in m.lamps_lit:
+		if l < m.lamps.size() and (m.lamps[l][0] as Vector3).distance_to(pp) < 3.0:
+			press = minf(press + 25.0 * dt, press_max)
+			last_safe = (m.lamps[l][0] as Vector3) + Vector3(1.5, 1.3, 0)
+	if sacred:
+		press = minf(press + 20.0 * dt, press_max)
+	if pp.distance_to(Vector3(0, 1.3, -6)) < 12.0:
+		press = minf(press + 20.0 * dt, press_max)
+	for i in ink_nodes.size():
+		var n: MeshInstance3D = ink_nodes[i]
+		if n.visible:
+			n.position.y += sin(Time.get_ticks_msec() / 300.0 + float(i)) * 0.004
+			if n.global_position.distance_to(pp + Vector3(0, 1.0, 0)) < 1.4:
+				n.visible = false
+				ink_got.append(i)
+				press = minf(press + 22.0, press_max)
+				burst(n.global_position, Color(0.5, 0.9, 1.0), 14)
+				m.sfx("water", Vector3.INF, -10.0)
+				if ink_got.size() % 5 == 0:
+					press_max += 10.0
+					say("سعة الضغط زادت إلى %d" % int(press_max))
+				add_xp(5)
+	pad_cd = maxf(pad_cd - dt, 0.0)
+	var ph := fmod(Time.get_ticks_msec() / 1000.0, 3.0)
+	for pd in pads:
+		var on: bool = ph < 1.0
+		(pd.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.4) if on else Color(0.35, 0.25, 0.12)
+		if on and pad_cd <= 0.0 and Vector2(pd.position.x - pp.x, pd.position.z - pp.z).length() < 1.1 and absf(pp.y - pd.position.y) < 1.2:
+			p.velocity.y = 13.0
+			pad_cd = 1.0
+			burst(pd.position + Vector3(0, 0.2, 0), Color(1, 0.9, 0.6), 24)
+			hit(0.25)
+			m.sfx("pump", Vector3.INF, -6.0)
+	if press <= 0.0 and started:
+		press = press_max
+		say("نفد الضغط: أُعيد تشغيل النظام عند آخر مصباح")
+		hit(0.8, Color(0.5, 0.8, 1.0))
+		p.global_position = last_safe
+		p.velocity = Vector3.ZERO
+	press_bar.size.x = 300.0 * press / press_max
+	press_bar.color = Color(0.45, 0.85, 1.0) if press > press_max * 0.3 else Color(1.0, 0.45, 0.3)
+	press_l.text = "الضغط الجوي %d/%d    قطرات الحبر %d" % [int(press), int(press_max), ink_got.size()]
 
 func burst(pos: Vector3, col: Color, n := 28) -> void:
 	var p := CPUParticles3D.new()
@@ -210,7 +330,7 @@ func _juice(dt: float) -> void:
 	(grade.material as ShaderMaterial).set_shader_parameter("pulse", clampf(flash.color.a * 1.5, 0.0, 0.4))
 
 func to_dict() -> Dictionary:
-	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin}
+	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin, "ink": ink_got}
 
 func from_dict(d: Variant) -> void:
 	if not (d is Dictionary):
@@ -225,6 +345,9 @@ func from_dict(d: Variant) -> void:
 	sq_done = d.get("sq", [])
 	disc = d.get("disc", [])
 	skin = int(d.get("skin", 0))
+	ink_got = d.get("ink", [])
+	press_max = 100.0 + 10.0 * float(ink_got.size() / 5)
+	press = press_max
 
 func need(l: int) -> int:
 	return int(80.0 * pow(float(l), 1.4))
@@ -358,6 +481,7 @@ func _process(dt: float) -> void:
 	var pp: Vector3 = m.player.global_position
 	toast_t -= dt
 	_juice(dt)
+	_world(dt)
 	toast.modulate.a = clampf(toast_t, 0.0, 1.0)
 	toast.position = Vector2(m.get_viewport().get_visible_rect().size.x * 0.5 - 350.0, 150.0)
 	var vs: Vector2 = m.get_viewport().get_visible_rect().size
