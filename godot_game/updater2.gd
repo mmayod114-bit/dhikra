@@ -72,6 +72,7 @@ func check() -> void:
 func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 	busy = false
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		_status("تعذّر فحص التحديثات (تحقق من الاتصال بالإنترنت)")
 		return
 	var d: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if not (d is Dictionary):
@@ -81,6 +82,7 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 		return
 	var ver := int(d.get("version", 0))
 	if ver <= int(_cfg_get("version", 0)) or ver == int(_cfg_get("ready", 0)):
+		_status("اللعبة محدّثة ✓ (رقم التحديث %d)" % int(_cfg_get("version", 0)))
 		return
 	if bool(_cfg_get("auto", false)):
 		_download()
@@ -200,3 +202,25 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _b: PackedByteA
 	_cfg_set("version", ver)
 	_cfg_set("fails", 0)
 	_ui("اكتمل التحديث بنجاح ✓\nأعد تشغيل اللعبة ليبدأ العمل", [["إغلاق اللعبة الآن", _quit], ["لاحقًا", _clear]])
+
+func _status(t: String) -> void:
+	if layer != null and is_instance_valid(layer):
+		return
+	var cl := CanvasLayer.new()
+	cl.layer = 190
+	cl.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(cl)
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_override("font", Gov.font)
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", Color(0.98, 0.9, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	l.add_theme_constant_override("outline_size", 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	l.position.y = get_viewport().get_visible_rect().size.y - 70.0
+	l.custom_minimum_size = Vector2(get_viewport().get_visible_rect().size.x, 0)
+	cl.add_child(l)
+	await get_tree().create_timer(4.0).timeout
+	cl.queue_free()
