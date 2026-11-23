@@ -15,6 +15,7 @@ const TIPS := [
 ]
 
 func _ready() -> void:
+	preload("res://updater.gd").apply_installed()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	title = Label.new()
 	title.text = "دروب العلم"
