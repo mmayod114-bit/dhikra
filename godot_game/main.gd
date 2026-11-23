@@ -3524,7 +3524,7 @@ func toggle_menu() -> void:
 		for k in ["fajr", "dhuhr", "asr", "maghrib", "isha"]:
 			s += Gov.PN[k] + ": " + Gov.fmt(tt.t[k]) + "\n"
 		s += "\nالجودة: " + QN[quality]
-		s += "\nقفل الصلاة والحد اليومي وإغلاق الليل ثابتة لا تُعطَّل."
+		s += "\nقفل الصلاة والحد اليومي ثابتان لا يُعطَّلان."
 		(menu_panel.find_child("T", true, false) as Label).text = s
 
 func show_text(s: String) -> void:

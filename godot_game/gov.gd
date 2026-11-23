@@ -4,6 +4,7 @@ const CITIES := [["طرابلس",32.89,13.19],["بنغازي",32.12,20.07],["م�
 const METHODS := [["الهيئة المصرية",19.5,17.5],["رابطة العالم الإسلامي",18,17],["أم القرى",18.5,-90]]
 const PN := {"fajr": "الفجر", "dhuhr": "الظهر", "asr": "العصر", "maghrib": "المغرب", "isha": "العشاء"}
 const DAILY_LIMIT_MIN := 110
+const NIGHT_LOCK := false  # مؤقتًا: إغلاق الليل (23:00 إلى الفجر) معطّل
 const SESSION_LIMIT_MIN := 90
 const SESSION_REST_MIN := 15
 var city := 0
@@ -129,7 +130,7 @@ func check() -> Dictionary:
 			_banner("اقترب موعد صلاة %s في مدينتك، استعد للوضوء والذهاب إلى المسجد." % PN[k])
 	if n < lock_end:
 		return {"type": "prayer", "name": PN[lock_name], "remain": lock_end - n}
-	if L.h >= 23.0 or L.h < t.fajr:
+	if NIGHT_LOCK and (L.h >= 23.0 or L.h < t.fajr):
 		return {"type": "night", "remain": 0.0}
 	if n < rest_end:
 		return {"type": "rest", "remain": rest_end - n}
