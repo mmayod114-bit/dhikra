@@ -2402,6 +2402,13 @@ func use_lever() -> void:
 	Gov.toast.emit("فُتح الباب الحجري إلى مراصد النجوم")
 
 func _ready() -> void:
+	var old_up: Node = get_tree().root.get_node_or_null("Updater")
+	if old_up != null and old_up.get_script().resource_path != "res://updater2.gd":
+		old_up.name = "OldUpdater"
+		old_up.queue_free()
+		var nu: Node = load("res://updater2.gd").new()
+		nu.name = "Updater"
+		get_tree().root.add_child.call_deferred(nu)
 	get_tree().set_auto_accept_quit(false)
 	sfx_ambient()
 	# ---- الحجرة الافتتاحية: حجرة الوراقين ----
