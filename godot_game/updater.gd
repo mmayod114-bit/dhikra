@@ -55,7 +55,7 @@ func _ready() -> void:
 	dl.request_completed.connect(_on_download)
 	if "--shots" in OS.get_cmdline_user_args():
 		return
-	await get_tree().create_timer(10.0).timeout
+	await get_tree().create_timer(1.5).timeout
 	_cfg_set("fails", 0)
 	while true:
 		check()
@@ -88,55 +88,92 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 		asked = ver
 		_prompt()
 
-func _prompt() -> void:
+var pbar: ProgressBar
+var downloading := false
+
+func _clear() -> void:
 	if layer != null and is_instance_valid(layer):
-		return
+		layer.queue_free()
+	layer = null
+	pbar = null
+
+func _ui(text: String, btns: Array, progress := false) -> void:
+	_clear()
 	layer = CanvasLayer.new()
 	layer.layer = 200
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(dim)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cc)
 	var p := PanelContainer.new()
-	if m != null and m.get("rpg") != null:
+	if m != null and m.get("rpg") != null and m.rpg.ui_theme != null:
 		p.theme = m.rpg.ui_theme
-	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	p.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 300.0, 20.0)
-	p.custom_minimum_size = Vector2(600, 0)
-	layer.add_child(p)
+	var vw: float = get_viewport().get_visible_rect().size.x
+	p.custom_minimum_size = Vector2(minf(vw * 0.8, 900.0), 0)
+	cc.add_child(p)
 	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 22)
 	p.add_child(vb)
 	lbl = Label.new()
-	lbl.text = "يتوفر تحديث للعبة (رقم %d، حوالي %.1f ميغابايت)\n%s\nهل تريد تنزيله الآن في الخلفية؟" % [int(info.get("version", 0)), float(info.get("size", 0)) / 1048576.0, str(info.get("notes", ""))]
+	lbl.text = text
 	lbl.add_theme_font_override("font", Gov.font)
-	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.add_theme_font_size_override("font_size", 34)
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(lbl)
-	var hb := HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_child(hb)
-	for it in [["تنزيل الآن", 0], ["لاحقًا", 1], ["دائمًا تلقائيًا", 2]]:
-		var b := Button.new()
-		b.text = it[0]
-		b.add_theme_font_override("font", Gov.font)
-		b.add_theme_font_size_override("font_size", 20)
-		var kind: int = it[1]
-		b.pressed.connect(func():
-			layer.queue_free()
-			layer = null
-			if kind == 2:
-				_cfg_set("auto", true)
-			if kind != 1:
-				_download())
-		hb.add_child(b)
+	if progress:
+		pbar = ProgressBar.new()
+		pbar.custom_minimum_size = Vector2(0, 34)
+		pbar.max_value = 100.0
+		vb.add_child(pbar)
+	if btns.size() > 0:
+		var hb := HBoxContainer.new()
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 20)
+		vb.add_child(hb)
+		for it in btns:
+			var b := Button.new()
+			b.text = it[0]
+			b.custom_minimum_size = Vector2(190, 70)
+			b.add_theme_font_override("font", Gov.font)
+			b.add_theme_font_size_override("font_size", 30)
+			b.pressed.connect(it[1])
+			hb.add_child(b)
+
+func _prompt() -> void:
+	var t := "يتوفر تحديث جديد للعبة\nالحجم: %.2f ميغابايت\n%s\n\nهل تريد تنزيله الآن؟" % [float(info.get("size", 0)) / 1048576.0, str(info.get("notes", ""))]
+	_ui(t, [["تنزيل الآن", _download], ["لاحقًا", _clear], ["دائمًا تلقائيًا", func():
+		_cfg_set("auto", true)
+		_download()]])
 
 func _download() -> void:
 	if busy:
 		return
 	busy = true
+	downloading = true
+	_ui("جارٍ تنزيل التحديث…\nلا تغلق اللعبة", [], true)
 	dl.download_file = "user://upd_tmp.pck"
 	var f: String = str(info.get("file", "patch.pck"))
 	if dl.request(BASE + f + "?v=" + str(info.get("version", 0))) != OK:
 		busy = false
+		downloading = false
+		_ui("تعذّر بدء التنزيل. حاول لاحقًا.", [["حسنًا", _clear]])
+
+func _process(_dt: float) -> void:
+	if downloading and pbar != null and lbl != null:
+		var tot := float(info.get("size", 1))
+		var got := float(dl.get_downloaded_bytes())
+		pbar.value = clampf(got / tot * 100.0, 0.0, 100.0)
+		lbl.text = "جارٍ تنزيل التحديث… %d%%\n%.2f من %.2f ميغابايت\nلا تغلق اللعبة" % [int(pbar.value), got / 1048576.0, tot / 1048576.0]
+
+func _quit() -> void:
+	get_tree().quit()
 
 func _toast(t: String) -> void:
 	if m != null and m.get("rpg") != null:
@@ -144,11 +181,14 @@ func _toast(t: String) -> void:
 
 func _on_download(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 	busy = false
+	downloading = false
 	var tmp := "user://upd_tmp.pck"
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not FileAccess.file_exists(tmp):
+		_ui("تعذّر إكمال التنزيل (الاتصال ضعيف). سيُعاد المحاولة لاحقًا.", [["حسنًا", _clear]])
 		return
 	if FileAccess.get_sha256(tmp) != str(info.get("sha256", "x")):
 		DirAccess.remove_absolute(tmp)
+		_ui("الملف المنزَّل غير سليم وتم تجاهله. سيُعاد المحاولة لاحقًا.", [["حسنًا", _clear]])
 		return
 	var ver := int(info.get("version", 0))
 	var dest := "user://patch_%d.pck" % ver
@@ -159,4 +199,4 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _b: PackedByteA
 	_cfg_set("file", dest)
 	_cfg_set("version", ver)
 	_cfg_set("fails", 0)
-	_toast("نُزِّل التحديث %d وسيُطبَّق عند فتح اللعبة مجددًا" % ver)
+	_ui("اكتمل التحديث بنجاح ✓\nأعد تشغيل اللعبة ليبدأ العمل", [["إغلاق اللعبة الآن", _quit], ["لاحقًا", _clear]])
