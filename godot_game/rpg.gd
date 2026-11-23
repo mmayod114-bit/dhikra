@@ -57,6 +57,8 @@ var map_z := 0.9
 var map_sel := -1
 var map_info: Control
 var ui_theme: Theme
+var rest: Node
+var rest_saved: Array = []
 
 const SK_NAMES := {"spd": "السرعة", "jmp": "القفز", "hook": "مدى الخطاف", "lamp": "ضوء القنديل"}
 const SQ := [
@@ -141,6 +143,10 @@ func _ready() -> void:
 			open_map())
 	par.add_child(mini)
 	_build_theme()
+	rest = load("res://restore.gd").new()
+	rest.done = rest_saved.duplicate()
+	add_child(rest)
+	rest.setup(self)
 	var up: Node = get_tree().root.get_node_or_null("Updater")
 	if up != null:
 		up.m = m
@@ -594,7 +600,7 @@ func _juice(dt: float) -> void:
 	(grade.material as ShaderMaterial).set_shader_parameter("pulse", clampf(flash.color.a * 1.5, 0.0, 0.4))
 
 func to_dict() -> Dictionary:
-	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin, "ink": ink_got, "marks": marks_got}
+	return {"xp": xp, "lvl": lvl, "pts": pts, "sk": skills, "sq": sq_done, "disc": disc, "skin": skin, "ink": ink_got, "marks": marks_got, "rest": rest.done if rest != null else []}
 
 func from_dict(d: Variant) -> void:
 	if not (d is Dictionary):
@@ -611,6 +617,7 @@ func from_dict(d: Variant) -> void:
 	skin = int(d.get("skin", 0))
 	ink_got = d.get("ink", [])
 	marks_got = d.get("marks", [])
+	rest_saved = d.get("rest", [])
 	press_max = 100.0 + 10.0 * float(ink_got.size() / 5)
 	press = press_max
 
@@ -867,6 +874,8 @@ func _process(dt: float) -> void:
 	toast_t -= dt
 	_juice(dt)
 	_world(dt)
+	if rest != null:
+		rest.tick(dt)
 	toast.modulate.a = clampf(toast_t, 0.0, 1.0)
 	toast.position = Vector2(m.get_viewport().get_visible_rect().size.x * 0.5 - 350.0, 150.0)
 	var vs: Vector2 = m.get_viewport().get_visible_rect().size
