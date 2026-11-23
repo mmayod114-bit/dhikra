@@ -16,6 +16,10 @@ const TIPS := [
 
 func _ready() -> void:
 	preload("res://updater.gd").apply_installed()
+	if get_tree().root.get_node_or_null("Updater") == null:
+		var up: Node = preload("res://updater.gd").new()
+		up.name = "Updater"
+		get_tree().root.add_child.call_deferred(up)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	title = Label.new()
 	title.text = "دروب العلم"

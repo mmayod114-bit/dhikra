@@ -92,13 +92,14 @@ func _prompt() -> void:
 	if layer != null and is_instance_valid(layer):
 		return
 	layer = CanvasLayer.new()
-	layer.layer = 96
+	layer.layer = 200
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var p := PanelContainer.new()
-	p.theme = m.rpg.ui_theme if m != null and m.get("rpg") != null else null
+	if m != null and m.get("rpg") != null:
+		p.theme = m.rpg.ui_theme
 	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	p.position = Vector2(m.get_viewport().get_visible_rect().size.x * 0.5 - 300.0, 20.0)
+	p.position = Vector2(get_viewport().get_visible_rect().size.x * 0.5 - 300.0, 20.0)
 	p.custom_minimum_size = Vector2(600, 0)
 	layer.add_child(p)
 	var vb := VBoxContainer.new()

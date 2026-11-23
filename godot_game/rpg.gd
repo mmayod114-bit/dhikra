@@ -141,9 +141,9 @@ func _ready() -> void:
 			open_map())
 	par.add_child(mini)
 	_build_theme()
-	var up: Node = load("res://updater.gd").new()
-	up.m = m
-	m.add_child(up)
+	var up: Node = get_tree().root.get_node_or_null("Updater")
+	if up != null:
+		up.m = m
 	_style_menu()
 	_build_marks()
 	_build_juice(par)
