@@ -1,6 +1,6 @@
 extends Node
 # تحديث عن بعد: يتحقق من وجود تحديث عند توفر الإنترنت، ويطلب الإذن، ثم ينزّله في الخلفية
-const BASE := "https://mmayod114.gitlab.io/duroob-build/"
+const BASE := "https://raw.githubusercontent.com/mmayod114-bit/duroob-updates/main/"
 const APP_BASE := 1
 const CFG := "user://update.cfg"
 var m: Node
