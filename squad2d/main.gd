@@ -41,6 +41,12 @@ const EC := {"patrol": "red", "flank": "sand", "sniper": "dark", "heavy": "green
 const TEXS := ["tileSand1", "tileSand2", "tileGrass1", "crateWood", "crateMetal", "sandbagBeige", "barrelBlack_top", "treeGreen_small"]
 const T2 := ["fx_muzzle_02", "fx_smoke_05", "ub_blue", "ub_green", "ub_red", "ub_yellow", "ub_grey", "ur_red", "ur_blue", "car_suv_military", "ex0", "ex1", "ex2", "ex3", "ex4", "ex5", "ex6", "ex7", "ex8"]
 const PORT := 7777
+const DF_N := ["سهل", "عادي", "صعب", "كابوس"]
+const DF_HP := [0.7, 1.0, 1.4, 2.0]
+const DF_D := [0.6, 1.0, 1.3, 1.7]
+const DF_CD := [1.4, 1.0, 0.8, 0.62]
+const DF_R := [0.8, 1.0, 1.5, 2.5]
+var diff := 1
 
 var walls: Array = []
 var mp := 0
@@ -181,6 +187,7 @@ func _load_cfg() -> void:
 	owned = cf.get_value("s", "owned", ["carbine"])
 	skin = cf.get_value("s", "skin", 0)
 	dmg_up = cf.get_value("s", "dmg", false)
+	diff = cf.get_value("s", "diff", 1)
 	armor = cf.get_value("s", "armor", false)
 
 func _save_cfg() -> void:
@@ -194,6 +201,7 @@ func _save_cfg() -> void:
 	cf.set_value("s", "owned", owned)
 	cf.set_value("s", "skin", skin)
 	cf.set_value("s", "dmg", dmg_up)
+	cf.set_value("s", "diff", diff)
 	cf.set_value("s", "armor", armor)
 	cf.save("user://sq2.cfg")
 
@@ -248,7 +256,7 @@ func _load_map() -> void:
 func _mk(team: int, pos: Vector2, type: String, ai: bool, mult := 1.0) -> Dictionary:
 	var hp: float = {"op": 100.0, "patrol": 100.0, "flank": 70.0, "sniper": 80.0, "heavy": 220.0, "turret": 150.0, "boss": 700.0}[type]
 	if team == 1:
-		hp *= mult
+		hp *= mult * DF_HP[diff]
 	var wp := "carbine"
 	if team == 1:
 		wp = {"patrol": "carbine", "flank": "smg", "sniper": "rifle", "heavy": "carbine", "turret": "smg", "boss": "cannon"}[type]
@@ -315,12 +323,12 @@ func _end_level(win: bool, why: String) -> void:
 	state = "end"
 	st_t = 1.0 if testing else 4.0
 	if win:
-		credits += 300 + lv * 100
+		credits += int((300 + lv * 100) * DF_R[diff])
 		var pct: float = clampf(player.hp / player.max, 0.0, 1.0)
 		var st := 3 if pct > 0.7 else (2 if pct > 0.35 else 1)
 		stars[lv] = max(stars[lv], st)
 		unlocked = max(unlocked, min(lv + 2, LEVELS.size()))
-		say("نجحت! %s — %d نجوم +%d" % [why, st, 300 + lv * 100], 4.0)
+		say("نجحت! %s — %d نجوم +%d" % [why, st, int((300 + lv * 100) * DF_R[diff])], 4.0)
 	else:
 		credits += 100
 		say("فشلت: " + why, 4.0)
@@ -425,13 +433,15 @@ func fire(e: Dictionary) -> void:
 		if e.ammo <= 0 and e.rl <= 0.0:
 			e.rl = w.rl
 		return
-	e.cd = w.r
+	e.cd = w.r * (1.0 if e.team == 0 else DF_CD[diff])
 	e.ammo -= 1
 	var sp: float = w.s * (1.0 if not e.ai else 1.5)
 	var cn: bool = e.wp == "cannon"
 	var d: float = w.d
 	if e.team == 0 and dmg_up:
 		d *= 1.25
+	if e.team == 1:
+		d *= DF_D[diff]
 	var offs := [0.0]
 	if e.type == "boss":
 		var f: float = e.hp / e.max
@@ -1113,7 +1123,10 @@ func _press(p: Vector2, idx: int) -> void:
 		for r in menu_rects:
 			if (r[0] as Rect2).has_point(p):
 				var k: String = r[1]
-				if k == "host":
+				if k.begins_with("D"):
+					diff = int(k.substr(1))
+					_save_cfg()
+				elif k == "host":
 					if net == 0:
 						_host()
 				elif k == "join":
@@ -1409,17 +1422,39 @@ func _ui_draw() -> void:
 		_btn("set", Rect2(vw.x - 70, 8, 60, 52), "✕", "grey")
 
 func _menu_draw(vw: Vector2) -> void:
-	ui.draw_rect(Rect2(0, 0, vw.x, vw.y), Color(0.08, 0.1, 0.14))
-	_txt("فرقة التفكيك", Vector2(0, 52), 44, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	ui.draw_rect(Rect2(0, 0, vw.x, vw.y), Color(0.06, 0.08, 0.12))
+	for i in 8:
+		var y: float = vw.y * i / 8.0
+		ui.draw_rect(Rect2(0, y, vw.x, vw.y / 8.0 + 1), Color(0.08 + i * 0.012, 0.11 + i * 0.012, 0.16 + i * 0.01))
+	for i in 5:
+		var tx: float = fposmod(tt * (30.0 + i * 12.0) + i * 300.0, vw.x + 200.0) - 100.0
+		var bt: Texture2D = tex["tankBody_" + SK_C[i]]
+		ui.draw_set_transform(Vector2(tx, vw.y - 40 - (i % 2) * 14), PI / 2.0, Vector2(0.7, 0.7))
+		ui.draw_texture(bt, -bt.get_size() / 2.0, Color(1, 1, 1, 0.35))
+		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ui.draw_rect(Rect2(vw.x * 0.5 - 220, 8, 440, 58), Color(0, 0, 0, 0.45))
+	_txt("فرقة التفكيك", Vector2(0, 54), 46, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt("رصيد %d" % credits, Vector2(24, 40), 24, Color(0.8, 0.9, 1.0))
+	var tot := 0
+	for st in stars:
+		tot += st
+	_txt("★ %d/%d" % [tot, LEVELS.size() * 3], Vector2(24, 68), 20, Color(1, 0.85, 0.2))
+	_txt("الصعوبة:", Vector2(vw.x * 0.07, 112), 22, Color.WHITE)
+	for i in 4:
+		var r := Rect2(vw.x * 0.07 + 110 + i * 130, 84, 120, 40)
+		ui.draw_style_box(sbx[["green", "blue", "yellow", "red"][i] if i == diff else "grey"], r)
+		_txt(DF_N[i], r.position + Vector2(0, 29), 22, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([r, "D%d" % i])
+	var cw: float = vw.x * 0.86 / 6.0
 	for i in LEVELS.size():
-		var r := Rect2(vw.x * 0.07 + (i % 6) * (vw.x * 0.86 / 6.0), 80 + (i / 6) * 150, vw.x * 0.86 / 6.0 - 12, 135)
+		var r := Rect2(vw.x * 0.07 + (i % 6) * cw, 140 + (i / 6) * 150, cw - 12, 138)
 		var lock: bool = i >= unlocked
 		var col := "grey" if lock else ("red" if LEVELS[i].boss >= 0 else "blue")
 		ui.draw_style_box(sbx[col], r)
-		_txt(str(i + 1), r.position + Vector2(0, 52), 40, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		_txt(LEVELS[i].n if not lock else "مقفلة", r.position + Vector2(0, 88), 17, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		_txt("★".repeat(stars[i]) + "☆".repeat(3 - stars[i]), r.position + Vector2(0, 120), 22, Color(1, 0.85, 0.2), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(str(i + 1), r.position + Vector2(0, 46), 38, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(LEVELS[i].n if not lock else "مقفلة", r.position + Vector2(0, 76), 16, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(MIS_N[LEVELS[i].type] if not lock else "", r.position + Vector2(0, 98), 14, Color(0.85, 0.95, 1), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("★".repeat(stars[i]) + "☆".repeat(3 - stars[i]), r.position + Vector2(0, 126), 22, Color(1, 0.85, 0.2), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, "L%d" % i])
 	var rh := Rect2(vw.x * 0.07, vw.y - 120, 240, 70)
 	var rj := Rect2(vw.x * 0.07 + 260, vw.y - 120, 240, 70)
@@ -1446,6 +1481,7 @@ func _hud_draw(vw: Vector2) -> void:
 	ui.draw_rect(Rect2(20, vw.y - 50, hpw, 18), Color(0.3, 0.8, 0.4))
 	_txt("%s  %d/%d" % [WEAP[player.wp].n, player.ammo, WEAP[player.wp].m] + ("  ⟳" if player.rl > 0.0 else ""), Vector2(20, vw.y - 62), 24)
 	_txt("رصيد %d   وميض %d   دخان %d   قصف %d" % [credits, gad.flash, gad.smoke, gad.air], Vector2(20, 70), 22)
+	_minimap(vw)
 	if msg_t > 0.0:
 		_txt(msg, Vector2(0, vw.y * 0.3), 32, Color(1, 0.95, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var fr := _br(190, 190, 160, 160)
@@ -1478,3 +1514,16 @@ func _hud_draw(vw: Vector2) -> void:
 			ui.draw_style_box(sbx["green" if owned_it else "blue"], r)
 			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 52), 26, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 			shop_rects.append([r, items[i][0]])
+
+func _minimap(vw: Vector2) -> void:
+	var o := Vector2(12, 96)
+	var k := 0.09
+	ui.draw_rect(Rect2(o, Vector2(W, H) * k), Color(0, 0, 0, 0.5))
+	for w in walls:
+		var rc: Rect2 = w
+		ui.draw_rect(Rect2(o + rc.position * k, rc.size * k), Color(0.6, 0.6, 0.6, 0.8))
+	for e in ents:
+		if e.alive:
+			ui.draw_circle(o + e.pos * k, 3.0 if e.type != "boss" else 5.0, Color(0.3, 0.6, 1) if e.team == 0 else Color(1, 0.3, 0.25))
+	if bomb != null:
+		ui.draw_circle(o + bomb.pos * k, 3.0, Color(1, 0.9, 0.1))
