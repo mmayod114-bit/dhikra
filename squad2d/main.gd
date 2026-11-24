@@ -16,12 +16,19 @@ const MAPS := [
 	{"n": "الحيّ", "floor": Color(0.62, 0.50, 0.42), "wall": Color(0.45, 0.30, 0.24),
 	 "w": [[200, 300, 350, 20], [200, 580, 350, 20], [650, 100, 20, 250], [650, 550, 20, 250], [650, 420, 200, 20], [950, 200, 20, 220], [950, 500, 20, 220], [1100, 420, 250, 20], [1200, 100, 20, 160], [1200, 640, 20, 160], [400, 430, 40, 40]]}]
 const GC := 40.0
-const SKINS := [Color(0.95, 0.55, 0.2), Color(0.25, 0.5, 0.95), Color(0.3, 0.7, 0.35), Color(0.85, 0.75, 0.5)]
-const SKIN_N := ["برتقالي", "أزرق", "أخضر", "رملي"]
-const TANKC := ["sand", "blue", "green", "sand"]
+const SKINS := ["s1", "h1", "sv", "mo", "r1"]
+const SKIN_N := ["الجندي", "الغامض", "الناجي", "المخضرم", "الآلي"]
+const TANKC := ["sand", "blue", "green", "red", "sand"]
+const CHK := ["s1", "h1", "mo", "sv", "mb", "mr", "r1"]
+const POSES := ["stand", "machine", "silencer", "gun", "reload"]
+const T2 := ["fx_muzzle_02", "fx_smoke_05", "ub_blue", "ub_green", "ub_red", "ub_yellow", "ub_grey", "ur_red", "ur_blue", "car_suv_military", "ex0", "ex1", "ex2", "ex3", "ex4", "ex5", "ex6", "ex7", "ex8"]
 const TEXS := ["tankBody_blue", "tankBody_red", "tankBody_sand", "tankBody_green", "tankBlue_barrel1", "tankRed_barrel1", "tankSand_barrel1", "tankGreen_barrel1", "tileSand1", "tileSand2", "crateWood", "crateMetal", "sandbagBeige", "barrelBlack_top", "treeGreen_small"]
 var tex := {}
-var vtank = null
+var vehs: Array = []
+var fire_held := false
+var fire_id := -1
+var act_id := -1
+var sbx := {}
 var planes := []
 var blasts := []
 var skin := 0
@@ -70,6 +77,20 @@ func _ready() -> void:
 	font = load("res://font.ttf")
 	for n in TEXS:
 		tex[n] = load("res://tex/%s.png" % n)
+	for n in CHK:
+		for p in POSES:
+			tex["c_%s_%s" % [n, p]] = load("res://tex2/c_%s_%s.png" % [n, p])
+	for n in T2:
+		tex[n] = load("res://tex2/%s.png" % n)
+	for c in ["blue", "green", "red", "yellow", "grey"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = tex["ub_" + c]
+		sb.texture_margin_left = 18
+		sb.texture_margin_right = 18
+		sb.texture_margin_top = 18
+		sb.texture_margin_bottom = 18
+		sbx[c] = sb
+	cam_zoom()
 	var cf := ConfigFile.new()
 	if cf.load("user://sq2.cfg") == OK:
 		tut = not cf.get_value("s", "seen", false)
@@ -78,6 +99,7 @@ func _ready() -> void:
 	for k in ["shot", "beep", "boom", "hit", "ok", "click"]:
 		snd[k] = _wav({"shot": 160, "beep": 1400, "boom": 55, "hit": 500, "ok": 900, "click": 700}[k], {"shot": 0.1, "beep": 0.07, "boom": 0.9, "hit": 0.08, "ok": 0.25, "click": 0.04}[k], {"shot": 0.85, "beep": 0.0, "boom": 0.7, "hit": 0.4, "ok": 0.0, "click": 0.3}[k])
 	cam = Camera2D.new()
+	cam.zoom = Vector2(1.15, 1.15)
 	add_child(cam)
 	var cl := CanvasLayer.new()
 	add_child(cl)
@@ -87,6 +109,11 @@ func _ready() -> void:
 	ui.draw.connect(_ui_draw)
 	cl.add_child(ui)
 	_new_match()
+
+func cam_zoom() -> void:
+	snd["shot"] = load("res://sfx/shoot.ogg")
+	snd["hit"] = load("res://sfx/hurt.ogg")
+	snd["ok"] = load("res://sfx/level.ogg")
 
 func _wav(freq: float, dur: float, noise: float) -> AudioStreamWAV:
 	var n := int(22050 * dur)
@@ -185,7 +212,7 @@ func _new_round() -> void:
 		var tk := _mk(1, Vector2(1470, 450), "tank", true)
 		tk.wp = "cannon"
 		ents.append(tk)
-	vtank = {"pos": Vector2(210, 450), "hp": 400.0, "alive": true, "ang": 0.0}
+	vehs = [{"kind": "tank", "pos": Vector2(210, 450), "hp": 400.0, "alive": true, "ang": 0.0}, {"kind": "car", "pos": Vector2(210, 560), "hp": 160.0, "alive": true, "ang": 0.0}]
 	planes = []
 	blasts = []
 	for e in ents:
@@ -514,9 +541,12 @@ func _physics_process(dt: float) -> void:
 		var pr := 15.0
 		if e.type == "heavy":
 			sp = 150.0
-		if e.type == "tank" or e.veh != null:
+		if e.type == "tank" or (e.veh != null and e.veh.kind == "tank"):
 			sp = 120.0
 			pr = 26.0
+		elif e.veh != null:
+			sp = 270.0
+			pr = 20.0
 		if e.ai:
 			v = _ai(e, dt) * sp
 		else:
@@ -527,6 +557,12 @@ func _physics_process(dt: float) -> void:
 		if e.veh != null:
 			e.veh.pos = e.pos
 			e.veh.ang = e.bang
+			if e.veh.kind == "car" and v.length() > 150.0 and e.cd <= 0.0:
+				for o in ents:
+					if o.alive and o.team != e.team and o.pos.distance_to(e.pos) < 34.0:
+						hurt(o, 45.0, e)
+						e.cd = 0.5
+						shake = 6.0
 	for b in bullets:
 		b.t -= dt
 		var np: Vector2 = b.p + b.v * dt
@@ -536,7 +572,11 @@ func _physics_process(dt: float) -> void:
 				_blast(b.p, b.sp, b.d * 0.5, b.team, b.src)
 		else:
 			for e in ents:
-				var rr := 30.0 if (e.veh != null or e.type == "tank") else 17.0
+				var rr := 17.0
+				if e.type == "tank" or (e.veh != null and e.veh.kind == "tank"):
+					rr = 30.0
+				elif e.veh != null:
+					rr = 22.0
 				if e.alive and e.team != b.team and e.pos.distance_to(np) < rr:
 					hurt(e, b.d, b.src)
 					if b.sp > 0.0:
@@ -560,7 +600,7 @@ func _physics_process(dt: float) -> void:
 		s.t -= dt
 	smokes = smokes.filter(func(s): return s.t > 0.0)
 	flashes = flashes.filter(func(f): f.t -= dt; return f.t > 0.0)
-	cam.position = player.pos + Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
+	cam.position = cam.position.lerp(player.pos + Vector2.from_angle(player.ang) * 70.0, 0.18) + Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	_redraw()
 
 func _redraw() -> void:
@@ -573,15 +613,21 @@ func _player_ctl(e: Dictionary, dt: float) -> Vector2:
 	if Input.is_key_pressed(KEY_D): m.x += 1
 	if Input.is_key_pressed(KEY_W): m.y -= 1
 	if Input.is_key_pressed(KEY_S): m.y += 1
-	var fire_on := false
-	if aim_v.length() > 0.25:
-		e.ang = aim_v.angle()
-		fire_on = aim_v.length() > 0.7
+	var fire_on: bool = fire_held
+	if aim_v.length() > 0.2:
+		e.ang = lerp_angle(e.ang, aim_v.angle(), 0.5)
+		if aim_v.length() > 0.92:
+			fire_on = true
 	elif not DisplayServer.is_touchscreen_available():
 		e.ang = (get_global_mouse_position() - e.pos).angle()
 		fire_on = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	elif m.length() > 0.3 and not fire_held:
+		e.ang = lerp_angle(e.ang, m.angle(), 0.15)
 	if fire_on:
+		_assist(e)
 		fire(e)
+	if e.ammo <= 0 and e.rl <= 0.0:
+		e.rl = WEAP[e.wp].rl
 	if Input.is_key_pressed(KEY_E):
 		held_act = true
 	# زرع / تفكيك بالضغط المستمر
@@ -609,19 +655,36 @@ func _player_ctl(e: Dictionary, dt: float) -> Vector2:
 		_gadget("air")
 	return m.limit_length(1.0)
 
+func _assist(e: Dictionary) -> void:
+	var best = null
+	var ba := 0.5
+	for o in ents:
+		if o.alive and o.team != e.team:
+			var to: Vector2 = o.pos - e.pos
+			var df: float = abs(angle_difference(e.ang, to.angle()))
+			if to.length() < 600.0 and df < ba and los(e.pos, o.pos):
+				ba = df
+				best = o
+	if best != null:
+		e.ang = lerp_angle(e.ang, (best.pos - e.pos).angle(), 0.4)
+
 func _toggle_veh() -> void:
 	last_v = tt
 	if not player.alive or state != "live":
 		return
 	if player.veh != null:
 		_exit_veh(player, false)
-	elif vtank != null and vtank.alive and player.pos.distance_to(vtank.pos) < 80.0:
-		player.stash = player.wp
-		player.veh = vtank
-		player.wp = "cannon"
-		player.ammo = 999
-		player.pos = vtank.pos
-		say("ركبت الدبابة", 1.2)
+		return
+	for v in vehs:
+		if v.alive and player.pos.distance_to(v.pos) < 80.0:
+			player.stash = player.wp
+			player.veh = v
+			if v.kind == "tank":
+				player.wp = "cannon"
+				player.ammo = 999
+			player.pos = v.pos
+			say("ركبت " + ("الدبابة" if v.kind == "tank" else "السيارة"), 1.2)
+			return
 
 func _gadget(k: String) -> void:
 	if gad[k] <= 0 or state != "live" or not player.alive:
@@ -688,6 +751,11 @@ func _press(p: Vector2, idx: int) -> void:
 	var b := _rect_btn(p)
 	if b == "act":
 		held_act = true
+		act_id = idx
+		return
+	if b == "fire":
+		fire_held = true
+		fire_id = idx
 		return
 	if b == "flash" or b == "smoke":
 		_gadget(b)
@@ -711,7 +779,12 @@ func _press(p: Vector2, idx: int) -> void:
 		aim_o = p
 
 func _release(idx: int) -> void:
-	held_act = false
+	if idx == act_id:
+		held_act = false
+		act_id = -1
+	if idx == fire_id:
+		fire_held = false
+		fire_id = -1
 	if idx == joy_id:
 		joy_id = -1
 		mv = Vector2.ZERO
@@ -760,13 +833,13 @@ func _test(dt: float) -> void:
 		_buy("air")
 		_buy("smg")
 	if state == "live" and player.veh == null and int(tt) % 13 == 4:
-		player.pos = vtank.pos + Vector2(30, 0)
+		player.pos = vehs[0].pos + Vector2(30, 0)
 		_toggle_veh()
 	if state == "live" and int(tt * 3) % 25 == 0:
 		_gadget("air")
 	if int(tt * 10) % 7 == 0 and state == "live":
 		held_act = true
-	if tt > 2.0 and tt < 2.05 or (tt > 11.0 and tt < 11.05):
+	if tt > 2.0 and tt < 2.05 or (tt > 5.5 and tt < 5.55):
 		get_viewport().get_texture().get_image().save_png("/tmp/sq2_%d.png" % int(tt))
 	if tt > 70.0 or ended:
 		print("DONE rounds=", rnd, " score=", score)
@@ -803,20 +876,45 @@ func _draw() -> void:
 			continue
 		if e.team != 0 and not los(player.pos, e.pos) and player.alive:
 			continue
-		if e.veh != null or e.type == "tank":
+		if e.veh != null and e.veh.kind == "car":
+			draw_set_transform(e.pos, e.bang, Vector2(2.4, 2.4))
+			draw_texture(tex["car_suv_military"], -tex["car_suv_military"].get_size() / 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if e.veh != null and e.veh.kind == "car":
+			draw_set_transform(e.pos, e.ang, Vector2(1.0, 1.0))
+			draw_texture(tex["c_%s_stand" % SKINS[skin]], -Vector2(10, 21))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if e == player:
+				draw_arc(e.pos, 34.0, 0, TAU, 24, Color.WHITE, 2.0)
+			continue
+		if e.type == "tank" or e.veh != null:
 			_tank(e.pos, e.bang, e.ang, TANKC[skin] if e.team == 0 else "red")
 			if e == player:
 				draw_arc(e.pos, 34.0, 0, TAU, 24, Color.WHITE, 2.0)
 			continue
-		var col: Color = SKINS[skin] if e.team == 0 else Color(0.2, 0.65, 0.8)
-		if e.type == "heavy":
-			col = col.darkened(0.3)
+		var key: String = "s1"
+		if e == player:
+			key = SKINS[skin]
+		elif e.team == 1:
+			key = {"patrol": "mb", "flank": "mr", "sniper": "h1", "heavy": "r1"}.get(e.type, "mb")
+		var pose := "machine"
+		if e.wp == "smg":
+			pose = "silencer"
+		elif e.wp == "rifle":
+			pose = "gun"
+		if e.rl > 0.0:
+			pose = "reload"
+		var tx: Texture2D = tex["c_%s_%s" % [key, pose]]
+		var sc := 1.25 if e.type != "heavy" else 1.6
+		var tint := Color.WHITE if e.team == 0 else Color(0.8, 0.9, 1.0)
 		if e.hurt > 0.0:
-			col = Color.WHITE
+			tint = Color(2, 2, 2)
 		draw_circle(e.pos + Vector2(3, 5), 15.0, Color(0, 0, 0, 0.25))
-		draw_circle(e.pos, 15.0 if e.type != "heavy" else 19.0, col)
-		draw_circle(e.pos + Vector2.from_angle(e.ang) * 4.0, 8.0, col.lightened(0.3))
-		draw_line(e.pos, e.pos + Vector2.from_angle(e.ang) * 28.0, Color(0.1, 0.1, 0.12), 5.0)
+		draw_set_transform(e.pos, e.ang, Vector2(sc, sc))
+		draw_texture(tx, -Vector2(14, 21.5), tint)
+		if e.cd > WEAP[e.wp].r - 0.05 and e.wp != "cannon":
+			draw_texture_rect(tex["fx_muzzle_02"], Rect2(22, -14, 30, 28), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if e == player:
 			draw_arc(e.pos, 22.0, 0, TAU, 24, Color.WHITE, 2.0)
 			draw_line(e.pos + Vector2.from_angle(e.ang) * 30.0, e.pos + Vector2.from_angle(e.ang) * 220.0, Color(1, 1, 1, 0.12), 2.0)
@@ -824,16 +922,24 @@ func _draw() -> void:
 			draw_string(font, e.pos + Vector2(-8, -24), "؟", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
 		if e.act > 0.0 and not e.ai:
 			draw_arc(e.pos, 30.0, -PI / 2, -PI / 2 + TAU * e.act / (3.0 if bomb == null else 5.0), 24, Color(1, 0.9, 0.2), 5.0)
-	if vtank != null and vtank.alive and player.veh == null:
-		_tank(vtank.pos, vtank.ang, vtank.ang, TANKC[skin])
-		draw_arc(vtank.pos, 38.0, 0, TAU, 24, Color(0.4, 1, 0.5, 0.8), 2.0)
+	for v in vehs:
+		if v.alive and player.veh != v:
+			if v.kind == "tank":
+				_tank(v.pos, v.ang, v.ang, TANKC[skin])
+			else:
+				draw_set_transform(v.pos, v.ang, Vector2(2.4, 2.4))
+				draw_texture(tex["car_suv_military"], -tex["car_suv_military"].get_size() / 2.0)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_arc(v.pos, 38.0, 0, TAU, 24, Color(0.4, 1, 0.5, 0.8), 2.0)
 	for bl in blasts:
-		draw_circle(bl.pos, bl.r * (1.3 - bl.t), Color(1, 0.6, 0.2, bl.t * 1.6))
+		var fr: int = clampi(int((0.35 - bl.t) / 0.35 * 9.0), 0, 8)
+		draw_texture_rect(tex["ex%d" % fr], Rect2(bl.pos - Vector2(bl.r, bl.r) * 1.4, Vector2(bl.r, bl.r) * 2.8), false)
 	for b in bullets:
 		draw_line(b.p, b.p - b.v * 0.03, Color(1, 0.95, 0.6), 3.0)
 	for s in smokes:
-		draw_circle(s.pos, 70.0, Color(0.85, 0.85, 0.85, 0.85))
-		draw_circle(s.pos + Vector2(20, 10), 50.0, Color(0.95, 0.95, 0.95, 0.8))
+		var al: float = clampf(s.t, 0.0, 1.5) / 1.5
+		draw_texture_rect(tex["fx_smoke_05"], Rect2(s.pos - Vector2(110, 110), Vector2(220, 220)), false, Color(1, 1, 1, 0.95 * al))
+		draw_texture_rect(tex["fx_smoke_05"], Rect2(s.pos - Vector2(70, 90), Vector2(170, 170)), false, Color(0.9, 0.9, 0.9, 0.8 * al))
 	for pl in planes:
 		var pp := Vector2(pl.x, pl.tgt.y)
 		var pts := PackedVector2Array([Vector2(44, 0), Vector2(8, -8), Vector2(-6, -44), Vector2(-16, -44), Vector2(-10, -6), Vector2(-34, -4), Vector2(-40, -16), Vector2(-48, -16), Vector2(-44, 0), Vector2(-48, 16), Vector2(-40, 16), Vector2(-34, 4), Vector2(-10, 6), Vector2(-16, 44), Vector2(-6, 44), Vector2(8, 8)])
@@ -876,13 +982,18 @@ func _ui_draw() -> void:
 		_txt(msg, Vector2(0, vw.y * 0.3), 34, Color(1, 0.95, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# أزرار
 	btns = {}
-	var bx := vw.x - 150.0
-	_btn("act", Rect2(bx - 20, vw.y - 330, 120, 100), "زرع/فكّ", Color(0.9, 0.7, 0.2, 0.6))
-	_btn("flash", Rect2(bx - 170, vw.y - 230, 100, 80), "وميض", Color(0.9, 0.9, 0.9, 0.5))
-	_btn("smoke", Rect2(bx - 170, vw.y - 330, 100, 80), "دخان", Color(0.7, 0.7, 0.75, 0.5))
-	_btn("reload", Rect2(bx - 170, vw.y - 130, 100, 80), "تلقيم", Color(0.4, 0.6, 0.9, 0.5))
-	_btn("veh", Rect2(bx - 290, vw.y - 230, 100, 80), "دبابة" if player.veh == null else "انزل", Color(0.3, 0.7, 0.4, 0.55))
-	_btn("air", Rect2(bx - 290, vw.y - 130, 100, 80), "طائرة", Color(0.8, 0.4, 0.4, 0.55))
+	btns = {}
+	var rw := vw.x
+	var rh := vw.y
+	btns["fire"] = Rect2(rw - 190, rh - 190, 160, 160)
+	ui.draw_texture_rect(tex["ur_red"], btns["fire"], false, Color(1, 1, 1, 0.85))
+	_txt("أطلق", btns["fire"].position + Vector2(0, 92), 30, Color.WHITE, 160, HORIZONTAL_ALIGNMENT_CENTER)
+	_btn("act", Rect2(rw - 350, rh - 140, 140, 100), "زرع/فكّ", "yellow")
+	_btn("veh", Rect2(rw - 350, rh - 250, 140, 90), "ركوب" if player.veh == null else "انزل", "green")
+	_btn("reload", Rect2(rw - 190, rh - 270, 160, 70), "تلقيم", "blue")
+	_btn("flash", Rect2(rw - 500, rh - 110, 110, 80), "وميض", "grey")
+	_btn("smoke", Rect2(rw - 500, rh - 200, 110, 80), "دخان", "grey")
+	_btn("air", Rect2(rw - 500, rh - 290, 110, 80), "طائرة", "red")
 	if joy_id != -1:
 		ui.draw_arc(joy_o, 80.0, 0, TAU, 32, Color(1, 1, 1, 0.4), 3.0)
 		ui.draw_circle(joy_o + mv * 80.0, 26.0, Color(1, 1, 1, 0.5))
@@ -897,7 +1008,7 @@ func _ui_draw() -> void:
 		for i in items.size():
 			var r := Rect2(vw.x * 0.1 + 30 + (i % 3) * (vw.x * 0.8 - 60) / 3.0, 170 + (i / 3) * 110, (vw.x * 0.8 - 90) / 3.0, 90)
 			var owned_it: bool = items[i][0] in owned or (items[i][0] == "armor" and armor)
-			ui.draw_rect(r, Color(0.2, 0.5, 0.3, 0.9) if owned_it else Color(0.25, 0.25, 0.3, 0.9))
+			ui.draw_style_box(sbx["green" if owned_it else "blue"], r)
 			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 55), 30, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 			shop_rects.append([r, items[i][0]])
 		_txt("اضغط سلاحًا مملوكًا لاختياره", Vector2(0, vw.y - 30), 22, Color(0.8, 0.8, 0.8), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -907,7 +1018,7 @@ func _ui_draw() -> void:
 		for i in lines.size():
 			_txt(lines[i], Vector2(0, vw.y * 0.25 + i * 50), 30, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 
-func _btn(k: String, r: Rect2, t: String, c: Color) -> void:
+func _btn(k: String, r: Rect2, t: String, c: String) -> void:
 	btns[k] = r
-	ui.draw_rect(r, c)
+	ui.draw_style_box(sbx[c], r)
 	_txt(t, r.position + Vector2(0, r.size.y * 0.62), 24, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
