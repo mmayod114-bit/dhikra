@@ -30,7 +30,8 @@ const LEVELS := [
 	{"n": "عملية الحيّ", "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol"], "boss": -1, "t": 85, "m": 1.3},
 	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank"], "boss": -1, "t": 100, "m": 1.35},
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank"], "boss": -1, "t": 90, "m": 1.4},
-	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5}]
+	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
+	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0}]
 const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
 const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم"}
 const GC := 40.0
@@ -65,7 +66,11 @@ var vehs: Array = []
 var bomb = null
 var pickups: Array = []
 var player: Dictionary = {}
-var state := "menu"
+var state := "title"
+const NL := 12
+var ed_walls := {}
+var ed_en := {}
+var ed_tool := "wall"
 var st_t := 0.0
 var round_t := 0.0
 var credits := 600
@@ -160,6 +165,7 @@ func _ready() -> void:
 	stars.resize(LEVELS.size())
 	stars.fill(0)
 	_load_cfg()
+	_ed_load()
 	multiplayer.peer_connected.connect(_peer_in)
 	multiplayer.peer_disconnected.connect(_peer_out)
 	multiplayer.connected_to_server.connect(func(): joined = true; say("اتصلت بالمضيف", 2.0))
@@ -171,6 +177,14 @@ func _ready() -> void:
 	var ji := args.find("--join")
 	if ji >= 0:
 		join_ip = args[ji + 1]
+	if "--seed" in args:
+		ed_walls = {Vector2i(10, 8): 1, Vector2i(10, 9): 1, Vector2i(12, 8): 2}
+		ed_en = {Vector2i(30, 10): "patrol", Vector2i(28, 5): "turret", Vector2i(32, 15): "heavy"}
+	var sti := args.find("--state")
+	if sti >= 0:
+		state = args[sti + 1]
+		_load_map()
+		return
 	if testing and net == 0:
 		credits = 900
 		_start_level(test_level)
@@ -247,6 +261,9 @@ func _load_map() -> void:
 	walls = [Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20), Rect2(0, 0, 20, H), Rect2(W - 20, 0, 20, H)]
 	for r in MAPS[mp]["w"]:
 		walls.append(Rect2(r[0], r[1], r[2], r[3]))
+	if lv == 12:
+		for k in ed_walls:
+			walls.append(Rect2(k.x * 40.0, k.y * 40.0, 40, 40) if ed_walls[k] == 1 else Rect2(k.x * 40.0 - 8.0, k.y * 40.0 - 8.0, 56, 56))
 	blocked = {}
 	for gx in int(W / GC):
 		for gy in int(H / GC):
@@ -311,6 +328,10 @@ func _start_level(i: int) -> void:
 			pos = Vector2([1180, 1000, 800, 1300, 1450][n % 5], [160, 740, 450, 450, 300][n % 5])
 		_spawn_enemy(t, pos)
 		n += 1
+	if i == 12:
+		for k in ed_en:
+			_spawn_enemy(ed_en[k], (Vector2(k) + Vector2(0.5, 0.5)) * 40.0)
+	cam.zoom = Vector2(1.1, 1.1)
 	if L.boss >= 0:
 		var b := _spawn_enemy("boss", Vector2(1420, 450))
 		b.hp = BOSS[L.boss].hp * L.m
@@ -327,11 +348,11 @@ func _end_level(win: bool, why: String) -> void:
 	state = "end"
 	st_t = 1.0 if testing else 4.0
 	if win:
-		credits += int((300 + lv * 100) * DF_R[diff])
+		credits += int((300 + min(lv, 11) * 100) * DF_R[diff])
 		var pct: float = clampf(player.hp / player.max, 0.0, 1.0)
 		var st := 3 if pct > 0.7 else (2 if pct > 0.35 else 1)
 		stars[lv] = max(stars[lv], st)
-		unlocked = max(unlocked, min(lv + 2, LEVELS.size()))
+		unlocked = max(unlocked, min(lv + 2, NL))
 		say("نجحت! %s — %d نجوم +%d" % [why, st, int((300 + lv * 100) * DF_R[diff])], 4.0)
 	else:
 		credits += 100
@@ -654,7 +675,12 @@ func _physics_process(dt: float) -> void:
 		return
 	if testing:
 		_test(dt)
-	if settings_open or state == "menu":
+	if state == "edit":
+		var vv := get_viewport().get_visible_rect().size
+		var z: float = min(vv.x / W, (vv.y - 90.0) / H)
+		cam.zoom = Vector2(z, z)
+		cam.position = Vector2(W / 2.0, H / 2.0 + 45.0 / z)
+	if settings_open or state in ["menu", "title", "garage", "edit"]:
 		_redraw()
 		return
 	if state == "shop":
@@ -1112,6 +1138,8 @@ func _input(ev: InputEvent) -> void:
 		var d := ev as InputEventScreenDrag
 		if d.index == joy_id:
 			mv = ((d.position - joy_o) / 80.0).limit_length(1.0)
+		elif state == "edit":
+			_edit_at(d.position)
 		elif d.index == aim_id:
 			aim_v = ((d.position - aim_o) / 80.0).limit_length(1.0)
 	elif ev is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
@@ -1135,13 +1163,16 @@ func _press(p: Vector2, idx: int) -> void:
 		elif b == "sx":
 			settings_open = false
 			if net == 0 and state != "menu":
-				state = "menu"
+				state = "title"
 		_save_cfg()
 		return
-	if state == "menu":
+	if state in ["menu", "title", "garage"]:
 		for r in menu_rects:
 			if (r[0] as Rect2).has_point(p):
 				var k: String = r[1]
+				if k.begins_with("T_") or k.begins_with("G") or k == "back":
+					_nav(k)
+					return
 				if k.begins_with("D"):
 					diff = int(k.substr(1))
 					_save_cfg()
@@ -1157,6 +1188,12 @@ func _press(p: Vector2, idx: int) -> void:
 					if i < unlocked:
 						_start_level(i)
 				return
+		return
+	if state == "edit":
+		if b.begins_with("e_"):
+			_edit_btn(b)
+		else:
+			_edit_at(p)
 		return
 	if state == "shop" and net != 2:
 		for r in shop_rects:
@@ -1261,6 +1298,9 @@ func _test(dt: float) -> void:
 	if net == 0:
 		if (tt > 5.5 and tt < 5.55) or (tt > 20.0 and tt < 20.05):
 			get_viewport().get_texture().get_image().save_png("/tmp/sq3_%d.png" % int(tt))
+		if "--state" in args and tt > 4.0:
+			get_viewport().get_texture().get_image().save_png("/tmp/sq4_%s.png" % args[args.find("--state") + 1])
+			get_tree().quit()
 		if tt > 70.0:
 			print("DONE")
 			get_tree().quit()
@@ -1294,6 +1334,11 @@ func _unit_color(e: Dictionary) -> String:
 	return EC.get(e.type, "red")
 
 func _draw() -> void:
+	if state == "edit":
+		_draw_edit()
+		return
+	if state in ["title", "menu", "garage"]:
+		return
 	var m = MAPS[mp]
 	for gx in range(0, int(W), 128):
 		for gy in range(0, int(H), 128):
@@ -1430,7 +1475,13 @@ func _ui_draw() -> void:
 	btns = {}
 	menu_rects = []
 	shop_rects = []
-	if state == "menu":
+	if state == "title":
+		_title_draw(vw)
+	elif state == "garage":
+		_garage_draw(vw)
+	elif state == "edit":
+		_edit_ui(vw)
+	elif state == "menu":
 		_menu_draw(vw)
 	elif not player.is_empty():
 		_hud_draw(vw)
@@ -1461,7 +1512,7 @@ func _menu_draw(vw: Vector2) -> void:
 	var tot := 0
 	for st in stars:
 		tot += st
-	_txt("★ %d/%d" % [tot, LEVELS.size() * 3], Vector2(24, 68), 20, Color(1, 0.85, 0.2))
+	_txt("★ %d/%d" % [tot, NL * 3], Vector2(24, 68), 20, Color(1, 0.85, 0.2))
 	_txt("الصعوبة:", Vector2(vw.x * 0.07, 112), 22, Color.WHITE)
 	for i in 4:
 		var r := Rect2(vw.x * 0.07 + 110 + i * 130, 84, 120, 40)
@@ -1469,7 +1520,7 @@ func _menu_draw(vw: Vector2) -> void:
 		_txt(DF_N[i], r.position + Vector2(0, 29), 22, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, "D%d" % i])
 	var cw: float = vw.x * 0.86 / 6.0
-	for i in LEVELS.size():
+	for i in NL:
 		var r := Rect2(vw.x * 0.07 + (i % 6) * cw, 140 + (i / 6) * 150, cw - 12, 138)
 		var lock: bool = i >= unlocked
 		var col := "grey" if lock else ("red" if LEVELS[i].boss >= 0 else "blue")
@@ -1487,6 +1538,10 @@ func _menu_draw(vw: Vector2) -> void:
 	_txt("تعاون: انضمام", rj.position + Vector2(0, 45), 24, Color.WHITE, rj.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	menu_rects.append([rh, "host"])
 	menu_rects.append([rj, "join"])
+	var rb := Rect2(vw.x - 170, vw.y - 120, 150, 70)
+	ui.draw_style_box(sbx["grey"], rb)
+	_txt("رجوع", rb.position + Vector2(0, 46), 24, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rb, "back"])
 	_txt(net_wait, Vector2(vw.x * 0.07 + 520, vw.y - 72), 20, Color(0.8, 1, 0.8))
 	if net == 2:
 		_txt("أنت اللاعب الثاني — المضيف يختار المرحلة", Vector2(0, vw.y - 20), 22, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1550,3 +1605,168 @@ func _minimap(vw: Vector2) -> void:
 			ui.draw_circle(o + e.pos * k, 3.0 if e.type != "boss" else 5.0, Color(0.3, 0.6, 1) if e.team == 0 else Color(1, 0.3, 0.25))
 	if bomb != null:
 		ui.draw_circle(o + bomb.pos * k, 3.0, Color(1, 0.9, 0.1))
+
+func _bgfill(vw: Vector2) -> void:
+	for i in 8:
+		ui.draw_rect(Rect2(0, vw.y * i / 8.0, vw.x, vw.y / 8.0 + 1), Color(0.07 + i * 0.012, 0.10 + i * 0.012, 0.15 + i * 0.01))
+	for i in 7:
+		var tx: float = fposmod(tt * (26.0 + i * 11.0) + i * 260.0, vw.x + 200.0) - 100.0
+		var bt: Texture2D = tex["tankBody_" + SK_C[i % 5]]
+		ui.draw_set_transform(Vector2(tx, vw.y - 36 - (i % 3) * 16), PI / 2.0, Vector2(0.6 + (i % 3) * 0.1, 0.6 + (i % 3) * 0.1))
+		ui.draw_texture(bt, -bt.get_size() / 2.0, Color(1, 1, 1, 0.3))
+		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in 30:
+		ui.draw_circle(Vector2(fposmod(i * 83.0 + tt * (20.0 + i % 4 * 9.0), vw.x), fposmod(i * 57.0 - tt * (12.0 + i % 3 * 6.0), vw.y)), 1.5 + i % 3, Color(1, 0.9, 0.6, 0.18))
+
+func _title_draw(vw: Vector2) -> void:
+	_bgfill(vw)
+	var bt: Texture2D = tex["tankBody_" + SK_C[skin]]
+	var br: Texture2D = tex["tank%s_barrel3" % CAP[SK_C[skin]]]
+	var c := Vector2(vw.x * 0.18, vw.y * 0.5)
+	ui.draw_circle(c, 120.0, Color(1, 0.8, 0.3, 0.08))
+	ui.draw_set_transform(c, -PI / 2.0 + sin(tt) * 0.2 + PI / 2.0, Vector2(2.2, 2.2))
+	ui.draw_texture(bt, -bt.get_size() / 2.0)
+	ui.draw_texture(br, Vector2(-br.get_size().x / 2.0, -br.get_size().y + 10.0))
+	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_txt("فرقة التفكيك", Vector2(vw.x * 0.3, 90), 64, Color(1, 0.88, 0.45), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("معارك الدبابات التكتيكية", Vector2(vw.x * 0.3, 128), 24, Color(0.8, 0.9, 1), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
+	var items := [["T_campaign", "الحملة", "blue"], ["T_mymap", "خريطتي", "green"], ["T_edit", "محرر الخرائط", "yellow"], ["T_coop", "تعاون Hotspot", "blue"], ["T_garage", "الكراج", "grey"], ["T_quit", "خروج", "red"]]
+	for i in items.size():
+		var r := Rect2(vw.x * 0.36 + (i % 2) * (vw.x * 0.3), 170 + (i / 2) * 100, vw.x * 0.28, 84)
+		ui.draw_style_box(sbx[items[i][2]], r)
+		_txt(items[i][1], r.position + Vector2(0, 54), 30, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([r, items[i][0]])
+	_txt("رصيد %d   ★ %d" % [credits, stars.reduce(func(a, b): return a + b, 0)], Vector2(24, vw.y - 20), 22, Color(0.8, 0.9, 1))
+
+func _garage_draw(vw: Vector2) -> void:
+	_bgfill(vw)
+	_txt("الكراج — اختر لون دبابتك", Vector2(0, 70), 40, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in 5:
+		var r := Rect2(vw.x * 0.06 + i * vw.x * 0.18, 130, vw.x * 0.17, 280)
+		ui.draw_style_box(sbx["green" if i == skin else "grey"], r)
+		var cc := r.position + Vector2(r.size.x / 2.0, 150)
+		var bt: Texture2D = tex["tankBody_" + SK_C[i]]
+		var br: Texture2D = tex["tank%s_barrel3" % CAP[SK_C[i]]]
+		ui.draw_set_transform(cc, sin(tt + i) * 0.3, Vector2(1.6, 1.6))
+		ui.draw_texture(bt, -bt.get_size() / 2.0)
+		ui.draw_texture(br, Vector2(-br.get_size().x / 2.0, -br.get_size().y + 10.0))
+		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_txt(SK_N[i], r.position + Vector2(0, 255), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([r, "G%d" % i])
+	var rb := Rect2(vw.x / 2 - 100, vw.y - 110, 200, 70)
+	ui.draw_style_box(sbx["blue"], rb)
+	_txt("رجوع", rb.position + Vector2(0, 46), 28, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rb, "back"])
+
+func _nav(k: String) -> void:
+	play("click")
+	if k == "T_campaign" or k == "T_coop":
+		state = "menu"
+	elif k == "T_mymap":
+		if ed_en.is_empty():
+			say("ابنِ خريطة فيها عدو أولًا من المحرر", 2.5)
+		else:
+			_start_level(12)
+	elif k == "T_edit":
+		state = "edit"
+	elif k == "T_garage":
+		state = "garage"
+	elif k == "T_quit":
+		get_tree().quit()
+	elif k.begins_with("G"):
+		skin = int(k.substr(1))
+		_save_cfg()
+	elif k == "back":
+		state = "title"
+
+func _ed_save() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("m", "w", ed_walls)
+	cf.set_value("m", "e", ed_en)
+	cf.save("user://sq2_map.cfg")
+
+func _ed_load() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://sq2_map.cfg") == OK:
+		ed_walls = cf.get_value("m", "w", {})
+		ed_en = cf.get_value("m", "e", {})
+
+func _edit_btn(b: String) -> void:
+	var k := b.substr(2)
+	if k == "clear":
+		ed_walls = {}
+		ed_en = {}
+	elif k == "play":
+		if ed_en.is_empty():
+			say("ضع عدوًا واحدًا على الأقل", 2.0)
+		else:
+			_ed_save()
+			_start_level(12)
+	elif k == "back":
+		_ed_save()
+		cam.zoom = Vector2(1.1, 1.1)
+		state = "title"
+	else:
+		ed_tool = k
+
+func _edit_at(p: Vector2) -> void:
+	var vw := get_viewport().get_visible_rect().size
+	if p.y > vw.y - 84.0:
+		return
+	var w: Vector2 = (p - vw / 2.0) / cam.zoom.x + cam.position
+	var g := Vector2i(int(floor(w.x / 40.0)), int(floor(w.y / 40.0)))
+	if g.x < 6 or g.x > 38 or g.y < 1 or g.y > 20:
+		return
+	if ed_tool == "erase":
+		ed_walls.erase(g)
+		ed_en.erase(g)
+	elif ed_tool == "wall" or ed_tool == "crate":
+		ed_walls[g] = 1 if ed_tool == "wall" else 2
+		ed_en.erase(g)
+	else:
+		ed_en[g] = ed_tool
+		ed_walls.erase(g)
+
+func _edit_ui(vw: Vector2) -> void:
+	ui.draw_rect(Rect2(0, vw.y - 88, vw.x, 88), Color(0, 0, 0, 0.75))
+	var items := [["wall", "جدار"], ["crate", "صندوق"], ["patrol", "دورية"], ["heavy", "ثقيل"], ["turret", "برج"], ["sniper", "قناص"], ["erase", "ممحاة"], ["clear", "مسح"], ["play", "تشغيل"], ["back", "رجوع"]]
+	var bw: float = vw.x / items.size()
+	for i in items.size():
+		var k: String = items[i][0]
+		var col := "grey"
+		if k == ed_tool:
+			col = "green"
+		elif k == "play":
+			col = "blue"
+		elif k == "back" or k == "clear":
+			col = "red"
+		_btn("e_" + k, Rect2(i * bw + 3, vw.y - 80, bw - 6, 72), items[i][1], col)
+	_txt("محرر الخرائط — المس أو اسحب للرسم (المنطقة الزرقاء مكان فريقك)", Vector2(0, 40), 24, Color(1, 0.95, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	if msg_t > 0.0:
+		_txt(msg, Vector2(0, vw.y * 0.35), 32, Color(1, 0.6, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_edit() -> void:
+	var m = MAPS[0]
+	for gx in range(0, int(W), 128):
+		for gy in range(0, int(H), 128):
+			draw_texture_rect(tex[m.t[(gx / 128 + gy / 128) % 2]], Rect2(gx, gy, 128, 128), false, m.tint)
+	draw_rect(Rect2(0, 0, 240, H), Color(0.2, 0.5, 1, 0.18))
+	for x in range(0, int(W) + 1, 40):
+		draw_line(Vector2(x, 0), Vector2(x, H), Color(0, 0, 0, 0.12), 1.0)
+	for y in range(0, int(H) + 1, 40):
+		draw_line(Vector2(0, y), Vector2(W, y), Color(0, 0, 0, 0.12), 1.0)
+	draw_rect(Rect2(0, 0, W, 20), m.wall)
+	draw_rect(Rect2(0, H - 20, W, 20), m.wall)
+	draw_rect(Rect2(0, 0, 20, H), m.wall)
+	draw_rect(Rect2(W - 20, 0, 20, H), m.wall)
+	for k in ed_walls:
+		var r := Rect2(k.x * 40.0, k.y * 40.0, 40, 40)
+		if ed_walls[k] == 1:
+			draw_rect(r, m.wall)
+			draw_rect(r.grow(-3), m.wall.lightened(0.12))
+		else:
+			draw_texture_rect(tex["crateWood"], r, false)
+	for k in ed_en:
+		var t: String = ed_en[k]
+		var uv = UV[t]
+		_tank((Vector2(k) + Vector2(0.5, 0.5)) * 40.0, PI, PI, EC[t], uv[1], uv[0] * 0.8)
