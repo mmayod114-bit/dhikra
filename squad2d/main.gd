@@ -31,7 +31,8 @@ const LEVELS := [
 	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank"], "boss": -1, "t": 100, "m": 1.35},
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank"], "boss": -1, "t": 90, "m": 1.4},
 	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
-	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0}]
+	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0},
+	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0}]
 const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
 const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم"}
 const GC := 40.0
@@ -50,6 +51,11 @@ const DF_D := [0.6, 1.0, 1.3, 1.7]
 const DF_CD := [1.4, 1.0, 0.8, 0.62]
 const DF_R := [0.8, 1.0, 1.5, 2.5]
 var diff := 1
+var up := [0, 0, 0]
+var best_end := 0
+var endless_t := 0.0
+const UP_N := ["المحرك (سرعة)", "الدرع (+20 صحة)", "التلقيم (سرعة نار)"]
+const SALT := "sq2#k9x"
 
 var walls: Array = []
 var mp := 0
@@ -205,7 +211,22 @@ func _load_cfg() -> void:
 	skin = cf.get_value("s", "skin", 0)
 	dmg_up = cf.get_value("s", "dmg", false)
 	diff = cf.get_value("s", "diff", 1)
+	up = cf.get_value("s", "up", [0, 0, 0])
+	best_end = cf.get_value("s", "best", 0)
+	if cf.get_value("s", "sig", "") != _sig():
+		credits = 600
+		unlocked = 1
+		owned = ["carbine"]
+		up = [0, 0, 0]
+		best_end = 0
+		stars.fill(0)
+		dmg_up = false
+		armor = false
+		say("تم رصد تعديل على ملف الحفظ — أُعيد الضبط", 4.0)
 	armor = cf.get_value("s", "armor", false)
+
+func _sig() -> String:
+	return (str(credits) + "|" + str(unlocked) + "|" + str(owned) + "|" + str(up) + "|" + str(best_end) + "|" + str(stars) + SALT).sha256_text()
 
 func _save_cfg() -> void:
 	if testing:
@@ -219,6 +240,9 @@ func _save_cfg() -> void:
 	cf.set_value("s", "skin", skin)
 	cf.set_value("s", "dmg", dmg_up)
 	cf.set_value("s", "diff", diff)
+	cf.set_value("s", "up", up)
+	cf.set_value("s", "best", best_end)
+	cf.set_value("s", "sig", _sig())
 	cf.set_value("s", "armor", armor)
 	cf.save("user://sq2.cfg")
 
@@ -317,6 +341,9 @@ func _start_level(i: int) -> void:
 	if armor:
 		p.hp = 150.0
 		p.max = 150.0
+	p.hp += up[1] * 20.0
+	p.max += up[1] * 20.0
+	endless_t = 0.0
 	player = p
 	ents.append(p)
 	ents.append(_mk(0, Vector2(120, 380), "flank", true))
@@ -356,7 +383,13 @@ func _end_level(win: bool, why: String) -> void:
 		say("نجحت! %s — %d نجوم +%d" % [why, st, int((300 + lv * 100) * DF_R[diff])], 4.0)
 	else:
 		credits += 100
-		say("فشلت: " + why, 4.0)
+		if lv == 13:
+			var sc: int = player.kills if not player.is_empty() else 0
+			best_end = max(best_end, int(endless_t))
+			credits += int(endless_t) * 2
+			say("صمدت %d ثانية — الأفضل %d" % [int(endless_t), best_end], 4.0)
+		else:
+			say("فشلت: " + why, 4.0)
 	play("ok")
 	_save_cfg()
 	if testing:
@@ -458,7 +491,7 @@ func fire(e: Dictionary) -> void:
 		if e.ammo <= 0 and e.rl <= 0.0:
 			e.rl = w.rl
 		return
-	e.cd = w.r * (1.0 if e.team == 0 else DF_CD[diff])
+	e.cd = w.r * (1.0 - 0.06 * up[2] if e.team == 0 else DF_CD[diff])
 	e.ammo -= 1
 	var sp: float = w.s * (1.0 if not e.ai else 1.5)
 	var cn: bool = e.wp == "cannon" or e.wp == "rocket"
@@ -680,7 +713,7 @@ func _physics_process(dt: float) -> void:
 		var z: float = min(vv.x / W, (vv.y - 90.0) / H)
 		cam.zoom = Vector2(z, z)
 		cam.position = Vector2(W / 2.0, H / 2.0 + 45.0 / z)
-	if settings_open or state in ["menu", "title", "garage", "edit"]:
+	if settings_open or state in ["menu", "title", "garage", "upg", "edit"]:
 		_redraw()
 		return
 	if state == "shop":
@@ -718,10 +751,22 @@ func _physics_process(dt: float) -> void:
 			_end_level(false, "انتهى الوقت")
 	if ltype == "survive" and state == "live":
 		spawn_t -= dt
-		if spawn_t <= 0.0 and _alive(1) < 7:
-			spawn_t = 6.0
+		endless_t += dt
+		var capn := 7
+		if lv == 13:
+			capn = 6 + int(endless_t / 40.0)
+		if spawn_t <= 0.0 and _alive(1) < capn:
+			spawn_t = 6.0 if lv != 13 else max(1.8, 5.0 - endless_t / 45.0)
 			var L = LEVELS[lv]
-			_spawn_enemy(L.en.pick_random(), Vector2(1480, randf_range(120, 780)))
+			var pool: Array = L.en.duplicate()
+			if lv == 13 and endless_t > 50.0:
+				pool += ["sniper", "heavy"]
+			if lv == 13 and endless_t > 120.0:
+				pool += ["turret", "heavy"]
+			var ne := _spawn_enemy(pool.pick_random(), Vector2(1480, randf_range(120, 780)))
+			if lv == 13:
+				ne.hp *= 1.0 + endless_t / 240.0
+				ne.max = ne.hp
 	if ltype == "boss" and state == "live":
 		summon_t -= dt
 		if summon_t <= 0.0 and _alive(1) < 5:
@@ -754,6 +799,8 @@ func _physics_process(dt: float) -> void:
 			else:
 				sp = 270.0
 				pr = 20.0
+		if e == player:
+			sp *= 1.0 + 0.08 * up[0]
 		if _is_ai(e):
 			v = _ai(e, dt) * sp
 		else:
@@ -1166,11 +1213,11 @@ func _press(p: Vector2, idx: int) -> void:
 				state = "title"
 		_save_cfg()
 		return
-	if state in ["menu", "title", "garage"]:
+	if state in ["menu", "title", "garage", "upg"]:
 		for r in menu_rects:
 			if (r[0] as Rect2).has_point(p):
 				var k: String = r[1]
-				if k.begins_with("T_") or k.begins_with("G") or k == "back":
+				if k.begins_with("T_") or k.begins_with("G") or k.begins_with("U") or k == "back":
 					_nav(k)
 					return
 				if k.begins_with("D"):
@@ -1337,7 +1384,7 @@ func _draw() -> void:
 	if state == "edit":
 		_draw_edit()
 		return
-	if state in ["title", "menu", "garage"]:
+	if state in ["title", "menu", "garage", "upg"]:
 		return
 	var m = MAPS[mp]
 	for gx in range(0, int(W), 128):
@@ -1479,6 +1526,8 @@ func _ui_draw() -> void:
 		_title_draw(vw)
 	elif state == "garage":
 		_garage_draw(vw)
+	elif state == "upg":
+		_upg_draw(vw)
 	elif state == "edit":
 		_edit_ui(vw)
 	elif state == "menu":
@@ -1548,7 +1597,7 @@ func _menu_draw(vw: Vector2) -> void:
 
 func _hud_draw(vw: Vector2) -> void:
 	var L = LEVELS[lv]
-	_txt("%s   ⏱ %d   ⚔ %d" % [L.n, int(max(0.0, round_t if bomb == null else bomb.t)), _alive(1)], Vector2(0, 38), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("%s   ⏱ %d   ⚔ %d" % [L.n, int(endless_t) if lv == 13 else int(max(0.0, round_t if bomb == null else bomb.t)), _alive(1)], Vector2(0, 38), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	for e in ents:
 		if e.type == "boss" and e.alive:
 			var f: float = clampf(e.hp / e.max, 0.0, 1.0)
@@ -1630,11 +1679,11 @@ func _title_draw(vw: Vector2) -> void:
 	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_txt("فرقة التفكيك", Vector2(vw.x * 0.3, 90), 64, Color(1, 0.88, 0.45), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt("معارك الدبابات التكتيكية", Vector2(vw.x * 0.3, 128), 24, Color(0.8, 0.9, 1), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
-	var items := [["T_campaign", "الحملة", "blue"], ["T_mymap", "خريطتي", "green"], ["T_edit", "محرر الخرائط", "yellow"], ["T_coop", "تعاون Hotspot", "blue"], ["T_garage", "الكراج", "grey"], ["T_quit", "خروج", "red"]]
+	var items := [["T_campaign", "الحملة", "blue"], ["T_mymap", "خريطتي", "green"], ["T_edit", "محرر الخرائط", "yellow"], ["T_coop", "تعاون Hotspot", "blue"], ["T_garage", "الكراج", "grey"], ["T_endless", "بقاء لا نهائي", "red"], ["T_upg", "ترقية الدبابة", "green"], ["T_quit", "خروج", "red"]]
 	for i in items.size():
-		var r := Rect2(vw.x * 0.36 + (i % 2) * (vw.x * 0.3), 170 + (i / 2) * 100, vw.x * 0.28, 84)
+		var r := Rect2(vw.x * 0.36 + (i % 2) * (vw.x * 0.3), 150 + (i / 2) * 92, vw.x * 0.28, 78)
 		ui.draw_style_box(sbx[items[i][2]], r)
-		_txt(items[i][1], r.position + Vector2(0, 54), 30, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(items[i][1], r.position + Vector2(0, 50), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, items[i][0]])
 	_txt("رصيد %d   ★ %d" % [credits, stars.reduce(func(a, b): return a + b, 0)], Vector2(24, vw.y - 20), 22, Color(0.8, 0.9, 1))
 
@@ -1671,6 +1720,18 @@ func _nav(k: String) -> void:
 		state = "edit"
 	elif k == "T_garage":
 		state = "garage"
+	elif k == "T_endless":
+		_start_level(13)
+	elif k == "T_upg":
+		state = "upg"
+	elif k.begins_with("U"):
+		var ui_i := int(k.substr(1))
+		var cost: int = 300 * (up[ui_i] + 1)
+		if up[ui_i] < 5 and credits >= cost:
+			credits -= cost
+			up[ui_i] += 1
+			play("ok")
+			_save_cfg()
 	elif k == "T_quit":
 		get_tree().quit()
 	elif k.begins_with("G"):
@@ -1770,3 +1831,20 @@ func _draw_edit() -> void:
 		var t: String = ed_en[k]
 		var uv = UV[t]
 		_tank((Vector2(k) + Vector2(0.5, 0.5)) * 40.0, PI, PI, EC[t], uv[1], uv[0] * 0.8)
+
+func _upg_draw(vw: Vector2) -> void:
+	_bgfill(vw)
+	_txt("ترقية الدبابة — رصيد %d" % credits, Vector2(0, 70), 38, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("أفضل صمود: %d ثانية" % best_end, Vector2(0, 110), 22, Color(0.8, 0.9, 1), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in 3:
+		var r := Rect2(vw.x * 0.06 + i * vw.x * 0.31, 140, vw.x * 0.28, 250)
+		ui.draw_style_box(sbx["blue"], r)
+		_txt(UP_N[i], r.position + Vector2(0, 50), 26, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("●".repeat(up[i]) + "○".repeat(5 - up[i]), r.position + Vector2(0, 110), 34, Color(1, 0.85, 0.2), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("المستوى %d/5" % up[i], r.position + Vector2(0, 150), 22, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("اضغط للترقية: %d" % (300 * (up[i] + 1)) if up[i] < 5 else "أقصى مستوى", r.position + Vector2(0, 215), 24, Color(0.9, 1, 0.9), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([r, "U%d" % i])
+	var rb := Rect2(vw.x / 2 - 100, vw.y - 110, 200, 70)
+	ui.draw_style_box(sbx["grey"], rb)
+	_txt("رجوع", rb.position + Vector2(0, 46), 28, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rb, "back"])
