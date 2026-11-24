@@ -1,0 +1,7 @@
+39ca932c9965327c59df96b5f4bfb1a9
+::res://::1795489374
+actor.gd::GDScript::3651408306149890534::1795489224::0::1::::Actor<>CharacterBody3D<><>0<>0<><>::
+font.ttf::FontFile::2537180246939369519::1795489223::1795489378::1::::<><><>0<>0<>8f12f9bb48522c742899b262c129652d<>res://.godot/imported/font.ttf-7ba3e8c1ec355f88f1af089917a76c36.fontdata::
+icon.png::CompressedTexture2D::4984194369715626920::1795489224::1795489378::1::::<><><>0<>0<>75834265a7eac31d5f5e897f73c27576<>res://.godot/imported/icon.png-487276ed1e3a0c39cad0279d744ee560.ctex::
+main.gd::GDScript::1336503795718642257::1795489374::0::1::::<>Node3D<><>0<>0<><>::
+main.tscn::PackedScene::-1::1795489224::0::1::::<><><>0<>0<><>::res://main.gd
