@@ -6,6 +6,8 @@ const WEAP := {
 	"carbine": {"n": "مدفع خفيف", "d": 18.0, "r": 0.12, "s": 0.05, "m": 30, "rl": 1.3, "c": 0, "b": 1},
 	"smg": {"n": "رشاش", "d": 11.0, "r": 0.065, "s": 0.12, "m": 40, "rl": 1.2, "c": 400, "b": 2},
 	"rifle": {"n": "مدفع بعيد", "d": 75.0, "r": 0.85, "s": 0.008, "m": 5, "rl": 1.9, "c": 700, "b": 3},
+	"shotgun": {"n": "شوزن", "d": 14.0, "r": 0.7, "s": 0.03, "m": 8, "rl": 1.6, "c": 500, "b": 2},
+	"rocket": {"n": "صاروخ", "d": 80.0, "r": 1.2, "s": 0.02, "m": 4, "rl": 2.2, "c": 900, "b": 3},
 	"cannon": {"n": "مدفع ثقيل", "d": 90.0, "r": 1.1, "s": 0.03, "m": 999, "rl": 0.1, "c": 0, "b": 1}}
 const SITES := [Vector2(1330, 170), Vector2(1330, 730)]
 const MAPS := [
@@ -29,7 +31,7 @@ const LEVELS := [
 	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank"], "boss": -1, "t": 100, "m": 1.35},
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank"], "boss": -1, "t": 90, "m": 1.4},
 	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5}]
-const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 1000.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
+const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
 const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم"}
 const GC := 40.0
 const SK_C := ["blue", "green", "sand", "red", "dark"]
@@ -61,6 +63,7 @@ var blasts: Array = []
 var planes: Array = []
 var vehs: Array = []
 var bomb = null
+var pickups: Array = []
 var player: Dictionary = {}
 var state := "menu"
 var st_t := 0.0
@@ -283,6 +286,7 @@ func _start_level(i: int) -> void:
 	blasts = []
 	planes = []
 	bomb = null
+	pickups = []
 	spawn_t = 7.0
 	summon_t = 9.0
 	var p := _mk(0, Vector2(120, 450), "op", testing)
@@ -436,13 +440,15 @@ func fire(e: Dictionary) -> void:
 	e.cd = w.r * (1.0 if e.team == 0 else DF_CD[diff])
 	e.ammo -= 1
 	var sp: float = w.s * (1.0 if not e.ai else 1.5)
-	var cn: bool = e.wp == "cannon"
+	var cn: bool = e.wp == "cannon" or e.wp == "rocket"
 	var d: float = w.d
 	if e.team == 0 and dmg_up:
 		d *= 1.25
 	if e.team == 1:
 		d *= DF_D[diff]
 	var offs := [0.0]
+	if e.wp == "shotgun":
+		offs = [-0.3, -0.15, 0.0, 0.15, 0.3]
 	if e.type == "boss":
 		var f: float = e.hp / e.max
 		offs = [-0.25, 0.0, 0.25]
@@ -452,7 +458,7 @@ func fire(e: Dictionary) -> void:
 			e.cd = 0.7
 	for o in offs:
 		var a: float = e.ang + o + randf_range(-sp, sp)
-		bullets.append({"p": e.pos + Vector2.from_angle(e.ang) * (44.0 if cn else 22.0), "v": Vector2.from_angle(a) * (650.0 if cn else 900.0), "d": d, "team": e.team, "src": e, "t": 1.6, "sp": 75.0 if cn else 0.0})
+		bullets.append({"p": e.pos + Vector2.from_angle(e.ang) * (44.0 if cn else 22.0), "v": Vector2.from_angle(a) * (650.0 if cn else 900.0), "d": d, "team": e.team, "src": e, "t": 1.6, "sp": (90.0 if e.wp == "rocket" else 75.0) if cn else 0.0})
 	play("shot", e.pos)
 	if e == player:
 		shake = 3.0
@@ -494,6 +500,8 @@ func hurt(e: Dictionary, d: float, src) -> void:
 	if e.hp <= 0.0:
 		e.alive = false
 		_blast_small(e.pos)
+		if e.team == 1 and randf() < 0.3:
+			pickups.append({"pos": e.pos, "k": "hp" if randf() < 0.5 else "ammo"})
 		if src != null:
 			src.kills += 1
 			if src.team == 0:
@@ -765,6 +773,17 @@ func _physics_process(dt: float) -> void:
 					break
 		b.p = np
 	bullets = bullets.filter(func(b): return b.t > 0.0)
+	for pk in pickups:
+		for e in ents:
+			if e.alive and e.team == 0 and e.veh == null and e.pos.distance_to(pk.pos) < 30.0:
+				if pk.k == "hp":
+					e.hp = min(e.max, e.hp + 40.0)
+				else:
+					e.ammo = WEAP[e.wp].m
+				pk["done"] = true
+				play("click")
+				break
+	pickups = pickups.filter(func(p): return not p.has("done"))
 	for pl in planes:
 		pl.t += dt
 		pl.x = pl.tgt.x - 520.0 + pl.t * 900.0
@@ -1228,6 +1247,7 @@ func _test(dt: float) -> void:
 		Engine.time_scale = 3.0
 	if state == "shop" and net != 2:
 		_buy("smg")
+		_buy("shotgun")
 		_buy("air")
 	if state == "menu" and net == 1 and remote_on:
 		_start_level(test_level)
@@ -1357,6 +1377,9 @@ func _draw() -> void:
 			draw_string(font, e.pos + Vector2(-8, -30), "؟", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
 		if e.act > 0.0 and e == player:
 			draw_arc(e.pos, 34.0, -PI / 2, -PI / 2 + TAU * e.act / (3.0 if bomb == null else 5.0), 24, Color(1, 0.9, 0.2), 5.0)
+	for pk in pickups:
+		draw_circle(pk.pos, 13.0, Color(0.15, 0.7, 0.3) if pk.k == "hp" else Color(0.9, 0.7, 0.2))
+		draw_string(font, pk.pos + Vector2(-7, 8), "+" if pk.k == "hp" else "◆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 	for bl in blasts:
 		var fr: int = clampi(int((0.35 - bl.t) / 0.35 * 9.0), 0, 8)
 		draw_texture_rect(tex["ex%d" % fr], Rect2(bl.pos - Vector2(bl.r, bl.r) * 1.4, Vector2(bl.r, bl.r) * 2.8), false)
@@ -1507,12 +1530,12 @@ func _hud_draw(vw: Vector2) -> void:
 		if net == 2:
 			_txt("المضيف يجهّز المتجر…", Vector2(0, 260), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 			return
-		var items := [["smg", "رشاش 400"], ["rifle", "مدفع بعيد 700"], ["flash", "وميض 150"], ["smoke", "دخان 150"], ["armor", "درع 300"], ["air", "قصف 250"], ["dmg", "قوة +25% 500"], ["skin", "اللون: " + SK_N[skin]], ["start", "ابدأ الآن"]]
+		var items := [["smg", "رشاش 400"], ["rifle", "مدفع بعيد 700"], ["shotgun", "شوزن 500"], ["rocket", "صاروخ 900"], ["flash", "وميض 150"], ["smoke", "دخان 150"], ["armor", "درع 300"], ["air", "قصف 250"], ["dmg", "قوة +25% 500"], ["skin", "اللون: " + SK_N[skin]], ["start", "ابدأ الآن"]]
 		for i in items.size():
-			var r := Rect2(vw.x * 0.1 + 30 + (i % 3) * (vw.x * 0.8 - 60) / 3.0, 165 + (i / 3) * 95, (vw.x * 0.8 - 90) / 3.0, 82)
+			var r := Rect2(vw.x * 0.1 + 30 + (i % 3) * (vw.x * 0.8 - 60) / 3.0, 150 + (i / 3) * 78, (vw.x * 0.8 - 90) / 3.0, 70)
 			var owned_it: bool = items[i][0] in owned or (items[i][0] == "armor" and armor) or (items[i][0] == "dmg" and dmg_up)
 			ui.draw_style_box(sbx["green" if owned_it else "blue"], r)
-			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 52), 26, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 46), 24, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 			shop_rects.append([r, items[i][0]])
 
 func _minimap(vw: Vector2) -> void:
