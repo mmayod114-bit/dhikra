@@ -51,6 +51,17 @@ const DF_D := [0.6, 1.0, 1.3, 1.7]
 const DF_CD := [1.4, 1.0, 0.8, 0.62]
 const DF_R := [0.8, 1.0, 1.5, 2.5]
 var diff := 1
+var dnums: Array = []
+var tracks: Array = []
+var streak := 0
+var streak_t := 0.0
+var ab_cd := [0.0, 0.0, 0.0]
+var shield_t := 0.0
+var repair_t := 0.0
+var emp_fx := 0.0
+var ch := {}
+const AB_N := ["إصلاح", "درع", "EMP"]
+const AB_CD := [15.0, 20.0, 25.0]
 var up := [0, 0, 0]
 var best_end := 0
 var endless_t := 0.0
@@ -288,6 +299,9 @@ func _load_map() -> void:
 	if lv == 12:
 		for k in ed_walls:
 			walls.append(Rect2(k.x * 40.0, k.y * 40.0, 40, 40) if ed_walls[k] == 1 else Rect2(k.x * 40.0 - 8.0, k.y * 40.0 - 8.0, 56, 56))
+	_rebuild()
+
+func _rebuild() -> void:
 	blocked = {}
 	for gx in int(W / GC):
 		for gy in int(H / GC):
@@ -328,6 +342,13 @@ func _start_level(i: int) -> void:
 	planes = []
 	bomb = null
 	pickups = []
+	dnums = []
+	tracks = []
+	ch = {}
+	streak = 0
+	ab_cd = [0.0, 0.0, 0.0]
+	shield_t = 0.0
+	repair_t = 0.0
 	spawn_t = 7.0
 	summon_t = 9.0
 	var p := _mk(0, Vector2(120, 450), "op", testing)
@@ -491,7 +512,7 @@ func fire(e: Dictionary) -> void:
 		if e.ammo <= 0 and e.rl <= 0.0:
 			e.rl = w.rl
 		return
-	e.cd = w.r * (1.0 - 0.06 * up[2] if e.team == 0 else DF_CD[diff])
+	e.cd = w.r * ((1.0 - 0.06 * up[2]) * (1.0 - min(streak, 8) * 0.04) if e.team == 0 else DF_CD[diff])
 	e.ammo -= 1
 	var sp: float = w.s * (1.0 if not e.ai else 1.5)
 	var cn: bool = e.wp == "cannon" or e.wp == "rocket"
@@ -545,8 +566,13 @@ func hurt(e: Dictionary, d: float, src) -> void:
 		if e.veh.hp <= 0.0:
 			_exit_veh(e, true)
 		return
+	if e == player and shield_t > 0.0:
+		d *= 0.2
 	e.hp -= d
 	e.hurt = 0.15
+	dnums.append({"p": e.pos + Vector2(randf_range(-10, 10), -30), "t": 0.8, "s": str(int(d)), "c": Color(1, 0.9, 0.3) if e.team == 1 else Color(1, 0.4, 0.4)})
+	if e == player:
+		streak = 0
 	if e == player or (net == 1 and e == _remote_ent()):
 		play("hit")
 		if e == player:
@@ -560,6 +586,8 @@ func hurt(e: Dictionary, d: float, src) -> void:
 			src.kills += 1
 			if src.team == 0:
 				credits += 100
+				streak += 1
+				streak_t = 10.0
 		if state == "live":
 			_check_end()
 
@@ -775,8 +803,30 @@ func _physics_process(dt: float) -> void:
 				if e.type == "boss" and e.alive:
 					_spawn_enemy("flank", e.pos + Vector2(-60, 0))
 					say("استدعى الزعيم تعزيزات!", 1.5)
+	streak_t -= dt
+	if streak_t <= 0.0:
+		streak = 0
+	for i in 3:
+		ab_cd[i] = max(0.0, ab_cd[i] - dt)
+	shield_t = max(0.0, shield_t - dt)
+	emp_fx = max(0.0, emp_fx - dt)
+	if repair_t > 0.0:
+		repair_t -= dt
+		if player.alive:
+			player.hp = min(player.max, player.hp + dt * player.max * 0.1)
+	for dn in dnums:
+		dn.t -= dt
+		dn.p.y -= dt * 28.0
+	dnums = dnums.filter(func(d): return d.t > 0.0)
+	for tr in tracks:
+		tr.a -= dt * 0.3
+	tracks = tracks.filter(func(t): return t.a > 0.0)
 	for e in ents:
 		if not e.alive:
+			continue
+		if e.get("stun", 0.0) > 0.0:
+			e.stun -= dt
+			e.cd -= dt
 			continue
 		e.cd -= dt
 		e.blind -= dt
@@ -811,6 +861,8 @@ func _physics_process(dt: float) -> void:
 				c = remote_c
 			v = _ctl(e, dt, c) * sp
 		e.pos = _push(e.pos + v * dt, pr)
+		if v.length() > 40.0 and randf() < 0.35 and tracks.size() < 260:
+			tracks.append({"p": e.pos, "a": 1.0})
 		if v.length() > 5.0:
 			e.bang = lerp_angle(e.bang, v.angle(), 0.12)
 		if e.veh != null:
@@ -826,6 +878,17 @@ func _physics_process(dt: float) -> void:
 		b.t -= dt
 		var np: Vector2 = b.p + b.v * dt
 		if not los(b.p, np):
+			for wi in walls.size():
+				var rc2: Rect2 = walls[wi]
+				if rc2.size == Vector2(56, 56) and rc2.grow(18.0).has_point(np):
+					var key := str(rc2.position)
+					ch[key] = ch.get(key, 120.0) - b.d
+					if ch[key] <= 0.0:
+						walls.remove_at(wi)
+						_rebuild()
+						blasts.append({"pos": rc2.get_center(), "t": 0.35, "r": 30.0})
+						play("boom", rc2.get_center())
+					break
 			b.t = 0.0
 			if b.sp > 0.0:
 				_blast(b.p, b.sp, b.d * 0.5, b.team, b.src)
@@ -1255,6 +1318,9 @@ func _press(p: Vector2, idx: int) -> void:
 		fire_held = true
 		fire_id = idx
 		return
+	if b.begins_with("ab"):
+		_ability(int(b.substr(2)))
+		return
 	if b == "flash" or b == "smoke" or b == "air":
 		_gadget(b, player)
 		return
@@ -1338,6 +1404,8 @@ func _test(dt: float) -> void:
 	if state == "live" and net != 2 and player.veh == null and int(tt) % 13 == 4:
 		player.pos = vehs[0].pos + Vector2(30, 0)
 		_toggle_veh(player)
+	if state == "live" and net != 2 and int(tt * 2) % 7 == 0:
+		_ability(int(tt) % 3)
 	if state == "live" and net != 2 and int(tt * 3) % 25 == 0:
 		_gadget("air", player)
 	if net == 2 and not player.is_empty():
@@ -1418,6 +1486,8 @@ func _draw() -> void:
 		draw_arc(bomb.pos, 110.0 * (1.0 - bomb.t / 25.0) + 10.0, 0, TAU, 30, Color(1, 0.2, 0.1, 0.5), 2.0)
 	if player.is_empty():
 		return
+	for tr in tracks:
+		draw_circle(tr.p, 3.0, Color(0, 0, 0, 0.22 * tr.a))
 	for v in vehs:
 		if v.alive and player.veh != v:
 			if v.kind == "tank":
@@ -1496,6 +1566,19 @@ func _draw() -> void:
 		draw_colored_polygon(bd, Color(0.55, 0.6, 0.65))
 	for f in flashes:
 		draw_circle(f.p, 90.0, Color(1, 1, 1, f.t * 2.5))
+	for dn in dnums:
+		draw_string(font, dn.p, dn.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(dn.c.r, dn.c.g, dn.c.b, clampf(dn.t * 2.0, 0.0, 1.0)))
+	if shield_t > 0.0 and player.alive:
+		draw_arc(player.pos, 32.0 + sin(tt * 8.0) * 2.0, 0, TAU, 32, Color(0.3, 0.9, 1, 0.8), 4.0)
+		draw_circle(player.pos, 30.0, Color(0.3, 0.9, 1, 0.12))
+	if emp_fx > 0.0:
+		draw_arc(player.pos, 280.0 * (1.0 - emp_fx / 0.6), 0, TAU, 40, Color(1, 0.95, 0.3, emp_fx / 0.6), 5.0)
+	if mp == 2 and state != "title":
+		for i in 110:
+			var rx: float = fposmod(i * 53.0 + tt * 70.0, W)
+			var ry: float = fposmod(i * 97.0 + tt * 520.0, H)
+			draw_line(Vector2(rx, ry), Vector2(rx - 3, ry + 11), Color(0.75, 0.85, 1, 0.35), 1.5)
+		draw_rect(Rect2(0, 0, W, H), Color(0.1, 0.15, 0.25, 0.12))
 
 func _car(p: Vector2, ang: float) -> void:
 	var t: Texture2D = tex["car_suv_military"]
@@ -1622,6 +1705,11 @@ func _hud_draw(vw: Vector2) -> void:
 	_btn("flash", _br(500, 110, 110, 80), "وميض", "grey")
 	_btn("smoke", _br(500, 200, 110, 80), "دخان", "grey")
 	_btn("air", _br(500, 290, 110, 80), "قصف", "red")
+	for i in 3:
+		var abr := Rect2(vw.x - 120.0 * ui_scale, (80.0 + i * 80.0) * ui_scale, 100.0 * ui_scale, 70.0 * ui_scale)
+		_btn("ab%d" % i, abr, AB_N[i] if ab_cd[i] <= 0.0 else str(int(ab_cd[i]) + 1), "green" if ab_cd[i] <= 0.0 else "grey")
+	if streak >= 2:
+		_txt("سلسلة ×%d" % streak, Vector2(vw.x * 0.5 - 90, 100), 26, Color(1, 0.7, 0.2))
 	if joy_id != -1:
 		ui.draw_arc(joy_o, 80.0, 0, TAU, 32, Color(1, 1, 1, 0.4), 3.0)
 		ui.draw_circle(joy_o + mv * 80.0, 26.0, Color(1, 1, 1, 0.5))
@@ -1848,3 +1936,21 @@ func _upg_draw(vw: Vector2) -> void:
 	ui.draw_style_box(sbx["grey"], rb)
 	_txt("رجوع", rb.position + Vector2(0, 46), 28, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	menu_rects.append([rb, "back"])
+
+func _ability(i: int) -> void:
+	if net == 2 or state != "live" or ab_cd[i] > 0.0 or not player.alive:
+		return
+	ab_cd[i] = AB_CD[i]
+	if i == 0:
+		repair_t = 3.0
+		say("إصلاح طارئ", 1.2)
+	elif i == 1:
+		shield_t = 5.0
+		say("الدرع يعمل", 1.2)
+	else:
+		emp_fx = 0.6
+		for e in ents:
+			if e.alive and e.team == 1 and e.pos.distance_to(player.pos) < 280.0:
+				e["stun"] = 3.0
+		play("boom", player.pos)
+		say("نبضة EMP", 1.2)
