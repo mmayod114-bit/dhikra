@@ -38,12 +38,9 @@ const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل ا
 const GC := 40.0
 const SK_C := ["blue", "green", "sand", "red", "dark"]
 const SK_N := ["الأزرق", "الأخضر", "الرملي", "الأحمر", "الداكن"]
-const CAP := {"blue": "Blue", "red": "Red", "sand": "Sand", "green": "Green", "dark": "Dark"}
 const UV := {"op": [0.5, 1], "patrol": [0.52, 1], "flank": [0.45, 2], "sniper": [0.52, 3], "heavy": [0.72, 1], "turret": [0.6, 1], "boss": [1.5, 1], "drone": [0.4, 1], "orb": [0.4, 1], "hexer": [0.7, 1]}
 const SPD := {"op": 190.0, "patrol": 180.0, "flank": 250.0, "sniper": 165.0, "heavy": 130.0, "turret": 0.0, "boss": 85.0, "drone": 230.0, "orb": 150.0, "hexer": 95.0}
 const EC := {"patrol": "red", "flank": "sand", "sniper": "dark", "heavy": "green", "turret": "dark"}
-const TEXS := ["tileSand1", "tileSand2", "tileGrass1", "crateWood", "crateMetal", "sandbagBeige", "barrelBlack_top", "treeGreen_small"]
-const T2 := ["fx_muzzle_02", "fx_smoke_05", "ub_blue", "ub_green", "ub_red", "ub_yellow", "ub_grey", "ur_red", "ur_blue", "car_suv_military", "ex0", "ex1", "ex2", "ex3", "ex4", "ex5", "ex6", "ex7", "ex8"]
 const PORT := 7777
 const DF_N := ["سهل", "عادي", "صعب", "كابوس"]
 const DF_HP := [0.7, 1.0, 1.4, 2.0]
@@ -154,33 +151,29 @@ func _ready() -> void:
 	args = OS.get_cmdline_user_args()
 	testing = "--test" in args
 	font = load("res://font.ttf")
-	for n in TEXS:
-		tex[n] = load("res://tex/%s.png" % n)
-	for c in SK_C:
-		tex["tankBody_" + c] = load("res://tex3/tankBody_%s.png" % c)
-		for b in [1, 2, 3]:
-			tex["tank%s_barrel%d" % [CAP[c], b]] = load("res://tex3/tank%s_barrel%d.png" % [CAP[c], b])
-		tex["bullet" + CAP[c]] = load("res://tex3/bullet%s1.png" % CAP[c])
-	tex["tileGrass2"] = load("res://tex3/tileGrass2.png")
-	for n in T2:
-		tex[n] = load("res://tex2/%s.png" % n)
-	for n in ["pill_green", "powerupYellow_bolt", "enemyBlack3", "meteorGrey_med1", "meteorGrey_big1", "meteorBrown_big2"]:
-		tex[n] = load("res://tex4/%s.png" % n)
 	for c in ["blue", "green", "red", "yellow", "grey"]:
-		var sb := StyleBoxTexture.new()
-		sb.texture = tex["ub_" + c]
-		sb.texture_margin_left = 18
-		sb.texture_margin_right = 18
-		sb.texture_margin_top = 18
-		sb.texture_margin_bottom = 18
+		var col: Color = {"blue": Color(0.16, 0.36, 0.7), "green": Color(0.14, 0.55, 0.3), "red": Color(0.7, 0.18, 0.18), "yellow": Color(0.78, 0.6, 0.12), "grey": Color(0.35, 0.38, 0.43)}[c]
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = col
+		sb.border_color = col.lightened(0.35)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(14)
+		sb.shadow_size = 5
+		sb.shadow_color = Color(0, 0, 0, 0.4)
+		sb.shadow_offset = Vector2(0, 3)
 		sbx[c] = sb
 	for k in ["shot", "beep", "boom", "hit", "ok", "click"]:
 		snd[k] = _wav({"shot": 160, "beep": 1400, "boom": 55, "hit": 500, "ok": 900, "click": 700}[k], {"shot": 0.1, "beep": 0.07, "boom": 0.9, "hit": 0.08, "ok": 0.25, "click": 0.04}[k], {"shot": 0.85, "beep": 0.0, "boom": 0.7, "hit": 0.4, "ok": 0.0, "click": 0.3}[k])
-	snd["shot"] = load("res://sfx/shoot.ogg")
-	snd["hit"] = load("res://sfx/hurt.ogg")
-	snd["ok"] = load("res://sfx/level.ogg")
-	for k in ["click", "emp", "rewind", "shield", "repair", "pick", "streak"]:
-		snd[k] = load("res://sfx/%s.ogg" % k)
+	snd["shot"] = _sw(520, 70, 0.16, 0.55)
+	snd["hit"] = _sw(300, 110, 0.1, 0.5)
+	snd["ok"] = _sw(520, 1040, 0.28, 0.0)
+	snd["click"] = _sw(1100, 800, 0.04, 0.0)
+	snd["emp"] = _sw(200, 1400, 0.45, 0.15)
+	snd["rewind"] = _sw(1200, 150, 0.5, 0.1)
+	snd["shield"] = _sw(400, 800, 0.35, 0.0)
+	snd["repair"] = _sw(600, 900, 0.3, 0.0)
+	snd["pick"] = _sw(700, 1100, 0.12, 0.0)
+	snd["streak"] = _sw(800, 1300, 0.25, 0.0)
 	cam = Camera2D.new()
 	cam.zoom = Vector2(1.1, 1.1)
 	add_child(cam)
@@ -1503,17 +1496,7 @@ func _test(dt: float) -> void:
 
 # ---------- الرسم ----------
 func _tank(p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE) -> void:
-	var body: Texture2D = tex["tankBody_" + c]
-	var bar: Texture2D = tex["tank%s_barrel%d" % [CAP[c], bn]]
-	var bs: Vector2 = body.get_size() * sc
-	draw_set_transform(p + Vector2(4, 6) * sc * 2.0, bang + PI / 2.0, Vector2.ONE)
-	draw_texture_rect(body, Rect2(-bs / 2.0, bs), false, Color(0, 0, 0, 0.25))
-	draw_set_transform(p, bang + PI / 2.0, Vector2.ONE)
-	draw_texture_rect(body, Rect2(-bs / 2.0, bs), false, tint)
-	draw_set_transform(p, tang + PI / 2.0, Vector2.ONE)
-	var rs: Vector2 = bar.get_size() * sc
-	draw_texture_rect(bar, Rect2(-rs.x / 2.0, -rs.y + 10.0 * sc, rs.x, rs.y), false, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_tank_on(self, p, bang, tang, c, bn, sc, tint)
 
 func _unit_color(e: Dictionary) -> String:
 	if e.team == 0:
@@ -1530,25 +1513,7 @@ func _draw() -> void:
 	if state in ["title", "menu", "garage", "upg"]:
 		return
 	var m = MAPS[mp]
-	for gx in range(0, int(W), 128):
-		for gy in range(0, int(H), 128):
-			var tn: String = m.t[(gx / 128 + gy / 128) % 2]
-			draw_texture_rect(tex[tn], Rect2(gx, gy, 128, 128), false, m.tint)
-	for i in 6:
-		var cx: float = fposmod(i * 330.0 + tt * (14.0 + i * 4.0), W + 500.0) - 250.0
-		var cy: float = 120.0 + i * 140.0 + sin(tt * 0.15 + i) * 40.0
-		draw_texture_rect(tex["fx_smoke_05"], Rect2(cx - 160, cy - 110, 320, 220), false, Color(0, 0, 0, 0.10))
-	for i in 40:
-		var dx: float = fposmod(i * 97.0 + tt * (40.0 + (i % 5) * 18.0), W)
-		var dy: float = fposmod(i * 61.0 + sin(tt * 0.8 + i) * 25.0, H)
-		draw_circle(Vector2(dx, dy), 1.6 + (i % 3), Color(1, 1, 0.85, 0.25))
-	for i in 16:
-		var rp := Vector2(fposmod(i * 211.0 + mp * 97.0, W - 120.0) + 60.0, fposmod(i * 137.0 + mp * 53.0, H - 120.0) + 60.0)
-		var rt: Texture2D = tex[["meteorGrey_med1", "meteorGrey_big1", "meteorBrown_big2"][i % 3]]
-		var rs: float = 0.5 if i % 3 != 0 else 0.9
-		draw_set_transform(rp, i * 0.9, Vector2(rs, rs))
-		draw_texture(rt, -rt.get_size() / 2.0, Color(m.tint.r, m.tint.g, m.tint.b, 0.55))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_ground(mp)
 	if ltype == "plant":
 		for i in 2:
 			draw_circle(SITES[i], 75.0, Color(0.95, 0.8, 0.2, 0.25))
@@ -1558,7 +1523,7 @@ func _draw() -> void:
 		var rc: Rect2 = w
 		draw_rect(Rect2(rc.position + Vector2(5, 7), rc.size), Color(0, 0, 0, 0.25))
 		if rc.size.x == 56.0 and rc.size.y == 56.0:
-			draw_texture_rect(tex["crateWood"] if int(rc.position.x) % 2 == 0 else tex["crateMetal"], rc, false)
+			_crate(rc, int(rc.position.x) % 2 == 0)
 		else:
 			draw_rect(rc, m.wall)
 			draw_rect(rc.grow(-3), m.wall.lightened(0.12))
@@ -1618,7 +1583,8 @@ func _draw() -> void:
 		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint)
 		if e.cd > WEAP[e.wp].r - 0.05 and e.wp != "cannon":
 			draw_set_transform(e.pos + Vector2.from_angle(e.ang) * (36.0 * sc * 2.0), e.ang, Vector2.ONE)
-			draw_texture_rect(tex["fx_muzzle_02"], Rect2(-14, -14, 28, 28), false)
+			draw_colored_polygon(PackedVector2Array([Vector2(-4, 0), Vector2(6, -9), Vector2(26, 0), Vector2(6, 9)]), Color(1, 0.85, 0.3, 0.95))
+			draw_circle(Vector2(6, 0), 5.0, Color(1, 1, 0.9))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if e == player:
 			draw_arc(e.pos, 26.0, 0, TAU, 24, Color.WHITE, 2.0)
@@ -1632,22 +1598,26 @@ func _draw() -> void:
 		if e.act > 0.0 and e == player:
 			draw_arc(e.pos, 34.0, -PI / 2, -PI / 2 + TAU * e.act / (3.0 if bomb == null else 5.0), 24, Color(1, 0.9, 0.2), 5.0)
 	for pk in pickups:
-		var pt: Texture2D = tex["pill_green"] if pk.k == "hp" else tex["powerupYellow_bolt"]
-		var bob: float = sin(tt * 4.0 + pk.pos.x) * 3.0
-		draw_circle(pk.pos + Vector2(0, 10), 10.0, Color(0, 0, 0, 0.2))
-		draw_texture_rect(pt, Rect2(pk.pos + Vector2(-20, -20 + bob), Vector2(40, 40)), false)
+		_pickup(pk.pos, pk.k)
 	for bl in blasts:
-		var fr: int = clampi(int((0.35 - bl.t) / 0.35 * 9.0), 0, 8)
-		draw_texture_rect(tex["ex%d" % fr], Rect2(bl.pos - Vector2(bl.r, bl.r) * 1.4, Vector2(bl.r, bl.r) * 2.8), false)
+		var u: float = clampf(1.0 - bl.t / 0.35, 0.0, 1.0)
+		var br: float = bl.r * (0.7 + 1.5 * u)
+		draw_circle(bl.pos, br, Color(0.25, 0.2, 0.18, 0.35 * u))
+		draw_circle(bl.pos, br * 0.85 * (1.0 - u * 0.5), Color(1, 0.5, 0.1, 0.85 * (1.0 - u)))
+		draw_circle(bl.pos, br * 0.5 * (1.0 - u), Color(1, 0.95, 0.5, 0.95 * (1.0 - u)))
+		draw_arc(bl.pos, br * 1.1, 0, TAU, 28, Color(1, 0.8, 0.4, 0.6 * (1.0 - u)), 3.0)
 	for b in bullets:
-		var bt: Texture2D = tex["bullet" + ("Blue" if b.team == 0 else "Red")]
-		draw_set_transform(b.p, b.v.angle() + PI / 2.0, Vector2(1.4, 1.4))
-		draw_texture(bt, -bt.get_size() / 2.0)
+		var dirb: Vector2 = b.v.normalized()
+		var bc := Color(0.4, 0.9, 1.0) if b.team == 0 else Color(1.0, 0.45, 0.3)
+		draw_line(b.p - dirb * 20.0, b.p, Color(bc.r, bc.g, bc.b, 0.35), 6.0)
+		draw_line(b.p - dirb * 12.0, b.p + dirb * 2.0, Color(1, 1, 1, 0.95), 2.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for s in smokes:
 		var al: float = clampf(s.t, 0.0, 1.5) / 1.5
-		draw_texture_rect(tex["fx_smoke_05"], Rect2(s.pos - Vector2(110, 110), Vector2(220, 220)), false, Color(1, 1, 1, 0.95 * al))
-		draw_texture_rect(tex["fx_smoke_05"], Rect2(s.pos - Vector2(70, 90), Vector2(170, 170)), false, Color(0.9, 0.9, 0.9, 0.8 * al))
+		for j in 7:
+			var off := Vector2.from_angle(j * 0.9 + s.pos.x) * (50.0 + j % 3 * 14.0)
+			draw_circle(s.pos + off, 55.0 + j % 3 * 10.0, Color(0.8, 0.82, 0.85, 0.5 * al))
+		draw_circle(s.pos, 80.0, Color(0.85, 0.87, 0.9, 0.75 * al))
 	for pl in planes:
 		var pp := Vector2(pl.x, pl.tgt.y)
 		var pts := PackedVector2Array([Vector2(44, 0), Vector2(8, -8), Vector2(-6, -44), Vector2(-16, -44), Vector2(-10, -6), Vector2(-34, -4), Vector2(-40, -16), Vector2(-48, -16), Vector2(-44, 0), Vector2(-48, 16), Vector2(-40, 16), Vector2(-34, 4), Vector2(-10, 6), Vector2(-16, 44), Vector2(-6, 44), Vector2(8, 8)])
@@ -1686,9 +1656,17 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(0.1, 0.15, 0.25, 0.12))
 
 func _car(p: Vector2, ang: float) -> void:
-	var t: Texture2D = tex["car_suv_military"]
-	draw_set_transform(p, ang, Vector2(2.4, 2.4))
-	draw_texture(t, -t.get_size() / 2.0)
+	draw_set_transform(p + Vector2(4, 6), ang, Vector2.ONE)
+	draw_rect(Rect2(-32, -15, 66, 30), Color(0, 0, 0, 0.25))
+	draw_set_transform(p, ang, Vector2.ONE)
+	for wx in [-20.0, 18.0]:
+		draw_rect(Rect2(wx - 8, -18, 16, 6), Color(0.08, 0.08, 0.09))
+		draw_rect(Rect2(wx - 8, 12, 16, 6), Color(0.08, 0.08, 0.09))
+	draw_colored_polygon(PackedVector2Array([Vector2(-30, -13), Vector2(22, -13), Vector2(33, -6), Vector2(33, 6), Vector2(22, 13), Vector2(-30, 13)]), Color(0.35, 0.42, 0.22))
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(14, -10), Vector2(20, -5), Vector2(20, 5), Vector2(14, 10), Vector2(-6, 10)]), Color(0.2, 0.26, 0.14))
+	draw_rect(Rect2(8, -8, 9, 16), Color(0.55, 0.75, 0.85, 0.85))
+	draw_rect(Rect2(30, -9, 3, 4), Color(1, 0.95, 0.5))
+	draw_rect(Rect2(30, 5, 3, 4), Color(1, 0.95, 0.5))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _txt(t: String, p: Vector2, sz: int, col := Color.WHITE, w := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
@@ -1739,10 +1717,7 @@ func _menu_draw(vw: Vector2) -> void:
 		ui.draw_rect(Rect2(0, y, vw.x, vw.y / 8.0 + 1), Color(0.08 + i * 0.012, 0.11 + i * 0.012, 0.16 + i * 0.01))
 	for i in 5:
 		var tx: float = fposmod(tt * (30.0 + i * 12.0) + i * 300.0, vw.x + 200.0) - 100.0
-		var bt: Texture2D = tex["tankBody_" + SK_C[i]]
-		ui.draw_set_transform(Vector2(tx, vw.y - 40 - (i % 2) * 14), PI / 2.0, Vector2(0.7, 0.7))
-		ui.draw_texture(bt, -bt.get_size() / 2.0, Color(1, 1, 1, 0.35))
-		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_tank_on(ui, Vector2(tx, vw.y - 40 - (i % 2) * 14), 0.0, 0.0, SK_C[i], 1, 0.7, Color(1, 1, 1, 0.4))
 	ui.draw_rect(Rect2(vw.x * 0.5 - 220, 8, 440, 58), Color(0, 0, 0, 0.45))
 	_txt("فرقة التفكيك", Vector2(0, 54), 46, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt("رصيد %d" % credits, Vector2(24, 40), 24, Color(0.8, 0.9, 1.0))
@@ -1801,7 +1776,10 @@ func _hud_draw(vw: Vector2) -> void:
 		_txt(msg, Vector2(0, vw.y * 0.3), 32, Color(1, 0.95, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var fr := _br(190, 190, 160, 160)
 	btns["fire"] = fr
-	ui.draw_texture_rect(tex["ur_red"], fr, false, Color(1, 1, 1, 0.85))
+	var fc := fr.get_center()
+	ui.draw_circle(fc, fr.size.x * 0.5, Color(0.55, 0.08, 0.08, 0.9))
+	ui.draw_circle(fc, fr.size.x * 0.45, Color(0.9, 0.2, 0.18, 0.9))
+	ui.draw_arc(fc, fr.size.x * 0.45, 0, TAU, 32, Color(1, 0.7, 0.6, 0.8), 3.0)
 	_txt("أطلق", fr.position + Vector2(0, fr.size.y * 0.58), 30, Color.WHITE, fr.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if ltype == "plant":
 		_btn("act", _br(350, 140, 140, 100), "زرع/فكّ", "yellow")
@@ -1853,23 +1831,15 @@ func _bgfill(vw: Vector2) -> void:
 		ui.draw_rect(Rect2(0, vw.y * i / 8.0, vw.x, vw.y / 8.0 + 1), Color(0.07 + i * 0.012, 0.10 + i * 0.012, 0.15 + i * 0.01))
 	for i in 7:
 		var tx: float = fposmod(tt * (26.0 + i * 11.0) + i * 260.0, vw.x + 200.0) - 100.0
-		var bt: Texture2D = tex["tankBody_" + SK_C[i % 5]]
-		ui.draw_set_transform(Vector2(tx, vw.y - 36 - (i % 3) * 16), PI / 2.0, Vector2(0.6 + (i % 3) * 0.1, 0.6 + (i % 3) * 0.1))
-		ui.draw_texture(bt, -bt.get_size() / 2.0, Color(1, 1, 1, 0.3))
-		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_tank_on(ui, Vector2(tx, vw.y - 36 - (i % 3) * 16), 0.0, 0.0, SK_C[i % 5], 1, 0.6 + (i % 3) * 0.1, Color(1, 1, 1, 0.35))
 	for i in 30:
 		ui.draw_circle(Vector2(fposmod(i * 83.0 + tt * (20.0 + i % 4 * 9.0), vw.x), fposmod(i * 57.0 - tt * (12.0 + i % 3 * 6.0), vw.y)), 1.5 + i % 3, Color(1, 0.9, 0.6, 0.18))
 
 func _title_draw(vw: Vector2) -> void:
 	_bgfill(vw)
-	var bt: Texture2D = tex["tankBody_" + SK_C[skin]]
-	var br: Texture2D = tex["tank%s_barrel3" % CAP[SK_C[skin]]]
 	var c := Vector2(vw.x * 0.18, vw.y * 0.5)
 	ui.draw_circle(c, 120.0, Color(1, 0.8, 0.3, 0.08))
-	ui.draw_set_transform(c, -PI / 2.0 + sin(tt) * 0.2 + PI / 2.0, Vector2(2.2, 2.2))
-	ui.draw_texture(bt, -bt.get_size() / 2.0)
-	ui.draw_texture(br, Vector2(-br.get_size().x / 2.0, -br.get_size().y + 10.0))
-	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_tank_on(ui, c, 0.0, sin(tt) * 0.3, SK_C[skin], 3, 2.3)
 	_txt("فرقة التفكيك", Vector2(vw.x * 0.3, 90), 64, Color(1, 0.88, 0.45), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt("معارك الدبابات التكتيكية", Vector2(vw.x * 0.3, 128), 24, Color(0.8, 0.9, 1), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
 	var items := [["T_campaign", "الحملة", "blue"], ["T_mymap", "خريطتي", "green"], ["T_edit", "محرر الخرائط", "yellow"], ["T_coop", "تعاون Hotspot", "blue"], ["T_garage", "الكراج", "grey"], ["T_endless", "بقاء لا نهائي", "red"], ["T_upg", "ترقية الدبابة", "green"], ["T_quit", "خروج", "red"]]
@@ -1887,12 +1857,7 @@ func _garage_draw(vw: Vector2) -> void:
 		var r := Rect2(vw.x * 0.06 + i * vw.x * 0.18, 130, vw.x * 0.17, 280)
 		ui.draw_style_box(sbx["green" if i == skin else "grey"], r)
 		var cc := r.position + Vector2(r.size.x / 2.0, 150)
-		var bt: Texture2D = tex["tankBody_" + SK_C[i]]
-		var br: Texture2D = tex["tank%s_barrel3" % CAP[SK_C[i]]]
-		ui.draw_set_transform(cc, sin(tt + i) * 0.3, Vector2(1.6, 1.6))
-		ui.draw_texture(bt, -bt.get_size() / 2.0)
-		ui.draw_texture(br, Vector2(-br.get_size().x / 2.0, -br.get_size().y + 10.0))
-		ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_tank_on(ui, cc, 0.0, sin(tt + i) * 0.4, SK_C[i], 3, 1.7)
 		_txt(SK_N[i], r.position + Vector2(0, 255), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, "G%d" % i])
 	var rb := Rect2(vw.x / 2 - 100, vw.y - 110, 200, 70)
@@ -2006,9 +1971,7 @@ func _edit_ui(vw: Vector2) -> void:
 
 func _draw_edit() -> void:
 	var m = MAPS[0]
-	for gx in range(0, int(W), 128):
-		for gy in range(0, int(H), 128):
-			draw_texture_rect(tex[m.t[(gx / 128 + gy / 128) % 2]], Rect2(gx, gy, 128, 128), false, m.tint)
+	_ground(0)
 	draw_rect(Rect2(0, 0, 240, H), Color(0.2, 0.5, 1, 0.18))
 	for x in range(0, int(W) + 1, 40):
 		draw_line(Vector2(x, 0), Vector2(x, H), Color(0, 0, 0, 0.12), 1.0)
@@ -2024,7 +1987,7 @@ func _draw_edit() -> void:
 			draw_rect(r, m.wall)
 			draw_rect(r.grow(-3), m.wall.lightened(0.12))
 		else:
-			draw_texture_rect(tex["crateWood"], r, false)
+			_crate(r, true)
 	for k in ed_en:
 		var t: String = ed_en[k]
 		var uv = UV[t]
@@ -2084,11 +2047,6 @@ func _machine(e: Dictionary, tint: Color) -> void:
 	var a: float = e.ang
 	if e.type == "drone":
 		draw_circle(p + Vector2(6, 16), 12.0, Color(0, 0, 0, 0.22))
-		var dt: Texture2D = tex["enemyBlack3"]
-		draw_set_transform(p, a - PI / 2.0, Vector2(0.5, 0.5))
-		draw_texture(dt, -dt.get_size() / 2.0, tint)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
 		for i in 4:
 			var d := Vector2.from_angle(a + PI / 4.0 + i * PI / 2.0)
 			draw_line(p, p + d * 17.0, Color(0.25, 0.27, 0.3) * tint, 3.0)
@@ -2139,3 +2097,129 @@ func _ed_import(code: String) -> void:
 	ed_walls = nw
 	ed_en = ne
 	say("تم استيراد الخريطة", 2.0)
+
+const PAL := {"blue": [Color(0.2, 0.4, 0.82), Color(0.5, 0.85, 1.0)], "green": [Color(0.25, 0.5, 0.25), Color(0.7, 1.0, 0.45)], "sand": [Color(0.7, 0.58, 0.36), Color(1.0, 0.9, 0.55)], "red": [Color(0.72, 0.2, 0.2), Color(1.0, 0.55, 0.4)], "dark": [Color(0.24, 0.26, 0.3), Color(0.9, 0.35, 0.35)]}
+const GR := [Color(0.80, 0.70, 0.50), Color(0.34, 0.37, 0.42), Color(0.38, 0.50, 0.35)]
+
+func _sw(f0: float, f1: float, dur: float, noise: float) -> AudioStreamWAV:
+	var n := int(22050 * dur)
+	var d := PackedByteArray()
+	d.resize(n * 2)
+	var ph := 0.0
+	for i in n:
+		var u := float(i) / n
+		ph += TAU * lerpf(f0, f1, u) / 22050.0
+		var v := (sin(ph) * (1.0 - noise) + (randf() * 2.0 - 1.0) * noise) * pow(1.0 - u, 2.0) * 0.7
+		d.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	w.data = d
+	return w
+
+func _pl(pts: Array, k: float) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	for q in pts:
+		o.append(Vector2(q[0], q[1]) * k)
+	return o
+
+func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE) -> void:
+	var pal: Array = PAL[c]
+	var mc: Color = pal[0] * tint
+	var ac: Color = pal[1] * tint
+	var k: float = sc * 0.95
+	var dk := Color(0.1, 0.11, 0.13) * tint
+	ci.draw_set_transform(p + Vector2(5, 7) * sc * 2.0, bang, Vector2.ONE)
+	ci.draw_colored_polygon(_pl([[-38, -30], [38, -30], [40, 30], [-38, 30]], k), Color(0, 0, 0, 0.25 * tint.a))
+	ci.draw_set_transform(p, bang, Vector2.ONE)
+	var ph: float = fposmod(p.dot(Vector2.from_angle(bang)), 10.0)
+	for side in [-1.0, 1.0]:
+		ci.draw_rect(Rect2(-38 * k, (-30.0 if side < 0 else 16.0) * k, 76 * k, 14 * k), dk)
+		for i in 8:
+			var x: float = (-36.0 + fposmod(i * 10.0 + ph, 76.0)) * k
+			ci.draw_line(Vector2(x, (-30.0 if side < 0 else 16.0) * k), Vector2(x, (-16.0 if side < 0 else 30.0) * k), Color(0.3, 0.32, 0.36, tint.a), 1.5 * k)
+	ci.draw_colored_polygon(_pl([[-34, -18], [26, -18], [38, -8], [38, 8], [26, 18], [-34, 18], [-38, 10], [-38, -10]], k), mc)
+	ci.draw_colored_polygon(_pl([[-28, -13], [22, -13], [32, -6], [32, 6], [22, 13], [-28, 13]], k), mc.lightened(0.14))
+	ci.draw_rect(Rect2(-30 * k, -3 * k, 40 * k, 6 * k), ac)
+	for i in 3:
+		ci.draw_line(Vector2(-35 * k, (-8.0 + i * 8.0) * k), Vector2(-28 * k, (-8.0 + i * 8.0) * k), dk, 2.0 * k)
+	ci.draw_set_transform(p, tang, Vector2.ONE)
+	var gun := Color(0.14, 0.15, 0.18) * tint
+	if bn == 1:
+		ci.draw_rect(Rect2(6 * k, -4 * k, 34 * k, 8 * k), gun)
+		ci.draw_rect(Rect2(38 * k, -5 * k, 5 * k, 10 * k), ac)
+	elif bn == 2:
+		ci.draw_rect(Rect2(6 * k, -8 * k, 30 * k, 5 * k), gun)
+		ci.draw_rect(Rect2(6 * k, 3 * k, 30 * k, 5 * k), gun)
+		ci.draw_rect(Rect2(34 * k, -9 * k, 4 * k, 18 * k), ac)
+	else:
+		ci.draw_rect(Rect2(6 * k, -3.5 * k, 54 * k, 7 * k), gun)
+		ci.draw_rect(Rect2(56 * k, -6 * k, 8 * k, 12 * k), ac)
+	ci.draw_circle(Vector2.ZERO, 15 * k, mc.darkened(0.25))
+	ci.draw_circle(Vector2.ZERO, 12 * k, mc.lightened(0.22))
+	ci.draw_arc(Vector2.ZERO, 14 * k, 0, TAU, 20, ac, 2.0 * k)
+	ci.draw_circle(Vector2(-3 * k, 0), 4 * k, dk)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _ground(idx: int) -> void:
+	var base: Color = GR[idx]
+	for gx in range(0, int(W), 128):
+		for gy in range(0, int(H), 128):
+			var v: float = 0.94 + 0.06 * sin(gx * 0.07 + gy * 0.13)
+			draw_rect(Rect2(gx, gy, 128, 128), Color(base.r * v, base.g * v, base.b * v))
+			draw_rect(Rect2(gx, gy, 128, 128), Color(0, 0, 0, 0.10), false, 1.0)
+	for i in 140:
+		var sp := Vector2(fposmod(i * 149.3 + idx * 31.0, W), fposmod(i * 83.7 + idx * 17.0, H))
+		draw_circle(sp, 1.0 + i % 3 * 0.7, Color(0, 0, 0, 0.07) if i % 2 == 0 else Color(1, 1, 1, 0.08))
+	if idx == 1:
+		for i in 24:
+			draw_line(Vector2(i * 70.0, 40), Vector2(i * 70.0 + 30.0, 70), Color(0.9, 0.75, 0.1, 0.14), 6.0)
+			draw_line(Vector2(i * 70.0, H - 70), Vector2(i * 70.0 + 30.0, H - 40), Color(0.9, 0.75, 0.1, 0.14), 6.0)
+	elif idx == 2:
+		for i in 90:
+			var gp := Vector2(fposmod(i * 197.0, W), fposmod(i * 131.0, H))
+			draw_line(gp, gp + Vector2(3, -9), Color(0.2, 0.4, 0.15, 0.35), 2.0)
+			draw_line(gp, gp + Vector2(-3, -7), Color(0.2, 0.4, 0.15, 0.35), 2.0)
+	for i in 5:
+		var cx: float = fposmod(i * 410.0 + tt * (14.0 + i * 4.0), W + 600.0) - 300.0
+		var cy: float = 120.0 + i * 170.0 + sin(tt * 0.15 + i) * 40.0
+		draw_circle(Vector2(cx, cy), 150.0, Color(0, 0, 0, 0.05))
+		draw_circle(Vector2(cx + 60, cy + 20), 110.0, Color(0, 0, 0, 0.04))
+	for i in 40:
+		var dx: float = fposmod(i * 97.0 + tt * (40.0 + (i % 5) * 18.0), W)
+		var dy: float = fposmod(i * 61.0 + sin(tt * 0.8 + i) * 25.0, H)
+		draw_circle(Vector2(dx, dy), 1.6 + (i % 3), Color(1, 1, 0.85, 0.22))
+	for i in 16:
+		var rp := Vector2(fposmod(i * 211.0 + idx * 97.0, W - 120.0) + 60.0, fposmod(i * 137.0 + idx * 53.0, H - 120.0) + 60.0)
+		var rr: float = 12.0 if i % 3 != 0 else 24.0
+		var pts := PackedVector2Array()
+		for j in 8:
+			pts.append(rp + Vector2.from_angle(j * TAU / 8.0 + i) * rr * (0.8 + 0.35 * sin(i * 3.1 + j * 2.3)))
+		var sh := PackedVector2Array()
+		for q in pts:
+			sh.append(q + Vector2(4, 5))
+		draw_colored_polygon(sh, Color(0, 0, 0, 0.2))
+		draw_colored_polygon(pts, base.darkened(0.25))
+		draw_polyline(PackedVector2Array(pts + PackedVector2Array([pts[0]])), base.darkened(0.45), 2.0)
+
+func _crate(rc: Rect2, wood: bool) -> void:
+	var c1 := Color(0.58, 0.40, 0.20) if wood else Color(0.35, 0.42, 0.5)
+	draw_rect(rc, c1.darkened(0.35))
+	draw_rect(rc.grow(-4), c1)
+	draw_line(rc.position + Vector2(4, 4), rc.end - Vector2(4, 4), c1.darkened(0.3), 3.0)
+	draw_line(Vector2(rc.end.x - 4, rc.position.y + 4), Vector2(rc.position.x + 4, rc.end.y - 4), c1.darkened(0.3), 3.0)
+	for q in [Vector2(8, 8), Vector2(rc.size.x - 8, 8), Vector2(8, rc.size.y - 8), Vector2(rc.size.x - 8, rc.size.y - 8)]:
+		draw_circle(rc.position + q, 2.5, c1.lightened(0.4))
+
+func _pickup(pos: Vector2, k: String) -> void:
+	var bob: float = sin(tt * 4.0 + pos.x) * 3.0
+	draw_circle(pos + Vector2(0, 14), 10.0, Color(0, 0, 0, 0.2))
+	var ctr := pos + Vector2(0, bob)
+	var col := Color(0.2, 0.7, 0.35) if k == "hp" else Color(0.9, 0.65, 0.15)
+	draw_rect(Rect2(ctr - Vector2(15, 15), Vector2(30, 30)), col.darkened(0.4))
+	draw_rect(Rect2(ctr - Vector2(12, 12), Vector2(24, 24)), col)
+	if k == "hp":
+		draw_rect(Rect2(ctr - Vector2(3, 9), Vector2(6, 18)), Color.WHITE)
+		draw_rect(Rect2(ctr - Vector2(9, 3), Vector2(18, 6)), Color.WHITE)
+	else:
+		draw_colored_polygon(PackedVector2Array([ctr + Vector2(2, -10), ctr + Vector2(-6, 2), ctr + Vector2(-1, 2), ctr + Vector2(-3, 10), ctr + Vector2(6, -3), ctr + Vector2(1, -3)]), Color.WHITE)
