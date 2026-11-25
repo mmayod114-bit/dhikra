@@ -176,6 +176,8 @@ func _ready() -> void:
 	snd["shot"] = load("res://sfx/shoot.ogg")
 	snd["hit"] = load("res://sfx/hurt.ogg")
 	snd["ok"] = load("res://sfx/level.ogg")
+	for k in ["click", "emp", "rewind", "shield", "repair", "pick", "streak"]:
+		snd[k] = load("res://sfx/%s.ogg" % k)
 	cam = Camera2D.new()
 	cam.zoom = Vector2(1.1, 1.1)
 	add_child(cam)
@@ -600,6 +602,8 @@ func hurt(e: Dictionary, d: float, src) -> void:
 				credits += 100
 				streak += 1
 				streak_t = 10.0
+				if streak >= 3 and streak % 3 == 0:
+					play("streak")
 		if state == "live":
 			_check_end()
 
@@ -978,7 +982,7 @@ func _physics_process(dt: float) -> void:
 				else:
 					e.ammo = WEAP[e.wp].m
 				pk["done"] = true
-				play("click")
+				play("pick")
 				break
 	pickups = pickups.filter(func(p): return not p.has("done"))
 	for pl in planes:
@@ -2037,6 +2041,7 @@ func _ability(i: int) -> void:
 	ab_cd[i] = AB_CD[i]
 	if i == 0:
 		repair_t = 3.0
+		play("repair")
 		say("إصلاح طارئ", 1.2)
 	elif i == 3:
 		if hist.size() > 5:
@@ -2045,16 +2050,18 @@ func _ability(i: int) -> void:
 			player.hp = max(player.hp, h[1])
 			hist = []
 			rewind_fx = 0.5
+			play("rewind")
 			say("ترجيع الزمن", 1.2)
 	elif i == 1:
 		shield_t = 5.0
+		play("shield")
 		say("الدرع يعمل", 1.2)
 	else:
 		emp_fx = 0.6
 		for e in ents:
 			if e.alive and e.team == 1 and e.pos.distance_to(player.pos) < 280.0:
 				e["stun"] = 3.0
-		play("boom", player.pos)
+		play("emp")
 		say("نبضة EMP", 1.2)
 
 func _machine(e: Dictionary, tint: Color) -> void:
