@@ -1,10 +1,10 @@
 39ca932c9965327c59df96b5f4bfb1a9
-::res://::1795524523
+::res://::1795580329
 font.ttf::FontFile::8981777436792217416::1795508325::1795524528::1::::<><><>0<>0<>06e4375638fc8824887954dc430bdb44<>res://.godot/imported/font.ttf-7ba3e8c1ec355f88f1af089917a76c36.fontdata::
 icon.png::CompressedTexture2D::5257146398736228162::1795508325::1795524528::1::::<><><>0<>0<>184b4a16adfe1bb7b465f292b40eed87<>res://.godot/imported/icon.png-487276ed1e3a0c39cad0279d744ee560.ctex::
-main.gd::GDScript::2564676497656900515::1795524523::0::1::::<>Node2D<><>0<>0<><>::
+main.gd::GDScript::2564676497656900515::1795580344::0::1::::<>Node2D<><>0<>0<><>::
 main.tscn::PackedScene::-1::1795508425::0::1::::<><><>0<>0<><>::res://main.gd
-::res://sfx/::1795523976
+::res://sfx/::1795524528
 detect.ogg::AudioStreamOggVorbis::3296271765875706104::1795523908::1795524528::1::::<><><>0<>0<>3cc05e3ac2a2e67955fd8bf8cb9819be<>res://.godot/imported/detect.ogg-e55db7dfc5985b0298ad67bc8c70652a.oggvorbisstr::
 door.ogg::AudioStreamOggVorbis::3046289680888659446::1795523908::1795524528::1::::<><><>0<>0<>e71199a3b1e8ed3d13c9b96044b3e59b<>res://.godot/imported/door.ogg-2ff797d493106cb7f691f8c3d5ea0d5d.oggvorbisstr::
 hurt.ogg::AudioStreamOggVorbis::7675780986553735939::1795523908::1795524528::1::::<><><>0<>0<>3c4e42b9986a371fc436e7dbf71efeea<>res://.godot/imported/hurt.ogg-1651e32f886afe61270ced5c7ce45e72.oggvorbisstr::
@@ -12,7 +12,7 @@ impact.ogg::AudioStreamOggVorbis::8021639042387795007::1795523908::1795524528::1
 level.ogg::AudioStreamOggVorbis::1525742457385074881::1795523908::1795524528::1::::<><><>0<>0<>c71c8f300d00b614303ae4a57f88113d<>res://.godot/imported/level.ogg-6c31b4fe346a3dd007735fadc4a94609.oggvorbisstr::
 over.ogg::AudioStreamOggVorbis::8645245009763670772::1795523908::1795524528::1::::<><><>0<>0<>c52aeb31681db8fba7379ec5d31c3f46<>res://.godot/imported/over.ogg-8782645b76e25e98ff035ec4bd8366a8.oggvorbisstr::
 shoot.ogg::AudioStreamOggVorbis::7001241515114351881::1795523908::1795524528::1::::<><><>0<>0<>279db02f4064a76f8be1245829f656b6<>res://.godot/imported/shoot.ogg-31f81e9a61fb74d1c21e9cbc071fa248.oggvorbisstr::
-::res://tex/::1795523977
+::res://tex/::1795524529
 barrelBlack_top.png::CompressedTexture2D::1457921776250550792::1795508762::1795524528::1::::<><><>0<>0<>7bb65d49859b32f762ca6deaf77b86b9<>res://.godot/imported/barrelBlack_top.png-949cac452d6f893c8c16bc3fd5a1ccfd.ctex::
 barrelRed_top.png::CompressedTexture2D::1627945698585445103::1795508762::1795524528::1::::<><><>0<>0<>1a0259c0b230af2833efd2640656ef4a<>res://.godot/imported/barrelRed_top.png-678b23f84564be695fc0414e347691bc.ctex::
 barricadeWood.png::CompressedTexture2D::450688505974506776::1795508762::1795524528::1::::<><><>0<>0<>ab264175ee9b228ed67d042a05efd2b8<>res://.godot/imported/barricadeWood.png-cdd87523ce15a600901bebe34328bba5.ctex::
@@ -36,7 +36,7 @@ tileGrass1.png::CompressedTexture2D::1493994290560974720::1795508762::1795524528
 tileSand1.png::CompressedTexture2D::6840504496674054259::1795508762::1795524529::1::::<><><>0<>0<>3a5be3608cee05a931f504b9bf846c22<>res://.godot/imported/tileSand1.png-8b189658ac125e32af24ab70c55901f7.ctex::
 tileSand2.png::CompressedTexture2D::2668805380541122060::1795508762::1795524529::1::::<><><>0<>0<>7eecc72f9fbf4a80547017a2df65d7d9<>res://.godot/imported/tileSand2.png-b32b652b809a4a6cfd8f7e052d2b8aee.ctex::
 treeGreen_small.png::CompressedTexture2D::3326350308776089848::1795508762::1795524529::1::::<><><>0<>0<>75e4659a995168f6f121275be3a0758f<>res://.godot/imported/treeGreen_small.png-04ea23136e61200d331f9a0c6ba89617.ctex::
-::res://tex2/::1795524382
+::res://tex2/::1795524529
 car_buggy.png::CompressedTexture2D::8893488048123523200::1795523908::1795524529::1::::<><><>0<>0<>307f1c2f72941ba5c36faff0b5fcd150<>res://.godot/imported/car_buggy.png-4a7629778c8b99ea9b0b18740ef4178a.ctex::
 car_suv_military.png::CompressedTexture2D::7238107491365722027::1795523908::1795524529::1::::<><><>0<>0<>bb24582af155bb6851c402efbb87260a<>res://.godot/imported/car_suv_military.png-557d1d15f4a0aaa26fd2899eb8aebe6b.ctex::
 car_truck.png::CompressedTexture2D::130804574071130612::1795523908::1795524529::1::::<><><>0<>0<>23b0c41c384714852758ad47c6e82f3b<>res://.godot/imported/car_truck.png-82640cb167dfc8c9be4f3865b0446932.ctex::
@@ -65,7 +65,7 @@ ur_green.png::CompressedTexture2D::7596372184755896567::1795523908::1795524528::
 ur_grey.png::CompressedTexture2D::5144597515406082495::1795523908::1795524528::1::::<><><>0<>0<>3019f375c1565f8b5d23fa9682745033<>res://.godot/imported/ur_grey.png-1e3eee2f2cb30f660208c247b089fc51.ctex::
 ur_red.png::CompressedTexture2D::2468257167174827512::1795523908::1795524528::1::::<><><>0<>0<>6176421ad22856772d4605e9c79a4ac8<>res://.godot/imported/ur_red.png-38962c4007b17793564983bac6b8f4ec.ctex::
 ur_yellow.png::CompressedTexture2D::2432155095083318696::1795523908::1795524528::1::::<><><>0<>0<>996df4f0dd8e7cc8fe0f2bd883d10f41<>res://.godot/imported/ur_yellow.png-7be86ec2f5dd6bed1a32885642d80cef.ctex::
-::res://tex3/::1795524382
+::res://tex3/::1795524528
 bulletBlue1.png::CompressedTexture2D::2673932074426000850::1795524382::1795524528::1::::<><><>0<>0<>02da07d6ce9b202466d750b401fcb1b8<>res://.godot/imported/bulletBlue1.png-752f9248301d1388548451145023c924.ctex::
 bulletDark1.png::CompressedTexture2D::8377053261901454212::1795524382::1795524528::1::::<><><>0<>0<>7993b040399ae452c4fc370d740e2141<>res://.godot/imported/bulletDark1.png-c41069d5cd348f170c6cb785a92aebf1.ctex::
 bulletGreen1.png::CompressedTexture2D::4355600551517907118::1795524382::1795524528::1::::<><><>0<>0<>6517a37bb6ccd7acd00aab0d62727a13<>res://.godot/imported/bulletGreen1.png-7e6df9b2965da0d2b84d107af4db52f5.ctex::
@@ -92,3 +92,15 @@ tankSand_barrel1.png::CompressedTexture2D::250525582311765330::1795524382::17955
 tankSand_barrel2.png::CompressedTexture2D::4720666182506766219::1795524382::1795524528::1::::<><><>0<>0<>c863afabc58714a16c7cb0857fc5cdd0<>res://.godot/imported/tankSand_barrel2.png-b91be1cb91bac1dbb6d6ded7392f4c77.ctex::
 tankSand_barrel3.png::CompressedTexture2D::5217118863353494443::1795524382::1795524528::1::::<><><>0<>0<>92743a912011a50b62650082c9fa46bc<>res://.godot/imported/tankSand_barrel3.png-e0b9ef39d563813e1d582e64694cc3ac.ctex::
 tileGrass2.png::CompressedTexture2D::6082566745615427126::1795524382::1795524528::1::::<><><>0<>0<>c119db8f87c6969e515462aff7a149ce<>res://.godot/imported/tileGrass2.png-0e5fc108d4f51dc22f9d2da879cf855c.ctex::
+::res://tex4/::1795580329
+enemyBlack3.png::CompressedTexture2D::2702695944266414335::1795580329::1795580351::1::::<><><>0<>0<>67366e982c80522e7009dfeb341a1faa<>res://.godot/imported/enemyBlack3.png-789e6389bed7f6e3cf4552f2279bfb66.ctex::
+enemyRed2.png::CompressedTexture2D::1035137370634546187::1795580329::1795580351::1::::<><><>0<>0<>473de5d8cd827eadc72d6b423faf96d6<>res://.godot/imported/enemyRed2.png-cd7258469fd3d132123ac2e1d6bf4462.ctex::
+laserBlue01.png::CompressedTexture2D::1461515247496446431::1795580329::1795580351::1::::<><><>0<>0<>17845c3dd95989e870b51405067f98ea<>res://.godot/imported/laserBlue01.png-3c9232c6796f71c5c2e0c676100162b5.ctex::
+laserRed01.png::CompressedTexture2D::7660600406810003835::1795580329::1795580351::1::::<><><>0<>0<>6f2427ab853138ffd30e1fea8cadf940<>res://.godot/imported/laserRed01.png-37eff1234edf540c5ab770514bd26865.ctex::
+meteorBrown_big2.png::CompressedTexture2D::7419377980031275022::1795580329::1795580351::1::::<><><>0<>0<>410db05c33826a2f2d0db19137066ac9<>res://.godot/imported/meteorBrown_big2.png-3c16949f98dc74a7f79184937cad5846.ctex::
+meteorGrey_big1.png::CompressedTexture2D::2621171214420443898::1795580329::1795580351::1::::<><><>0<>0<>32a7c77082eda89cf68f1e69cad7bfd7<>res://.godot/imported/meteorGrey_big1.png-05a5fda1d18b4e91992653d402e61310.ctex::
+meteorGrey_med1.png::CompressedTexture2D::6625125304684605139::1795580329::1795580351::1::::<><><>0<>0<>b532513b29fa492b3d269087a03a3e35<>res://.godot/imported/meteorGrey_med1.png-9c7fa2d5274e086767743e976888fdfe.ctex::
+pill_green.png::CompressedTexture2D::7540222075927880650::1795580329::1795580351::1::::<><><>0<>0<>8f0b76886c23ef145883a3654cebb156<>res://.godot/imported/pill_green.png-fde01d09643bbb0018844ceca19fa8ca.ctex::
+pill_yellow.png::CompressedTexture2D::5532956891383958032::1795580329::1795580351::1::::<><><>0<>0<>58ce8042d21f8d1ad92ecfde26242c73<>res://.godot/imported/pill_yellow.png-0899e11dbf043bb88cb8c9992419bbd9.ctex::
+powerupBlue_shield.png::CompressedTexture2D::7655037594730225484::1795580329::1795580351::1::::<><><>0<>0<>667da80a173e22c06f0689fbcec4a8c1<>res://.godot/imported/powerupBlue_shield.png-1a742ba747d9302e972eb293b1446ae8.ctex::
+powerupYellow_bolt.png::CompressedTexture2D::6133985642838029932::1795580329::1795580351::1::::<><><>0<>0<>8048c23834092a411887cb9f0c70e681<>res://.godot/imported/powerupYellow_bolt.png-8cd7da18c633c2b90e3c1748a33980fd.ctex::

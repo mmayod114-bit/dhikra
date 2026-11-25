@@ -161,6 +161,8 @@ func _ready() -> void:
 	tex["tileGrass2"] = load("res://tex3/tileGrass2.png")
 	for n in T2:
 		tex[n] = load("res://tex2/%s.png" % n)
+	for n in ["pill_green", "powerupYellow_bolt", "enemyBlack3", "meteorGrey_med1", "meteorGrey_big1", "meteorBrown_big2"]:
+		tex[n] = load("res://tex4/%s.png" % n)
 	for c in ["blue", "green", "red", "yellow", "grey"]:
 		var sb := StyleBoxTexture.new()
 		sb.texture = tex["ub_" + c]
@@ -1526,6 +1528,13 @@ func _draw() -> void:
 		var dx: float = fposmod(i * 97.0 + tt * (40.0 + (i % 5) * 18.0), W)
 		var dy: float = fposmod(i * 61.0 + sin(tt * 0.8 + i) * 25.0, H)
 		draw_circle(Vector2(dx, dy), 1.6 + (i % 3), Color(1, 1, 0.85, 0.25))
+	for i in 16:
+		var rp := Vector2(fposmod(i * 211.0 + mp * 97.0, W - 120.0) + 60.0, fposmod(i * 137.0 + mp * 53.0, H - 120.0) + 60.0)
+		var rt: Texture2D = tex[["meteorGrey_med1", "meteorGrey_big1", "meteorBrown_big2"][i % 3]]
+		var rs: float = 0.5 if i % 3 != 0 else 0.9
+		draw_set_transform(rp, i * 0.9, Vector2(rs, rs))
+		draw_texture(rt, -rt.get_size() / 2.0, Color(m.tint.r, m.tint.g, m.tint.b, 0.55))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if ltype == "plant":
 		for i in 2:
 			draw_circle(SITES[i], 75.0, Color(0.95, 0.8, 0.2, 0.25))
@@ -1609,8 +1618,10 @@ func _draw() -> void:
 		if e.act > 0.0 and e == player:
 			draw_arc(e.pos, 34.0, -PI / 2, -PI / 2 + TAU * e.act / (3.0 if bomb == null else 5.0), 24, Color(1, 0.9, 0.2), 5.0)
 	for pk in pickups:
-		draw_circle(pk.pos, 13.0, Color(0.15, 0.7, 0.3) if pk.k == "hp" else Color(0.9, 0.7, 0.2))
-		draw_string(font, pk.pos + Vector2(-7, 8), "+" if pk.k == "hp" else "◆", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+		var pt: Texture2D = tex["pill_green"] if pk.k == "hp" else tex["powerupYellow_bolt"]
+		var bob: float = sin(tt * 4.0 + pk.pos.x) * 3.0
+		draw_circle(pk.pos + Vector2(0, 10), 10.0, Color(0, 0, 0, 0.2))
+		draw_texture_rect(pt, Rect2(pk.pos + Vector2(-20, -20 + bob), Vector2(40, 40)), false)
 	for bl in blasts:
 		var fr: int = clampi(int((0.35 - bl.t) / 0.35 * 9.0), 0, 8)
 		draw_texture_rect(tex["ex%d" % fr], Rect2(bl.pos - Vector2(bl.r, bl.r) * 1.4, Vector2(bl.r, bl.r) * 2.8), false)
@@ -2051,6 +2062,11 @@ func _machine(e: Dictionary, tint: Color) -> void:
 	var a: float = e.ang
 	if e.type == "drone":
 		draw_circle(p + Vector2(6, 16), 12.0, Color(0, 0, 0, 0.22))
+		var dt: Texture2D = tex["enemyBlack3"]
+		draw_set_transform(p, a - PI / 2.0, Vector2(0.5, 0.5))
+		draw_texture(dt, -dt.get_size() / 2.0, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 		for i in 4:
 			var d := Vector2.from_angle(a + PI / 4.0 + i * PI / 2.0)
 			draw_line(p, p + d * 17.0, Color(0.25, 0.27, 0.3) * tint, 3.0)
