@@ -23,11 +23,11 @@ const LEVELS := [
 	{"n": "مواقع المدفعية", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "patrol"], "boss": -1, "t": 90, "m": 1.0},
 	{"n": "الصمود الأول", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 60, "m": 1.0},
 	{"n": "الزعيم: حارس الواحة", "map": 0, "type": "boss", "en": ["patrol", "patrol"], "boss": 0, "t": 120, "m": 1.0},
-	{"n": "اقتحام المستودع", "map": 1, "type": "plant", "en": ["patrol", "sniper", "heavy"], "boss": -1, "t": 80, "m": 1.1},
+	{"n": "اقتحام المستودع", "dark": true, "map": 1, "type": "plant", "en": ["patrol", "sniper", "heavy"], "boss": -1, "t": 80, "m": 1.1},
 	{"n": "خط الدفاع", "map": 2, "type": "destroy", "en": ["turret", "turret", "heavy", "sniper"], "boss": -1, "t": 90, "m": 1.15},
 	{"n": "الصمود الثاني", "map": 0, "type": "survive", "en": ["flank", "heavy"], "boss": -1, "t": 75, "m": 1.2},
 	{"n": "الزعيم: المدمّرة", "map": 1, "type": "boss", "en": ["sniper", "flank"], "boss": 1, "t": 130, "m": 1.2},
-	{"n": "عملية الحيّ", "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol"], "boss": -1, "t": 85, "m": 1.3},
+	{"n": "عملية الحيّ", "dark": true, "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol"], "boss": -1, "t": 85, "m": 1.3},
 	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank"], "boss": -1, "t": 100, "m": 1.35},
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank"], "boss": -1, "t": 90, "m": 1.4},
 	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
@@ -55,13 +55,18 @@ var dnums: Array = []
 var tracks: Array = []
 var streak := 0
 var streak_t := 0.0
-var ab_cd := [0.0, 0.0, 0.0]
+var ab_cd := [0.0, 0.0, 0.0, 0.0]
+var hist: Array = []
+var hist_t := 0.0
+var pulse := -1.0
+var pulse_cd := 1.0
+var rewind_fx := 0.0
 var shield_t := 0.0
 var repair_t := 0.0
 var emp_fx := 0.0
 var ch := {}
-const AB_N := ["إصلاح", "درع", "EMP"]
-const AB_CD := [15.0, 20.0, 25.0]
+const AB_N := ["إصلاح", "درع", "EMP", "ترجيع"]
+const AB_CD := [15.0, 20.0, 25.0, 30.0]
 var up := [0, 0, 0]
 var best_end := 0
 var endless_t := 0.0
@@ -346,7 +351,10 @@ func _start_level(i: int) -> void:
 	tracks = []
 	ch = {}
 	streak = 0
-	ab_cd = [0.0, 0.0, 0.0]
+	ab_cd = [0.0, 0.0, 0.0, 0.0]
+	hist = []
+	pulse = -1.0
+	pulse_cd = 1.0
 	shield_t = 0.0
 	repair_t = 0.0
 	spawn_t = 7.0
@@ -803,10 +811,33 @@ func _physics_process(dt: float) -> void:
 				if e.type == "boss" and e.alive:
 					_spawn_enemy("flank", e.pos + Vector2(-60, 0))
 					say("استدعى الزعيم تعزيزات!", 1.5)
+	hist_t -= dt
+	if hist_t <= 0.0 and player.alive:
+		hist_t = 0.05
+		hist.append([player.pos, player.hp])
+		if hist.size() > 60:
+			hist.pop_front()
+	rewind_fx = max(0.0, rewind_fx - dt)
+	if LEVELS[lv].get("dark", false):
+		if pulse < 0.0:
+			pulse_cd -= dt
+			if pulse_cd <= 0.0:
+				pulse = 0.0
+		else:
+			pulse += dt * 650.0
+			for e in ents:
+				if e.alive and e.team == 1 and abs(e.pos.distance_to(player.pos) - pulse) < 45.0:
+					e["rev"] = 1.6
+			if pulse > 900.0:
+				pulse = -1.0
+				pulse_cd = 1.2
+		for e in ents:
+			if e.get("rev", 0.0) > 0.0:
+				e.rev -= dt
 	streak_t -= dt
 	if streak_t <= 0.0:
 		streak = 0
-	for i in 3:
+	for i in 4:
 		ab_cd[i] = max(0.0, ab_cd[i] - dt)
 	shield_t = max(0.0, shield_t - dt)
 	emp_fx = max(0.0, emp_fx - dt)
@@ -1486,6 +1517,7 @@ func _draw() -> void:
 		draw_arc(bomb.pos, 110.0 * (1.0 - bomb.t / 25.0) + 10.0, 0, TAU, 30, Color(1, 0.2, 0.1, 0.5), 2.0)
 	if player.is_empty():
 		return
+	var dark: bool = LEVELS[lv].get("dark", false)
 	for tr in tracks:
 		draw_circle(tr.p, 3.0, Color(0, 0, 0, 0.22 * tr.a))
 	for v in vehs:
@@ -1503,6 +1535,8 @@ func _draw() -> void:
 				draw_line(e.pos + Vector2(-8, 8), e.pos + Vector2(8, -8), Color(0.4, 0.4, 0.4), 3.0)
 			continue
 		if e.team != 0 and not los(player.pos, e.pos) and player.alive:
+			continue
+		if dark and e.team == 1 and e.pos.distance_to(player.pos) > 130.0:
 			continue
 		var tint := Color.WHITE
 		if e.hurt > 0.0:
@@ -1566,6 +1600,17 @@ func _draw() -> void:
 		draw_colored_polygon(bd, Color(0.55, 0.6, 0.65))
 	for f in flashes:
 		draw_circle(f.p, 90.0, Color(1, 1, 1, f.t * 2.5))
+	if dark:
+		draw_rect(Rect2(0, 0, W, H), Color(0, 0.02, 0.05, 0.78))
+		if pulse >= 0.0:
+			draw_arc(player.pos, pulse, 0, TAU, 64, Color(0.2, 1, 0.5, 0.7), 3.0)
+		for e in ents:
+			if e.alive and e.team == 1 and e.get("rev", 0.0) > 0.0:
+				var ra: float = clampf(e.rev / 1.6, 0.0, 1.0)
+				draw_circle(e.pos, 14.0, Color(1, 0.25, 0.2, 0.8 * ra))
+				draw_arc(e.pos, 22.0, 0, TAU, 20, Color(0.3, 1, 0.5, ra), 2.0)
+	if rewind_fx > 0.0:
+		draw_circle(player.pos, 90.0 * rewind_fx * 2.0, Color(0.6, 0.4, 1, rewind_fx))
 	for dn in dnums:
 		draw_string(font, dn.p, dn.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(dn.c.r, dn.c.g, dn.c.b, clampf(dn.t * 2.0, 0.0, 1.0)))
 	if shield_t > 0.0 and player.alive:
@@ -1705,8 +1750,8 @@ func _hud_draw(vw: Vector2) -> void:
 	_btn("flash", _br(500, 110, 110, 80), "وميض", "grey")
 	_btn("smoke", _br(500, 200, 110, 80), "دخان", "grey")
 	_btn("air", _br(500, 290, 110, 80), "قصف", "red")
-	for i in 3:
-		var abr := Rect2(vw.x - 120.0 * ui_scale, (80.0 + i * 80.0) * ui_scale, 100.0 * ui_scale, 70.0 * ui_scale)
+	for i in 4:
+		var abr := Rect2(vw.x - 120.0 * ui_scale, (76.0 + i * 58.0) * ui_scale, 100.0 * ui_scale, 50.0 * ui_scale)
 		_btn("ab%d" % i, abr, AB_N[i] if ab_cd[i] <= 0.0 else str(int(ab_cd[i]) + 1), "green" if ab_cd[i] <= 0.0 else "grey")
 	if streak >= 2:
 		_txt("سلسلة ×%d" % streak, Vector2(vw.x * 0.5 - 90, 100), 26, Color(1, 0.7, 0.2))
@@ -1944,6 +1989,14 @@ func _ability(i: int) -> void:
 	if i == 0:
 		repair_t = 3.0
 		say("إصلاح طارئ", 1.2)
+	elif i == 3:
+		if hist.size() > 5:
+			var h = hist[0]
+			player.pos = h[0]
+			player.hp = max(player.hp, h[1])
+			hist = []
+			rewind_fx = 0.5
+			say("ترجيع الزمن", 1.2)
 	elif i == 1:
 		shield_t = 5.0
 		say("الدرع يعمل", 1.2)
