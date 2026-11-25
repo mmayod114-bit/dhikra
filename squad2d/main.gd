@@ -51,6 +51,9 @@ const DF_D := [0.6, 1.0, 1.3, 1.7]
 const DF_CD := [1.4, 1.0, 0.8, 0.62]
 const DF_R := [0.8, 1.0, 1.5, 2.5]
 var diff := 1
+var tut_t := 0.0
+var tut_i := 0
+const TUT := [[1.5, "اسحب بإصبعك الأيسر للتحرك"], [7.0, "اسحب باليمين للتصويب وإطلاق النار"], [14.0, "اذهب للدائرة الصفراء واضغط «زرع/فك» مطولًا"], [26.0, "زر «ركوب» يركّب الدبابة الكبيرة القريبة"], [38.0, "القدرات على اليمين: إصلاح، درع، EMP، ترجيع"]]
 var dnums: Array = []
 var tracks: Array = []
 var streak := 0
@@ -351,6 +354,8 @@ func _start_level(i: int) -> void:
 	planes = []
 	bomb = null
 	pickups = []
+	tut_t = 0.0
+	tut_i = 0
 	dnums = []
 	tracks = []
 	ch = {}
@@ -842,6 +847,11 @@ func _physics_process(dt: float) -> void:
 				if e.type == "boss" and e.alive:
 					_spawn_enemy("flank", e.pos + Vector2(-60, 0))
 					say("استدعى الزعيم تعزيزات!", 1.5)
+	if lv == 0 and stars[0] == 0 and tut_i < TUT.size():
+		tut_t += dt
+		if tut_t >= TUT[tut_i][0]:
+			say(TUT[tut_i][1], 4.5)
+			tut_i += 1
 	hist_t -= dt
 	if hist_t <= 0.0 and player.alive:
 		hist_t = 0.05
@@ -1937,7 +1947,12 @@ func _ed_load() -> void:
 
 func _edit_btn(b: String) -> void:
 	var k := b.substr(2)
-	if k == "clear":
+	if k == "copy":
+		DisplayServer.clipboard_set("SQ2:" + Marshalls.utf8_to_base64(var_to_str({"w": ed_walls, "e": ed_en})))
+		say("نُسخ كود الخريطة — أرسله لصديقك", 2.5)
+	elif k == "paste":
+		_ed_import(DisplayServer.clipboard_get())
+	elif k == "clear":
 		ed_walls = {}
 		ed_en = {}
 	elif k == "play":
@@ -1973,7 +1988,7 @@ func _edit_at(p: Vector2) -> void:
 
 func _edit_ui(vw: Vector2) -> void:
 	ui.draw_rect(Rect2(0, vw.y - 88, vw.x, 88), Color(0, 0, 0, 0.75))
-	var items := [["wall", "جدار"], ["crate", "صندوق"], ["patrol", "دورية"], ["heavy", "ثقيل"], ["turret", "برج"], ["sniper", "قناص"], ["drone", "درون"], ["orb", "كرة"], ["hexer", "سداسي"], ["erase", "ممحاة"], ["clear", "مسح"], ["play", "تشغيل"], ["back", "رجوع"]]
+	var items := [["wall", "جدار"], ["crate", "صندوق"], ["patrol", "دورية"], ["heavy", "ثقيل"], ["turret", "برج"], ["sniper", "قناص"], ["drone", "درون"], ["orb", "كرة"], ["hexer", "سداسي"], ["erase", "ممحاة"], ["copy", "نسخ"], ["paste", "لصق"], ["clear", "مسح"], ["play", "تشغيل"], ["back", "رجوع"]]
 	var bw: float = vw.x / items.size()
 	for i in items.size():
 		var k: String = items[i][0]
@@ -2104,3 +2119,23 @@ func _machine(e: Dictionary, tint: Color) -> void:
 			var d := Vector2.from_angle(a + (i - 1) * 0.35)
 			draw_line(p + d * 8.0, p + d * 34.0, Color(0.2, 0.22, 0.25), 7.0)
 		draw_circle(p, 9.0, Color(0.3, 0.8, 0.85) * tint)
+
+func _ed_import(code: String) -> void:
+	if not code.begins_with("SQ2:"):
+		say("لا يوجد كود خريطة في الحافظة", 2.5)
+		return
+	var d = str_to_var(Marshalls.base64_to_utf8(code.substr(4)))
+	if typeof(d) != TYPE_DICTIONARY or not d.has("w") or not d.has("e") or d.w.size() > 900 or d.e.size() > 60:
+		say("الكود غير صالح", 2.5)
+		return
+	var nw := {}
+	var ne := {}
+	for k in d.w:
+		if typeof(k) == TYPE_VECTOR2I and (d.w[k] == 1 or d.w[k] == 2) and k.x >= 6 and k.x <= 38 and k.y >= 1 and k.y <= 20:
+			nw[k] = d.w[k]
+	for k in d.e:
+		if typeof(k) == TYPE_VECTOR2I and str(d.e[k]) in ["patrol", "heavy", "turret", "sniper", "drone", "orb", "hexer"] and k.x >= 6 and k.x <= 38 and k.y >= 1 and k.y <= 20:
+			ne[k] = str(d.e[k])
+	ed_walls = nw
+	ed_en = ne
+	say("تم استيراد الخريطة", 2.0)
