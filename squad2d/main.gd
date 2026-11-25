@@ -20,16 +20,16 @@ const MAPS := [
 # نوع المهمة: plant زرع، destroy تدمير، survive صمود، boss زعيم
 const LEVELS := [
 	{"n": "أول الدرب", "map": 0, "type": "plant", "en": ["patrol", "patrol", "patrol"], "boss": -1, "t": 80, "m": 0.9},
-	{"n": "مواقع المدفعية", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "patrol"], "boss": -1, "t": 90, "m": 1.0},
+	{"n": "مواقع المدفعية", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "patrol", "drone"], "boss": -1, "t": 90, "m": 1.0},
 	{"n": "الصمود الأول", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 60, "m": 1.0},
 	{"n": "الزعيم: حارس الواحة", "map": 0, "type": "boss", "en": ["patrol", "patrol"], "boss": 0, "t": 120, "m": 1.0},
 	{"n": "اقتحام المستودع", "dark": true, "map": 1, "type": "plant", "en": ["patrol", "sniper", "heavy"], "boss": -1, "t": 80, "m": 1.1},
 	{"n": "خط الدفاع", "map": 2, "type": "destroy", "en": ["turret", "turret", "heavy", "sniper"], "boss": -1, "t": 90, "m": 1.15},
-	{"n": "الصمود الثاني", "map": 0, "type": "survive", "en": ["flank", "heavy"], "boss": -1, "t": 75, "m": 1.2},
+	{"n": "الصمود الثاني", "map": 0, "type": "survive", "en": ["flank", "heavy", "orb", "drone"], "boss": -1, "t": 75, "m": 1.2},
 	{"n": "الزعيم: المدمّرة", "map": 1, "type": "boss", "en": ["sniper", "flank"], "boss": 1, "t": 130, "m": 1.2},
-	{"n": "عملية الحيّ", "dark": true, "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol"], "boss": -1, "t": 85, "m": 1.3},
-	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank"], "boss": -1, "t": 100, "m": 1.35},
-	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank"], "boss": -1, "t": 90, "m": 1.4},
+	{"n": "عملية الحيّ", "dark": true, "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol", "hexer"], "boss": -1, "t": 85, "m": 1.3},
+	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank", "hexer", "drone"], "boss": -1, "t": 100, "m": 1.35},
+	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank", "orb", "hexer"], "boss": -1, "t": 90, "m": 1.4},
 	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
 	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0},
 	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0}]
@@ -39,8 +39,8 @@ const GC := 40.0
 const SK_C := ["blue", "green", "sand", "red", "dark"]
 const SK_N := ["الأزرق", "الأخضر", "الرملي", "الأحمر", "الداكن"]
 const CAP := {"blue": "Blue", "red": "Red", "sand": "Sand", "green": "Green", "dark": "Dark"}
-const UV := {"op": [0.5, 1], "patrol": [0.52, 1], "flank": [0.45, 2], "sniper": [0.52, 3], "heavy": [0.72, 1], "turret": [0.6, 1], "boss": [1.5, 1]}
-const SPD := {"op": 190.0, "patrol": 180.0, "flank": 250.0, "sniper": 165.0, "heavy": 130.0, "turret": 0.0, "boss": 85.0}
+const UV := {"op": [0.5, 1], "patrol": [0.52, 1], "flank": [0.45, 2], "sniper": [0.52, 3], "heavy": [0.72, 1], "turret": [0.6, 1], "boss": [1.5, 1], "drone": [0.4, 1], "orb": [0.4, 1], "hexer": [0.7, 1]}
+const SPD := {"op": 190.0, "patrol": 180.0, "flank": 250.0, "sniper": 165.0, "heavy": 130.0, "turret": 0.0, "boss": 85.0, "drone": 230.0, "orb": 150.0, "hexer": 95.0}
 const EC := {"patrol": "red", "flank": "sand", "sniper": "dark", "heavy": "green", "turret": "dark"}
 const TEXS := ["tileSand1", "tileSand2", "tileGrass1", "crateWood", "crateMetal", "sandbagBeige", "barrelBlack_top", "treeGreen_small"]
 const T2 := ["fx_muzzle_02", "fx_smoke_05", "ub_blue", "ub_green", "ub_red", "ub_yellow", "ub_grey", "ur_red", "ur_blue", "car_suv_military", "ex0", "ex1", "ex2", "ex3", "ex4", "ex5", "ex6", "ex7", "ex8"]
@@ -201,7 +201,7 @@ func _ready() -> void:
 		join_ip = args[ji + 1]
 	if "--seed" in args:
 		ed_walls = {Vector2i(10, 8): 1, Vector2i(10, 9): 1, Vector2i(12, 8): 2}
-		ed_en = {Vector2i(30, 10): "patrol", Vector2i(28, 5): "turret", Vector2i(32, 15): "heavy"}
+		ed_en = {Vector2i(30, 10): "patrol", Vector2i(28, 5): "turret", Vector2i(32, 15): "heavy", Vector2i(14, 10): "drone", Vector2i(16, 14): "orb", Vector2i(18, 6): "hexer"}
 	var sti := args.find("--state")
 	if sti >= 0:
 		state = args[sti + 1]
@@ -317,12 +317,12 @@ func _rebuild() -> void:
 					break
 
 func _mk(team: int, pos: Vector2, type: String, ai: bool, mult := 1.0) -> Dictionary:
-	var hp: float = {"op": 100.0, "patrol": 100.0, "flank": 70.0, "sniper": 80.0, "heavy": 220.0, "turret": 150.0, "boss": 700.0}[type]
+	var hp: float = {"op": 100.0, "patrol": 100.0, "flank": 70.0, "sniper": 80.0, "heavy": 220.0, "turret": 150.0, "boss": 700.0, "drone": 45.0, "orb": 60.0, "hexer": 260.0}[type]
 	if team == 1:
 		hp *= mult * DF_HP[diff]
 	var wp := "carbine"
 	if team == 1:
-		wp = {"patrol": "carbine", "flank": "smg", "sniper": "rifle", "heavy": "carbine", "turret": "smg", "boss": "cannon"}[type]
+		wp = {"patrol": "carbine", "flank": "smg", "sniper": "rifle", "heavy": "carbine", "turret": "smg", "boss": "cannon", "drone": "smg", "orb": "carbine", "hexer": "smg"}[type]
 	return {"team": team, "pos": pos, "type": type, "hp": hp, "max": hp, "alive": true, "ang": 0.0 if team == 0 else PI, "wp": wp, "ammo": WEAP[wp].m, "cd": 0.0, "rl": 0.0, "path": [], "goal_t": 0.0, "think": randf() * 0.3, "tgt": null, "react": 0.0, "blind": 0.0, "act": 0.0, "ai": ai, "role": randi() % 2, "hurt": 0.0, "kills": 0, "veh": null, "stash": "carbine", "bang": 0.0 if team == 0 else PI}
 
 func _spawn_enemy(type: String, pos: Vector2) -> Dictionary:
@@ -530,6 +530,8 @@ func fire(e: Dictionary) -> void:
 	if e.team == 1:
 		d *= DF_D[diff]
 	var offs := [0.0]
+	if e.type == "hexer":
+		offs = [-0.35, 0.0, 0.35]
 	if e.wp == "shotgun":
 		offs = [-0.3, -0.15, 0.0, 0.15, 0.3]
 	if e.type == "boss":
@@ -651,8 +653,27 @@ func _ai(e: Dictionary, dt: float) -> Vector2:
 		if best == null and e.type != "turret":
 			_goals(e)
 	var dir := Vector2.ZERO
+	if e.type == "drone":
+		var o = _nearest_enemy(e)
+		if o != null and e.blind <= 0.0:
+			var to2: Vector2 = o.pos - e.pos
+			e.ang = lerp_angle(e.ang, to2.angle(), 0.2)
+			dir = to2.normalized() * (0.8 if to2.length() > 240.0 else 0.0) + to2.orthogonal().normalized() * sin(tt * 2.0 + e.role * 3.0) * 0.8
+			if to2.length() < 520.0 and e.react <= 0.0:
+				fire(e)
+			e.react -= dt
+		return dir
 	if e.tgt != null and e.tgt.alive and e.blind <= 0.0:
 		var to: Vector2 = e.tgt.pos - e.pos
+		if e.type == "orb":
+			e.ang = to.angle()
+			if to.length() < 34.0:
+				e.alive = false
+				_blast(e.pos, 75.0, 45.0, 1, e)
+				if state == "live":
+					_check_end()
+				return Vector2.ZERO
+			return to.normalized()
 		e.ang = lerp_angle(e.ang, to.angle(), 0.25)
 		e.react -= dt
 		if e.react <= 0.0:
@@ -795,6 +816,10 @@ func _physics_process(dt: float) -> void:
 			spawn_t = 6.0 if lv != 13 else max(1.8, 5.0 - endless_t / 45.0)
 			var L = LEVELS[lv]
 			var pool: Array = L.en.duplicate()
+			if lv == 13 and endless_t > 25.0:
+				pool += ["drone", "orb"]
+			if lv == 13 and endless_t > 80.0:
+				pool += ["hexer"]
 			if lv == 13 and endless_t > 50.0:
 				pool += ["sniper", "heavy"]
 			if lv == 13 and endless_t > 120.0:
@@ -891,7 +916,10 @@ func _physics_process(dt: float) -> void:
 			else:
 				c = remote_c
 			v = _ctl(e, dt, c) * sp
-		e.pos = _push(e.pos + v * dt, pr)
+		if e.type == "drone":
+			e.pos = (e.pos + v * dt).clamp(Vector2(30, 30), Vector2(W - 30, H - 30))
+		else:
+			e.pos = _push(e.pos + v * dt, pr)
 		if v.length() > 40.0 and randf() < 0.35 and tracks.size() < 260:
 			tracks.append({"p": e.pos, "a": 1.0})
 		if v.length() > 5.0:
@@ -1554,6 +1582,13 @@ func _draw() -> void:
 			bn = 1
 		elif e.team == 0 or e.type != "sniper":
 			bn = WEAP[e.wp].b
+		if e.type in ["drone", "orb", "hexer"]:
+			_machine(e, tint)
+			if e.team == 1:
+				var f2: float = clampf(e.hp / e.max, 0.0, 1.0)
+				draw_rect(Rect2(e.pos + Vector2(-16, -34), Vector2(32, 4)), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(e.pos + Vector2(-16, -34), Vector2(32 * f2, 4)), Color(0.9, 0.3, 0.25))
+			continue
 		if e.type == "turret":
 			draw_circle(e.pos, 26.0, Color(0.2, 0.2, 0.22))
 			draw_arc(e.pos, 26.0, 0, TAU, 20, Color(0.5, 0.5, 0.55), 3.0)
@@ -1923,7 +1958,7 @@ func _edit_at(p: Vector2) -> void:
 
 func _edit_ui(vw: Vector2) -> void:
 	ui.draw_rect(Rect2(0, vw.y - 88, vw.x, 88), Color(0, 0, 0, 0.75))
-	var items := [["wall", "جدار"], ["crate", "صندوق"], ["patrol", "دورية"], ["heavy", "ثقيل"], ["turret", "برج"], ["sniper", "قناص"], ["erase", "ممحاة"], ["clear", "مسح"], ["play", "تشغيل"], ["back", "رجوع"]]
+	var items := [["wall", "جدار"], ["crate", "صندوق"], ["patrol", "دورية"], ["heavy", "ثقيل"], ["turret", "برج"], ["sniper", "قناص"], ["drone", "درون"], ["orb", "كرة"], ["hexer", "سداسي"], ["erase", "ممحاة"], ["clear", "مسح"], ["play", "تشغيل"], ["back", "رجوع"]]
 	var bw: float = vw.x / items.size()
 	for i in items.size():
 		var k: String = items[i][0]
@@ -1963,7 +1998,10 @@ func _draw_edit() -> void:
 	for k in ed_en:
 		var t: String = ed_en[k]
 		var uv = UV[t]
-		_tank((Vector2(k) + Vector2(0.5, 0.5)) * 40.0, PI, PI, EC[t], uv[1], uv[0] * 0.8)
+		if t in ["drone", "orb", "hexer"]:
+			_machine({"pos": (Vector2(k) + Vector2(0.5, 0.5)) * 40.0, "ang": PI, "type": t}, Color.WHITE)
+		else:
+			_tank((Vector2(k) + Vector2(0.5, 0.5)) * 40.0, PI, PI, EC[t], uv[1], uv[0] * 0.8)
 
 func _upg_draw(vw: Vector2) -> void:
 	_bgfill(vw)
@@ -2007,3 +2045,39 @@ func _ability(i: int) -> void:
 				e["stun"] = 3.0
 		play("boom", player.pos)
 		say("نبضة EMP", 1.2)
+
+func _machine(e: Dictionary, tint: Color) -> void:
+	var p: Vector2 = e.pos
+	var a: float = e.ang
+	if e.type == "drone":
+		draw_circle(p + Vector2(6, 16), 12.0, Color(0, 0, 0, 0.22))
+		for i in 4:
+			var d := Vector2.from_angle(a + PI / 4.0 + i * PI / 2.0)
+			draw_line(p, p + d * 17.0, Color(0.25, 0.27, 0.3) * tint, 3.0)
+			var rc := p + d * 17.0
+			draw_circle(rc, 6.0, Color(0.5, 0.55, 0.6, 0.35))
+			var ra: float = tt * 40.0 + i
+			draw_line(rc + Vector2.from_angle(ra) * 7.0, rc - Vector2.from_angle(ra) * 7.0, Color(0.9, 0.9, 0.95, 0.8), 2.0)
+		draw_circle(p, 8.0, Color(0.35, 0.38, 0.42) * tint)
+		draw_circle(p + Vector2.from_angle(a) * 4.0, 3.0, Color(1, 0.2, 0.2))
+	elif e.type == "orb":
+		draw_circle(p + Vector2(5, 7), 16.0, Color(0, 0, 0, 0.25))
+		for i in 8:
+			var d := Vector2.from_angle(tt * 3.0 + i * TAU / 8.0)
+			draw_line(p + d * 14.0, p + d * 22.0, Color(0.8, 0.3, 0.2) * tint, 4.0)
+		draw_circle(p, 15.0, Color(0.5, 0.55, 0.6) * tint)
+		draw_arc(p, 15.0, 0, TAU, 20, Color(0.25, 0.28, 0.32), 3.0)
+		draw_circle(p, 6.0 + sin(tt * 10.0) * 2.0, Color(1, 0.3, 0.2))
+	else:
+		draw_set_transform(p + Vector2(4, 6), 0.0, Vector2.ONE)
+		draw_circle(Vector2.ZERO, 26.0, Color(0, 0, 0, 0.25))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var pts := PackedVector2Array()
+		for i in 6:
+			pts.append(p + Vector2.from_angle(i * TAU / 6.0 + a * 0.2) * 26.0)
+		draw_colored_polygon(pts, Color(0.15, 0.5, 0.55) * tint)
+		draw_polyline(PackedVector2Array(pts + PackedVector2Array([pts[0]])), Color(0.08, 0.25, 0.3), 3.0)
+		for i in 3:
+			var d := Vector2.from_angle(a + (i - 1) * 0.35)
+			draw_line(p + d * 8.0, p + d * 34.0, Color(0.2, 0.22, 0.25), 7.0)
+		draw_circle(p, 9.0, Color(0.3, 0.8, 0.85) * tint)
