@@ -151,6 +151,10 @@ func _ready() -> void:
 	args = OS.get_cmdline_user_args()
 	testing = "--test" in args
 	font = load("res://font.ttf")
+	for n in ["t_blue","t_red","t_sand","t_green","t_dark","coin","health","ammo","rock","rock2","palm","bunker"]:
+		art[n] = load("res://art/%s.webp" % n)
+	for n in ["menu_bg","map0","map1","map2"]:
+		art[n] = load("res://art/%s.jpg" % n)
 	for c in ["blue", "green", "red", "yellow", "grey"]:
 		var col: Color = {"blue": Color(0.16, 0.36, 0.7), "green": Color(0.14, 0.55, 0.3), "red": Color(0.7, 0.18, 0.18), "yellow": Color(0.78, 0.6, 0.12), "grey": Color(0.35, 0.38, 0.43)}[c]
 		var sb := StyleBoxFlat.new()
@@ -174,6 +178,10 @@ func _ready() -> void:
 	snd["repair"] = _sw(600, 900, 0.3, 0.0)
 	snd["pick"] = _sw(700, 1100, 0.12, 0.0)
 	snd["streak"] = _sw(800, 1300, 0.25, 0.0)
+	bg = Node2D.new()
+	bg.show_behind_parent = true
+	bg.draw.connect(func(): _ground_static(bg, bg_i))
+	add_child(bg)
 	cam = Camera2D.new()
 	cam.zoom = Vector2(1.1, 1.1)
 	add_child(cam)
@@ -1506,14 +1514,25 @@ func _unit_color(e: Dictionary) -> String:
 		return BOSS[bi].c
 	return EC.get(e.type, "red")
 
+var art := {}
+var bg: Node2D
+var bg_i := -1
+
+func _bg_set(idx: int) -> void:
+	if bg_i != idx:
+		bg_i = idx
+		bg.queue_redraw()
+
 func _draw() -> void:
+	bg.visible = not (state in ["title", "menu", "garage", "upg"])
 	if state == "edit":
 		_draw_edit()
 		return
 	if state in ["title", "menu", "garage", "upg"]:
 		return
 	var m = MAPS[mp]
-	_ground(mp)
+	_bg_set(mp)
+	_ground_dyn()
 	if ltype == "plant":
 		for i in 2:
 			draw_circle(SITES[i], 75.0, Color(0.95, 0.8, 0.2, 0.25))
@@ -1826,39 +1845,63 @@ func _minimap(vw: Vector2) -> void:
 	if bomb != null:
 		ui.draw_circle(o + bomb.pos * k, 3.0, Color(1, 0.9, 0.1))
 
+func _hero(ci: CanvasItem, p: Vector2, sk: String, w: float, rot: float) -> void:
+	var t: Texture2D = art["t_" + sk]
+	var sz := t.get_size()
+	var k := w / sz.x
+	ci.draw_set_transform(p, rot, Vector2(k, k))
+	ci.draw_texture(t, -sz / 2.0)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _bgfill(vw: Vector2) -> void:
-	for i in 8:
-		ui.draw_rect(Rect2(0, vw.y * i / 8.0, vw.x, vw.y / 8.0 + 1), Color(0.07 + i * 0.012, 0.10 + i * 0.012, 0.15 + i * 0.01))
-	for i in 7:
-		var tx: float = fposmod(tt * (26.0 + i * 11.0) + i * 260.0, vw.x + 200.0) - 100.0
-		_tank_on(ui, Vector2(tx, vw.y - 36 - (i % 3) * 16), 0.0, 0.0, SK_C[i % 5], 1, 0.6 + (i % 3) * 0.1, Color(1, 1, 1, 0.35))
-	for i in 30:
-		ui.draw_circle(Vector2(fposmod(i * 83.0 + tt * (20.0 + i % 4 * 9.0), vw.x), fposmod(i * 57.0 - tt * (12.0 + i % 3 * 6.0), vw.y)), 1.5 + i % 3, Color(1, 0.9, 0.6, 0.18))
+	var t: Texture2D = art["menu_bg"]
+	var sz := t.get_size()
+	var k: float = maxf(vw.x / sz.x, vw.y / sz.y)
+	ui.draw_texture_rect(t, Rect2((vw - sz * k) / 2.0, sz * k), false)
+	ui.draw_rect(Rect2(Vector2.ZERO, vw), Color(0, 0, 0, 0.35))
+	ui.draw_rect(Rect2(0, 0, vw.x, 70), Color(0, 0, 0, 0.45))
+	for i in 24:
+		ui.draw_circle(Vector2(fposmod(i * 83.0 + tt * (20.0 + i % 4 * 9.0), vw.x), fposmod(i * 57.0 - tt * (12.0 + i % 3 * 6.0), vw.y)), 1.5 + i % 3, Color(1, 0.9, 0.6, 0.2))
 
 func _title_draw(vw: Vector2) -> void:
 	_bgfill(vw)
-	var c := Vector2(vw.x * 0.18, vw.y * 0.5)
-	ui.draw_circle(c, 120.0, Color(1, 0.8, 0.3, 0.08))
-	_tank_on(ui, c, 0.0, sin(tt) * 0.3, SK_C[skin], 3, 2.3)
-	_txt("فرقة التفكيك", Vector2(vw.x * 0.3, 90), 64, Color(1, 0.88, 0.45), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
-	_txt("معارك الدبابات التكتيكية", Vector2(vw.x * 0.3, 128), 24, Color(0.8, 0.9, 1), vw.x * 0.65, HORIZONTAL_ALIGNMENT_CENTER)
-	var items := [["T_campaign", "الحملة", "blue"], ["T_mymap", "خريطتي", "green"], ["T_edit", "محرر الخرائط", "yellow"], ["T_coop", "تعاون Hotspot", "blue"], ["T_garage", "الكراج", "grey"], ["T_endless", "بقاء لا نهائي", "red"], ["T_upg", "ترقية الدبابة", "green"], ["T_quit", "خروج", "red"]]
-	for i in items.size():
-		var r := Rect2(vw.x * 0.36 + (i % 2) * (vw.x * 0.3), 150 + (i / 2) * 92, vw.x * 0.28, 78)
-		ui.draw_style_box(sbx[items[i][2]], r)
-		_txt(items[i][1], r.position + Vector2(0, 50), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		menu_rects.append([r, items[i][0]])
-	_txt("رصيد %d   ★ %d" % [credits, stars.reduce(func(a, b): return a + b, 0)], Vector2(24, vw.y - 20), 22, Color(0.8, 0.9, 1))
+	var gold := Color(1, 0.82, 0.3)
+	ui.draw_texture_rect(art["coin"], Rect2(20, 14, 40, 40), false)
+	_txt("%d" % credits, Vector2(68, 44), 26, gold)
+	_txt("★ %d" % stars.reduce(func(a, b): return a + b, 0), Vector2(200, 44), 24, Color(1, 0.95, 0.6))
+	_txt("فرقة التفكيك", Vector2(0, 50), 38, gold, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var c := Vector2(vw.x * 0.5, vw.y * 0.52)
+	ui.draw_circle(c + Vector2(0, 60), 190.0, Color(1, 0.75, 0.25, 0.10))
+	ui.draw_rect(Rect2(c.x - 230, c.y + 78, 460, 6), Color(1, 0.8, 0.3, 0.5))
+	_hero(ui, c + Vector2(0, sin(tt * 1.6) * 5.0), SK_C[skin], 420.0, sin(tt * 0.7) * 0.05)
+	var side := [["T_garage", "الكراج", "grey"], ["T_upg", "ترقية", "green"], ["T_mymap", "خريطتي", "grey"], ["T_edit", "المحرر", "yellow"], ["T_coop", "تعاون", "blue"]]
+	for i in side.size():
+		var r := Rect2(18, 86 + i * 82, 168, 70)
+		ui.draw_style_box(sbx[side[i][2]], r)
+		_txt(side[i][1], r.position + Vector2(0, 44), 26, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([r, side[i][0]])
+	var rp := Rect2(vw.x - 290, vw.y - 170, 262, 100)
+	ui.draw_style_box(sbx["yellow"], rp)
+	_txt("ابدأ المعركة", rp.position + Vector2(0, 64), 36, Color(0.15, 0.1, 0.0), rp.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rp, "T_campaign"])
+	var re := Rect2(vw.x - 290, vw.y - 282, 262, 80)
+	ui.draw_style_box(sbx["red"], re)
+	_txt("بقاء لا نهائي", re.position + Vector2(0, 52), 28, Color.WHITE, re.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([re, "T_endless"])
+	var rq := Rect2(vw.x - 200, 14, 90, 46)
+	ui.draw_style_box(sbx["grey"], rq)
+	_txt("خروج", rq.position + Vector2(0, 33), 22, Color.WHITE, rq.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rq, "T_quit"])
 
 func _garage_draw(vw: Vector2) -> void:
 	_bgfill(vw)
-	_txt("الكراج — اختر لون دبابتك", Vector2(0, 70), 40, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("الكراج — اختر دبابتك", Vector2(0, 52), 36, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 5:
-		var r := Rect2(vw.x * 0.06 + i * vw.x * 0.18, 130, vw.x * 0.17, 280)
+		var r := Rect2(vw.x * 0.04 + i * vw.x * 0.19, 100, vw.x * 0.18, 300)
 		ui.draw_style_box(sbx["green" if i == skin else "grey"], r)
-		var cc := r.position + Vector2(r.size.x / 2.0, 150)
-		_tank_on(ui, cc, 0.0, sin(tt + i) * 0.4, SK_C[i], 3, 1.7)
-		_txt(SK_N[i], r.position + Vector2(0, 255), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		var cc := r.position + Vector2(r.size.x / 2.0, 140)
+		_hero(ui, cc, SK_C[i], r.size.x - 20.0, sin(tt + i) * 0.06)
+		_txt(SK_N[i], r.position + Vector2(0, 260), 28, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, "G%d" % i])
 	var rb := Rect2(vw.x / 2 - 100, vw.y - 110, 200, 70)
 	ui.draw_style_box(sbx["blue"], rb)
@@ -1971,7 +2014,7 @@ func _edit_ui(vw: Vector2) -> void:
 
 func _draw_edit() -> void:
 	var m = MAPS[0]
-	_ground(0)
+	_bg_set(0)
 	draw_rect(Rect2(0, 0, 240, H), Color(0.2, 0.5, 1, 0.18))
 	for x in range(0, int(W) + 1, 40):
 		draw_line(Vector2(x, 0), Vector2(x, H), Color(0, 0, 0, 0.12), 1.0)
@@ -2161,46 +2204,31 @@ func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, b
 	ci.draw_circle(Vector2(-3 * k, 0), 4 * k, dk)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _ground(idx: int) -> void:
-	var base: Color = GR[idx]
-	for gx in range(0, int(W), 128):
-		for gy in range(0, int(H), 128):
-			var v: float = 0.94 + 0.06 * sin(gx * 0.07 + gy * 0.13)
-			draw_rect(Rect2(gx, gy, 128, 128), Color(base.r * v, base.g * v, base.b * v))
-			draw_rect(Rect2(gx, gy, 128, 128), Color(0, 0, 0, 0.10), false, 1.0)
-	for i in 140:
-		var sp := Vector2(fposmod(i * 149.3 + idx * 31.0, W), fposmod(i * 83.7 + idx * 17.0, H))
-		draw_circle(sp, 1.0 + i % 3 * 0.7, Color(0, 0, 0, 0.07) if i % 2 == 0 else Color(1, 1, 1, 0.08))
-	if idx == 1:
-		for i in 24:
-			draw_line(Vector2(i * 70.0, 40), Vector2(i * 70.0 + 30.0, 70), Color(0.9, 0.75, 0.1, 0.14), 6.0)
-			draw_line(Vector2(i * 70.0, H - 70), Vector2(i * 70.0 + 30.0, H - 40), Color(0.9, 0.75, 0.1, 0.14), 6.0)
-	elif idx == 2:
-		for i in 90:
-			var gp := Vector2(fposmod(i * 197.0, W), fposmod(i * 131.0, H))
-			draw_line(gp, gp + Vector2(3, -9), Color(0.2, 0.4, 0.15, 0.35), 2.0)
-			draw_line(gp, gp + Vector2(-3, -7), Color(0.2, 0.4, 0.15, 0.35), 2.0)
+func _ground_static(ci: CanvasItem, idx: int) -> void:
+	ci.draw_texture_rect(art["map%d" % idx], Rect2(0, 0, W, H), false)
+	ci.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.28))
+	for i in 12:
+		var rp := Vector2(fposmod(i * 211.0 + idx * 97.0, W - 160.0) + 80.0, fposmod(i * 137.0 + idx * 53.0, H - 160.0) + 80.0)
+		var rs: float = 34.0 if i % 3 != 0 else 62.0
+		var t: Texture2D = art["rock"] if i % 2 == 0 else art["rock2"]
+		ci.draw_set_transform(rp, i * 1.3, Vector2.ONE)
+		ci.draw_texture_rect(t, Rect2(-rs / 2, -rs / 2, rs, rs), false, Color(0.75, 0.75, 0.75))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if idx == 0:
+		for i in 6:
+			var pp := Vector2(fposmod(i * 331.0 + 120.0, W - 200.0) + 100.0, fposmod(i * 277.0 + 60.0, H - 200.0) + 100.0)
+			ci.draw_texture_rect(art["palm"], Rect2(pp - Vector2(36, 36), Vector2(72, 72)), false, Color(0.85, 0.85, 0.85))
+
+func _ground_dyn() -> void:
 	for i in 5:
 		var cx: float = fposmod(i * 410.0 + tt * (14.0 + i * 4.0), W + 600.0) - 300.0
 		var cy: float = 120.0 + i * 170.0 + sin(tt * 0.15 + i) * 40.0
 		draw_circle(Vector2(cx, cy), 150.0, Color(0, 0, 0, 0.05))
 		draw_circle(Vector2(cx + 60, cy + 20), 110.0, Color(0, 0, 0, 0.04))
-	for i in 40:
+	for i in 14:
 		var dx: float = fposmod(i * 97.0 + tt * (40.0 + (i % 5) * 18.0), W)
 		var dy: float = fposmod(i * 61.0 + sin(tt * 0.8 + i) * 25.0, H)
 		draw_circle(Vector2(dx, dy), 1.6 + (i % 3), Color(1, 1, 0.85, 0.22))
-	for i in 16:
-		var rp := Vector2(fposmod(i * 211.0 + idx * 97.0, W - 120.0) + 60.0, fposmod(i * 137.0 + idx * 53.0, H - 120.0) + 60.0)
-		var rr: float = 12.0 if i % 3 != 0 else 24.0
-		var pts := PackedVector2Array()
-		for j in 8:
-			pts.append(rp + Vector2.from_angle(j * TAU / 8.0 + i) * rr * (0.8 + 0.35 * sin(i * 3.1 + j * 2.3)))
-		var sh := PackedVector2Array()
-		for q in pts:
-			sh.append(q + Vector2(4, 5))
-		draw_colored_polygon(sh, Color(0, 0, 0, 0.2))
-		draw_colored_polygon(pts, base.darkened(0.25))
-		draw_polyline(PackedVector2Array(pts + PackedVector2Array([pts[0]])), base.darkened(0.45), 2.0)
 
 func _crate(rc: Rect2, wood: bool) -> void:
 	var c1 := Color(0.58, 0.40, 0.20) if wood else Color(0.35, 0.42, 0.5)
@@ -2213,13 +2241,6 @@ func _crate(rc: Rect2, wood: bool) -> void:
 
 func _pickup(pos: Vector2, k: String) -> void:
 	var bob: float = sin(tt * 4.0 + pos.x) * 3.0
-	draw_circle(pos + Vector2(0, 14), 10.0, Color(0, 0, 0, 0.2))
-	var ctr := pos + Vector2(0, bob)
-	var col := Color(0.2, 0.7, 0.35) if k == "hp" else Color(0.9, 0.65, 0.15)
-	draw_rect(Rect2(ctr - Vector2(15, 15), Vector2(30, 30)), col.darkened(0.4))
-	draw_rect(Rect2(ctr - Vector2(12, 12), Vector2(24, 24)), col)
-	if k == "hp":
-		draw_rect(Rect2(ctr - Vector2(3, 9), Vector2(6, 18)), Color.WHITE)
-		draw_rect(Rect2(ctr - Vector2(9, 3), Vector2(18, 6)), Color.WHITE)
-	else:
-		draw_colored_polygon(PackedVector2Array([ctr + Vector2(2, -10), ctr + Vector2(-6, 2), ctr + Vector2(-1, 2), ctr + Vector2(-3, 10), ctr + Vector2(6, -3), ctr + Vector2(1, -3)]), Color.WHITE)
+	draw_circle(pos + Vector2(0, 16), 11.0, Color(0, 0, 0, 0.25))
+	var t: Texture2D = art["health"] if k == "hp" else art["ammo"]
+	draw_texture_rect(t, Rect2(pos + Vector2(-17, -17 + bob), Vector2(34, 34)), false)
