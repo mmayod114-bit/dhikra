@@ -1663,6 +1663,16 @@ func _draw() -> void:
 			draw_circle(e.pos, 26.0, Color(0.2, 0.2, 0.22))
 			draw_arc(e.pos, 26.0, 0, TAU, 20, Color(0.5, 0.5, 0.55), 3.0)
 		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint)
+		if e.hp < e.max * 0.3:
+			for j in 3:
+				var u3: float = fposmod(tt * 0.9 + j * 0.33, 1.0)
+				draw_circle(e.pos + Vector2(sin(tt * 3.0 + j) * 6.0, -u3 * 40.0), 6.0 + u3 * 8.0, Color(0.2, 0.2, 0.22, 0.45 * (1.0 - u3)))
+		if e == player and shield_t > 0.0:
+			draw_arc(e.pos, 44.0, 0, TAU, 32, Color(0.4, 0.8, 1.0, 0.5 + 0.3 * sin(tt * 8.0)), 4.0)
+		if e == player and repair_t > 0.0:
+			for j in 4:
+				var u4: float = fposmod(tt * 1.4 + j * 0.25, 1.0)
+				draw_circle(e.pos + Vector2((j - 1.5) * 12.0, 10.0 - u4 * 38.0), 2.5, Color(0.5, 1, 0.6, 1.0 - u4))
 		if e.cd > WEAP[e.wp].r - 0.05 and e.wp != "cannon":
 			draw_set_transform(e.pos + Vector2.from_angle(e.ang) * (36.0 * sc * 2.0), e.ang, Vector2.ONE)
 			draw_colored_polygon(PackedVector2Array([Vector2(-4, 0), Vector2(6, -9), Vector2(26, 0), Vector2(6, 9)]), Color(1, 0.85, 0.3, 0.95))
