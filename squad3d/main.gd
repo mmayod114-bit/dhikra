@@ -1,0 +1,971 @@
+extends Node3D
+# فرقة التفكيك 3D — مركبات مسلحة فقط (لا بشر ولا روبوتات)
+
+const HALF := 250.0
+const CELL := 5.0
+const KILLS_GOAL := 15
+
+var font: Font
+var cam: Camera3D
+var hud: Control
+var noise := FastNoiseLite.new()
+var vs: Array = []
+var pl: Dictionary = {}
+var obst: Array = []
+var shots: Array = []
+var aim_yaw := 0.0
+var aim_pit := 0.1
+var fp := false
+var tt := 0.0
+var msg := ""
+var msg_t := 0.0
+var kills := 0
+var flash := 0.0
+var shake := 0.0
+var wave_t := 20.0
+var won := false
+var test := false
+var snd := {}
+var eng: AudioStreamPlayer
+var joy := Vector2.ZERO
+var joy_id := -1
+var joy_c := Vector2.ZERO
+var aim_id := -1
+var aim_last := Vector2.ZERO
+var btn_ids := {}
+var key_f := false
+var key_m := false
+var mouse_aim := false
+var snd_cd := {}
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	font = load("res://font.ttf")
+	rng.seed = 7
+	noise.seed = 11
+	noise.frequency = 0.011
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	test = "--test" in OS.get_cmdline_user_args()
+	_env()
+	_terrain()
+	_props()
+	_sounds()
+	cam = Camera3D.new()
+	cam.fov = 70.0
+	cam.near = 0.25
+	cam.far = 700.0
+	add_child(cam)
+	cam.make_current()
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	hud = preload("res://hud.gd").new()
+	hud.g = self
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(hud)
+	# المركبات الصديقة
+	_spawn("tank", Vector3(0, 0, 0), 0, 0.0, false)
+	_spawn("car", Vector3(14, 0, 8), 0, 0.5, false)
+	_spawn("heavy", Vector3(-15, 0, 10), 0, -0.4, false)
+	pl = vs[0]
+	for i in 6:
+		_spawn_enemy()
+	_say("العملية الأولى: دمّر %d آلية معادية" % KILLS_GOAL, 5.0)
+	eng = AudioStreamPlayer.new()
+	eng.stream = snd["engine"]
+	eng.volume_db = -10.0
+	add_child(eng)
+	eng.play()
+
+# ---------------------------------------------------------------- بيئة
+func _env() -> void:
+	var we := WorldEnvironment.new()
+	var e := Environment.new()
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.32, 0.5, 0.82)
+	sm.sky_horizon_color = Color(0.72, 0.68, 0.6)
+	sm.ground_horizon_color = Color(0.8, 0.72, 0.58)
+	sm.ground_bottom_color = Color(0.55, 0.48, 0.38)
+	sky.sky_material = sm
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.55
+	e.tonemap_exposure = 0.9
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.7, 0.64, 0.52)
+	e.fog_density = 0.0016
+	we.environment = e
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.85, 0.7, 0.0)
+	sun.light_energy = 1.0
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(sun)
+
+func hgt(x: float, z: float) -> float:
+	var d := Vector2(x, z).length()
+	var k := smoothstep(25.0, 90.0, d)
+	return noise.get_noise_2d(x, z) * 9.0 * k
+
+func _terrain() -> void:
+	var n := int(HALF * 2.0 / CELL) + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	for j in n:
+		for i in n:
+			var x := -HALF + i * CELL
+			var z := -HALF + j * CELL
+			var h := hgt(x, z)
+			verts.append(Vector3(x, h, z))
+			var nx := hgt(x - 1.0, z) - hgt(x + 1.0, z)
+			var nz := hgt(x, z - 1.0) - hgt(x, z + 1.0)
+			norms.append(Vector3(nx, 2.0, nz).normalized())
+			uvs.append(Vector2(x, z) / 30.0)
+			var t := clampf(0.5 + h / 18.0, 0.0, 1.0)
+			cols.append(Color(0.72 + 0.25 * t, 0.7 + 0.22 * t, 0.66 + 0.18 * t))
+	var idx := PackedInt32Array()
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			idx.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	var nt := NoiseTexture2D.new()
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.035
+	fn.fractal_octaves = 4
+	nt.noise = fn
+	nt.width = 512
+	nt.height = 512
+	nt.seamless = true
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color(0.5, 0.4, 0.27), Color(0.66, 0.55, 0.38)])
+	nt.color_ramp = gr
+	mat.albedo_texture = nt
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func M(c: Color, m := 0.3, r := 0.65) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.albedo_color = c
+	s.metallic = m
+	s.roughness = r
+	return s
+
+func _mm(mesh: Mesh, mat: Material, xf: Array, shadow := true) -> void:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = mesh
+	m.instance_count = xf.size()
+	for i in xf.size():
+		m.set_instance_transform(i, xf[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = m
+	mi.material_override = mat
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func _props() -> void:
+	var rocks: Array = []
+	var trunks: Array = []
+	var leaves: Array = []
+	var walls: Array = []
+	for i in 150:
+		var p := Vector2(rng.randf_range(-HALF + 8, HALF - 8), rng.randf_range(-HALF + 8, HALF - 8))
+		if p.length() < 30.0:
+			continue
+		var kind := rng.randi() % 10
+		var y := hgt(p.x, p.y)
+		if kind < 5:
+			var s := rng.randf_range(1.4, 3.6)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 1.2, s * 0.8, s))
+			rocks.append(Transform3D(b, Vector3(p.x, y + s * 0.25, p.y)))
+			obst.append([p.x, p.y, s * 1.0, 3.0])
+		elif kind < 8:
+			var th := rng.randf_range(5.0, 8.0)
+			var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, th, 1))
+			trunks.append(Transform3D(b2, Vector3(p.x, y + th * 0.5, p.y)))
+			for k in 5:
+				var a := k * TAU / 5.0 + rng.randf()
+				var lb := Basis(Vector3.UP, a) * Basis(Vector3.BACK, 0.7) * Basis().scaled(Vector3(3.2, 0.25, 0.9))
+				leaves.append(Transform3D(lb, Vector3(p.x + cos(a) * 1.2, y + th + 0.2, p.y - sin(a) * 1.2)))
+			obst.append([p.x, p.y, 0.7, 8.0])
+		else:
+			var w := rng.randf_range(6.0, 12.0)
+			var ang := rng.randf() * TAU
+			var wb := Basis(Vector3.UP, ang).scaled(Vector3(w, rng.randf_range(2.5, 4.5), 1.0))
+			walls.append(Transform3D(wb, Vector3(p.x, y + 1.5, p.y)))
+			var dir := Vector2(cos(ang), -sin(ang))
+			var cnt := int(w / 2.0)
+			for q in cnt:
+				var o := dir * (-w * 0.5 + w * (q + 0.5) / cnt)
+				obst.append([p.x + o.x, p.y + o.y, 1.6, 4.0])
+	var rm := SphereMesh.new()
+	rm.radial_segments = 8
+	rm.rings = 5
+	_mm(rm, M(Color(0.4, 0.36, 0.3), 0.0, 1.0), rocks)
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.28
+	tm.bottom_radius = 0.42
+	tm.height = 1.0
+	tm.radial_segments = 6
+	_mm(tm, M(Color(0.38, 0.28, 0.18), 0.0, 1.0), trunks, false)
+	var lm := BoxMesh.new()
+	_mm(lm, M(Color(0.22, 0.42, 0.2), 0.0, 0.9), leaves, false)
+	_mm(BoxMesh.new(), M(Color(0.5, 0.45, 0.37), 0.0, 0.95), walls)
+
+# ---------------------------------------------------------------- مركبات
+func _mi(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = pos
+	m.rotation = rot
+	parent.add_child(m)
+	return m
+
+func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = sz
+	return _mi(parent, b, pos, mat, rot)
+
+func _cyl(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material, rot := Vector3.ZERO, rt := -1.0) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r
+	c.top_radius = r if rt < 0.0 else rt
+	c.height = h
+	c.radial_segments = 14
+	return _mi(parent, c, pos, mat, rot)
+
+func _build(type: String, team: int) -> Dictionary:
+	var col := Color(0.26, 0.31, 0.27) if team == 0 else Color(0.42, 0.24, 0.2)
+	if type == "car":
+		col = Color(0.5, 0.43, 0.28) if team == 0 else Color(0.38, 0.27, 0.22)
+	if type == "heavy":
+		col = Color(0.2, 0.3, 0.22) if team == 0 else Color(0.3, 0.18, 0.16)
+	var hull := M(col, 0.1, 0.7)
+	var dark := M(col.darkened(0.4), 0.1, 0.7)
+	var metal := M(Color(0.16, 0.17, 0.19), 0.85, 0.35)
+	var rub := M(Color(0.09, 0.09, 0.1), 0.0, 0.95)
+	var glass := M(Color(0.1, 0.16, 0.2), 0.9, 0.15)
+	var root := Node3D.new()
+	var tur := Node3D.new()
+	var gun := Node3D.new()
+	var muz := Marker3D.new()
+	var d := {"n": root, "tur": tur, "gun": gun, "muz": muz, "team": team, "type": type}
+	if type == "car":
+		_box(root, Vector3(2.3, 0.8, 5.0), Vector3(0, 1.0, 0), hull)
+		_box(root, Vector3(2.1, 0.7, 2.2), Vector3(0, 1.75, 0.3), hull)
+		_box(root, Vector3(1.9, 0.5, 0.1), Vector3(0, 1.8, -0.82), glass, Vector3(0.35, 0, 0))
+		_box(root, Vector3(2.4, 0.5, 1.6), Vector3(0, 1.15, -2.6), dark, Vector3(-0.25, 0, 0))
+		for sx in [-1, 1]:
+			for sz in [-1.7, 1.7]:
+				_cyl(root, 0.62, 0.5, Vector3(sx * 1.25, 0.62, sz), rub, Vector3(0, 0, PI / 2))
+				_cyl(root, 0.3, 0.52, Vector3(sx * 1.25, 0.62, sz), metal, Vector3(0, 0, PI / 2))
+		tur.position = Vector3(0, 2.15, 0.4)
+		root.add_child(tur)
+		_cyl(tur, 0.7, 0.35, Vector3(0, 0, 0), hull)
+		_box(tur, Vector3(1.0, 0.45, 1.3), Vector3(0, 0.3, 0.1), hull)
+		gun.position = Vector3(0, 0.3, -0.7)
+		tur.add_child(gun)
+		_cyl(gun, 0.09, 2.6, Vector3(-0.2, 0, -1.3), metal, Vector3(PI / 2, 0, 0))
+		_cyl(gun, 0.09, 2.6, Vector3(0.2, 0, -1.3), metal, Vector3(PI / 2, 0, 0))
+		muz.position = Vector3(0, 0, -2.7)
+		d.merge({"hp": 140.0, "max": 140.0, "spd": 20.0, "turn": 1.5, "rl": 0.12, "dmg": 9.0, "bs": 190.0, "r": 2.2, "len": 5.0, "wid": 2.4, "acc": 12.0, "range": 110.0, "spread": 0.03, "name": "مدرعة"})
+	else:
+		var sc := 1.0 if type == "tank" else 1.22
+		_box(root, Vector3(2.7, 0.9, 6.0), Vector3(0, 1.0, 0), hull)
+		_box(root, Vector3(2.7, 0.3, 1.7), Vector3(0, 1.28, -3.25), hull, Vector3(-0.45, 0, 0))
+		_box(root, Vector3(2.5, 0.3, 1.0), Vector3(0, 1.3, 3.0), dark)
+		for sx in [-1, 1]:
+			_box(root, Vector3(0.85, 1.05, 6.8), Vector3(sx * 1.75, 0.58, 0), rub)
+			_box(root, Vector3(1.0, 0.12, 6.4), Vector3(sx * 1.75, 1.2, 0), hull)
+			for i in 7:
+				_cyl(root, 0.42, 0.95, Vector3(sx * 1.75, 0.5, -3.0 + i * 1.0), metal, Vector3(0, 0, PI / 2))
+		tur.position = Vector3(0, 1.45, 0.35)
+		root.add_child(tur)
+		_cyl(tur, 1.3, 0.75, Vector3(0, 0.2, 0), hull)
+		_box(tur, Vector3(2.0, 0.65, 2.3), Vector3(0, 0.35, 0.55), hull)
+		_box(tur, Vector3(1.5, 0.8, 0.8), Vector3(0, 0.3, -1.25), dark)
+		_cyl(tur, 0.36, 0.2, Vector3(0.6, 0.75, 0.6), dark)
+		_cyl(tur, 0.03, 2.4, Vector3(-0.8, 1.6, 1.3), metal)
+		_box(tur, Vector3(0.5, 0.3, 0.4), Vector3(-0.7, 0.8, 0.9), metal)
+		gun.position = Vector3(0, 0.35, -1.6)
+		tur.add_child(gun)
+		_cyl(gun, 0.17, 4.6, Vector3(0, 0, -2.3), metal, Vector3(PI / 2, 0, 0))
+		_cyl(gun, 0.27, 0.9, Vector3(0, 0, -4.35), metal, Vector3(PI / 2, 0, 0))
+		muz.position = Vector3(0, 0, -4.9)
+		if type == "heavy":
+			_cyl(gun, 0.17, 4.6, Vector3(0.6, 0, -2.3), metal, Vector3(PI / 2, 0, 0))
+			gun.position = Vector3(-0.3, 0.35, -1.6)
+		root.scale = Vector3(sc, sc, sc)
+		d.merge({"hp": 320.0 if type == "tank" else 560.0, "max": 320.0 if type == "tank" else 560.0, "spd": 12.0 if type == "tank" else 9.0, "turn": 0.9, "rl": 1.5 if type == "tank" else 2.0, "dmg": 70.0 if type == "tank" else 110.0, "bs": 150.0, "r": 3.1 * sc, "len": 6.6 * sc, "wid": 3.4 * sc, "acc": 6.0, "range": 140.0, "spread": 0.012, "name": "دبابة" if type == "tank" else "دبابة ثقيلة"})
+	muz.name = "muz"
+	gun.add_child(muz)
+	return d
+
+func _spawn(type: String, pos: Vector3, team: int, yaw: float, ai: bool) -> Dictionary:
+	var d := _build(type, team)
+	d.merge({"yaw": yaw, "v": 0.0, "cd": 0.0, "mgcd": 0.0, "alive": true, "ai": ai, "pos": Vector2(pos.x, pos.z), "tyaw": 0.0, "pit": 0.0, "wp": Vector2.ZERO, "think": 0.0, "burn": 0.0})
+	d["tur_yaw"] = yaw
+	add_child(d.n)
+	vs.append(d)
+	_place(d, 0.0)
+	return d
+
+func _spawn_enemy() -> void:
+	var alive := 0
+	for v in vs:
+		if v.team == 1 and v.alive:
+			alive += 1
+	if alive >= 12:
+		return
+	var a := rng.randf() * TAU
+	var r := rng.randf_range(110.0, 220.0)
+	var p := Vector3(cos(a) * r, 0, sin(a) * r)
+	if not pl.is_empty():
+		p = Vector3(pl.pos.x, 0, pl.pos.y) + Vector3(cos(a), 0, sin(a)) * rng.randf_range(120.0, 190.0)
+		p.x = clampf(p.x, -HALF + 12, HALF - 12)
+		p.z = clampf(p.z, -HALF + 12, HALF - 12)
+	var t: String = ["tank", "car", "tank", "car", "heavy"][rng.randi() % 5]
+	var d := _spawn(t, p, 1, rng.randf() * TAU, true)
+	d.wp = Vector2(p.x, p.z)
+
+func _place(d: Dictionary, dt: float) -> void:
+	var p: Vector2 = d.pos
+	var y: float = d.yaw
+	var f := Vector2(-sin(y), -cos(y))
+	var rt := Vector2(cos(y), -sin(y))
+	var hl: float = d.len * 0.5
+	var hw: float = d.wid * 0.5
+	var hf := hgt(p.x + f.x * hl, p.y + f.y * hl)
+	var hb := hgt(p.x - f.x * hl, p.y - f.y * hl)
+	var hr := hgt(p.x + rt.x * hw, p.y + rt.y * hw)
+	var hll := hgt(p.x - rt.x * hw, p.y - rt.y * hw)
+	var pitch := atan2(hf - hb, d.len)
+	var roll := atan2(hr - hll, d.wid)
+	var sc: Vector3 = d.n.scale
+	d.n.basis = (Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)).scaled(sc)
+	d.n.position = Vector3(p.x, (hf + hb + hr + hll) * 0.25, p.y)
+	d.tur.rotation.y = wrapf(d.tur_yaw - y, -PI, PI)
+	d.gun.rotation.x = d.pit
+
+func _say(t: String, s := 2.5) -> void:
+	msg = t
+	msg_t = s
+
+# ---------------------------------------------------------------- أصوات
+func _wav(parts: Array, dur: float, loop := false) -> AudioStreamWAV:
+	var n := int(22050 * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for pt in parts:
+		var s0 := int(float(pt[2]) * 22050.0)
+		var s1 := mini(n, int(float(pt[3]) * 22050.0))
+		var ln := maxi(1, s1 - s0)
+		var ph := 0.0
+		var ls := 0.0
+		var lp: float = pt[6]
+		for i in range(s0, s1):
+			var u := float(i - s0) / ln
+			ph += TAU * lerpf(float(pt[0]), float(pt[1]), u) / 22050.0
+			var r := randf() * 2.0 - 1.0
+			if lp > 0.0:
+				ls += (r - ls) * lp
+				r = ls * 2.5
+			var env := pow(1.0 - u, 2.0) * minf(1.0, (i - s0) / 60.0)
+			if loop:
+				env = 1.0
+			buf[i] += (sin(ph) * (1.0 - float(pt[4])) + r * float(pt[4])) * env * float(pt[5])
+	var b := PackedByteArray()
+	b.resize(n * 2)
+	for i in n:
+		b.encode_s16(i * 2, int(clampf(buf[i] * 0.8, -1.0, 1.0) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	w.data = b
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = n
+	return w
+
+func _sounds() -> void:
+	snd["cannon"] = _wav([[110, 35, 0, 0.55, 0.2, 1.0, 0.0], [0, 0, 0, 0.4, 1.0, 0.6, 0.1], [2200, 300, 0, 0.04, 0.7, 0.5, 0.0]], 0.6)
+	snd["mg"] = _wav([[900, 300, 0, 0.06, 0.5, 0.8, 0.0], [200, 120, 0, 0.05, 0.2, 0.5, 0.0]], 0.07)
+	snd["boom"] = _wav([[60, 22, 0, 1.0, 0.3, 1.0, 0.0], [0, 0, 0, 0.9, 1.0, 0.8, 0.05]], 1.0)
+	snd["hit"] = _wav([[1800, 700, 0, 0.12, 0.3, 0.7, 0.0], [120, 60, 0, 0.12, 0.4, 0.7, 0.0]], 0.15)
+	snd["switch"] = _wav([[300, 700, 0, 0.12, 0.1, 0.5, 0.0], [900, 900, 0.1, 0.16, 0.2, 0.4, 0.0]], 0.18)
+	var n := 11025
+	var b := PackedByteArray()
+	b.resize(n * 2)
+	var ls := 0.0
+	for i in n:
+		var t := float(i) / 22050.0
+		ls += (randf() * 2.0 - 1.0 - ls) * 0.08
+		var v := sin(TAU * 40.0 * t) * 0.55 + sin(TAU * 80.0 * t + 0.4) * 0.3 + sin(TAU * 120.0 * t) * 0.14 + ls * 0.3
+		b.encode_s16(i * 2, int(clampf(v * 0.6, -1.0, 1.0) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	w.data = b
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	snd["engine"] = w
+
+func _play(k: String, pos: Vector3, db := 0.0) -> void:
+	var t := Time.get_ticks_msec()
+	if snd_cd.get(k, 0) > t:
+		return
+	snd_cd[k] = t + (45 if k == "mg" else 20)
+	var a := AudioStreamPlayer3D.new()
+	a.stream = snd[k]
+	a.unit_size = 30.0
+	a.max_distance = 420.0
+	a.volume_db = db
+	a.pitch_scale = randf_range(0.92, 1.08)
+	a.position = pos
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
+
+# ---------------------------------------------------------------- قتال
+func _fire(v: Dictionary, mg: bool) -> void:
+	var cd_key := "mgcd" if mg else "cd"
+	if v[cd_key] > 0.0 or not v.alive:
+		return
+	var type: String = v.type
+	var dmg: float = v.dmg
+	var bs: float = v.bs
+	var rl: float = v.rl
+	var spread: float = v.spread
+	if type == "car":
+		pass
+	elif mg:
+		dmg = 8.0
+		bs = 200.0
+		rl = 0.11
+		spread = 0.03
+	if mg and type == "car":
+		return
+	v[cd_key] = rl
+	var m: Node3D = v.muz
+	var gt := m.global_transform
+	var dir: Vector3 = -gt.basis.z
+	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.07
+	cm.bottom_radius = 0.07
+	cm.height = 1.6 if not mg and type != "car" else 1.0
+	b.mesh = cm
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(1, 0.7, 0.2)
+	bm.emission_enabled = true
+	bm.emission = Color(1, 0.55, 0.15)
+	bm.emission_energy_multiplier = 3.0
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material_override = bm
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.position = gt.origin
+	add_child(b)
+	b.look_at(gt.origin + dir, Vector3.UP)
+	b.rotate_object_local(Vector3.RIGHT, PI / 2)
+	var big := not mg and type != "car"
+	shots.append({"n": b, "p": gt.origin, "v": dir * bs, "t": 2.6, "team": v.team, "dmg": dmg, "big": big, "src": v})
+	_play("cannon" if big else "mg", gt.origin, 2.0 if big else -4.0)
+	if big:
+		_boom(gt.origin + dir * 1.0, 0.9, false)
+	if v == pl:
+		shake = maxf(shake, 0.25 if big else 0.06)
+
+func _boom(p: Vector3, s: float, sound := true) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var core := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radial_segments = 10
+	sm.rings = 6
+	core.mesh = sm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(1, 0.6, 0.15)
+	mt.emission_enabled = true
+	mt.emission = Color(1, 0.5, 0.1)
+	mt.emission_energy_multiplier = 3.0
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core.material_override = mt
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(core)
+	var pr := CPUParticles3D.new()
+	pr.amount = 16
+	pr.one_shot = true
+	pr.explosiveness = 1.0
+	pr.lifetime = 1.1
+	pr.direction = Vector3.UP
+	pr.spread = 75.0
+	pr.initial_velocity_min = 4.0 * s
+	pr.initial_velocity_max = 14.0 * s
+	pr.gravity = Vector3(0, -12, 0)
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.25, 0.25, 0.25) * s
+	pr.mesh = pm
+	pr.material_override = M(Color(0.15, 0.13, 0.12), 0.0, 1.0)
+	n.add_child(pr)
+	pr.emitting = true
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(core, "scale", Vector3.ONE * 5.0 * s, 0.35)
+	tw.tween_property(mt, "albedo_color:a", 0.0, 0.4)
+	tw.chain().tween_callback(n.queue_free).set_delay(0.9)
+	if sound:
+		_play("boom", p, 4.0 if s > 1.0 else 0.0)
+
+func _damage(v: Dictionary, a: float, src) -> void:
+	if not v.alive:
+		return
+	v.hp -= a
+	if v == pl:
+		flash = 0.35
+		shake = maxf(shake, 0.4)
+		if not test:
+			Input.vibrate_handheld(40)
+	if v.hp <= 0.0:
+		v.alive = false
+		v.v = 0.0
+		_boom(v.n.global_position + Vector3(0, 1.5, 0), 2.2)
+		var ch := M(Color(0.07, 0.07, 0.07), 0.0, 1.0)
+		for c in v.n.find_children("*", "MeshInstance3D", true, false):
+			c.material_override = ch
+		var f := CPUParticles3D.new()
+		f.amount = 14
+		f.lifetime = 1.6
+		f.direction = Vector3.UP
+		f.spread = 18.0
+		f.initial_velocity_min = 2.0
+		f.initial_velocity_max = 5.0
+		f.gravity = Vector3(0, 1.5, 0)
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 6
+		sm.rings = 3
+		f.mesh = sm
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = Color(0.2, 0.2, 0.2, 0.55)
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		f.material_override = fm
+		f.position = Vector3(0, 2.0, 0)
+		v.n.add_child(f)
+		if v.team == 1 and src != null and src.team == 0:
+			kills += 1
+			_say("دُمّرت آلية معادية  %d / %d" % [kills, KILLS_GOAL], 2.0)
+			if kills >= KILLS_GOAL and not won:
+				won = true
+				_say("تمت المهمة! يمكنك المتابعة", 6.0)
+		if v == pl:
+			_say("دُمّرت مركبتك — اركب مركبة أخرى", 4.0)
+
+func _blast(p: Vector3, rad: float, dmg: float, team: int, src) -> void:
+	for v in vs:
+		if v.alive and v.team != team:
+			var d: float = (v.n.global_position + Vector3(0, 1.2, 0)).distance_to(p)
+			if d < rad + v.r:
+				_damage(v, dmg * (1.0 - clampf((d - v.r) / rad, 0.0, 0.8)), src)
+
+func _step_shots(dt: float) -> void:
+	for i in range(shots.size() - 1, -1, -1):
+		var s: Dictionary = shots[i]
+		s.t -= dt
+		s.v.y -= 6.0 * dt
+		var np: Vector3 = s.p + s.v * dt
+		var dead: bool = s.t <= 0.0
+		var hit := false
+		if np.y < hgt(np.x, np.z) + 0.1:
+			hit = true
+		if not hit:
+			for o in obst:
+				if absf(np.x - o[0]) < o[2] and absf(np.z - o[1]) < o[2] and np.y < hgt(o[0], o[1]) + o[3]:
+					if Vector2(np.x - o[0], np.z - o[1]).length() < o[2]:
+						hit = true
+						break
+		if not hit:
+			for v in vs:
+				if v.alive and v.team != s.team:
+					var c: Vector3 = v.n.global_position
+					if Vector2(np.x - c.x, np.z - c.z).length() < v.r and np.y > c.y - 0.2 and np.y < c.y + 3.4:
+						hit = true
+						_play("hit", np, 0.0)
+						_damage(v, s.dmg, s.src)
+						break
+		if hit or dead:
+			if s.big:
+				_boom(np, 1.0)
+				_blast(np, 6.0, s.dmg * 0.55, s.team, s.src)
+			elif hit:
+				_boom(np, 0.25, false)
+			s.n.queue_free()
+			shots.remove_at(i)
+		else:
+			s.p = np
+			s.n.position = np
+			if s.v.length() > 1.0:
+				s.n.look_at(np + s.v, Vector3.UP)
+				s.n.rotate_object_local(Vector3.RIGHT, PI / 2)
+
+# ---------------------------------------------------------------- تحديث
+func _unhandled_input(ev: InputEvent) -> void:
+	pass
+
+func _input(ev: InputEvent) -> void:
+	var sz := get_viewport().get_visible_rect().size
+	if ev is InputEventScreenTouch:
+		var p: Vector2 = ev.position
+		if ev.pressed:
+			var b := _btn_at(p, sz)
+			if b != "":
+				btn_ids[ev.index] = b
+				if b == "cam":
+					fp = not fp
+				elif b == "sw":
+					_switch()
+			elif p.x < sz.x * 0.4 and joy_id < 0:
+				joy_id = ev.index
+				joy_c = p
+				joy = Vector2.ZERO
+			elif aim_id < 0:
+				aim_id = ev.index
+				aim_last = p
+		else:
+			if ev.index == joy_id:
+				joy_id = -1
+				joy = Vector2.ZERO
+			if ev.index == aim_id:
+				aim_id = -1
+			btn_ids.erase(ev.index)
+	elif ev is InputEventScreenDrag:
+		if ev.index == joy_id:
+			var d: Vector2 = ev.position - joy_c
+			joy = (d / 90.0).limit_length(1.0)
+		elif ev.index == aim_id:
+			var dd: Vector2 = ev.position - aim_last
+			aim_last = ev.position
+			aim_yaw -= dd.x * 0.006
+			aim_pit = clampf(aim_pit - dd.y * 0.004, -0.2, 0.7)
+	elif ev is InputEventMouseButton:
+		mouse_aim = ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
+	elif ev is InputEventMouseMotion and mouse_aim:
+		aim_yaw -= ev.relative.x * 0.004
+		aim_pit = clampf(aim_pit - ev.relative.y * 0.003, -0.2, 0.7)
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		if ev.keycode == KEY_C:
+			fp = not fp
+		elif ev.keycode == KEY_E:
+			_switch()
+
+func btn_rects(sz: Vector2) -> Dictionary:
+	return {"fire": [Vector2(sz.x - 120, sz.y - 120), 78.0], "mg": [Vector2(sz.x - 250, sz.y - 70), 46.0], "cam": [Vector2(sz.x - 70, sz.y - 270), 44.0], "sw": [Vector2(sz.x - 190, sz.y - 215), 44.0]}
+
+func _btn_at(p: Vector2, sz: Vector2) -> String:
+	var r := btn_rects(sz)
+	for k in r:
+		if p.distance_to(r[k][0]) < r[k][1] + 10.0:
+			return k
+	return ""
+
+func _switch() -> void:
+	var best: Dictionary = {}
+	var bd := 18.0
+	for v in vs:
+		if v.team == 0 and v.alive and v != pl:
+			var d: float = v.pos.distance_to(pl.pos)
+			if d < bd:
+				bd = d
+				best = v
+	if best.is_empty():
+		_say("لا توجد مركبة صديقة قريبة (اقترب أقل من 18 م)", 2.0)
+		return
+	pl.ai = true
+	pl.guard = true
+	pl = best
+	pl.ai = false
+	aim_yaw = pl.tur_yaw
+	_play("switch", pl.n.global_position)
+	_say("ركبتَ: " + pl.name, 2.0)
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	tt += dt
+	msg_t -= dt
+	flash = maxf(0.0, flash - dt)
+	shake = maxf(0.0, shake - dt * 1.5)
+	for v in vs:
+		v.cd = maxf(0.0, v.cd - dt)
+		v.mgcd = maxf(0.0, v.mgcd - dt)
+	_control(dt)
+	for v in vs:
+		if v.alive and v.ai:
+			_ai(v, dt)
+		_move(v, dt)
+	_step_shots(dt)
+	wave_t -= dt
+	if wave_t <= 0.0:
+		wave_t = 25.0
+		_spawn_enemy()
+		_spawn_enemy()
+	_camera(dt)
+	if not pl.is_empty():
+		eng.pitch_scale = 0.7 + absf(pl.v) / maxf(1.0, pl.spd) * 0.9 if pl.alive else 0.5
+		eng.volume_db = -10.0 if pl.alive else -40.0
+	if test:
+		_autotest()
+
+func _control(dt: float) -> void:
+	if pl.is_empty() or not pl.alive:
+		return
+	var j := joy
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		j.y = -1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		j.y = 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		j.x = -1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		j.x = 1.0
+	pl["thr"] = -j.y
+	pl["str"] = -j.x
+	var fire: bool = Input.is_key_pressed(KEY_SPACE) or btn_ids.values().has("fire")
+	var mg: bool = Input.is_key_pressed(KEY_M) or btn_ids.values().has("mg")
+	if pl.type == "car":
+		fire = fire or mg
+	if fire:
+		_fire(pl, false)
+	if mg and pl.type != "car":
+		_fire(pl, true)
+
+func _move(v: Dictionary, dt: float) -> void:
+	if v.alive:
+		var thr: float = v.get("thr", 0.0)
+		var st: float = v.get("str", 0.0)
+		var target: float = thr * v.spd * (1.0 if thr > 0.0 else 0.55)
+		v.v = move_toward(v.v, target, v.acc * dt)
+		v.yaw += st * v.turn * dt * (0.35 + 0.65 * (1.0 - absf(v.v) / v.spd * 0.5)) * (1.0 if v.v >= -0.1 else -1.0) * (1.0 if absf(thr) > 0.05 or absf(v.v) > 0.5 else 1.6)
+		var f := Vector2(-sin(v.yaw), -cos(v.yaw))
+		v.pos += f * v.v * dt
+		# تصادم
+		for o in obst:
+			var dx: float = v.pos.x - o[0]
+			var dz: float = v.pos.y - o[1]
+			var rr: float = o[2] + v.r * 0.6
+			if absf(dx) < rr and absf(dz) < rr:
+				var dist := Vector2(dx, dz).length()
+				if dist < rr and dist > 0.001:
+					v.pos += Vector2(dx, dz) / dist * (rr - dist)
+					v.v *= 0.6
+		for w in vs:
+			if w != v and w.alive:
+				var dd: Vector2 = v.pos - w.pos
+				var rr2: float = (v.r + w.r) * 0.8
+				var l := dd.length()
+				if l < rr2 and l > 0.001:
+					v.pos += dd / l * (rr2 - l) * 0.5
+		v.pos.x = clampf(v.pos.x, -HALF + 6, HALF - 6)
+		v.pos.y = clampf(v.pos.y, -HALF + 6, HALF - 6)
+		# البرج
+		var ty: float = v.tur_yaw
+		var want: float = aim_yaw if v == pl else v.tyaw
+		var df := wrapf(want - ty, -PI, PI)
+		v.tur_yaw = ty + clampf(df, -1.8 * dt, 1.8 * dt)
+		var wp: float = aim_pit if v == pl else v.get("wpit", 0.05)
+		v.pit = move_toward(v.pit, clampf(wp, -0.15, 0.6), 1.0 * dt)
+		v["aimerr"] = absf(df)
+	_place(v, dt)
+
+func _ai(v: Dictionary, dt: float) -> void:
+	var tgt: Dictionary = {}
+	var bd := 1e9
+	for w in vs:
+		if w.alive and w.team != v.team:
+			var d: float = w.pos.distance_to(v.pos)
+			if d < bd:
+				bd = d
+				tgt = w
+	v.thr = 0.0
+	v.str = 0.0
+	if tgt.is_empty() or bd > 170.0:
+		if v.get("guard", false):
+			return
+		# دورية
+		if v.pos.distance_to(v.wp) < 8.0 or v.think <= 0.0:
+			v.wp = Vector2(clampf(v.pos.x + randf_range(-70, 70), -HALF + 20, HALF - 20), clampf(v.pos.y + randf_range(-70, 70), -HALF + 20, HALF - 20))
+			v.think = 8.0
+		v.think -= dt
+		_steer(v, v.wp, 0.55)
+		v.tyaw = v.yaw
+		return
+	var to: Vector2 = tgt.pos - v.pos
+	var want_yaw := atan2(-to.x, -to.y)
+	v.tyaw = want_yaw
+	var dist := bd
+	var hz := Vector2(to.x, to.y).length()
+	var dy: float = (tgt.n.global_position.y + 1.2) - (v.n.global_position.y + 2.0)
+	v.wpit = clampf(atan2(dy, hz) + hz * 0.0012, -0.1, 0.5)
+	if not v.get("guard", false):
+		if dist > v.range * 0.6:
+			_steer(v, tgt.pos, 1.0)
+		elif dist < 30.0:
+			v.thr = -0.6
+	if dist < v.range and v.get("aimerr", 1.0) < 0.06:
+		if v.type == "car":
+			_fire(v, false)
+		else:
+			_fire(v, false)
+
+func _steer(v: Dictionary, p: Vector2, sp: float) -> void:
+	var to: Vector2 = p - v.pos
+	var want := atan2(-to.x, -to.y)
+	var df := wrapf(want - v.yaw, -PI, PI)
+	v.str = clampf(df * 2.0, -1.0, 1.0)
+	v.thr = sp * (1.0 if absf(df) < 0.9 else 0.2)
+
+func _camera(dt: float) -> void:
+	if pl.is_empty():
+		return
+	var g: Vector3 = pl.n.global_position
+	var dir := Vector3(-sin(aim_yaw) * cos(aim_pit), sin(aim_pit), -cos(aim_yaw) * cos(aim_pit))
+	var target: Vector3
+	if fp:
+		var mt: Transform3D = pl.gun.global_transform
+		target = mt.origin + Vector3(0, 0.55, 0) + (-mt.basis.z) * 0.4
+		cam.fov = 58.0
+		cam.global_position = target
+		cam.look_at(target + dir, Vector3.UP)
+	else:
+		cam.fov = 70.0
+		var dist := 15.0 if pl.type != "car" else 11.0
+		var look := g + Vector3(0, 2.6, 0)
+		var want := look - dir * dist + Vector3(0, 1.6, 0)
+		var gh := hgt(want.x, want.z) + 1.5
+		if want.y < gh:
+			want.y = gh
+		cam.global_position = cam.global_position.lerp(want, minf(1.0, dt * 10.0)) if tt > 0.3 else want
+		cam.look_at(look + dir * 40.0, Vector3.UP)
+	if shake > 0.0:
+		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.25
+
+# ---------------------------------------------------------------- واجهة
+func _t(c: Control, text: String, pos: Vector2, size: int, col: Color, w := -1.0) -> void:
+	c.draw_string(font, pos + Vector2(2, 2), text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color(0, 0, 0, 0.8))
+	c.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, size, col)
+
+func draw_hud(c: Control) -> void:
+	var sz := c.size
+	var gold := Color(1, 0.88, 0.45)
+	if flash > 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 0.1, 0.05, flash * 0.5))
+	if fp:
+		c.draw_circle(sz / 2.0, 3.0, Color(1, 1, 1, 0.9))
+		c.draw_line(sz / 2.0 + Vector2(-30, 0), sz / 2.0 + Vector2(-8, 0), Color(1, 1, 1, 0.8), 2.0)
+		c.draw_line(sz / 2.0 + Vector2(8, 0), sz / 2.0 + Vector2(30, 0), Color(1, 1, 1, 0.8), 2.0)
+		c.draw_line(sz / 2.0 + Vector2(0, 8), sz / 2.0 + Vector2(0, 26), Color(1, 1, 1, 0.8), 2.0)
+	else:
+		c.draw_arc(sz / 2.0, 14.0, 0, TAU, 24, Color(1, 1, 1, 0.8), 2.0)
+		c.draw_circle(sz / 2.0, 2.0, Color(1, 0.3, 0.2))
+	# شريط الصحة
+	if not pl.is_empty():
+		var hp := clampf(pl.hp / pl.max, 0.0, 1.0)
+		c.draw_rect(Rect2(20, sz.y - 40, 260, 22), Color(0, 0, 0, 0.55))
+		c.draw_rect(Rect2(22, sz.y - 38, 256 * hp, 18), Color(0.3, 0.85, 0.35) if hp > 0.35 else Color(0.9, 0.25, 0.2))
+		_t(c, pl.name, Vector2(20, sz.y - 50), 22, gold, 260)
+		var cdp: float = 1.0 - clampf(pl.cd / maxf(0.01, pl.rl), 0.0, 1.0)
+		c.draw_rect(Rect2(20, sz.y - 64, 260 * cdp, 6), Color(1, 0.8, 0.3, 0.8))
+	# رادار
+	var rc := Vector2(88, 100)
+	c.draw_circle(rc, 72.0, Color(0, 0, 0, 0.45))
+	c.draw_arc(rc, 72.0, 0, TAU, 40, Color(1, 1, 1, 0.35), 2.0)
+	if not pl.is_empty():
+		var fw := Vector2(-sin(aim_yaw), -cos(aim_yaw))
+		var rt := Vector2(cos(aim_yaw), -sin(aim_yaw))
+		for v in vs:
+			if not v.alive or v == pl:
+				continue
+			var rel: Vector2 = v.pos - pl.pos
+			var sp := Vector2(rel.dot(rt), -rel.dot(fw)) * (72.0 / 170.0)
+			if sp.length() < 70.0:
+				c.draw_circle(rc + sp, 4.0, Color(1, 0.25, 0.2) if v.team == 1 else Color(0.3, 0.8, 1.0))
+		c.draw_circle(rc, 4.0, Color.WHITE)
+	_t(c, "تدمير: %d / %d" % [kills, KILLS_GOAL], Vector2(sz.x / 2.0 - 150, 38), 28, gold, 300)
+	if msg_t > 0.0:
+		_t(c, msg, Vector2(sz.x / 2.0 - 400, 82), 26, Color.WHITE, 800)
+	# أدوات التحكم
+	if joy_id >= 0:
+		c.draw_circle(joy_c, 80.0, Color(1, 1, 1, 0.12))
+		c.draw_circle(joy_c + joy * 80.0, 36.0, Color(1, 1, 1, 0.35))
+	else:
+		c.draw_circle(Vector2(130, sz.y - 150), 70.0, Color(1, 1, 1, 0.1))
+	var br := btn_rects(sz)
+	var labels := {"fire": "أطلق", "mg": "رشاش", "cam": "منظور", "sw": "ركوب"}
+	for k in br:
+		var on: bool = btn_ids.values().has(k)
+		var col := Color(0.85, 0.2, 0.15, 0.55) if k == "fire" else Color(0.2, 0.35, 0.6, 0.5)
+		c.draw_circle(br[k][0], br[k][1], col if not on else col.lightened(0.3))
+		c.draw_arc(br[k][0], br[k][1], 0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
+		c.draw_string(font, br[k][0] + Vector2(-50, 8), labels[k], HORIZONTAL_ALIGNMENT_CENTER, 100, 22, Color.WHITE)
+
+# ---------------------------------------------------------------- اختبار آلي
+func _autotest() -> void:
+	if pl.is_empty():
+		return
+	var tgt: Dictionary = {}
+	var bd := 1e9
+	for w in vs:
+		if w.alive and w.team == 1:
+			var d: float = w.pos.distance_to(pl.pos)
+			if d < bd:
+				bd = d
+				tgt = w
+	if not tgt.is_empty():
+		var to: Vector2 = tgt.pos - pl.pos
+		aim_yaw = atan2(-to.x, -to.y)
+		aim_pit = clampf(atan2(tgt.n.global_position.y + 1.0 - (pl.n.global_position.y + 2.0), to.length()) + to.length() * 0.0012, -0.1, 0.5)
+		if bd < 120.0 and pl.get("aimerr", 1.0) < 0.08:
+			_fire(pl, false)
+		joy = Vector2(0.0, -0.6 if bd > 50.0 else 0.0)
+	if Engine.get_frames_drawn() % 90 == 0:
+		print("PERF fps=%d proc=%.1f draws=%d prims=%d kills=%d vs=%d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), kills, vs.size()])
+	if tt > 5.0 and tt < 5.1 and not has_meta("s1"):
+		set_meta("s1", true)
+		get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
+	if tt > 6.0 and not fp:
+		fp = true
+	if tt > 8.0 and not has_meta("s2"):
+		set_meta("s2", true)
+		get_viewport().get_texture().get_image().save_png("/tmp/q3_fps.png")
+	if tt > 9.0:
+		get_tree().quit()
