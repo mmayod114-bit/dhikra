@@ -32,9 +32,10 @@ const LEVELS := [
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank", "orb", "hexer"], "boss": -1, "t": 90, "m": 1.4},
 	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
 	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0},
-	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0}]
+	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0},
+	{"n": "استكشاف بلا حدود", "map": 0, "type": "explore", "en": [], "boss": -1, "t": 99999, "m": 1.0}]
 const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
-const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم"}
+const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم", "explore": "استكشف عالمًا لا ينتهي"}
 const GC := 40.0
 const SK_C := ["blue", "green", "sand", "red", "dark", "grey", "twin", "gold"]
 const SK_N := ["الأزرق", "الأخضر", "الرملي", "الأحمر", "الداكن", "الرمادي", "التوأم", "الذهبي"]
@@ -77,6 +78,16 @@ var vil_t := 0.0
 var mines: Array = []
 var dusts: Array = []
 var best_end := 0
+var best_ring := 0
+var inf := false
+var chunks := {}
+var ck_cur := Vector2i(99999, 99999)
+var ex_seed := 0
+var ex_ring := 0
+var ev_t := 40.0
+var storm_t := 0.0
+const CS := 900.0
+const BIO := ["صحراء", "خرائب", "ليل"]
 var endless_t := 0.0
 const UP_N := ["المحرك (سرعة)", "الدرع (+20 صحة)", "التلقيم (سرعة نار)"]
 const SALT := "sq2#k9x"
@@ -248,6 +259,7 @@ func _load_cfg() -> void:
 	vil = cf.get_value("s", "vil", [0, 0, 0, 0, 0])
 	vil_t = cf.get_value("s", "vilt", 0.0)
 	best_end = cf.get_value("s", "best", 0)
+	best_ring = cf.get_value("s", "bring", 0)
 	if cf.get_value("s", "sig", "") != _sig():
 		credits = 600
 		unlocked = 1
@@ -280,6 +292,7 @@ func _save_cfg() -> void:
 	cf.set_value("s", "dmg", dmg_up)
 	cf.set_value("s", "diff", diff)
 	cf.set_value("s", "up", up)
+	cf.set_value("s", "bring", best_ring)
 	cf.set_value("s", "tk", tk_owned)
 	cf.set_value("s", "vil", vil)
 	cf.set_value("s", "vilt", vil_t)
@@ -324,6 +337,10 @@ func say(t: String, d := 2.5) -> void:
 
 # ---------- المراحل ----------
 func _load_map() -> void:
+	if lv == 14:
+		walls = []
+		blocked = {}
+		return
 	walls = [Rect2(0, 0, W, 20), Rect2(0, H - 20, W, 20), Rect2(0, 0, 20, H), Rect2(W - 20, 0, 20, H)]
 	for r in MAPS[mp]["w"]:
 		walls.append(Rect2(r[0], r[1], r[2], r[3]))
@@ -361,6 +378,7 @@ func _spawn_enemy(type: String, pos: Vector2) -> Dictionary:
 
 func _start_level(i: int) -> void:
 	lv = i
+	inf = i == 14
 	var L = LEVELS[lv]
 	mp = L.map
 	ltype = L.type
@@ -424,12 +442,25 @@ func _start_level(i: int) -> void:
 	if i == 12:
 		for k in ed_en:
 			_spawn_enemy(ed_en[k], (Vector2(k) + Vector2(0.5, 0.5)) * 40.0)
+	if inf:
+		ex_seed = randi()
+		chunks = {}
+		ck_cur = Vector2i(99999, 99999)
+		ex_ring = 0
+		ev_t = 35.0
+		storm_t = 0.0
+		for e0 in ents:
+			e0.pos.x += 330.0
+		if "--tp" in args:
+			for e0 in ents:
+				e0.pos.x += 4500.0
+		_ex_update()
 	cam.zoom = Vector2(1.1, 1.1)
 	if L.boss >= 0:
 		var b := _spawn_enemy("boss", Vector2(1420, 450))
 		b.hp = BOSS[L.boss].hp * L.m
 		b.max = b.hp
-	vehs = [{"kind": "tank", "pos": Vector2(210, 450), "hp": 400.0, "alive": true, "ang": 0.0}, {"kind": "car", "pos": Vector2(210, 560), "hp": 160.0, "alive": true, "ang": 0.0}]
+	vehs = [{"kind": "tank", "pos": Vector2(540 if inf else 210, 450), "hp": 400.0, "alive": true, "ang": 0.0}, {"kind": "car", "pos": Vector2(540 if inf else 210, 560), "hp": 160.0, "alive": true, "ang": 0.0}]
 	state = "shop"
 	st_t = 3.0 if testing else 12.0
 	round_t = float(L.t)
@@ -449,7 +480,11 @@ func _end_level(win: bool, why: String) -> void:
 		say("نجحت! %s — %d نجوم +%d" % [why, st, int((300 + lv * 100) * DF_R[diff])], 4.0)
 	else:
 		credits += 100
-		if lv == 13:
+		if lv == 14:
+			best_ring = max(best_ring, ex_ring)
+			credits += ex_ring * 60
+			say("وصلت الحلقة %d — الأفضل %d  +%d" % [ex_ring, best_ring, ex_ring * 60 + 100], 4.0)
+		elif lv == 13:
 			var sc: int = player.kills if not player.is_empty() else 0
 			best_end = max(best_end, int(endless_t))
 			credits += int(endless_t) * 2
@@ -496,6 +531,8 @@ func los(a: Vector2, b: Vector2) -> bool:
 	return true
 
 func find_path(a: Vector2, b: Vector2) -> Array:
+	if inf:
+		return [b] if a.distance_to(b) < 1100.0 else []
 	var s := _free(Vector2i(int(a.x / GC), int(a.y / GC)))
 	var t := _free(Vector2i(int(b.x / GC), int(b.y / GC)))
 	var open := [s]
@@ -648,6 +685,10 @@ func _blast_small(p: Vector2) -> void:
 
 func _check_end() -> void:
 	if state != "live":
+		return
+	if inf:
+		if not player.alive:
+			_end_level(false, "تحطّمت دبابتك")
 		return
 	if ltype != "survive" and _alive(1) == 0:
 		_end_level(true, "دُمّر كل الأعداء")
@@ -847,6 +888,8 @@ func _physics_process(dt: float) -> void:
 			_end_level(true, "صمدت حتى النهاية")
 		else:
 			_end_level(false, "انتهى الوقت")
+	if inf and state == "live":
+		_ex_update(dt)
 	if ltype == "survive" and state == "live":
 		spawn_t -= dt
 		endless_t += dt
@@ -962,7 +1005,7 @@ func _physics_process(dt: float) -> void:
 			else:
 				c = remote_c
 			v = _ctl(e, dt, c) * sp
-		if e.type == "drone":
+		if e.type == "drone" and not inf:
 			e.pos = (e.pos + v * dt).clamp(Vector2(30, 30), Vector2(W - 30, H - 30))
 		else:
 			e.pos = _push(e.pos + v * dt, pr)
@@ -981,14 +1024,6 @@ func _physics_process(dt: float) -> void:
 						hurt(o, 45.0, e)
 						e.cd = 0.5
 						shake = 6.0
-	for d in dusts:
-		var u2: float = d.t / 0.5
-		draw_circle(d.p, 6.0 + (1.0 - u2) * 10.0, Color(0.8, 0.72, 0.55, 0.28 * u2))
-	for m in mines:
-		draw_circle(m.p, 11.0, Color(0.12, 0.12, 0.14))
-		draw_arc(m.p, 11.0, 0, TAU, 16, Color(0.5, 0.5, 0.55), 2.0)
-		if fmod(m.t, 0.8) < 0.3:
-			draw_circle(m.p, 4.0, Color(1, 0.2, 0.15))
 	for b in bullets:
 		b.t -= dt
 		var np: Vector2 = b.p + b.v * dt
@@ -1027,7 +1062,13 @@ func _physics_process(dt: float) -> void:
 	for pk in pickups:
 		for e in ents:
 			if e.alive and e.team == 0 and e.veh == null and e.pos.distance_to(pk.pos) < 30.0:
-				if pk.k == "hp":
+				if pk.k == "coin":
+					if e != player:
+						continue
+					credits += pk.v
+					play("pick")
+					say("+%d عملة" % pk.v, 1.0)
+				elif pk.k == "hp":
 					e.hp = min(e.max, e.hp + 40.0)
 				else:
 					e.ammo = WEAP[e.wp].m
@@ -1594,8 +1635,12 @@ func _draw() -> void:
 	if state in ["title", "menu", "garage", "upg", "village"]:
 		return
 	var m = MAPS[mp]
-	_bg_set(mp)
-	_ground_dyn()
+	if inf:
+		bg.visible = false
+		_ex_ground()
+	else:
+		_bg_set(mp)
+		_ground_dyn()
 	if ltype == "plant":
 		for i in 2:
 			draw_circle(SITES[i], 75.0, Color(0.95, 0.8, 0.2, 0.25))
@@ -1698,6 +1743,14 @@ func _draw() -> void:
 		draw_circle(bl.pos, br * 0.85 * (1.0 - u * 0.5), Color(1, 0.5, 0.1, 0.85 * (1.0 - u)))
 		draw_circle(bl.pos, br * 0.5 * (1.0 - u), Color(1, 0.95, 0.5, 0.95 * (1.0 - u)))
 		draw_arc(bl.pos, br * 1.1, 0, TAU, 28, Color(1, 0.8, 0.4, 0.6 * (1.0 - u)), 3.0)
+	for dd in dusts:
+		var u2: float = dd.t / 0.5
+		draw_circle(dd.p, 6.0 + (1.0 - u2) * 10.0, Color(0.8, 0.72, 0.55, 0.28 * u2))
+	for mn in mines:
+		draw_circle(mn.p, 11.0, Color(0.12, 0.12, 0.14))
+		draw_arc(mn.p, 11.0, 0, TAU, 16, Color(0.5, 0.5, 0.55), 2.0)
+		if fmod(mn.t, 0.8) < 0.3:
+			draw_circle(mn.p, 4.0, Color(1, 0.2, 0.15))
 	for b in bullets:
 		var dirb: Vector2 = b.v.normalized()
 		var bc := Color(0.4, 0.9, 1.0) if b.team == 0 else Color(1.0, 0.45, 0.3)
@@ -1865,7 +1918,10 @@ func _hud_draw(vw: Vector2) -> void:
 	ui.draw_rect(Rect2(20, vw.y - 50, hpw, 18), Color(0.3, 0.8, 0.4))
 	_txt("%s  %d/%d" % [WEAP[player.wp].n, player.ammo, WEAP[player.wp].m] + ("  ⟳" if player.rl > 0.0 else ""), Vector2(20, vw.y - 62), 24)
 	_txt("رصيد %d   وميض %d   دخان %d   قصف %d" % [credits, gad.flash, gad.smoke, gad.air], Vector2(20, 70), 22)
-	_minimap(vw)
+	if inf:
+		_ex_hud(vw)
+	else:
+		_minimap(vw)
 	if msg_t > 0.0:
 		_txt(msg, Vector2(0, vw.y * 0.3), 32, Color(1, 0.95, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var fr := _br(190, 190, 160, 160)
@@ -1964,6 +2020,10 @@ func _title_draw(vw: Vector2) -> void:
 	ui.draw_style_box(sbx["red"], re)
 	_txt("بقاء لا نهائي", re.position + Vector2(0, 52), 28, Color.WHITE, re.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	menu_rects.append([re, "T_endless"])
+	var rx := Rect2(vw.x - 290, vw.y - 394, 262, 80)
+	ui.draw_style_box(sbx["green"], rx)
+	_txt("استكشاف بلا حدود", rx.position + Vector2(0, 52), 26, Color.WHITE, rx.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rx, "T_explore"])
 	var rq := Rect2(vw.x - 200, 14, 90, 46)
 	ui.draw_style_box(sbx["grey"], rq)
 	_txt("خروج", rq.position + Vector2(0, 33), 22, Color.WHITE, rq.size.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2052,6 +2112,8 @@ func _nav(k: String) -> void:
 		state = "garage"
 	elif k == "T_endless":
 		_start_level(13)
+	elif k == "T_explore":
+		_start_level(14)
 	elif k == "T_upg":
 		state = "upg"
 	elif k.begins_with("U"):
@@ -2399,3 +2461,153 @@ func _pickup(pos: Vector2, k: String) -> void:
 	draw_circle(pos + Vector2(0, 16), 11.0, Color(0, 0, 0, 0.25))
 	var t: Texture2D = art["health"] if k == "hp" else art["ammo"]
 	draw_texture_rect(t, Rect2(pos + Vector2(-17, -17 + bob), Vector2(34, 34)), false)
+
+# ---------- عالم الاستكشاف اللانهائي ----------
+func _ck_rng(c: Vector2i, add := 0) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(c.x, c.y, ex_seed)) + add
+	return r
+
+func _ck_gen(c: Vector2i) -> Dictionary:
+	var r := _ck_rng(c)
+	var org := Vector2(c) * CS
+	var ring := maxi(absi(c.x), absi(c.y))
+	var ws := []
+	var props := []
+	var n := 3 + r.randi() % 5
+	for i in n:
+		var sz := Vector2(r.randf_range(50, 230), r.randf_range(50, 230))
+		var pos := org + Vector2(r.randf_range(40, CS - 40 - sz.x), r.randf_range(40, CS - 40 - sz.y))
+		var rc := Rect2(pos, sz)
+		if ring == 0 and rc.grow(230).has_point(Vector2(540, 450)):
+			continue
+		ws.append(rc)
+	for i in 9:
+		props.append([org + Vector2(r.randf() * CS, r.randf() * CS), r.randi() % 3])
+	var b: int = absi(hash(Vector3i(c.x >> 1, c.y >> 1, ex_seed + 7))) % 3
+	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false}
+
+func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
+	ch.sp = true
+	var r := _ck_rng(c, 77)
+	var ring: int = ch.ring
+	var org := Vector2(c) * CS
+	var pool := ["patrol", "flank"]
+	if ring >= 2:
+		pool += ["drone"]
+	if ring >= 3:
+		pool += ["sniper", "orb"]
+	if ring >= 4:
+		pool += ["heavy", "turret"]
+	if ring >= 6:
+		pool += ["hexer"]
+	var n := 0 if ring == 0 else mini((1 if ring > 1 else 0) + ring / 3 + r.randi() % 2, 5)
+	for i in n:
+		_ex_enemy(pool[r.randi() % pool.size()], org + Vector2(r.randf_range(80, CS - 80), r.randf_range(80, CS - 80)), ring)
+	if ring > 0 and ring % 5 == 0 and c.y == 0 and c.x == ring:
+		var bi: int = (ring / 5 - 1) % BOSS.size()
+		var bs := _ex_enemy("boss", org + Vector2(CS / 2, CS / 2), ring)
+		bs.hp = BOSS[bi].hp * (1.0 + 0.25 * ring / 5.0)
+		bs.max = bs.hp
+		say("زعيم في الحلقة %d!" % ring, 2.5)
+	if ring > 0 and r.randf() < 0.35:
+		var cp := org + Vector2(r.randf_range(150, CS - 150), r.randf_range(150, CS - 150))
+		pickups.append({"pos": cp, "k": "coin", "v": 40 + ring * 25})
+		if ring >= 2:
+			for k in 2:
+				_ex_enemy("turret", cp + Vector2(70 if k == 0 else -70, 0), ring)
+	if r.randf() < 0.5:
+		pickups.append({"pos": org + Vector2(r.randf_range(100, CS - 100), r.randf_range(100, CS - 100)), "k": "hp" if r.randf() < 0.5 else "ammo"})
+
+func _ex_enemy(type: String, pos: Vector2, ring: int) -> Dictionary:
+	var e := _mk(1, pos, type, true, 1.0 + 0.12 * ring)
+	if type == "turret":
+		e.ang = PI
+	var d: Vector2 = pos - player.pos
+	if d.length() < 420.0:
+		e.pos = player.pos + (d.normalized() if d.length() > 1.0 else Vector2.RIGHT) * 460.0
+	ents.append(e)
+	return e
+
+func _ex_update(dt := 0.0) -> void:
+	var c := Vector2i(floori(player.pos.x / CS), floori(player.pos.y / CS))
+	if c != ck_cur:
+		ck_cur = c
+		walls = []
+		for dx in range(-2, 3):
+			for dy in range(-2, 3):
+				var k := c + Vector2i(dx, dy)
+				if not chunks.has(k):
+					chunks[k] = _ck_gen(k)
+				var ch: Dictionary = chunks[k]
+				if not ch.sp and state != "shop" or (not ch.sp and absi(dx) + absi(dy) >= 2):
+					_ck_spawn(k, ch)
+				walls.append_array(ch.w)
+		var ring := maxi(absi(c.x), absi(c.y))
+		if ring > ex_ring:
+			ex_ring = ring
+			credits += 15 * ring
+			say("منطقة جديدة: %s — الحلقة %d  +%d" % [BIO[chunks[c].b], ring, 15 * ring], 2.5)
+		for i in range(ents.size() - 1, -1, -1):
+			if ents[i].team == 1 and ents[i].pos.distance_to(player.pos) > 2600.0:
+				ents.remove_at(i)
+		pickups = pickups.filter(func(pk): return pk.pos.distance_to(player.pos) < 3200.0)
+		if chunks.size() > 500:
+			for k2 in chunks.keys():
+				if maxi(absi(k2.x - c.x), absi(k2.y - c.y)) > 6:
+					chunks.erase(k2)
+	if dt <= 0.0:
+		return
+	storm_t = maxf(0.0, storm_t - dt)
+	ev_t -= dt
+	if ev_t <= 0.0:
+		ev_t = randf_range(40.0, 70.0)
+		var ev := randi() % 3
+		if ev == 0:
+			for k in 5:
+				pickups.append({"pos": player.pos + Vector2.from_angle(randf() * TAU) * randf_range(180, 360), "k": ["hp", "ammo", "coin"][k % 3], "v": 60 + ex_ring * 30})
+			say("إمداد جوي قريب منك!", 3.0)
+		elif ev == 1:
+			for k in 3 + ex_ring / 2:
+				_ex_enemy(["patrol", "flank", "drone"][k % 3], player.pos + Vector2.from_angle(randf() * TAU) * 520.0, ex_ring)
+			say("كمين!", 2.5)
+		else:
+			storm_t = 20.0
+			say("عاصفة رملية — الرؤية ضعيفة", 3.0)
+
+func _ex_ground() -> void:
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var k := ck_cur + Vector2i(dx, dy)
+			if not chunks.has(k):
+				continue
+			var ch: Dictionary = chunks[k]
+			var org := Vector2(k) * CS
+			var rc := Rect2(org, Vector2(CS, CS))
+			draw_texture_rect(art["map%d" % ch.b], rc, false)
+			draw_rect(Rect2(org, Vector2(CS, CS)), Color(0, 0, 0, 0.28))
+			for p in ch.p:
+				var t: Texture2D = art["rock"] if p[1] == 0 else (art["rock2"] if p[1] == 1 else art["palm"])
+				draw_texture_rect(t, Rect2(p[0] - Vector2(22, 22), Vector2(44, 44)), false, Color(0.8, 0.8, 0.8))
+
+func _ex_hud(vw: Vector2) -> void:
+	_txt("الحلقة %d   الأفضل %d" % [ex_ring, best_ring], Vector2(0, 100), 24, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var best = null
+	var bd := 1e9
+	for pk in pickups:
+		if pk.k == "coin":
+			var d: float = pk.pos.distance_to(player.pos)
+			if d < bd:
+				bd = d
+				best = pk
+	if best != null:
+		var a: float = (best.pos - player.pos).angle()
+		var o := Vector2(vw.x * 0.5, 150)
+		ui.draw_line(o, o + Vector2.from_angle(a) * 34.0, Color(1, 0.85, 0.2), 5.0)
+		ui.draw_circle(o + Vector2.from_angle(a) * 34.0, 7.0, Color(1, 0.85, 0.2))
+		_txt("كنز %d م" % int(bd / 10.0), Vector2(0, 205), 20, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	if storm_t > 0.0:
+		ui.draw_rect(Rect2(Vector2.ZERO, vw), Color(0.85, 0.65, 0.35, 0.38 * minf(1.0, storm_t)))
+		for i in 18:
+			var y: float = fposmod(i * 71.0 + tt * 40.0, vw.y)
+			ui.draw_line(Vector2(fposmod(tt * 900.0 + i * 130.0, vw.x + 200.0) - 200.0, y), Vector2(fposmod(tt * 900.0 + i * 130.0, vw.x + 200.0), y), Color(1, 0.9, 0.7, 0.3), 2.0)
