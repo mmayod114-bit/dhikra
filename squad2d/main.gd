@@ -14,6 +14,7 @@ const WEAP := {
 	"laser": {"n": "ليزر", "d": 30.0, "r": 0.3, "s": 0.0, "m": 14, "rl": 1.6, "c": 1300, "b": 6, "v": 1700.0, "snd": "laser", "col": Color(0.4, 1.0, 0.9)},
 	"rail": {"n": "مدفع مغناطيسي", "d": 160.0, "r": 1.6, "s": 0.0, "m": 3, "rl": 2.6, "c": 1800, "b": 7, "v": 2200.0, "life": 1.0, "snd": "rail", "col": Color(0.8, 0.6, 1.0)},
 	"mortar": {"n": "هاون", "d": 100.0, "r": 1.5, "s": 0.04, "m": 4, "rl": 2.4, "c": 1500, "b": 8, "v": 420.0, "life": 1.1, "x": 130.0, "snd": "mortar", "col": Color(1.0, 0.8, 0.3)}}
+const TP := {"blue": [306, 110, 170], "green": [276, 133, 170], "sand": [275, 117, 170], "red": [276, 123, 170], "dark": [292, 117, 170], "grey": [280, 120, 170], "twin": [217, 149, 170], "gold": [209, 130, 170]}
 const WL := ["carbine", "smg", "shotgun", "rifle", "rocket", "flame", "minigun", "laser", "rail", "mortar"]
 const WSK := [["الأصلي", Color(0.4, 0.9, 1.0), Color(1.0, 0.85, 0.3), 0], ["الذهبي", Color(1.0, 0.85, 0.3), Color(1.0, 0.8, 0.2), 300], ["الناري", Color(1.0, 0.5, 0.15), Color(1.0, 0.35, 0.1), 400], ["الزمردي", Color(0.4, 1.0, 0.55), Color(0.2, 0.9, 0.45), 400], ["البنفسجي", Color(0.8, 0.5, 1.0), Color(0.7, 0.35, 1.0), 500], ["الجليدي", Color(0.8, 0.95, 1.0), Color(0.6, 0.9, 1.0), 500]]
 const RANKS := ["جندي", "رقيب", "ملازم", "نقيب", "رائد", "عقيد", "عميد", "قائد أعلى"]
@@ -44,7 +45,7 @@ const LEVELS := [
 	{"n": "الزعيم: الحارس الأكبر", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
 	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0},
 	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0},
-	{"n": "استكشاف بلا حدود", "map": 0, "type": "explore", "en": [], "boss": -1, "t": 99999, "m": 1.0}]
+	{"n": "المغامرة الكبرى", "map": 0, "type": "explore", "en": [], "boss": -1, "t": 99999, "m": 1.0}]
 const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الحارس الأكبر", "hp": 1500.0, "c": "green"}]
 const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم", "explore": "استكشف عالمًا لا ينتهي"}
 const GC := 40.0
@@ -195,6 +196,9 @@ func _ready() -> void:
 	font = load("res://font.ttf")
 	for n in ["t_blue","t_red","t_sand","t_green","t_dark","t_grey","t_twin","t_gold","coin","health","ammo","rock","rock2","palm","bunker"]:
 		art[n] = load("res://art/%s.webp" % n)
+	for n in ["blue","green","sand","red","dark","grey","twin","gold"]:
+		art["h_" + n] = load("res://art/h_%s.webp" % n)
+		art["u_" + n] = load("res://art/u_%s.webp" % n)
 	for n in ["menu_bg","map0","map1","map2"]:
 		art[n] = load("res://art/%s.jpg" % n)
 	for c in ["blue", "green", "red", "yellow", "grey"]:
@@ -924,7 +928,7 @@ func _remote_ent():
 func _physics_process(dt: float) -> void:
 	tt += dt
 	if Engine.get_physics_frames() % 120 == 0 and "--perf" in OS.get_cmdline_user_args():
-		print("PERF ms=%.2f ents=%d bullets=%d walls=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, ents.size(), bullets.size(), walls.size()])
+		print("PERF phys=%.2f proc=%.2f ents=%d bullets=%d walls=%d draws=%d prims=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, ents.size(), bullets.size(), walls.size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	msg_t -= dt
 	shake = max(0.0, shake - dt * 20.0)
 	_net_tick(dt)
@@ -1732,8 +1736,8 @@ func _test(dt: float) -> void:
 			get_tree().quit()
 
 # ---------- الرسم ----------
-func _tank(p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0)) -> void:
-	_tank_on(self, p, bang, tang, c, bn, sc, tint, wc)
+func _tank(p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0), only_tur := false) -> void:
+	_tank_on(self, p, bang, tang, c, bn, sc, tint, wc, only_tur)
 
 func _unit_color(e: Dictionary) -> String:
 	if e.team == 0:
@@ -1771,8 +1775,11 @@ func _draw() -> void:
 			draw_circle(SITES[i], 75.0, Color(0.95, 0.8, 0.2, 0.25))
 			draw_arc(SITES[i], 75.0, 0, TAU, 40, Color(0.95, 0.8, 0.2, 0.8), 3.0)
 			draw_string(font, SITES[i] + Vector2(-12, 14), ["A", "B"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(0.5, 0.35, 0.0, 0.9))
+	var view := Rect2(cam.position - Vector2(1150, 750), Vector2(2300, 1500))
 	for w in walls:
 		var rc: Rect2 = w
+		if inf and not view.intersects(rc):
+			continue
 		draw_rect(Rect2(rc.position + Vector2(5, 7), rc.size), Color(0, 0, 0, 0.25))
 		if rc.size.x == 56.0 and rc.size.y == 56.0:
 			_crate(rc, int(rc.position.x) % 2 == 0)
@@ -1803,6 +1810,8 @@ func _draw() -> void:
 				_car(v.pos, v.ang)
 			draw_arc(v.pos, 38.0, 0, TAU, 24, Color(0.4, 1, 0.5, 0.8), 2.0)
 	for e in ents:
+		if inf and e != player and not view.has_point(e.pos):
+			continue
 		if not e.alive:
 			if e.pos.distance_to(player.pos) < 700.0:
 				draw_circle(e.pos, 13.0, Color(0.15, 0.15, 0.15, 0.55))
@@ -1839,7 +1848,7 @@ func _draw() -> void:
 		if e.type == "turret":
 			draw_circle(e.pos, 26.0, Color(0.2, 0.2, 0.22))
 			draw_arc(e.pos, 26.0, 0, TAU, 20, Color(0.5, 0.5, 0.55), 3.0)
-		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint, WSK[wsk][2] if (e == player and wsk > 0) else Color(0, 0, 0, 0))
+		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint, WSK[wsk][2] if (e == player and wsk > 0) else Color(0, 0, 0, 0), e.type == "turret")
 		if e.hp < e.max * 0.3:
 			for j in 3:
 				var u3: float = fposmod(tt * 0.9 + j * 0.33, 1.0)
@@ -2184,7 +2193,7 @@ func _title_draw(vw: Vector2) -> void:
 	menu_rects.append([re, "T_endless"])
 	var rx := Rect2(vw.x - 290, vw.y - 394, 262, 80)
 	ui.draw_style_box(sbx["green"], rx)
-	_txt("استكشاف بلا حدود", rx.position + Vector2(0, 52), 26, Color.WHITE, rx.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("المغامرة الكبرى", rx.position + Vector2(0, 52), 26, Color.WHITE, rx.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	menu_rects.append([rx, "T_explore"])
 	var rq := Rect2(vw.x - 200, 14, 90, 46)
 	ui.draw_style_box(sbx["grey"], rq)
@@ -2681,7 +2690,29 @@ func _pl(pts: Array, k: float) -> PackedVector2Array:
 		o.append(Vector2(q[0], q[1]) * k)
 	return o
 
-func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0)) -> void:
+func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0), only_tur := false) -> void:
+	if TP.has(c) and art.has("h_" + c):
+		var tp: Array = TP[c]
+		var f: float = 80.0 * sc * 0.95 / float(tp[2])
+		var hs := Vector2(tp[0], tp[1]) / 2.0
+		if not only_tur:
+			ci.draw_set_transform(p + Vector2(7, 9) * sc * 2.0, bang, Vector2(f, f))
+			ci.draw_texture(art["h_" + c], -hs, Color(0, 0, 0, 0.38 * tint.a))
+			ci.draw_set_transform(p, bang, Vector2(f, f))
+			ci.draw_texture(art["h_" + c], -hs, tint)
+		ci.draw_set_transform(p + Vector2(3, 5) * sc * 2.0, tang, Vector2(f, f))
+		ci.draw_texture(art["u_" + c], -hs, Color(0, 0, 0, 0.25 * tint.a))
+		ci.draw_set_transform(p, tang, Vector2(f, f))
+		ci.draw_texture(art["u_" + c], -hs, tint)
+		if wc.a > 0.0:
+			ci.draw_set_transform(p, tang, Vector2.ONE)
+			ci.draw_circle(Vector2(hs.x * f * 0.98, 0), 3.5 * sc * 2.0, wc)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if c == "gold":
+			for j in 3:
+				var a3: float = tt * 2.0 + j * 2.1
+				ci.draw_circle(p + Vector2.from_angle(a3) * 34.0 * sc, 2.5 * sc, Color(1, 0.95, 0.5, 0.5 + 0.4 * sin(tt * 6.0 + j)))
+		return
 	var pal: Array = PAL[c]
 	var mc: Color = pal[0] * tint
 	var ac: Color = pal[1] * tint
@@ -3007,6 +3038,8 @@ func _ex_ground() -> void:
 			draw_texture_rect(art["map%d" % (ch.b % 3)], rc, false, BTINT[ch.b])
 			draw_rect(Rect2(org, Vector2(CS, CS)), Color(0, 0, 0, 0.28))
 			for p in ch.p:
+				if p[0].distance_to(cam.position) > 1150.0:
+					continue
 				var t: Texture2D = art["rock"] if p[1] == 0 else (art["rock2"] if p[1] == 1 else art["palm"])
 				draw_texture_rect(t, Rect2(p[0] - Vector2(22, 22), Vector2(44, 44)), false, Color(0.8, 0.8, 0.8))
 			if ch.vil != null:
