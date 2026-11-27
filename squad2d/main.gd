@@ -574,6 +574,8 @@ func _push(pos: Vector2, r: float) -> Vector2:
 	for k in 2:
 		for w in walls:
 			var rc: Rect2 = w
+			if pos.x < rc.position.x - r or pos.x > rc.end.x + r or pos.y < rc.position.y - r or pos.y > rc.end.y + r:
+				continue
 			var cp := Vector2(clampf(pos.x, rc.position.x, rc.end.x), clampf(pos.y, rc.position.y, rc.end.y))
 			var d := pos - cp
 			var l := d.length()
@@ -585,8 +587,14 @@ func _push(pos: Vector2, r: float) -> Vector2:
 	return pos
 
 func los(a: Vector2, b: Vector2) -> bool:
+	var mnx := minf(a.x, b.x)
+	var mxx := maxf(a.x, b.x)
+	var mny := minf(a.y, b.y)
+	var mxy := maxf(a.y, b.y)
 	for w in walls:
 		var rc: Rect2 = w
+		if rc.end.x < mnx or rc.position.x > mxx or rc.end.y < mny or rc.position.y > mxy:
+			continue
 		var ps := [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]
 		for i in 4:
 			if Geometry2D.segment_intersects_segment(a, b, ps[i], ps[(i + 1) % 4]) != null:
@@ -915,6 +923,8 @@ func _remote_ent():
 
 func _physics_process(dt: float) -> void:
 	tt += dt
+	if Engine.get_physics_frames() % 120 == 0 and "--perf" in OS.get_cmdline_user_args():
+		print("PERF ms=%.2f ents=%d bullets=%d walls=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, ents.size(), bullets.size(), walls.size()])
 	msg_t -= dt
 	shake = max(0.0, shake - dt * 20.0)
 	_net_tick(dt)
@@ -1046,6 +1056,8 @@ func _physics_process(dt: float) -> void:
 	for e in ents:
 		if not e.alive:
 			continue
+		if inf and e != player and (e.team == 1 or e.type == "turret") and e.pos.distance_to(player.pos) > 1500.0:
+			continue
 		if e.get("stun", 0.0) > 0.0:
 			e.stun -= dt
 			e.cd -= dt
@@ -1126,6 +1138,8 @@ func _physics_process(dt: float) -> void:
 					ch[key] = ch.get(key, 120.0) - b.d
 					if ch[key] <= 0.0:
 						walls.remove_at(wi)
+						if inf:
+							_ck_drop(rc2)
 						_rebuild()
 						blasts.append({"pos": rc2.get_center(), "t": 0.35, "r": 30.0})
 						play("boom", rc2.get_center())
@@ -2815,7 +2829,7 @@ func _ck_gen(c: Vector2i) -> Dictionary:
 	var b: int = absi(hash(Vector3i(c.x >> 1, c.y >> 1, ex_seed + 7))) % 3
 	if ring >= 5 and absi(hash(Vector3i(c.x >> 2, c.y >> 2, ex_seed + 9))) % 2 == 0:
 		b += 3
-	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false, "vil": vil}
+	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false, "vil": vil, "sleep": [], "pk": []}
 
 func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
 	ch.sp = true
@@ -2831,7 +2845,7 @@ func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
 		pool += ["heavy", "turret"]
 	if ring >= 6:
 		pool += ["hexer"]
-	var n := 0 if ring == 0 else mini((1 if ring > 1 else 0) + ring / 3 + r.randi() % 2, 5)
+	var n := 0 if ring == 0 else mini((1 if ring > 1 else 0) + ring / 5 + r.randi() % 2, 3)
 	for i in n:
 		_ex_enemy(pool[r.randi() % pool.size()], org + Vector2(r.randf_range(80, CS - 80), r.randf_range(80, CS - 80)), ring)
 	if ring > 0 and ring % 5 == 0 and c.y == 0 and c.x == ring:
@@ -2872,6 +2886,18 @@ func _ex_enemy(type: String, pos: Vector2, ring: int) -> Dictionary:
 	ents.append(e)
 	return e
 
+func _ck_sleep(e: Dictionary) -> void:
+	var k := Vector2i(floori(e.pos.x / CS), floori(e.pos.y / CS))
+	if chunks.has(k):
+		e.tgt = null
+		e.path = []
+		chunks[k].sleep.append(e)
+
+func _ck_drop(rc: Rect2) -> void:
+	var k := Vector2i(floori(rc.get_center().x / CS), floori(rc.get_center().y / CS))
+	if chunks.has(k):
+		chunks[k].w.erase(rc)
+
 func _ex_update(dt := 0.0) -> void:
 	var c := Vector2i(floori(player.pos.x / CS), floori(player.pos.y / CS))
 	if c != ck_cur:
@@ -2883,21 +2909,37 @@ func _ex_update(dt := 0.0) -> void:
 				if not chunks.has(k):
 					chunks[k] = _ck_gen(k)
 				var ch: Dictionary = chunks[k]
+				if ch.sleep.size() > 0:
+					ents.append_array(ch.sleep)
+					ch.sleep = []
+				if ch.pk.size() > 0:
+					pickups.append_array(ch.pk)
+					ch.pk = []
 				if not ch.sp and state != "shop" or (not ch.sp and absi(dx) + absi(dy) >= 2):
 					_ck_spawn(k, ch)
-				walls.append_array(ch.w)
+				if absi(dx) <= 1 and absi(dy) <= 1:
+					walls.append_array(ch.w)
 		var ring := maxi(absi(c.x), absi(c.y))
 		if ring > ex_ring:
 			ex_ring = ring
 			credits += 15 * ring
 			say("منطقة جديدة: %s — الحلقة %d  +%d" % [BIO[chunks[c].b], ring, 15 * ring], 2.5)
 		for i in range(ents.size() - 1, -1, -1):
-			if ents[i].team == 1 and ents[i].pos.distance_to(player.pos) > 2600.0:
+			if (ents[i].team == 1 or ents[i].type == "turret") and ents[i].pos.distance_to(player.pos) > 3000.0:
+				_ck_sleep(ents[i])
 				ents.remove_at(i)
-		pickups = pickups.filter(func(pk): return pk.pos.distance_to(player.pos) < 3200.0)
-		if chunks.size() > 500:
+		var keep := []
+		for pk in pickups:
+			if pk.pos.distance_to(player.pos) < 3200.0:
+				keep.append(pk)
+			else:
+				var pkc := Vector2i(floori(pk.pos.x / CS), floori(pk.pos.y / CS))
+				if chunks.has(pkc):
+					chunks[pkc].pk.append(pk)
+		pickups = keep
+		if chunks.size() > 4000:
 			for k2 in chunks.keys():
-				if maxi(absi(k2.x - c.x), absi(k2.y - c.y)) > 6:
+				if maxi(absi(k2.x - c.x), absi(k2.y - c.y)) > 40:
 					chunks.erase(k2)
 	if dt <= 0.0:
 		return
