@@ -30,11 +30,11 @@ const LEVELS := [
 	{"n": "عملية الحيّ", "dark": true, "map": 2, "type": "plant", "en": ["heavy", "sniper", "flank", "patrol", "hexer"], "boss": -1, "t": 85, "m": 1.3},
 	{"n": "قلعة الأبراج", "map": 1, "type": "destroy", "en": ["turret", "turret", "turret", "turret", "heavy", "flank", "hexer", "drone"], "boss": -1, "t": 100, "m": 1.35},
 	{"n": "الصمود الأخير", "map": 0, "type": "survive", "en": ["heavy", "sniper", "flank", "orb", "hexer"], "boss": -1, "t": 90, "m": 1.4},
-	{"n": "الزعيم: الملك", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
+	{"n": "الزعيم: الحارس الأكبر", "map": 2, "type": "boss", "en": ["heavy", "heavy", "turret"], "boss": 2, "t": 150, "m": 1.5},
 	{"n": "خريطتي", "map": 0, "type": "destroy", "en": [], "boss": -1, "t": 150, "m": 1.0},
 	{"n": "بقاء لا نهائي", "map": 2, "type": "survive", "en": ["patrol", "flank"], "boss": -1, "t": 99999, "m": 1.0},
 	{"n": "استكشاف بلا حدود", "map": 0, "type": "explore", "en": [], "boss": -1, "t": 99999, "m": 1.0}]
-const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الملك", "hp": 1500.0, "c": "green"}]
+const BOSS := [{"n": "حارس الواحة", "hp": 700.0, "c": "red"}, {"n": "المدمّرة", "hp": 800.0, "c": "dark"}, {"n": "الحارس الأكبر", "hp": 1500.0, "c": "green"}]
 const MIS_N := {"plant": "ازرع القنبلة", "destroy": "دمّر كل الأهداف", "survive": "اصمد حتى النهاية", "boss": "اهزم الزعيم", "explore": "استكشف عالمًا لا ينتهي"}
 const GC := 40.0
 const SK_C := ["blue", "green", "sand", "red", "dark", "grey", "twin", "gold"]
@@ -79,6 +79,7 @@ var mines: Array = []
 var dusts: Array = []
 var best_end := 0
 var best_ring := 0
+var ram_cd := 0.0
 var inf := false
 var chunks := {}
 var ck_cur := Vector2i(99999, 99999)
@@ -1009,7 +1010,15 @@ func _physics_process(dt: float) -> void:
 		if e.type == "drone" and not inf:
 			e.pos = (e.pos + v * dt).clamp(Vector2(30, 30), Vector2(W - 30, H - 30))
 		else:
-			e.pos = _push(e.pos + v * dt, pr)
+			var wish: Vector2 = e.pos + v * dt
+			e.pos = _push(wish, pr)
+			ram_cd -= dt * 0.1
+			if e == player and ram_cd <= 0.0 and v.length() > 120.0 and e.pos.distance_to(wish) > 1.5:
+				ram_cd = 0.5
+				shake = maxf(shake, 2.5)
+				play("hit")
+				for j in 4:
+					dusts.append({"p": e.pos + v.normalized() * 24.0 + Vector2(randf_range(-10, 10), randf_range(-10, 10)), "t": 0.5})
 			if v.length() > 60.0 and randf() < 0.35 and e.get("veh") == null:
 				dusts.append({"p": e.pos - v.normalized() * 24.0, "t": 0.5})
 		if v.length() > 40.0 and randf() < 0.35 and tracks.size() < 260:
@@ -1653,8 +1662,15 @@ func _draw() -> void:
 		if rc.size.x == 56.0 and rc.size.y == 56.0:
 			_crate(rc, int(rc.position.x) % 2 == 0)
 		else:
-			draw_rect(rc, m.wall)
-			draw_rect(rc.grow(-3), m.wall.lightened(0.12))
+			if rc.size.x <= 30.0:
+				continue
+			draw_rect(rc, m.wall.darkened(0.25))
+			draw_rect(rc.grow(-3), m.wall)
+			draw_rect(Rect2(rc.position + Vector2(3, 3), Vector2(rc.size.x - 6, 4)), m.wall.lightened(0.3))
+			var jx := rc.position.x + 22.0
+			while jx < rc.end.x - 6.0 and rc.size.x < 400.0:
+				draw_line(Vector2(jx, rc.position.y + 6), Vector2(jx, rc.end.y - 3), m.wall.darkened(0.3), 1.5)
+				jx += 22.0
 	if bomb != null:
 		var on: bool = fmod(bomb.t, 1.0) > 0.5
 		draw_rect(Rect2(bomb.pos - Vector2(12, 8), Vector2(24, 16)), Color(0.85, 0.1, 0.1) if on else Color(0.4, 0.05, 0.05))
@@ -2483,12 +2499,31 @@ func _ck_gen(c: Vector2i) -> Dictionary:
 		if ring == 0 and rc.grow(230).has_point(Vector2(540, 450)):
 			continue
 		ws.append(rc)
-	for i in 9:
-		props.append([org + Vector2(r.randf() * CS, r.randf() * CS), r.randi() % 3])
+	var vil = null
+	var ctr := org + Vector2(CS / 2.0, CS / 2.0) + Vector2(r.randf_range(-60, 60), r.randf_range(-60, 60))
+	if ring >= 1 and r.randf() < 0.16:
+		var nms := ["واحة النور", "قلعة الرمال", "ميناء الحديد", "حصن الفجر", "مصنع الأمل", "برج الريح", "مدينة الصدى", "ورشة الزيتون"]
+		vil = {"pos": ctr, "fr": r.randf() < 0.55, "nm": nms[r.randi() % nms.size()], "done": false, "hit": 0.0, "warn": false}
+		ws = ws.filter(func(w): return not (w as Rect2).grow(260).has_point(ctr))
+		for off in [Vector2(-190, -150), Vector2(80, -150), Vector2(-190, 80), Vector2(80, 80)]:
+			ws.append(Rect2(ctr + off, Vector2(110, 80)))
+	for i in 3:
+		var cp2 := org + Vector2(r.randf_range(80, CS - 136), r.randf_range(80, CS - 136))
+		if vil == null or cp2.distance_to(ctr) > 320.0:
+			if not (ring == 0 and cp2.distance_to(Vector2(540, 450)) < 260.0):
+				ws.append(Rect2(cp2, Vector2(56, 56)))
+	for i in 12:
+		var pp := org + Vector2(r.randf() * CS, r.randf() * CS)
+		if (vil != null and pp.distance_to(ctr) < 300.0) or (ring == 0 and pp.distance_to(Vector2(540, 450)) < 240.0):
+			continue
+		var kd: int = r.randi() % 3
+		props.append([pp, kd])
+		var hs: float = 14.0 if kd < 2 else 8.0
+		ws.append(Rect2(pp - Vector2(hs, hs), Vector2(hs * 2.0, hs * 2.0)))
 	var b: int = absi(hash(Vector3i(c.x >> 1, c.y >> 1, ex_seed + 7))) % 3
 	if ring >= 5 and absi(hash(Vector3i(c.x >> 2, c.y >> 2, ex_seed + 9))) % 2 == 0:
 		b += 3
-	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false}
+	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false, "vil": vil}
 
 func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
 	ch.sp = true
@@ -2513,6 +2548,19 @@ func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
 		bs.hp = BOSS[bi].hp * (1.0 + 0.25 * ring / 5.0)
 		bs.max = bs.hp
 		say("زعيم في الحلقة %d!" % ring, 2.5)
+	if ch.vil != null:
+		var vp: Vector2 = ch.vil.pos
+		if ch.vil.fr:
+			for k in 2:
+				var al := _mk(0, vp + Vector2(-60 + k * 120, 0), "turret", true)
+				al.ang = 0.0
+				ents.append(al)
+		else:
+			for k in 3:
+				_ex_enemy("turret", vp + Vector2.from_angle(k * 2.1) * 130.0, ring)
+			for k in 2 + ring / 3:
+				_ex_enemy(["patrol", "heavy", "flank"][k % 3], vp + Vector2.from_angle(k * 1.7 + 1.0) * 190.0, ring)
+			pickups.append({"pos": vp, "k": "coin", "v": 150 + ring * 40})
 	if ring > 0 and r.randf() < 0.35:
 		var cp := org + Vector2(r.randf_range(150, CS - 150), r.randf_range(150, CS - 150))
 		pickups.append({"pos": cp, "k": "coin", "v": 40 + ring * 25})
@@ -2562,6 +2610,37 @@ func _ex_update(dt := 0.0) -> void:
 	if dt <= 0.0:
 		return
 	storm_t = maxf(0.0, storm_t - dt)
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var kk := ck_cur + Vector2i(dx, dy)
+			if not chunks.has(kk) or chunks[kk].vil == null:
+				continue
+			var vv: Dictionary = chunks[kk].vil
+			var dv: float = player.pos.distance_to(vv.pos)
+			vv.hit -= dt
+			if vv.fr and not vv.done and dv < 170.0:
+				vv.done = true
+				credits += 60 + chunks[kk].ring * 20
+				player.hp = player.max
+				player.ammo = WEAP[player.wp].m
+				var nb := 0
+				for o in ents:
+					if o.alive and o.team == 0 and o.type == "drone":
+						nb += 1
+				for k in mini(2, maxi(0, 8 - nb)):
+					var bt := _mk(0, player.pos + Vector2(60, -40 + k * 80), "drone", true)
+					bt.wp = "smg"
+					bt.ammo = WEAP["smg"].m
+					ents.append(bt)
+				say("تحالفتَ مع «%s»: علاج وذخيرة وروبوتان حليفان" % vv.nm, 3.5)
+				play("ok")
+			elif vv.fr and vv.done and dv < 140.0 and vv.hit <= 0.0 and player.hp < player.max:
+				vv.hit = 30.0
+				player.hp = minf(player.max, player.hp + player.max * 0.3)
+				say("«%s» تُصلح دبابتك" % vv.nm, 1.5)
+			elif not vv.fr and not vv.warn and dv < 700.0:
+				vv.warn = true
+				say("قرية معادية «%s» — احذر!" % vv.nm, 3.0)
 	ev_t -= dt
 	if ev_t <= 0.0:
 		ev_t = randf_range(40.0, 70.0)
@@ -2592,6 +2671,14 @@ func _ex_ground() -> void:
 			for p in ch.p:
 				var t: Texture2D = art["rock"] if p[1] == 0 else (art["rock2"] if p[1] == 1 else art["palm"])
 				draw_texture_rect(t, Rect2(p[0] - Vector2(22, 22), Vector2(44, 44)), false, Color(0.8, 0.8, 0.8))
+			if ch.vil != null:
+				var vc: Vector2 = ch.vil.pos
+				var fc := Color(0.3, 0.9, 0.4) if ch.vil.fr else Color(0.95, 0.3, 0.25)
+				draw_circle(vc, 170.0, Color(fc.r, fc.g, fc.b, 0.12))
+				draw_arc(vc, 170.0, 0, TAU, 40, Color(fc.r, fc.g, fc.b, 0.5), 3.0)
+				draw_line(vc, vc + Vector2(0, -60), Color(0.2, 0.2, 0.2), 4.0)
+				draw_colored_polygon(PackedVector2Array([vc + Vector2(0, -60), vc + Vector2(40, -48), vc + Vector2(0, -36)]), fc)
+				draw_string(font, vc + Vector2(-90, -190), ch.vil.nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 26, Color(1, 1, 1, 0.9))
 
 func _ex_hud(vw: Vector2) -> void:
 	_txt("الحلقة %d   الأفضل %d" % [ex_ring, best_ring], Vector2(0, 100), 24, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2609,6 +2696,22 @@ func _ex_hud(vw: Vector2) -> void:
 		ui.draw_line(o, o + Vector2.from_angle(a) * 34.0, Color(1, 0.85, 0.2), 5.0)
 		ui.draw_circle(o + Vector2.from_angle(a) * 34.0, 7.0, Color(1, 0.85, 0.2))
 		_txt("كنز %d م" % int(bd / 10.0), Vector2(0, 205), 20, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var bv = null
+	var bvd := 1e9
+	for k3 in chunks:
+		var cv = chunks[k3].vil
+		if cv != null and absi(k3.x - ck_cur.x) <= 3 and absi(k3.y - ck_cur.y) <= 3:
+			var dv2: float = cv.pos.distance_to(player.pos)
+			if dv2 < bvd:
+				bvd = dv2
+				bv = cv
+	if bv != null:
+		var a2: float = (bv.pos - player.pos).angle()
+		var o2 := Vector2(vw.x * 0.5 - 90, 150)
+		var cc2 := Color(0.3, 0.9, 0.4) if bv.fr else Color(0.95, 0.3, 0.25)
+		ui.draw_line(o2, o2 + Vector2.from_angle(a2) * 30.0, cc2, 5.0)
+		ui.draw_circle(o2 + Vector2.from_angle(a2) * 30.0, 6.0, cc2)
+		_txt(("حليفة " if bv.fr else "معادية ") + "%d م" % int(bvd / 10.0), Vector2(vw.x * 0.5 - 190, 205), 18, cc2)
 	if storm_t > 0.0:
 		ui.draw_rect(Rect2(Vector2.ZERO, vw), Color(0.85, 0.65, 0.35, 0.38 * minf(1.0, storm_t)))
 		for i in 18:
