@@ -87,7 +87,8 @@ var ex_ring := 0
 var ev_t := 40.0
 var storm_t := 0.0
 const CS := 900.0
-const BIO := ["صحراء", "خرائب", "ليل"]
+const BIO := ["صحراء", "خرائب", "ليل", "جليد", "نيون", "بازلت"]
+const BTINT := [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(0.7, 0.9, 1.3), Color(1.2, 0.6, 1.3), Color(0.6, 0.5, 0.55)]
 var endless_t := 0.0
 const UP_N := ["المحرك (سرعة)", "الدرع (+20 صحة)", "التلقيم (سرعة نار)"]
 const SALT := "sq2#k9x"
@@ -2485,6 +2486,8 @@ func _ck_gen(c: Vector2i) -> Dictionary:
 	for i in 9:
 		props.append([org + Vector2(r.randf() * CS, r.randf() * CS), r.randi() % 3])
 	var b: int = absi(hash(Vector3i(c.x >> 1, c.y >> 1, ex_seed + 7))) % 3
+	if ring >= 5 and absi(hash(Vector3i(c.x >> 2, c.y >> 2, ex_seed + 9))) % 2 == 0:
+		b += 3
 	return {"w": ws, "p": props, "b": b, "ring": ring, "sp": false}
 
 func _ck_spawn(c: Vector2i, ch: Dictionary) -> void:
@@ -2584,7 +2587,7 @@ func _ex_ground() -> void:
 			var ch: Dictionary = chunks[k]
 			var org := Vector2(k) * CS
 			var rc := Rect2(org, Vector2(CS, CS))
-			draw_texture_rect(art["map%d" % ch.b], rc, false)
+			draw_texture_rect(art["map%d" % (ch.b % 3)], rc, false, BTINT[ch.b])
 			draw_rect(Rect2(org, Vector2(CS, CS)), Color(0, 0, 0, 0.28))
 			for p in ch.p:
 				var t: Texture2D = art["rock"] if p[1] == 0 else (art["rock2"] if p[1] == 1 else art["palm"])
