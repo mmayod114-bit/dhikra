@@ -2,9 +2,9 @@
 ::res://::1795693581
 font.ttf::FontFile::8981777436792217416::1795508325::1795524528::1::::<><><>0<>0<>06e4375638fc8824887954dc430bdb44<>res://.godot/imported/font.ttf-7ba3e8c1ec355f88f1af089917a76c36.fontdata::
 icon.png::CompressedTexture2D::5257146398736228162::1795508325::1795524528::1::::<><><>0<>0<>184b4a16adfe1bb7b465f292b40eed87<>res://.godot/imported/icon.png-487276ed1e3a0c39cad0279d744ee560.ctex::
-main.gd::GDScript::2564676497656900515::1795740983::0::1::::<>Node2D<><>0<>0<><>::
+main.gd::GDScript::2564676497656900515::1795757731::0::1::::<>Node2D<><>0<>0<><>::
 main.tscn::PackedScene::-1::1795508425::0::1::::<><><>0<>0<><>::res://main.gd
-::res://art/::1795695357
+::res://art/::1795740992
 ammo.webp::CompressedTexture2D::8549831847061879672::1795693423::1795693476::1::::<><><>0<>0<>379df85cdbaab4384b551e731e67b8bd<>res://.godot/imported/ammo.webp-9d8cd9fee4fe4201f42b763ea8b64f62.ctex::
 bunker.webp::CompressedTexture2D::7877009960090297860::1795693423::1795693476::1::::<><><>0<>0<>68f5bdf64e9fcbf8d55c2ba7e7b3ec99<>res://.godot/imported/bunker.webp-42e01ef1b44f8bf8fc4e31b5d135714f.ctex::
 coin.webp::CompressedTexture2D::5392907038836940486::1795693423::1795693476::1::::<><><>0<>0<>7f3608c869928c38adeb72db90fcb41a<>res://.godot/imported/coin.webp-d903cd092debc06de96313b5025db239.ctex::

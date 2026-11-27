@@ -8,7 +8,18 @@ const WEAP := {
 	"rifle": {"n": "مدفع بعيد", "d": 75.0, "r": 0.85, "s": 0.008, "m": 5, "rl": 1.9, "c": 700, "b": 3},
 	"shotgun": {"n": "شوزن", "d": 14.0, "r": 0.7, "s": 0.03, "m": 8, "rl": 1.6, "c": 500, "b": 2},
 	"rocket": {"n": "صاروخ", "d": 80.0, "r": 1.2, "s": 0.02, "m": 4, "rl": 2.2, "c": 900, "b": 3},
-	"cannon": {"n": "مدفع ثقيل", "d": 90.0, "r": 1.1, "s": 0.03, "m": 999, "rl": 0.1, "c": 0, "b": 1}}
+	"cannon": {"n": "مدفع ثقيل", "d": 90.0, "r": 1.1, "s": 0.03, "m": 999, "rl": 0.1, "c": 0, "b": 1},
+	"flame": {"n": "قاذف لهب", "d": 6.0, "r": 0.05, "s": 0.18, "m": 60, "rl": 1.8, "c": 800, "b": 4, "v": 520.0, "life": 0.35, "snd": "flame", "col": Color(1.0, 0.55, 0.15)},
+	"minigun": {"n": "رشاش دوّار", "d": 9.0, "r": 0.04, "s": 0.09, "m": 120, "rl": 2.4, "c": 1100, "b": 5, "snd": "mini"},
+	"laser": {"n": "ليزر", "d": 30.0, "r": 0.3, "s": 0.0, "m": 14, "rl": 1.6, "c": 1300, "b": 6, "v": 1700.0, "snd": "laser", "col": Color(0.4, 1.0, 0.9)},
+	"rail": {"n": "مدفع مغناطيسي", "d": 160.0, "r": 1.6, "s": 0.0, "m": 3, "rl": 2.6, "c": 1800, "b": 7, "v": 2200.0, "life": 1.0, "snd": "rail", "col": Color(0.8, 0.6, 1.0)},
+	"mortar": {"n": "هاون", "d": 100.0, "r": 1.5, "s": 0.04, "m": 4, "rl": 2.4, "c": 1500, "b": 8, "v": 420.0, "life": 1.1, "x": 130.0, "snd": "mortar", "col": Color(1.0, 0.8, 0.3)}}
+const WL := ["carbine", "smg", "shotgun", "rifle", "rocket", "flame", "minigun", "laser", "rail", "mortar"]
+const WSK := [["الأصلي", Color(0.4, 0.9, 1.0), Color(1.0, 0.85, 0.3), 0], ["الذهبي", Color(1.0, 0.85, 0.3), Color(1.0, 0.8, 0.2), 300], ["الناري", Color(1.0, 0.5, 0.15), Color(1.0, 0.35, 0.1), 400], ["الزمردي", Color(0.4, 1.0, 0.55), Color(0.2, 0.9, 0.45), 400], ["البنفسجي", Color(0.8, 0.5, 1.0), Color(0.7, 0.35, 1.0), 500], ["الجليدي", Color(0.8, 0.95, 1.0), Color(0.6, 0.9, 1.0), 500]]
+const RANKS := ["جندي", "رقيب", "ملازم", "نقيب", "رائد", "عقيد", "عميد", "قائد أعلى"]
+const NA := ["نمر", "صقر", "ذئب", "أسد", "فهد", "عقاب", "نسر", "رعد", "درع", "حصن"]
+const NB := ["الصحراء", "الفولاذ", "الرعد", "الغبار", "الشمال", "الجنوب", "الحديد", "العاصفة", "الواحة", "الليل"]
+const TIPS := ["الألغام تحمي ظهرك", "حالف القرى في الاستكشاف", "طوّر سلاحك من الترسانة", "الدخان يخفيك عن الأعداء", "اجمع الصناديق لعملات إضافية", "الزعيم يستدعي تعزيزات"]
 const SITES := [Vector2(1330, 170), Vector2(1330, 730)]
 const MAPS := [
 	{"n": "الواحة", "t": ["tileSand1", "tileSand2"], "tint": Color(1.0, 0.98, 0.9), "wall": Color(0.55, 0.42, 0.30),
@@ -147,6 +158,16 @@ var btns := {}
 var menu_rects := []
 var shop_rects := []
 var settings_open := false
+var pname := ""
+var wup := {}
+var wsel := "carbine"
+var wsk := 0
+var wsk_own := [0]
+var vol := 1.0
+var vib := true
+var aimline := true
+var typing := false
+var eng_t := 0.0
 var tt := 0.0
 var shake := 0.0
 var last_v := 0.0
@@ -199,6 +220,30 @@ func _ready() -> void:
 	snd["repair"] = _sw(600, 900, 0.3, 0.0)
 	snd["pick"] = _sw(700, 1100, 0.12, 0.0)
 	snd["streak"] = _sw(800, 1300, 0.25, 0.0)
+	snd["smg"] = _mixw([[900, 300, 0, 0.06, 0.5, 0.8, 0.0], [200, 120, 0, 0.05, 0.2, 0.5, 0.0]], 0.07)
+	snd["rifle"] = _mixw([[2200, 200, 0, 0.05, 0.7, 0.9, 0.0], [140, 60, 0, 0.3, 0.1, 0.8, 0.0], [0, 0, 0.02, 0.4, 1.0, 0.35, 0.08]], 0.42)
+	snd["shotgun"] = _mixw([[0, 0, 0, 0.25, 1.0, 0.9, 0.25], [90, 40, 0, 0.2, 0.0, 0.8, 0.0]], 0.28)
+	snd["rocket"] = _mixw([[0, 0, 0, 0.6, 1.0, 0.6, 0.12], [300, 90, 0, 0.5, 0.1, 0.5, 0.0]], 0.6)
+	snd["cannon"] = _mixw([[110, 35, 0, 0.5, 0.2, 1.0, 0.0], [0, 0, 0, 0.35, 1.0, 0.6, 0.1]], 0.52)
+	snd["flame"] = _mixw([[0, 0, 0, 0.22, 1.0, 0.7, 0.35]], 0.22)
+	snd["mini"] = _mixw([[700, 250, 0, 0.04, 0.6, 0.8, 0.0], [120, 80, 0, 0.04, 0.2, 0.6, 0.0]], 0.05)
+	snd["laser"] = _mixw([[2400, 500, 0, 0.22, 0.0, 0.7, 0.0], [1200, 250, 0, 0.22, 0.1, 0.4, 0.0]], 0.22)
+	snd["rail"] = _mixw([[90, 30, 0, 0.45, 0.0, 1.0, 0.0], [3000, 800, 0, 0.15, 0.3, 0.5, 0.0], [0, 0, 0, 0.3, 1.0, 0.5, 0.2]], 0.48)
+	snd["mortar"] = _mixw([[70, 28, 0, 0.4, 0.2, 1.0, 0.0], [0, 0, 0, 0.2, 1.0, 0.5, 0.06]], 0.42)
+	snd["boom"] = _mixw([[60, 22, 0, 0.9, 0.3, 1.0, 0.0], [0, 0, 0, 0.8, 1.0, 0.8, 0.05]], 0.9)
+	snd["reload"] = _mixw([[1800, 1200, 0, 0.03, 0.4, 0.7, 0.0], [900, 700, 0.18, 0.22, 0.4, 0.7, 0.0]], 0.25)
+	snd["empty"] = _mixw([[600, 400, 0, 0.03, 0.5, 0.6, 0.0]], 0.04)
+	snd["engine"] = _mixw([[55, 48, 0, 0.3, 0.3, 0.7, 0.0], [0, 0, 0, 0.3, 1.0, 0.3, 0.03]], 0.3)
+	snd["coin"] = _mixw([[1500, 1900, 0, 0.1, 0.0, 0.6, 0.0], [2300, 2300, 0.07, 0.2, 0.0, 0.5, 0.0]], 0.2)
+	snd["crate"] = _mixw([[120, 60, 0, 0.12, 0.3, 0.9, 0.0], [0, 0, 0.05, 0.2, 1.0, 0.4, 0.3]], 0.22)
+	snd["ally"] = _mixw([[400, 900, 0, 0.4, 0.0, 0.7, 0.0], [800, 1800, 0.1, 0.4, 0.0, 0.3, 0.0]], 0.42)
+	snd["warn"] = _mixw([[900, 900, 0, 0.12, 0.0, 0.6, 0.0], [900, 900, 0.2, 0.32, 0.0, 0.6, 0.0]], 0.35)
+	snd["wind"] = _mixw([[0, 0, 0, 1.2, 1.0, 0.5, 0.04]], 1.2)
+	snd["thud"] = _mixw([[100, 45, 0, 0.15, 0.3, 1.0, 0.0], [0, 0, 0, 0.1, 1.0, 0.4, 0.2]], 0.18)
+	snd["buy"] = _mixw([[900, 1400, 0, 0.12, 0.0, 0.6, 0.0], [1400, 1800, 0.1, 0.25, 0.0, 0.5, 0.0]], 0.26)
+	snd["err"] = _mixw([[220, 160, 0, 0.18, 0.1, 0.7, 0.0]], 0.2)
+	snd["upg"] = _mixw([[500, 1500, 0, 0.35, 0.0, 0.6, 0.0], [0, 0, 0.25, 0.4, 1.0, 0.2, 0.5]], 0.4)
+	snd["open"] = _mixw([[300, 600, 0, 0.1, 0.1, 0.5, 0.0]], 0.1)
 	bg = Node2D.new()
 	bg.show_behind_parent = true
 	bg.draw.connect(func(): _ground_static(bg, bg_i))
@@ -216,6 +261,9 @@ func _ready() -> void:
 	stars.resize(LEVELS.size())
 	stars.fill(0)
 	_load_cfg()
+	if pname == "":
+		pname = NA[randi() % NA.size()] + " " + NB[randi() % NB.size()]
+	_apply_vol()
 	_ed_load()
 	multiplayer.peer_connected.connect(_peer_in)
 	multiplayer.peer_disconnected.connect(_peer_out)
@@ -262,12 +310,23 @@ func _load_cfg() -> void:
 	vil_t = cf.get_value("s", "vilt", 0.0)
 	best_end = cf.get_value("s", "best", 0)
 	best_ring = cf.get_value("s", "bring", 0)
+	pname = cf.get_value("s", "pname", "")
+	wup = cf.get_value("s", "wup", {})
+	wsel = cf.get_value("s", "wsel", "carbine")
+	wsk = cf.get_value("s", "wsk", 0)
+	wsk_own = cf.get_value("s", "wskown", [0])
+	vol = cf.get_value("s", "vol", 1.0)
+	vib = cf.get_value("s", "vib", true)
+	aimline = cf.get_value("s", "aim", true)
 	if cf.get_value("s", "sig", "") != _sig():
 		credits = 600
 		unlocked = 1
 		owned = ["carbine"]
 		up = [0, 0, 0]
 		tk_owned = [0]
+		wup = {}
+		wsk_own = [0]
+		wsk = 0
 		vil = [0, 0, 0, 0, 0]
 		vil_t = Time.get_unix_time_from_system()
 		skin = 0
@@ -279,7 +338,7 @@ func _load_cfg() -> void:
 	armor = cf.get_value("s", "armor", false)
 
 func _sig() -> String:
-	return (str(credits) + "|" + str(unlocked) + "|" + str(owned) + "|" + str(up) + "|" + str(tk_owned) + str(vil) + str(vil_t) + "|" + str(best_end) + "|" + str(stars) + SALT).sha256_text()
+	return (str(credits) + "|" + str(unlocked) + "|" + str(owned) + "|" + str(up) + "|" + str(tk_owned) + str(vil) + str(vil_t) + "|" + str(best_end) + "|" + str(stars) + (str(wup) + str(wsk_own) if (wup.size() > 0 or wsk_own.size() > 1) else "") + SALT).sha256_text()
 
 func _save_cfg() -> void:
 	if testing:
@@ -295,6 +354,14 @@ func _save_cfg() -> void:
 	cf.set_value("s", "diff", diff)
 	cf.set_value("s", "up", up)
 	cf.set_value("s", "bring", best_ring)
+	cf.set_value("s", "pname", pname)
+	cf.set_value("s", "wup", wup)
+	cf.set_value("s", "wsel", wsel)
+	cf.set_value("s", "wsk", wsk)
+	cf.set_value("s", "wskown", wsk_own)
+	cf.set_value("s", "vol", vol)
+	cf.set_value("s", "vib", vib)
+	cf.set_value("s", "aim", aimline)
 	cf.set_value("s", "tk", tk_owned)
 	cf.set_value("s", "vil", vil)
 	cf.set_value("s", "vilt", vil_t)
@@ -323,6 +390,7 @@ func play(k: String, p: Vector2 = Vector2.ZERO) -> void:
 		return
 	var a := AudioStreamPlayer.new()
 	a.stream = snd[k]
+	a.pitch_scale = randf_range(0.93, 1.07)
 	if p != Vector2.ZERO and not player.is_empty():
 		a.volume_db = -3.0 - clampf(p.distance_to(player.pos) / 120.0, 0.0, 18.0)
 	add_child(a)
@@ -330,7 +398,7 @@ func play(k: String, p: Vector2 = Vector2.ZERO) -> void:
 	a.play()
 
 func buzz(ms: int) -> void:
-	if not testing:
+	if not testing and vib:
 		Input.vibrate_handheld(ms)
 
 func say(t: String, d := 2.5) -> void:
@@ -408,11 +476,7 @@ func _start_level(i: int) -> void:
 	spawn_t = 7.0
 	summon_t = 9.0
 	var p := _mk(0, Vector2(120, 450), "op", testing)
-	var wp := "carbine"
-	if "rifle" in owned:
-		wp = "rifle"
-	elif "smg" in owned:
-		wp = "smg"
+	var wp := wsel if wsel in owned else ("rifle" if "rifle" in owned else ("smg" if "smg" in owned else "carbine"))
 	p.wp = wp
 	p.ammo = WEAP[wp].m
 	if armor:
@@ -595,16 +659,20 @@ func fire(e: Dictionary) -> void:
 	if e.cd > 0.0 or e.rl > 0.0 or e.ammo <= 0:
 		if e.ammo <= 0 and e.rl <= 0.0:
 			e.rl = w.rl
+			if e == player:
+				play("reload")
+		elif e == player and e.ammo <= 0:
+			pass
 		return
-	e.cd = w.r * ((1.0 - 0.06 * up[2]) * (TK[skin][3] if e == player else 1.0) * (1.0 - min(streak, 8) * 0.04) if e.team == 0 else DF_CD[diff])
+	e.cd = w.r * ((1.0 - 0.06 * up[2]) * (1.0 - 0.05 * (wup.get(e.wp, 0) if e == player else 0)) * (TK[skin][3] if e == player else 1.0) * (1.0 - min(streak, 8) * 0.04) if e.team == 0 else DF_CD[diff])
 	e.ammo -= 1
 	var sp: float = w.s * (1.0 if not e.ai else 1.5)
-	var cn: bool = e.wp == "cannon" or e.wp == "rocket"
+	var cn: bool = e.wp == "cannon" or e.wp == "rocket" or w.has("x")
 	var d: float = w.d
 	if e.team == 0 and dmg_up:
 		d *= 1.25
 	if e == player:
-		d *= TK[skin][2]
+		d *= TK[skin][2] * (1.0 + 0.15 * wup.get(e.wp, 0))
 	if e.team == 1:
 		d *= DF_D[diff]
 	var offs := [0.0]
@@ -621,8 +689,15 @@ func fire(e: Dictionary) -> void:
 			e.cd = 0.7
 	for o in offs:
 		var a: float = e.ang + o + randf_range(-sp, sp)
-		bullets.append({"p": e.pos + Vector2.from_angle(e.ang) * (44.0 if cn else 22.0), "v": Vector2.from_angle(a) * (650.0 if cn else 900.0), "d": d, "team": e.team, "src": e, "t": 1.6, "sp": (90.0 if e.wp == "rocket" else 75.0) if cn else 0.0})
-	play("shot", e.pos)
+		var bspd: float = w.get("v", 650.0 if cn else 900.0)
+		var spl: float = w.get("x", (90.0 if e.wp == "rocket" else 75.0) if cn else 0.0)
+		var bcol := Color(1.0, 0.45, 0.3)
+		if e.team == 0:
+			bcol = w.get("col", Color(0.4, 0.9, 1.0))
+			if e == player and wsk > 0:
+				bcol = WSK[wsk][1]
+		bullets.append({"p": e.pos + Vector2.from_angle(e.ang) * (44.0 if cn else 22.0), "v": Vector2.from_angle(a) * bspd, "d": d, "team": e.team, "src": e, "t": w.get("life", 1.6), "sp": spl, "c": bcol, "mo": e.wp == "mortar", "fl": e.wp == "flame"})
+	play(w.get("snd", "shot"), e.pos)
 	if e == player:
 		shake = 3.0
 		buzz(15)
@@ -854,7 +929,7 @@ func _physics_process(dt: float) -> void:
 		var z: float = min(vv.x / W, (vv.y - 90.0) / H)
 		cam.zoom = Vector2(z, z)
 		cam.position = Vector2(W / 2.0, H / 2.0 + 45.0 / z)
-	if settings_open or state in ["menu", "title", "garage", "upg", "edit", "village"]:
+	if settings_open or state in ["menu", "title", "garage", "upg", "edit", "village", "arms"]:
 		_redraw()
 		return
 	if state == "shop":
@@ -1013,10 +1088,14 @@ func _physics_process(dt: float) -> void:
 			var wish: Vector2 = e.pos + v * dt
 			e.pos = _push(wish, pr)
 			ram_cd -= dt * 0.1
+			eng_t -= dt
+			if e == player and eng_t <= 0.0 and v.length() > 40.0:
+				eng_t = 0.28
+				play("engine")
 			if e == player and ram_cd <= 0.0 and v.length() > 120.0 and e.pos.distance_to(wish) > 1.5:
 				ram_cd = 0.5
 				shake = maxf(shake, 2.5)
-				play("hit")
+				play("thud")
 				for j in 4:
 					dusts.append({"p": e.pos + v.normalized() * 24.0 + Vector2(randf_range(-10, 10), randf_range(-10, 10)), "t": 0.5})
 			if v.length() > 60.0 and randf() < 0.35 and e.get("veh") == null:
@@ -1037,7 +1116,9 @@ func _physics_process(dt: float) -> void:
 	for b in bullets:
 		b.t -= dt
 		var np: Vector2 = b.p + b.v * dt
-		if not los(b.p, np):
+		if b.get("mo", false) and b.t <= 0.0:
+			_blast(np, b.sp, b.d, b.team, b.src)
+		if not b.get("mo", false) and not los(b.p, np):
 			for wi in walls.size():
 				var rc2: Rect2 = walls[wi]
 				if rc2.size == Vector2(56, 56) and rc2.grow(18.0).has_point(np):
@@ -1076,7 +1157,7 @@ func _physics_process(dt: float) -> void:
 					if e != player:
 						continue
 					credits += pk.v
-					play("pick")
+					play("coin")
 					say("+%d عملة" % pk.v, 1.0)
 				elif pk.k == "hp":
 					e.hp = min(e.max, e.hp + 40.0)
@@ -1445,6 +1526,8 @@ func _input(ev: InputEvent) -> void:
 			_release(99)
 
 func _press(p: Vector2, idx: int) -> void:
+	if typing:
+		return
 	var b := _rect_btn(p)
 	if b == "set":
 		settings_open = not settings_open
@@ -1455,17 +1538,35 @@ func _press(p: Vector2, idx: int) -> void:
 			ui_scale = max(0.6, ui_scale - 0.1)
 		elif b == "sp":
 			ui_scale = min(1.6, ui_scale + 0.1)
+		elif b == "vm":
+			vol = maxf(0.0, vol - 0.1)
+			_apply_vol()
+			play("click")
+		elif b == "vp":
+			vol = minf(1.0, vol + 0.1)
+			_apply_vol()
+			play("shot")
+		elif b == "tv":
+			vib = not vib
+			buzz(40)
+		elif b == "ta":
+			aimline = not aimline
+		elif b == "nr":
+			pname = NA[randi() % NA.size()] + " " + NB[randi() % NB.size()]
+			play("ok")
+		elif b == "nm":
+			_name_edit()
 		elif b == "sx":
 			settings_open = false
 			if net == 0 and state != "menu":
 				state = "title"
 		_save_cfg()
 		return
-	if state in ["menu", "title", "garage", "upg", "village"]:
+	if state in ["menu", "title", "garage", "upg", "village", "arms"]:
 		for r in menu_rects:
 			if (r[0] as Rect2).has_point(p):
 				var k: String = r[1]
-				if k.begins_with("T_") or k.begins_with("G") or k.begins_with("U") or k.begins_with("V") or k == "back":
+				if k.begins_with("T_") or k.begins_with("G") or k.begins_with("U") or k.begins_with("V") or k.begins_with("W") or k == "back":
 					_nav(k)
 					return
 				if k.begins_with("D"):
@@ -1617,8 +1718,8 @@ func _test(dt: float) -> void:
 			get_tree().quit()
 
 # ---------- الرسم ----------
-func _tank(p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE) -> void:
-	_tank_on(self, p, bang, tang, c, bn, sc, tint)
+func _tank(p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0)) -> void:
+	_tank_on(self, p, bang, tang, c, bn, sc, tint, wc)
 
 func _unit_color(e: Dictionary) -> String:
 	if e.team == 0:
@@ -1724,7 +1825,7 @@ func _draw() -> void:
 		if e.type == "turret":
 			draw_circle(e.pos, 26.0, Color(0.2, 0.2, 0.22))
 			draw_arc(e.pos, 26.0, 0, TAU, 20, Color(0.5, 0.5, 0.55), 3.0)
-		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint)
+		_tank(e.pos, e.bang if e.type != "turret" else 0.0, e.ang, _unit_color(e), bn, sc, tint, WSK[wsk][2] if (e == player and wsk > 0) else Color(0, 0, 0, 0))
 		if e.hp < e.max * 0.3:
 			for j in 3:
 				var u3: float = fposmod(tt * 0.9 + j * 0.33, 1.0)
@@ -1742,7 +1843,10 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if e == player:
 			draw_arc(e.pos, 26.0, 0, TAU, 24, Color.WHITE, 2.0)
-			draw_line(e.pos + Vector2.from_angle(e.ang) * 34.0, e.pos + Vector2.from_angle(e.ang) * 220.0, Color(1, 1, 1, 0.12), 2.0)
+			if aimline:
+				draw_line(e.pos + Vector2.from_angle(e.ang) * 34.0, e.pos + Vector2.from_angle(e.ang) * 220.0, Color(1, 1, 1, 0.12), 2.0)
+			draw_string(font, e.pos + Vector2(-79, -53), pname, HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color(0, 0, 0, 0.8))
+			draw_string(font, e.pos + Vector2(-80, -54), pname, HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color(1, 0.92, 0.55))
 		if e.team == 1 and e.type != "boss":
 			var f: float = clampf(e.hp / e.max, 0.0, 1.0)
 			draw_rect(Rect2(e.pos + Vector2(-16, -34 * sc * 1.6 - 6), Vector2(32, 4)), Color(0, 0, 0, 0.6))
@@ -1770,7 +1874,15 @@ func _draw() -> void:
 			draw_circle(mn.p, 4.0, Color(1, 0.2, 0.15))
 	for b in bullets:
 		var dirb: Vector2 = b.v.normalized()
-		var bc := Color(0.4, 0.9, 1.0) if b.team == 0 else Color(1.0, 0.45, 0.3)
+		var bc: Color = b.get("c", Color(0.4, 0.9, 1.0) if b.team == 0 else Color(1.0, 0.45, 0.3))
+		if b.get("fl", false):
+			draw_circle(b.p, 13.0, Color(bc.r, bc.g, bc.b, 0.3))
+			draw_circle(b.p, 7.0, Color(1, 0.9, 0.4, 0.6))
+			continue
+		if b.get("mo", false):
+			draw_circle(b.p, 7.0, Color(0.2, 0.2, 0.22))
+			draw_circle(b.p, 4.0, bc)
+			continue
 		draw_line(b.p - dirb * 20.0, b.p, Color(bc.r, bc.g, bc.b, 0.35), 6.0)
 		draw_line(b.p - dirb * 12.0, b.p + dirb * 2.0, Color(1, 1, 1, 0.95), 2.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1858,6 +1970,8 @@ func _ui_draw() -> void:
 		_village_draw(vw)
 	elif state == "upg":
 		_upg_draw(vw)
+	elif state == "arms":
+		_arms_draw(vw)
 	elif state == "edit":
 		_edit_ui(vw)
 	elif state == "menu":
@@ -1867,11 +1981,20 @@ func _ui_draw() -> void:
 	_btn("set", Rect2(vw.x - 70, 8, 60, 52), "⚙", "grey")
 	if settings_open:
 		ui.draw_rect(Rect2(0, 0, vw.x, vw.y), Color(0, 0, 0, 0.75))
-		_txt("الإعدادات", Vector2(0, 110), 40, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
-		_txt("حجم الأزرار: %d%%" % int(ui_scale * 100.0), Vector2(0, 200), 34, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
-		_btn("sm", Rect2(vw.x / 2 - 220, 230, 140, 80), "−", "red")
-		_btn("sp", Rect2(vw.x / 2 + 80, 230, 140, 80), "+", "green")
-		_btn("sx", Rect2(vw.x / 2 - 130, 350, 260, 80), "إغلاق" if state == "menu" else "للقائمة", "blue")
+		_txt("الإعدادات", Vector2(0, 84), 38, Color(1, 0.9, 0.5), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+		var cx := vw.x / 2.0
+		_txt("حجم الأزرار: %d%%" % int(ui_scale * 100.0), Vector2(0, 148), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_btn("sm", Rect2(cx - 300, 112, 110, 56), "−", "red")
+		_btn("sp", Rect2(cx + 190, 112, 110, 56), "+", "green")
+		_txt("مستوى الصوت: %d%%" % int(vol * 100.0), Vector2(0, 224), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_btn("vm", Rect2(cx - 300, 188, 110, 56), "−", "red")
+		_btn("vp", Rect2(cx + 190, 188, 110, 56), "+", "green")
+		_btn("tv", Rect2(cx - 290, 262, 270, 56), "الاهتزاز: " + ("يعمل" if vib else "متوقف"), "blue" if vib else "grey")
+		_btn("ta", Rect2(cx + 20, 262, 270, 56), "خط التصويب: " + ("يعمل" if aimline else "متوقف"), "blue" if aimline else "grey")
+		_txt("اسمك: %s   ·   الرتبة: %s" % [pname, _rank()], Vector2(0, 372), 28, Color(1, 0.92, 0.55), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_btn("nm", Rect2(cx - 290, 392, 270, 56), "اكتب اسمك", "yellow")
+		_btn("nr", Rect2(cx + 20, 392, 270, 56), "اسم عشوائي", "green")
+		_btn("sx", Rect2(cx - 130, 470, 260, 70), "إغلاق" if state == "menu" else "للقائمة", "blue")
 		_btn("set", Rect2(vw.x - 70, 8, 60, 52), "✕", "grey")
 
 func _menu_draw(vw: Vector2) -> void:
@@ -1973,12 +2096,12 @@ func _hud_draw(vw: Vector2) -> void:
 		if net == 2:
 			_txt("المضيف يجهّز المتجر…", Vector2(0, 260), 28, Color.WHITE, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 			return
-		var items := [["smg", "رشاش 400"], ["rifle", "مدفع بعيد 700"], ["shotgun", "شوزن 500"], ["rocket", "صاروخ 900"], ["flash", "وميض 150"], ["smoke", "دخان 150"], ["armor", "درع 300"], ["air", "قصف 250"], ["mine", "لغم 120"], ["dmg", "قوة +25% 500"], ["start", "ابدأ الآن"]]
+		var items := [["smg", "رشاش 400"], ["rifle", "مدفع بعيد 700"], ["shotgun", "شوزن 500"], ["rocket", "صاروخ 900"], ["flame", "لهب 800"], ["minigun", "دوّار 1100"], ["laser", "ليزر 1300"], ["rail", "مغناطيسي 1800"], ["mortar", "هاون 1500"], ["flash", "وميض 150"], ["smoke", "دخان 150"], ["armor", "درع 300"], ["air", "قصف 250"], ["mine", "لغم 120"], ["dmg", "قوة +25% 500"], ["start", "ابدأ الآن"]]
 		for i in items.size():
-			var r := Rect2(vw.x * 0.1 + 30 + (i % 3) * (vw.x * 0.8 - 60) / 3.0, 150 + (i / 3) * 78, (vw.x * 0.8 - 90) / 3.0, 70)
+			var r := Rect2(vw.x * 0.1 + 20 + (i % 4) * (vw.x * 0.8 - 40) / 4.0, 140 + (i / 4) * 62, (vw.x * 0.8 - 70) / 4.0, 54)
 			var owned_it: bool = items[i][0] in owned or (items[i][0] == "armor" and armor) or (items[i][0] == "dmg" and dmg_up)
 			ui.draw_style_box(sbx["green" if owned_it else "blue"], r)
-			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 46), 24, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(items[i][1] + (" ✓" if owned_it else ""), r.position + Vector2(0, 36), 20, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 			shop_rects.append([r, items[i][0]])
 
 func _minimap(vw: Vector2) -> void:
@@ -2018,16 +2141,24 @@ func _title_draw(vw: Vector2) -> void:
 	ui.draw_texture_rect(art["coin"], Rect2(20, 14, 40, 40), false)
 	_txt("%d" % credits, Vector2(68, 44), 26, gold)
 	_txt("★ %d" % stars.reduce(func(a, b): return a + b, 0), Vector2(200, 44), 24, Color(1, 0.95, 0.6))
-	_txt("فرقة التفكيك", Vector2(0, 50), 38, gold, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("فرقة التفكيك", Vector2(0, 50), 38 + int(sin(tt * 2.0) * 2.0), gold, vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	ui.draw_rect(Rect2(vw.x * 0.5 - 150, 60, 300, 2), Color(1, 0.8, 0.3, 0.6))
 	var c := Vector2(vw.x * 0.5, vw.y * 0.52)
+	ui.draw_rect(Rect2(c.x - 150, c.y + 96, 300, 54), Color(0, 0, 0, 0.5))
+	_txt(pname, Vector2(0, c.y + 122), 26, Color(1, 0.92, 0.55), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("الرتبة: " + _rank(), Vector2(0, c.y + 144), 18, Color(0.8, 0.9, 1), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt(TIPS[int(tt / 5.0) % TIPS.size()], Vector2(0, vw.y - 14), 18, Color(1, 1, 1, 0.75), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
 	ui.draw_circle(c + Vector2(0, 60), 190.0, Color(1, 0.75, 0.25, 0.10))
 	ui.draw_rect(Rect2(c.x - 230, c.y + 78, 460, 6), Color(1, 0.8, 0.3, 0.5))
+	for j in 26:
+		var u5: float = fposmod(tt * (0.05 + (j % 5) * 0.012) + j * 0.137, 1.0)
+		ui.draw_circle(Vector2(fposmod(j * 97.0 + sin(tt + j) * 30.0, vw.x), vw.y - u5 * vw.y), 1.5 + (j % 3), Color(1, 0.7 + (j % 3) * 0.1, 0.3, 0.55 * sin(u5 * PI)))
 	_hero(ui, c + Vector2(0, sin(tt * 1.6) * 5.0), SK_C[skin], 420.0, sin(tt * 0.7) * 0.05, 260.0)
-	var side := [["T_garage", "المتجر", "yellow"], ["T_village", "القرية", "green"], ["T_upg", "ترقية", "grey"], ["T_mymap", "خريطتي", "grey"], ["T_edit", "المحرر", "grey"], ["T_coop", "تعاون", "blue"]]
+	var side := [["T_garage", "المتجر", "yellow"], ["T_village", "القرية", "green"], ["T_upg", "ترقية", "grey"], ["T_mymap", "خريطتي", "grey"], ["T_edit", "المحرر", "grey"], ["T_coop", "تعاون", "blue"], ["T_arms", "الترسانة", "red"]]
 	for i in side.size():
-		var r := Rect2(18, 76 + i * 71, 168, 62)
+		var r := Rect2(18, 70 + i * 62, 168, 55)
 		ui.draw_style_box(sbx[side[i][2]], r)
-		_txt(side[i][1], r.position + Vector2(0, 40), 26, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(side[i][1], r.position + Vector2(0, 37), 25, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		menu_rects.append([r, side[i][0]])
 	var rp := Rect2(vw.x - 290, vw.y - 170, 262, 100)
 	ui.draw_style_box(sbx["yellow"], rp)
@@ -2064,6 +2195,71 @@ func _garage_draw(vw: Vector2) -> void:
 	ui.draw_style_box(sbx["blue"], rb)
 	_txt("رجوع", rb.position + Vector2(0, 34), 24, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	menu_rects.append([rb, "back"])
+
+func _rank() -> String:
+	var sc: int = stars.reduce(func(a, b): return a + b, 0) + best_ring * 2 + int(best_end / 30)
+	return RANKS[clampi(int(sc / 8), 0, RANKS.size() - 1)]
+
+func _arms_draw(vw: Vector2) -> void:
+	_bgfill(vw)
+	_txt("الترسانة", Vector2(0, 46), 36, Color(1, 0.88, 0.45), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	ui.draw_texture_rect(art["coin"], Rect2(20, 10, 38, 38), false)
+	_txt("%d" % credits, Vector2(64, 40), 26, Color(1, 0.82, 0.3))
+	for i in WL.size():
+		var k: String = WL[i]
+		var w = WEAP[k]
+		var r := Rect2(vw.x * 0.02 + (i % 5) * vw.x * 0.196, 62 + (i / 5) * 178, vw.x * 0.186, 170)
+		var eq: bool = k == wsel
+		ui.draw_style_box(sbx["green" if eq else ("blue" if k in owned else "grey")], r)
+		_tank_on(ui, r.position + Vector2(r.size.x * 0.4, 38), 0.0, 0.0, SK_C[skin], int(w.b), 0.6, Color.WHITE, WSK[wsk][2])
+		_txt(w.n, r.position + Vector2(0, 86), 20, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		var lvl: int = wup.get(k, 0)
+		_txt("ضرر %d · %.1f/ث" % [int(w.d * (1.0 + 0.15 * lvl)), 1.0 / maxf(0.03, w.r)], r.position + Vector2(0, 108), 15, Color(0.85, 0.95, 1), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("مستخدم" if eq else ("اضغط للاستخدام" if k in owned else "شراء %d" % w.c), r.position + Vector2(0, 130), 17, Color(1, 0.9, 0.5), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([Rect2(r.position, Vector2(r.size.x, 134)), "WB%d" % i])
+		var ru := Rect2(r.position + Vector2(8, 138), Vector2(r.size.x - 16, 26))
+		ui.draw_style_box(sbx["yellow"] if (k in owned and lvl < 5) else sbx["grey"], ru)
+		_txt(("تطوير %d/5 · %d" % [lvl, 250 * (lvl + 1)]) if lvl < 5 else "أقصى تطوير", ru.position + Vector2(0, 20), 16, Color(0.15, 0.1, 0.0) if (k in owned and lvl < 5) else Color.WHITE, ru.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([ru, "WU%d" % i])
+	_txt("سكنات السلاح (لون الفوهة والرصاص)", Vector2(0, 432), 20, Color(1, 0.9, 0.6), vw.x, HORIZONTAL_ALIGNMENT_CENTER)
+	for j in WSK.size():
+		var rs := Rect2(vw.x * 0.03 + j * vw.x * 0.16, 442, vw.x * 0.15, 58)
+		ui.draw_style_box(sbx["green" if j == wsk else ("blue" if j in wsk_own else "grey")], rs)
+		ui.draw_circle(rs.position + Vector2(18, 20), 8.0, WSK[j][1])
+		_txt(WSK[j][0], rs.position + Vector2(14, 24), 18, Color.WHITE, rs.size.x - 20, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("مستخدم" if j == wsk else ("اضغط" if j in wsk_own else "%d" % WSK[j][3]), rs.position + Vector2(0, 49), 15, Color(1, 0.9, 0.5), rs.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		menu_rects.append([rs, "WS%d" % j])
+	var rb := Rect2(vw.x - 150, vw.y - 62, 130, 48)
+	ui.draw_style_box(sbx["blue"], rb)
+	_txt("رجوع", rb.position + Vector2(0, 34), 24, Color.WHITE, rb.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	menu_rects.append([rb, "back"])
+
+func _name_edit() -> void:
+	if typing:
+		return
+	typing = true
+	var cl := CanvasLayer.new()
+	cl.layer = 60
+	add_child(cl)
+	var le := LineEdit.new()
+	le.text = pname
+	le.max_length = 16
+	le.position = Vector2(340, 200)
+	le.size = Vector2(600, 80)
+	le.add_theme_font_size_override("font_size", 36)
+	cl.add_child(le)
+	var done := func(t: String):
+		if not typing:
+			return
+		typing = false
+		var nt := t.strip_edges()
+		if nt != "":
+			pname = nt
+			_save_cfg()
+		cl.queue_free()
+	le.text_submitted.connect(done)
+	le.focus_exited.connect(func(): done.call(le.text))
+	le.grab_focus()
 
 func _vil_rate() -> float:
 	return 30.0 + 40.0 * vil[0]
@@ -2141,6 +2337,47 @@ func _nav(k: String) -> void:
 			up[ui_i] += 1
 			play("ok")
 			_save_cfg()
+	elif k == "T_arms":
+		state = "arms"
+		play("open")
+	elif k.begins_with("WB"):
+		var wk: String = WL[int(k.substr(2))]
+		if wk in owned:
+			wsel = wk
+			play("ok")
+		elif credits >= WEAP[wk].c:
+			credits -= WEAP[wk].c
+			owned.append(wk)
+			wsel = wk
+			play("buy")
+		else:
+			say("رصيدك لا يكفي", 1.5)
+		_save_cfg()
+	elif k.begins_with("WU"):
+		var wk2: String = WL[int(k.substr(2))]
+		var lv2: int = wup.get(wk2, 0)
+		var wc: int = 250 * (lv2 + 1)
+		if wk2 in owned and lv2 < 5 and credits >= wc:
+			credits -= wc
+			wup[wk2] = lv2 + 1
+			play("upg")
+			_save_cfg()
+		else:
+			play("err")
+	elif k.begins_with("WS"):
+		var si := int(k.substr(2))
+		if si in wsk_own:
+			wsk = si
+			play("ok")
+		elif credits >= WSK[si][3]:
+			credits -= WSK[si][3]
+			wsk_own.append(si)
+			wsk = si
+			play("buy")
+		else:
+			say("رصيدك لا يكفي", 1.5)
+			play("err")
+		_save_cfg()
 	elif k == "T_quit":
 		get_tree().quit()
 	elif k.begins_with("G"):
@@ -2154,6 +2391,7 @@ func _nav(k: String) -> void:
 			play("ok")
 		else:
 			say("رصيدك لا يكفي", 1.5)
+			play("err")
 		_save_cfg()
 	elif k == "T_village":
 		_vil_tick()
@@ -2374,6 +2612,39 @@ func _ed_import(code: String) -> void:
 const PAL := {"blue": [Color(0.2, 0.4, 0.82), Color(0.5, 0.85, 1.0)], "green": [Color(0.25, 0.5, 0.25), Color(0.7, 1.0, 0.45)], "sand": [Color(0.7, 0.58, 0.36), Color(1.0, 0.9, 0.55)], "red": [Color(0.72, 0.2, 0.2), Color(1.0, 0.55, 0.4)], "dark": [Color(0.24, 0.26, 0.3), Color(0.9, 0.35, 0.35)], "grey": [Color(0.4, 0.42, 0.47), Color(0.9, 0.5, 0.2)], "twin": [Color(0.55, 0.15, 0.15), Color(1.0, 0.3, 0.3)], "gold": [Color(0.75, 0.58, 0.15), Color(1.0, 0.9, 0.4)]}
 const GR := [Color(0.80, 0.70, 0.50), Color(0.34, 0.37, 0.42), Color(0.38, 0.50, 0.35)]
 
+func _apply_vol() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.001)))
+
+func _mixw(parts: Array, dur: float) -> AudioStreamWAV:
+	var n := int(22050 * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for pt in parts:
+		var s0 := int(float(pt[2]) * 22050.0)
+		var s1 := mini(n, int(float(pt[3]) * 22050.0))
+		var ln := maxi(1, s1 - s0)
+		var ph := 0.0
+		var ls := 0.0
+		var lp: float = pt[6]
+		for i in range(s0, s1):
+			var u := float(i - s0) / ln
+			ph += TAU * lerpf(float(pt[0]), float(pt[1]), u) / 22050.0
+			var r := randf() * 2.0 - 1.0
+			if lp > 0.0:
+				ls += (r - ls) * lp
+				r = ls * 2.5
+			var env := pow(1.0 - u, 2.0) * minf(1.0, (i - s0) / 60.0)
+			buf[i] += (sin(ph) * (1.0 - float(pt[4])) + r * float(pt[4])) * env * float(pt[5])
+	var d := PackedByteArray()
+	d.resize(n * 2)
+	for i in n:
+		d.encode_s16(i * 2, int(clampf(buf[i] * 0.8, -1.0, 1.0) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	w.data = d
+	return w
+
 func _sw(f0: float, f1: float, dur: float, noise: float) -> AudioStreamWAV:
 	var n := int(22050 * dur)
 	var d := PackedByteArray()
@@ -2396,7 +2667,7 @@ func _pl(pts: Array, k: float) -> PackedVector2Array:
 		o.append(Vector2(q[0], q[1]) * k)
 	return o
 
-func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE) -> void:
+func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, bn: int, sc: float, tint := Color.WHITE, wc := Color(0, 0, 0, 0)) -> void:
 	var pal: Array = PAL[c]
 	var mc: Color = pal[0] * tint
 	var ac: Color = pal[1] * tint
@@ -2418,6 +2689,8 @@ func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, b
 		ci.draw_line(Vector2(-35 * k, (-8.0 + i * 8.0) * k), Vector2(-28 * k, (-8.0 + i * 8.0) * k), dk, 2.0 * k)
 	ci.draw_set_transform(p, tang, Vector2.ONE)
 	var gun := Color(0.14, 0.15, 0.18) * tint
+	if wc.a > 0.0:
+		ac = wc
 	if bn == 1:
 		ci.draw_rect(Rect2(6 * k, -4 * k, 34 * k, 8 * k), gun)
 		ci.draw_rect(Rect2(38 * k, -5 * k, 5 * k, 10 * k), ac)
@@ -2425,6 +2698,25 @@ func _tank_on(ci: CanvasItem, p: Vector2, bang: float, tang: float, c: String, b
 		ci.draw_rect(Rect2(6 * k, -8 * k, 30 * k, 5 * k), gun)
 		ci.draw_rect(Rect2(6 * k, 3 * k, 30 * k, 5 * k), gun)
 		ci.draw_rect(Rect2(34 * k, -9 * k, 4 * k, 18 * k), ac)
+	elif bn == 4:
+		ci.draw_rect(Rect2(6 * k, -5 * k, 26 * k, 10 * k), gun)
+		ci.draw_colored_polygon(_pl([[30, -5], [44, -11], [44, 11], [30, 5]], k), ac)
+	elif bn == 5:
+		for j in [-1, 0, 1]:
+			ci.draw_rect(Rect2(6 * k, (j * 4.5 - 1.5) * k, 40 * k, 3 * k), gun)
+		ci.draw_rect(Rect2(32 * k, -8 * k, 4 * k, 16 * k), ac)
+	elif bn == 6:
+		ci.draw_rect(Rect2(6 * k, -2.5 * k, 52 * k, 5 * k), gun)
+		ci.draw_rect(Rect2(20 * k, -1 * k, 30 * k, 2 * k), ac)
+		ci.draw_colored_polygon(_pl([[56, -4], [66, 0], [56, 4]], k), ac)
+	elif bn == 7:
+		ci.draw_rect(Rect2(6 * k, -6 * k, 58 * k, 3 * k), gun)
+		ci.draw_rect(Rect2(6 * k, 3 * k, 58 * k, 3 * k), gun)
+		for x in [18, 32, 46]:
+			ci.draw_rect(Rect2(x * k, -7 * k, 3 * k, 14 * k), ac)
+	elif bn == 8:
+		ci.draw_rect(Rect2(6 * k, -8 * k, 26 * k, 16 * k), gun)
+		ci.draw_rect(Rect2(30 * k, -9 * k, 5 * k, 18 * k), ac)
 	else:
 		ci.draw_rect(Rect2(6 * k, -3.5 * k, 54 * k, 7 * k), gun)
 		ci.draw_rect(Rect2(56 * k, -6 * k, 8 * k, 12 * k), ac)
@@ -2633,7 +2925,7 @@ func _ex_update(dt := 0.0) -> void:
 					bt.ammo = WEAP["smg"].m
 					ents.append(bt)
 				say("تحالفتَ مع «%s»: علاج وذخيرة وروبوتان حليفان" % vv.nm, 3.5)
-				play("ok")
+				play("ally")
 			elif vv.fr and vv.done and dv < 140.0 and vv.hit <= 0.0 and player.hp < player.max:
 				vv.hit = 30.0
 				player.hp = minf(player.max, player.hp + player.max * 0.3)
@@ -2641,6 +2933,7 @@ func _ex_update(dt := 0.0) -> void:
 			elif not vv.fr and not vv.warn and dv < 700.0:
 				vv.warn = true
 				say("قرية معادية «%s» — احذر!" % vv.nm, 3.0)
+				play("warn")
 	ev_t -= dt
 	if ev_t <= 0.0:
 		ev_t = randf_range(40.0, 70.0)
@@ -2649,13 +2942,16 @@ func _ex_update(dt := 0.0) -> void:
 			for k in 5:
 				pickups.append({"pos": player.pos + Vector2.from_angle(randf() * TAU) * randf_range(180, 360), "k": ["hp", "ammo", "coin"][k % 3], "v": 60 + ex_ring * 30})
 			say("إمداد جوي قريب منك!", 3.0)
+			play("crate")
 		elif ev == 1:
 			for k in 3 + ex_ring / 2:
 				_ex_enemy(["patrol", "flank", "drone"][k % 3], player.pos + Vector2.from_angle(randf() * TAU) * 520.0, ex_ring)
 			say("كمين!", 2.5)
+			play("warn")
 		else:
 			storm_t = 20.0
 			say("عاصفة رملية — الرؤية ضعيفة", 3.0)
+			play("wind")
 
 func _ex_ground() -> void:
 	for dx in range(-1, 2):
