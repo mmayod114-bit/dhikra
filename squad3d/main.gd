@@ -104,8 +104,8 @@ func _env() -> void:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.55
-	e.tonemap_exposure = 0.9
+	e.ambient_light_energy = 0.7
+	e.tonemap_exposure = 0.82
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.7, 0.64, 0.52)
@@ -113,11 +113,11 @@ func _env() -> void:
 	we.environment = e
 	add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(-0.85, 0.7, 0.0)
-	sun.light_energy = 1.0
+	sun.rotation = Vector3(-0.62, 0.7, 0.0)
+	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.94, 0.82)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
@@ -144,6 +144,10 @@ func _load_map(path: String) -> void:
 		var iz := int(round((v.z - mn.z) / hg_st))
 		hg[iz * hg_nx + ix] = v.y
 	HALF = minf(mx.x, mx.z) - 8.0
+	for tn in ["Terrain_Main", "Riverbed_Sand", "Dirt_Roads_Main", "Highland_Path"]:
+		var tmi: MeshInstance3D = root.get_node(tn)
+		tmi.material_override = _terrain_mat(tn)
+		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in root.get_children():
 		if c.name in skip or not (c is MeshInstance3D):
 			continue
@@ -166,6 +170,102 @@ func _load_map(path: String) -> void:
 			if sc > best:
 				best = sc
 				sp = Vector3(gx, 0, gz)
+
+var grain_tex: NoiseTexture2D
+
+const HSH := """
+shader_type spatial;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform vec4 col : source_color = vec4(0.4, 0.4, 0.3, 1.0);
+uniform float dusty = 1.0;
+varying vec3 wp;
+varying float ly;
+varying vec3 ln;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ly = VERTEX.y;
+	ln = NORMAL;
+}
+void fragment() {
+	float g = texture(grain, wp.xz * 0.35 + wp.y * 0.2).r;
+	float g2 = texture(grain, wp.xz * 2.1 + wp.y * 1.3).r;
+	vec3 c = col.rgb * (0.78 + 0.44 * g) * (0.9 + 0.2 * g2);
+	float dust = smoothstep(1.7, 0.1, ly) * dusty;
+	c = mix(c, vec3(0.5, 0.41, 0.29) * (0.8 + 0.4 * g2), dust * 0.55);
+	c *= 0.78 + 0.22 * smoothstep(-0.2, 0.9, ln.y + 0.4);
+	ALBEDO = c;
+	ROUGHNESS = 0.72 + 0.2 * g2;
+	METALLIC = 0.08;
+}
+"""
+
+func HM(c: Color, dusty := 1.0) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = HSH
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("grain", _grain())
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("dusty", dusty)
+	return m
+
+func _grain() -> NoiseTexture2D:
+	if grain_tex == null:
+		grain_tex = NoiseTexture2D.new()
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.02
+		fn.fractal_octaves = 5
+		grain_tex.noise = fn
+		grain_tex.width = 512
+		grain_tex.height = 512
+		grain_tex.seamless = true
+	return grain_tex
+
+const TSH := """
+shader_type spatial;
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform vec3 sand_a = vec3(0.55, 0.43, 0.28);
+uniform vec3 sand_b = vec3(0.80, 0.68, 0.47);
+uniform float mode = 0.0;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec3 n = normalize(wn);
+	float g1 = texture(grain, wp.xz * 0.012).r;
+	float g2 = texture(grain, wp.xz * 0.09).r;
+	float g3 = texture(grain, wp.xz * 0.7).r;
+	vec3 sand = mix(sand_a, sand_b, smoothstep(0.3, 0.7, g1));
+	sand *= (0.82 + 0.36 * g2) * (0.92 + 0.16 * g3);
+	vec3 b = pow(abs(n), vec3(4.0));
+	b /= (b.x + b.y + b.z);
+	vec3 r = texture(rock, wp.zy * 0.05).rgb * b.x + texture(rock, wp.xz * 0.05).rgb * b.y + texture(rock, wp.xy * 0.05).rgb * b.z;
+	r = mix(r, vec3(dot(r, vec3(0.33))), 0.4) * vec3(1.05, 0.85, 0.68) * 0.9;
+	float slope = 1.0 - n.y;
+	float m = smoothstep(0.16, 0.36, slope + (g1 - 0.5) * 0.16);
+	vec3 c = mix(sand, r, m);
+	if (mode > 0.5) {
+		c = mix(c, vec3(0.34, 0.3, 0.25) * (0.8 + 0.4 * g3), 0.75);
+	}
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.15;
+}
+"""
+
+func _terrain_mat(nm: String) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = TSH
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("rock", load("res://maps/map3_cliff.png"))
+	m.set_shader_parameter("grain", _grain())
+	m.set_shader_parameter("mode", 1.0 if nm == "Dirt_Roads_Main" or nm == "Highland_Path" else 0.0)
+	return m
 
 func hgt(x: float, z: float) -> float:
 	if mapmode:
@@ -337,8 +437,8 @@ func _build(type: String, team: int) -> Dictionary:
 		col = Color(0.5, 0.43, 0.28) if team == 0 else Color(0.38, 0.27, 0.22)
 	if type == "heavy":
 		col = Color(0.2, 0.3, 0.22) if team == 0 else Color(0.3, 0.18, 0.16)
-	var hull := M(col, 0.1, 0.7)
-	var dark := M(col.darkened(0.4), 0.1, 0.7)
+	var hull: Material = HM(col)
+	var dark: Material = HM(col.darkened(0.4))
 	var metal := M(Color(0.16, 0.17, 0.19), 0.85, 0.35)
 	var rub := M(Color(0.09, 0.09, 0.1), 0.0, 0.95)
 	var glass := M(Color(0.1, 0.16, 0.2), 0.9, 0.15)
@@ -394,30 +494,49 @@ func _build(type: String, team: int) -> Dictionary:
 		d.merge({"hp": 140.0, "max": 140.0, "spd": 20.0, "turn": 1.5, "rl": 0.12, "dmg": 9.0, "bs": 190.0, "r": 2.2, "len": 5.0, "wid": 2.4, "acc": 12.0, "range": 110.0, "spread": 0.03, "name": "مدرعة"})
 	else:
 		var sc := 1.0 if type == "tank" else 1.22
-		_box(root, Vector3(2.7, 0.9, 6.0), Vector3(0, 1.0, 0), hull)
-		_box(root, Vector3(2.7, 0.3, 1.7), Vector3(0, 1.28, -3.25), hull, Vector3(-0.45, 0, 0))
-		_box(root, Vector3(2.5, 0.3, 1.0), Vector3(0, 1.3, 3.0), dark)
+		# بدن مائل الدروع
+		_box(root, Vector3(2.6, 0.75, 5.2), Vector3(0, 1.0, 0.2), hull)
+		_box(root, Vector3(2.6, 0.12, 2.4), Vector3(0, 1.0, -3.0), hull, Vector3(-0.5, 0, 0))
+		_box(root, Vector3(2.5, 0.7, 1.6), Vector3(0, 1.0, -2.45), hull, Vector3(-0.36, 0, 0))
+		_box(root, Vector3(2.6, 0.45, 1.1), Vector3(0, 1.1, 3.3), hull, Vector3(0.28, 0, 0))
+		_box(root, Vector3(2.0, 0.12, 1.2), Vector3(0, 1.45, 3.1), metal)
 		for sx in [-1, 1]:
-			_box(root, Vector3(0.85, 1.05, 6.8), Vector3(sx * 1.75, 0.58, 0), rub)
-			_box(root, Vector3(1.0, 0.12, 6.4), Vector3(sx * 1.75, 1.2, 0), hull)
-			for i in 7:
-				_cyl(root, 0.42, 0.95, Vector3(sx * 1.75, 0.5, -3.0 + i * 1.0), metal, Vector3(0, 0, PI / 2))
-		tur.position = Vector3(0, 1.45, 0.35)
+			_box(root, Vector3(0.8, 0.95, 6.6), Vector3(sx * 1.78, 0.62, 0), rub)
+			_box(root, Vector3(0.95, 0.1, 6.7), Vector3(sx * 1.78, 1.18, 0), dark)
+			_box(root, Vector3(0.1, 0.5, 6.0), Vector3(sx * 2.24, 0.82, 0), dark)
+			_cyl(root, 0.5, 0.9, Vector3(sx * 1.78, 0.52, 3.2), metal, Vector3(0, 0, PI / 2))
+			_cyl(root, 0.42, 0.9, Vector3(sx * 1.78, 0.58, -3.2), metal, Vector3(0, 0, PI / 2))
+			for i in 6:
+				_cyl(root, 0.4, 0.92, Vector3(sx * 1.78, 0.46, -2.4 + i * 1.0), metal, Vector3(0, 0, PI / 2))
+			_box(root, Vector3(0.25, 0.2, 0.6), Vector3(sx * 1.0, 1.5, 3.3), metal)
+		# برج مضلّع
+		tur.position = Vector3(0, 1.4, 0.2)
 		root.add_child(tur)
-		_cyl(tur, 1.3, 0.75, Vector3(0, 0.2, 0), hull)
-		_box(tur, Vector3(2.0, 0.65, 2.3), Vector3(0, 0.35, 0.55), hull)
-		_box(tur, Vector3(1.5, 0.8, 0.8), Vector3(0, 0.3, -1.25), dark)
-		_cyl(tur, 0.36, 0.2, Vector3(0.6, 0.75, 0.6), dark)
-		_cyl(tur, 0.03, 2.4, Vector3(-0.8, 1.6, 1.3), metal)
-		_box(tur, Vector3(0.5, 0.3, 0.4), Vector3(-0.7, 0.8, 0.9), metal)
-		gun.position = Vector3(0, 0.35, -1.6)
+		var tc := CylinderMesh.new()
+		tc.top_radius = 1.05
+		tc.bottom_radius = 1.4
+		tc.height = 0.85
+		tc.radial_segments = 8
+		var tmi := _mi(tur, tc, Vector3(0, 0.4, 0.2), hull)
+		tmi.scale = Vector3(1.0, 1.0, 1.25)
+		_box(tur, Vector3(1.9, 0.6, 0.9), Vector3(0, 0.4, -1.55), dark, Vector3(0.12, 0, 0))
+		_cyl(tur, 0.38, 0.22, Vector3(0.55, 0.95, 0.5), dark)
+		_cyl(tur, 0.3, 0.14, Vector3(0.55, 1.1, 0.5), metal)
+		_cyl(tur, 0.03, 2.2, Vector3(-0.85, 1.9, 1.4), metal)
+		_box(tur, Vector3(0.7, 0.35, 0.5), Vector3(-0.7, 0.9, 1.1), dark)
+		_box(tur, Vector3(0.3, 0.22, 0.4), Vector3(0.0, 0.98, -0.3), metal)
+		for sx in [-1, 1]:
+			for k in 3:
+				_cyl(tur, 0.07, 0.3, Vector3(sx * 1.3, 0.55, -0.9 + k * 0.28), metal, Vector3(0, 0, PI / 2 * 0.9))
+		gun.position = Vector3(0, 0.45, -1.9)
 		tur.add_child(gun)
-		_cyl(gun, 0.17, 4.6, Vector3(0, 0, -2.3), metal, Vector3(PI / 2, 0, 0))
-		_cyl(gun, 0.27, 0.9, Vector3(0, 0, -4.35), metal, Vector3(PI / 2, 0, 0))
-		muz.position = Vector3(0, 0, -4.9)
+		_cyl(gun, 0.14, 4.9, Vector3(0, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
+		_cyl(gun, 0.2, 0.9, Vector3(0, 0, -1.2), dark, Vector3(PI / 2, 0, 0))
+		_cyl(gun, 0.22, 0.7, Vector3(0, 0, -4.5), metal, Vector3(PI / 2, 0, 0))
+		muz.position = Vector3(0, 0, -5.0)
 		if type == "heavy":
-			_cyl(gun, 0.17, 4.6, Vector3(0.6, 0, -2.3), metal, Vector3(PI / 2, 0, 0))
-			gun.position = Vector3(-0.3, 0.35, -1.6)
+			_cyl(gun, 0.14, 4.9, Vector3(0.6, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
+			gun.position = Vector3(-0.3, 0.45, -1.9)
 		root.scale = Vector3(sc, sc, sc)
 		d.merge({"hp": 320.0 if type == "tank" else 560.0, "max": 320.0 if type == "tank" else 560.0, "spd": 12.0 if type == "tank" else 9.0, "turn": 0.9, "rl": 1.5 if type == "tank" else 2.0, "dmg": 70.0 if type == "tank" else 110.0, "bs": 150.0, "r": 3.1 * sc, "len": 6.6 * sc, "wid": 3.4 * sc, "acc": 6.0, "range": 140.0, "spread": 0.012, "name": "دبابة" if type == "tank" else "دبابة ثقيلة"})
 	muz.name = "muz"
@@ -429,6 +548,33 @@ func _spawn(type: String, pos: Vector3, team: int, yaw: float, ai: bool) -> Dict
 	d.merge({"yaw": yaw, "v": 0.0, "cd": 0.0, "mgcd": 0.0, "alive": true, "ai": ai, "pos": Vector2(pos.x, pos.z), "tyaw": 0.0, "pit": 0.0, "wp": Vector2.ZERO, "think": 0.0, "burn": 0.0})
 	d["tur_yaw"] = yaw
 	add_child(d.n)
+	if not d.has("alt"):
+		var pt := CPUParticles3D.new()
+		pt.amount = 14
+		pt.lifetime = 1.8
+		pt.local_coords = false
+		pt.emitting = false
+		pt.position = Vector3(0, 0.3, float(d.len) * 0.48)
+		var sm := SphereMesh.new()
+		sm.radius = 0.55
+		sm.height = 1.1
+		sm.radial_segments = 6
+		sm.rings = 3
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color(0.68, 0.58, 0.42, 0.32)
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = dm
+		pt.mesh = sm
+		pt.direction = Vector3(0, 1, 0.6)
+		pt.spread = 50.0
+		pt.initial_velocity_min = 0.8
+		pt.initial_velocity_max = 2.2
+		pt.gravity = Vector3(0, 0.4, 0)
+		pt.scale_amount_min = 0.7
+		pt.scale_amount_max = 1.6
+		d.n.add_child(pt)
+		d["dust"] = pt
 	vs.append(d)
 	_place(d, 0.0)
 	return d
@@ -910,6 +1056,8 @@ func _move(v: Dictionary, dt: float) -> void:
 		var wp: float = aim_pit if v == pl else v.get("wpit", 0.05)
 		v.pit = move_toward(v.pit, clampf(wp, -0.7 if v.has("alt") else -0.15, 0.6), 1.0 * dt)
 		v["aimerr"] = absf(df)
+		if v.has("dust"):
+			v.dust.emitting = absf(v.v) > 3.0
 	_place(v, dt)
 
 func _ai(v: Dictionary, dt: float) -> void:
