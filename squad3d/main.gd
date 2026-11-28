@@ -1,7 +1,15 @@
 extends Node3D
 # فرقة التفكيك 3D — مركبات مسلحة فقط (لا بشر ولا روبوتات)
 
-const HALF := 250.0
+var HALF := 250.0
+var mapmode := false
+var hg := PackedFloat32Array()
+var hg_nx := 0
+var hg_nz := 0
+var hg_x0 := 0.0
+var hg_z0 := 0.0
+var hg_st := 4.0
+var sp := Vector3.ZERO
 const CELL := 5.0
 const KILLS_GOAL := 15
 
@@ -47,8 +55,12 @@ func _ready() -> void:
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	test = "--test" in OS.get_cmdline_user_args()
 	_env()
-	_terrain()
-	_props()
+	mapmode = not ("--flat" in OS.get_cmdline_user_args())
+	if mapmode:
+		_load_map("res://maps/map3.glb")
+	else:
+		_terrain()
+		_props()
 	_sounds()
 	cam = Camera3D.new()
 	cam.fov = 70.0
@@ -64,10 +76,10 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(hud)
 	# المركبات الصديقة
-	_spawn("tank", Vector3(0, 0, 0), 0, 0.0, false)
-	_spawn("car", Vector3(14, 0, 8), 0, 0.5, false)
-	_spawn("heavy", Vector3(-15, 0, 10), 0, -0.4, false)
-	_spawn("heli", Vector3(14, 0, 14), 0, 0.3, false)
+	_spawn("tank", sp, 0, 0.0, false)
+	_spawn("car", sp + Vector3(14, 0, 8), 0, 0.5, false)
+	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, false)
+	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, false)
 	pl = vs[0]
 	for i in 6:
 		_spawn_enemy()
@@ -109,7 +121,65 @@ func _env() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
+func _load_map(path: String) -> void:
+	var root: Node3D = load(path).instantiate()
+	add_child(root)
+	var skip := ["Terrain_Main", "Riverbed_Sand", "Dirt_Roads_Main", "Highland_Path", "Terrain_Lights"]
+	var tm: MeshInstance3D = root.get_node("Terrain_Main")
+	var vv: PackedVector3Array = tm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var mn := Vector3(1e9, 1e9, 1e9)
+	var mx := Vector3(-1e9, -1e9, -1e9)
+	for v in vv:
+		mn = mn.min(v)
+		mx = mx.max(v)
+	hg_st = 4.0
+	hg_x0 = mn.x
+	hg_z0 = mn.z
+	hg_nx = int(round((mx.x - mn.x) / hg_st)) + 1
+	hg_nz = int(round((mx.z - mn.z) / hg_st)) + 1
+	hg.resize(hg_nx * hg_nz)
+	hg.fill(0.0)
+	for v in vv:
+		var ix := int(round((v.x - mn.x) / hg_st))
+		var iz := int(round((v.z - mn.z) / hg_st))
+		hg[iz * hg_nx + ix] = v.y
+	HALF = minf(mx.x, mx.z) - 8.0
+	for c in root.get_children():
+		if c.name in skip or not (c is MeshInstance3D):
+			continue
+		var bb: AABB = c.mesh.get_aabb()
+		var o: Vector3 = c.position
+		var cx: float = o.x + bb.get_center().x
+		var cz: float = o.z + bb.get_center().z
+		var r := clampf(maxf(bb.size.x, bb.size.z) * 0.42, 0.8, 14.0)
+		obst.append([cx, cz, r, bb.end.y])
+	# موضع البداية: أبعد نقطة مستوية عن العوائق
+	var best := -1e9
+	for gx in range(-90, 91, 10):
+		for gz in range(-90, 91, 10):
+			var sc := 0.0
+			var dmin := 1e9
+			for ob in obst:
+				dmin = minf(dmin, Vector2(gx - ob[0], gz - ob[1]).length() - ob[2])
+			var sl := absf(hgt(gx + 8, gz) - hgt(gx - 8, gz)) + absf(hgt(gx, gz + 8) - hgt(gx, gz - 8))
+			sc = minf(dmin, 25.0) - sl * 3.0
+			if sc > best:
+				best = sc
+				sp = Vector3(gx, 0, gz)
+
 func hgt(x: float, z: float) -> float:
+	if mapmode:
+		var fx := clampf((x - hg_x0) / hg_st, 0.0, hg_nx - 1.001)
+		var fz := clampf((z - hg_z0) / hg_st, 0.0, hg_nz - 1.001)
+		var ix := int(fx)
+		var iz := int(fz)
+		var tx := fx - ix
+		var tz := fz - iz
+		var a := hg[iz * hg_nx + ix]
+		var b := hg[iz * hg_nx + ix + 1]
+		var c := hg[(iz + 1) * hg_nx + ix]
+		var d := hg[(iz + 1) * hg_nx + ix + 1]
+		return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), tz)
 	var d := Vector2(x, z).length()
 	var k := smoothstep(25.0, 90.0, d)
 	return noise.get_noise_2d(x, z) * 9.0 * k
