@@ -58,13 +58,16 @@ func _ready() -> void:
 	_env()
 	mapmode = not ("--flat" in OS.get_cmdline_user_args())
 	if mapmode:
-		var ids := [3, 6]
+		var ids := [3, 6, 9]
 		var mid: int = ids[randi() % ids.size()]
 		var ua := OS.get_cmdline_user_args()
 		for i in ua.size() - 1:
 			if ua[i] == "--map":
 				mid = int(ua[i + 1])
-		_load_map("res://maps/map%d.glb" % mid)
+		if mid == 9:
+			_gen_city()
+		else:
+			_load_map("res://maps/map%d.glb" % mid)
 	else:
 		_terrain()
 		_props()
@@ -127,6 +130,90 @@ func _env() -> void:
 	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
+
+func _obst_rect(cx: float, cz: float, w: float, d: float, h: float) -> void:
+	var m := minf(w, d)
+	var r := m * 0.52
+	var n := int(ceil(maxf(w, d) / maxf(1.0, m * 0.9)))
+	for i in n:
+		var t := 0.0 if n == 1 else (float(i) / float(n - 1) - 0.5)
+		if w >= d:
+			obst.append([cx + t * (w - m), cz, r, h])
+		else:
+			obst.append([cx, cz + t * (d - m), r, h])
+
+func _gen_city() -> void:
+	flat = true
+	HALF = 118.0
+	var rng2 := RandomNumberGenerator.new()
+	rng2.randomize()
+	var ground := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(520, 520)
+	ground.mesh = pm
+	ground.material_override = _terrain_mat("Terrain_Main")
+	ground.position.y = -0.02
+	add_child(ground)
+	var road_m := StandardMaterial3D.new()
+	road_m.albedo_color = Color(0.2, 0.2, 0.21)
+	road_m.roughness = 1.0
+	for k in range(-96, 97, 48):
+		for ax in 2:
+			var bx := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(10, 0.06, 260) if ax == 0 else Vector3(260, 0.06, 10)
+			bx.mesh = bm
+			bx.material_override = road_m
+			bx.position = Vector3(k, 0.0, 0.0) if ax == 0 else Vector3(0.0, 0.0, k)
+			bx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(bx)
+	var files: Array = []
+	var da := DirAccess.open("res://city")
+	if da != null:
+		for f in da.get_files():
+			if f.ends_with(".glb"):
+				files.append(f)
+	var tints := [Color(0.62, 0.55, 0.42), Color(0.7, 0.62, 0.48), Color(0.55, 0.5, 0.42), Color(0.66, 0.58, 0.5), Color(0.5, 0.46, 0.4)]
+	for bx_i in range(-96, 96, 48):
+		for bz_i in range(-96, 96, 48):
+			var nb := 1 + rng2.randi() % 2
+			for q in nb:
+				if files.is_empty():
+					break
+				var ps: PackedScene = load("res://city/" + files[rng2.randi() % files.size()])
+				var b: Node3D = ps.instantiate()
+				var mis := b.find_children("*", "MeshInstance3D", true, false)
+				var bb := AABB()
+				var first := true
+				for mi in mis:
+					var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+					bb = a if first else bb.merge(a)
+					first = false
+				var tgt := rng2.randf_range(11.0, 19.0)
+				var sc := tgt / maxf(0.1, maxf(bb.size.x, bb.size.z))
+				var yaw := (rng2.randi() % 4) * PI / 2.0
+				var cx := bx_i + 24.0 + (rng2.randf() - 0.5) * 8.0 + (q * 2 - nb + 1) * 0.0
+				var cz := bz_i + 24.0 + (rng2.randf() - 0.5) * 8.0
+				if nb == 2:
+					cz += (q * 2 - 1) * 11.0
+					tgt = minf(tgt, 12.0)
+					sc = tgt / maxf(0.1, maxf(bb.size.x, bb.size.z))
+				b.scale = Vector3.ONE * sc
+				b.rotation.y = yaw
+				b.position = Vector3(cx, -bb.position.y * sc, cz)
+				var tint: Color = tints[rng2.randi() % tints.size()]
+				var mat: Material = HM(tint, 0.0)
+				for mi in mis:
+					(mi as MeshInstance3D).material_override = mat
+				add_child(b)
+				var fw := bb.size.x * sc
+				var fd := bb.size.z * sc
+				if int(round(yaw / (PI / 2.0))) % 2 == 1:
+					var t2 := fw
+					fw = fd
+					fd = t2
+				_obst_rect(cx, cz, fw, fd, bb.size.y * sc)
+	sp = Vector3(0, 0, 0)
 
 func _load_map(path: String) -> void:
 	var root: Node3D = load(path).instantiate()
