@@ -48,11 +48,15 @@ var crates: Array = []
 var fort: Array = []
 var fort_c := Vector2.ZERO
 const OPS := [
-	{"n": "العملية ١: الاشتباك الأول", "t": "kill", "g": 10},
-	{"n": "العملية ٢: قافلة الإمداد", "t": "crates", "g": 6},
-	{"n": "العملية ٣: اقتحام الحصن", "t": "fort", "g": 4},
-	{"n": "العملية ٤: الصمود", "t": "survive", "g": 100},
+	{"t": "crates", "g": 5},
+	{"t": "kill", "g": 8},
+	{"t": "fort", "g": 4},
 ]
+const MAPIDS := [3, 6, 9]
+const STORYKEY := ["3", "6", "2"]
+var camp := {}
+var cur_mid := 3
+var rare_got := 0
 var test := false
 var snd := {}
 var eng: AudioStreamPlayer
@@ -77,14 +81,15 @@ func _ready() -> void:
 	test = "--test" in OS.get_cmdline_user_args()
 	if not test:
 		_load_settings()
+	_load_cfg()
+	var cj := FileAccess.get_file_as_string("res://campaign.json")
+	camp = JSON.parse_string(cj) if cj != "" else {}
 	_env()
 	apply_settings()
 	mapmode = not ("--flat" in OS.get_cmdline_user_args())
 	if mapmode:
-		var ids := [3, 6, 9]
-		var mid: int = ids[randi() % ids.size()]
-		if int(S.map) in ids:
-			mid = int(S.map)
+		var ids := MAPIDS
+		var mid: int = ids[(op / 3) % 3]
 		var ua := OS.get_cmdline_user_args()
 		for i in ua.size() - 1:
 			if ua[i] == "--map":
@@ -94,6 +99,7 @@ func _ready() -> void:
 		else:
 			_load_map("res://maps/map%d.glb" % mid)
 		_dress(mid == 9)
+		cur_mid = mid
 	else:
 		_terrain()
 		_props()
@@ -117,7 +123,6 @@ func _ready() -> void:
 	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, true)
 	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, true)
 	pl = vs[0]
-	_load_cfg()
 	_start_op()
 	if "--nohud" in OS.get_cmdline_user_args():
 		hud.visible = false
@@ -1083,28 +1088,89 @@ func _wav(parts: Array, dur: float, loop := false) -> AudioStreamWAV:
 		w.loop_end = n
 	return w
 
-func _sounds() -> void:
-	snd["cannon"] = _wav([[110, 35, 0, 0.55, 0.2, 1.0, 0.0], [0, 0, 0, 0.4, 1.0, 0.6, 0.1], [2200, 300, 0, 0.04, 0.7, 0.5, 0.0]], 0.6)
-	snd["mg"] = _wav([[900, 300, 0, 0.06, 0.5, 0.8, 0.0], [200, 120, 0, 0.05, 0.2, 0.5, 0.0]], 0.07)
-	snd["boom"] = _wav([[60, 22, 0, 1.0, 0.3, 1.0, 0.0], [0, 0, 0, 0.9, 1.0, 0.8, 0.05]], 1.0)
-	snd["hit"] = _wav([[1800, 700, 0, 0.12, 0.3, 0.7, 0.0], [120, 60, 0, 0.12, 0.4, 0.7, 0.0]], 0.15)
-	snd["switch"] = _wav([[300, 700, 0, 0.12, 0.1, 0.5, 0.0], [900, 900, 0.1, 0.16, 0.2, 0.4, 0.0]], 0.18)
-	var n := 11025
+func _nz(st: Dictionary, k: String, a: float) -> float:
+	var cur: float = st.get(k, 0.0)
+	cur += ((randf() * 2.0 - 1.0) - cur) * a
+	st[k] = cur
+	return cur
+
+func _ph(st: Dictionary, k: String, f: float) -> float:
+	var p: float = st.get(k, 0.0) + TAU * f / 22050.0
+	st[k] = p
+	return sin(p)
+
+func _synth(dur: float, f: Callable, loop := false) -> AudioStreamWAV:
+	var n := int(22050.0 * dur)
 	var b := PackedByteArray()
 	b.resize(n * 2)
-	var ls := 0.0
+	var st := {}
 	for i in n:
 		var t := float(i) / 22050.0
-		ls += (randf() * 2.0 - 1.0 - ls) * 0.08
-		var v := sin(TAU * 40.0 * t) * 0.55 + sin(TAU * 80.0 * t + 0.4) * 0.3 + sin(TAU * 120.0 * t) * 0.14 + ls * 0.3
-		b.encode_s16(i * 2, int(clampf(v * 0.6, -1.0, 1.0) * 32000))
+		var v: float = f.call(t, st)
+		var rem := float(n - i) / 22050.0
+		if rem < 0.02 and not loop:
+			v *= rem / 0.02
+		b.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32000))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = 22050
 	w.data = b
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = n
-	snd["engine"] = w
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+	return w
+
+func _sounds() -> void:
+	snd["cannon"] = _synth(1.3, func(t: float, st: Dictionary) -> float:
+		var crack := (randf() * 2.0 - 1.0) * exp(-t * 70.0) * 0.9
+		var thump := _ph(st, "p", 30.0 + 75.0 * exp(-t * 9.0)) * exp(-t * 4.5) * 0.95
+		var body := _nz(st, "a", 0.12) * exp(-t * 9.0) * 1.6
+		var tail := _nz(st, "b", 0.03) * exp(-t * 2.6) * 0.9
+		return (crack + thump + body + tail) * 0.8)
+	snd["boom"] = _synth(2.2, func(t: float, st: Dictionary) -> float:
+		var sub := _ph(st, "p", 18.0 + 50.0 * exp(-t * 2.5)) * exp(-t * 1.7)
+		var rum := _nz(st, "a", 0.035) * exp(-t * 1.3) * 2.4
+		var crack := (randf() * 2.0 - 1.0) * exp(-t * 45.0) * 0.8
+		if randf() < 0.012 * exp(-t * 1.2) and t > 0.2:
+			st["c"] = 1.0
+		var cv: float = st.get("c", 0.0)
+		st["c"] = cv * 0.93
+		var cr := (randf() * 2.0 - 1.0) * cv * 0.45
+		return (sub * 0.9 + rum + crack + cr) * 0.75)
+	snd["mg"] = _synth(0.1, func(t: float, st: Dictionary) -> float:
+		var n1 := (randf() * 2.0 - 1.0) * exp(-t * 60.0) * 0.8
+		var n2 := _nz(st, "a", 0.3) * exp(-t * 30.0) * 1.2
+		var th := _ph(st, "p", 140.0) * exp(-t * 45.0) * 0.6
+		return (n1 + n2 + th) * 0.7)
+	snd["hit"] = _synth(0.3, func(t: float, st: Dictionary) -> float:
+		var a := _ph(st, "p", 1500.0) * exp(-t * 40.0)
+		var b := _ph(st, "q", 2310.0) * exp(-t * 55.0) * 0.6
+		var c := (randf() * 2.0 - 1.0) * exp(-t * 90.0)
+		return (a + b + c) * 0.55)
+	snd["pickup"] = _synth(0.5, func(t: float, st: Dictionary) -> float:
+		var a := _ph(st, "p", 988.0) * exp(-t * 9.0) * 0.5
+		var u := maxf(0.0, t - 0.08)
+		var b := _ph(st, "q", 1319.0) * exp(-u * 9.0) * 0.5 if t > 0.08 else 0.0
+		return a + b)
+	snd["switch"] = _synth(0.4, func(t: float, st: Dictionary) -> float:
+		var c1 := _nz(st, "a", 0.2) * exp(-t * 30.0) * 1.3 + _ph(st, "p", 90.0) * exp(-t * 18.0) * 0.8
+		var u := maxf(0.0, t - 0.16)
+		var c2 := (_nz(st, "b", 0.25) * exp(-u * 35.0) * 1.1 + _ph(st, "q", 120.0) * exp(-u * 20.0) * 0.7) if t > 0.16 else 0.0
+		return (c1 + c2) * 0.6)
+	snd["ui"] = _synth(0.07, func(t: float, st: Dictionary) -> float:
+		return (_ph(st, "p", 700.0) * 0.5 + (randf() * 2.0 - 1.0) * 0.2) * exp(-t * 70.0) * 0.6)
+	var ef := func(t: float, st: Dictionary) -> float:
+		var base := sin(TAU * 38.0 * t) * 0.5 + sin(TAU * 76.0 * t + 0.4) * 0.3 + sin(TAU * 114.0 * t) * 0.15
+		var am := 0.75 + 0.25 * sin(TAU * 12.0 * t)
+		return (base * am + _nz(st, "a", 0.06) * 0.35) * 0.55
+	snd["engine"] = _synth(1.0, ef, true)
+
+func ui_click() -> void:
+	var a := AudioStreamPlayer.new()
+	a.stream = snd["ui"]
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
 
 func _play(k: String, pos: Vector3, db := 0.0) -> void:
 	var t := Time.get_ticks_msec()
@@ -1169,11 +1235,87 @@ func _fire(v: Dictionary, mg: bool) -> void:
 	_play("cannon" if big else "mg", gt.origin, 2.0 if big else -4.0)
 	if big:
 		_boom(gt.origin + dir * 1.0, 0.9, false)
+		_muzzle(gt.origin + dir * 1.2, dir)
 	if v == pl:
 		if S.shake:
 			shake = maxf(shake, 0.25 if big else 0.06)
 
+func _light(p: Vector3, col: Color, energy: float, rng_: float, life: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng_
+	l.shadow_enabled = false
+	l.position = p
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, life)
+	tw.tween_callback(l.queue_free)
+
+func _smoke(p: Vector3, amount: int, size: float, life: float, col: Color, vel: Vector3, spread: float) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = amount
+	f.one_shot = true
+	f.explosiveness = 0.85
+	f.lifetime = life
+	f.direction = vel.normalized() if vel.length() > 0.01 else Vector3.UP
+	f.spread = spread
+	f.initial_velocity_min = vel.length() * 0.5
+	f.initial_velocity_max = vel.length()
+	f.gravity = Vector3(0, 0.8, 0)
+	var sm := SphereMesh.new()
+	sm.radius = size
+	sm.height = size * 2.0
+	sm.radial_segments = 6
+	sm.rings = 3
+	f.mesh = sm
+	var fm := StandardMaterial3D.new()
+	fm.vertex_color_use_as_albedo = true
+	fm.albedo_color = Color.WHITE
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f.material_override = fm
+	var gr := Gradient.new()
+	gr.set_color(0, Color(col.r, col.g, col.b, 0.7))
+	gr.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	f.color_ramp = gr
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.4))
+	sc.add_point(Vector2(1, 1.8))
+	f.scale_amount_curve = sc
+	f.position = p
+	add_child(f)
+	f.emitting = true
+	get_tree().create_timer(life + 0.3).timeout.connect(f.queue_free)
+
+func _muzzle(p: Vector3, dir: Vector3) -> void:
+	_light(p, Color(1, 0.7, 0.35), 4.0, 16.0, 0.14)
+	_smoke(p, 7, 0.35, 1.1, Color(0.75, 0.72, 0.68), dir * 4.0, 25.0)
+
 func _boom(p: Vector3, s: float, sound := true) -> void:
+	if s > 1.0:
+		_light(p, Color(1, 0.6, 0.25), 7.0, 30.0 * s, 0.55)
+		_smoke(p, 10, 0.9, 3.2, Color(0.12, 0.12, 0.12), Vector3(0, 5, 0), 30.0)
+		var ring := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 1.0
+		cy.bottom_radius = 1.0
+		cy.height = 0.08
+		cy.radial_segments = 20
+		ring.mesh = cy
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = Color(1, 0.9, 0.7, 0.5)
+		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring.material_override = rm
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.position = p
+		add_child(ring)
+		var rt := create_tween().set_parallel(true)
+		rt.tween_property(ring, "scale", Vector3(9.0 * s, 1, 9.0 * s), 0.45)
+		rt.tween_property(rm, "albedo_color:a", 0.0, 0.45)
+		rt.chain().tween_callback(ring.queue_free)
+
 	var n := Node3D.new()
 	n.position = p
 	add_child(n)
@@ -1378,7 +1520,7 @@ func _input(ev: InputEvent) -> void:
 			_switch()
 
 func btn_rects(sz: Vector2) -> Dictionary:
-	return {"fire": [Vector2(sz.x - 120, sz.y - 120), 78.0], "mg": [Vector2(sz.x - 250, sz.y - 70), 46.0], "cam": [Vector2(sz.x - 70, sz.y - 270), 44.0], "sw": [Vector2(sz.x - 190, sz.y - 215), 44.0]}
+	return {"fire": [Vector2(sz.x - 115, sz.y - 125), 80.0], "mg": [Vector2(sz.x - 255, sz.y - 78), 50.0], "cam": [Vector2(sz.x - 62, sz.y - 275), 44.0], "sw": [Vector2(sz.x - 190, sz.y - 215), 48.0]}
 
 func _btn_at(p: Vector2, sz: Vector2) -> String:
 	var r := btn_rects(sz)
@@ -1414,13 +1556,13 @@ func _menu_tick(dt: float) -> void:
 		ui_t += dt
 		if ui_t > 2.5:
 			ui_t = 0.0
-			var names := ["main", "maps", "settings", "pause"]
+			var names := ["main", "brief", "maps", "settings"]
 			get_viewport().get_texture().get_image().save_png("/tmp/ui_%s.png" % names[ui_seq])
 			ui_seq += 1
 			if ui_seq >= names.size():
 				get_tree().quit()
 				return
-			menu_from_main = ui_seq != 3
+			menu_from_main = true
 			ui._show(names[ui_seq])
 	if ui != null and ui.screen != "pause" and not pl.is_empty():
 		var c: Vector3 = pl.n.global_position
@@ -1652,12 +1794,11 @@ func draw_hud(c: Control) -> void:
 				c.draw_circle(rc + sp, 4.0, Color(1, 0.25, 0.2) if v.team == 1 else Color(0.3, 0.8, 1.0))
 		c.draw_circle(rc, 4.0, Color.WHITE)
 	var pg := _prog()
-	var o: Dictionary = OPS[op % OPS.size()]
+	var o := _cop()
 	var tx := "%d / %d" % [pg.x, pg.y]
-	if o.t == "survive":
-		tx = "اصمد %d ث" % int(maxf(0.0, pg.y - pg.x))
 	_t(c, o.n, Vector2(sz.x / 2.0 - 250, 22), 20, Color(1, 1, 1, 0.8), 500)
-	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: ", "survive": ""}[o.t] + tx, Vector2(sz.x / 2.0 - 150, 52), 28, gold, 300)
+	_t(c, "جانبي: صندوق الغنائم النادر %d/1" % rare_got, Vector2(sz.x / 2.0 - 150, 88), 18, Color(0.8, 0.55, 1.0), 300)
+	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: "}[o.t] + tx, Vector2(sz.x / 2.0 - 150, 52), 28, gold, 300)
 	_t(c, "مستوى الترقية %d" % lvl, Vector2(sz.x - 330, 26), 20, Color(0.6, 1, 0.6), 240)
 	if ui != null:
 		c.draw_circle(Vector2(sz.x - 48, 48), 30.0, Color(0, 0, 0, 0.5))
@@ -1680,19 +1821,56 @@ func draw_hud(c: Control) -> void:
 	if msg_t > 0.0:
 		_t(c, msg, Vector2(sz.x / 2.0 - 400, 82), 26, Color.WHITE, 800)
 	# أدوات التحكم
-	if joy_id >= 0:
-		c.draw_circle(joy_c, 80.0, Color(1, 1, 1, 0.12))
-		c.draw_circle(joy_c + joy * 80.0, 36.0, Color(1, 1, 1, 0.35))
-	else:
-		c.draw_circle(Vector2(130, sz.y - 150), 70.0, Color(1, 1, 1, 0.1))
+	var jc := joy_c if joy_id >= 0 else Vector2(130, sz.y - 150)
+	var jk := joy * 80.0 if joy_id >= 0 else Vector2.ZERO
+	c.draw_circle(jc, 84.0, Color(0, 0, 0, 0.28))
+	c.draw_arc(jc, 84.0, 0, TAU, 48, Color(1, 0.9, 0.55, 0.55), 3.0)
+	c.draw_arc(jc, 52.0, 0, TAU, 40, Color(1, 1, 1, 0.14), 2.0)
+	for q in 4:
+		var dv := Vector2.from_angle(q * PI / 2.0 - PI / 2.0)
+		c.draw_colored_polygon(PackedVector2Array([jc + dv * 70.0, jc + dv * 58.0 + dv.orthogonal() * 7.0, jc + dv * 58.0 - dv.orthogonal() * 7.0]), Color(1, 1, 1, 0.3))
+	c.draw_circle(jc + jk, 38.0, Color(0, 0, 0, 0.35))
+	c.draw_circle(jc + jk, 34.0, Color(0.95, 0.8, 0.4, 0.75 if joy_id >= 0 else 0.45))
+	c.draw_arc(jc + jk, 34.0, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0)
 	var br := btn_rects(sz)
-	var labels := {"fire": "أطلق", "mg": "رشاش", "cam": "منظور", "sw": "ركوب"}
+	var rl := 1.0
+	if not pl.is_empty():
+		rl = 1.0 - clampf(pl.cd / maxf(0.01, pl.rl), 0.0, 1.0)
 	for k in br:
 		var on: bool = btn_ids.values().has(k)
-		var col := Color(0.85, 0.2, 0.15, 0.55) if k == "fire" else Color(0.2, 0.35, 0.6, 0.5)
-		c.draw_circle(br[k][0], br[k][1], col if not on else col.lightened(0.3))
-		c.draw_arc(br[k][0], br[k][1], 0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
-		c.draw_string(font, br[k][0] + Vector2(-50, 8), labels[k], HORIZONTAL_ALIGNMENT_CENTER, 100, 22, Color.WHITE)
+		var p: Vector2 = br[k][0]
+		var r: float = br[k][1]
+		var base := Color(0.8, 0.22, 0.12) if k == "fire" else Color(0.18, 0.32, 0.5)
+		c.draw_circle(p + Vector2(0, 4), r + 3.0, Color(0, 0, 0, 0.35))
+		c.draw_circle(p, r, Color(base.r, base.g, base.b, 0.8 if on else 0.55))
+		c.draw_circle(p, r * 0.78, Color(base.lightened(0.25).r, base.lightened(0.25).g, base.lightened(0.25).b, 0.35 if on else 0.18))
+		c.draw_arc(p, r, 0, TAU, 40, Color(1, 0.92, 0.6, 0.9 if on else 0.6), 3.0 if on else 2.0)
+		var ic := Color(1, 1, 1, 0.95)
+		match k:
+			"fire":
+				c.draw_arc(p, r * 0.42, 0, TAU, 24, ic, 3.0)
+				for q in 4:
+					var dv := Vector2.from_angle(q * PI / 2.0)
+					c.draw_line(p + dv * r * 0.28, p + dv * r * 0.66, ic, 3.0)
+				c.draw_circle(p, 4.0, ic)
+				if rl < 1.0:
+					c.draw_arc(p, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * rl, 40, Color(1, 0.85, 0.3), 5.0)
+			"mg":
+				for q in 3:
+					var bx := p.x - 16.0 + q * 16.0
+					c.draw_rect(Rect2(bx - 4, p.y - 14, 8, 22), ic)
+					c.draw_circle(Vector2(bx, p.y - 14), 4.0, ic)
+			"cam":
+				c.draw_rect(Rect2(p.x - 17, p.y - 10, 34, 22), ic, false, 3.0)
+				c.draw_circle(p + Vector2(0, 1), 6.0, ic)
+				c.draw_rect(Rect2(p.x - 8, p.y - 15, 14, 5), ic)
+			"sw":
+				c.draw_arc(p, 15.0, -2.6, 0.4, 14, ic, 3.0)
+				c.draw_arc(p, 15.0, 0.54, 3.54, 14, ic, 3.0)
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(18, -6), p + Vector2(9, -3), p + Vector2(17, 4)]), ic)
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(-18, 6), p + Vector2(-9, 3), p + Vector2(-17, -4)]), ic)
+		var labels := {"fire": "نار", "mg": "رشاش", "cam": "منظور", "sw": "ركوب"}
+		c.draw_string(font, p + Vector2(-50, r + 18.0), labels[k], HORIZONTAL_ALIGNMENT_CENTER, 100, 16, Color(1, 1, 1, 0.85))
 
 # ---------------------------------------------------------------- اختبار آلي
 func _autotest() -> void:
@@ -1775,6 +1953,22 @@ func _rand_pos(rmin: float, rmax: float) -> Vector2:
 			return p
 	return p
 
+func _cop() -> Dictionary:
+	var d: Dictionary = OPS[op % 3].duplicate()
+	var mi := maxi(MAPIDS.find(cur_mid), 0)
+	var c: Dictionary = camp.get(STORYKEY[mi], {})
+	var ops: Array = c.get("ops", [])
+	var o: Dictionary = ops[op % 3] if ops.size() > op % 3 else {}
+	d["n"] = "العملية %d: %s" % [op % 3 + 1, o.get("title", "")]
+	d["map"] = c.get("name", "")
+	d["story"] = c.get("story", "")
+	d["desc"] = o.get("desc", "")
+	d["main"] = o.get("main", "")
+	d["side"] = o.get("side", [])
+	if d.t == "kill":
+		d["g"] = d.g + 2 * (op / 9)
+	return d
+
 func _start_op() -> void:
 	for c in crates:
 		c.n.queue_free()
@@ -1782,20 +1976,25 @@ func _start_op() -> void:
 	fort.clear()
 	kills = 0
 	got = 0
+	rare_got = 0
 	op_t = 0.0
 	next_t = 0.0
 	lost = false
-	var o: Dictionary = OPS[op % OPS.size()]
-	var rnd := op / OPS.size()
-	wave_len = {"kill": 25.0, "crates": 30.0, "fort": 45.0, "survive": 11.0}[o.t]
-	wave_t = 12.0
-	var n_en := 5
+	var o := _cop()
+	var n_en := 0
 	if o.t == "crates":
-		n_en = 4
-		for i in 6:
-			_drop(_rand_pos(60, 200), "sup")
-	elif o.t == "fort":
-		n_en = 2
+		wave_len = 40.0
+		wave_t = 55.0
+		for i in 5:
+			_drop(_rand_pos(25, 120), "sup")
+	elif o.t == "kill":
+		wave_len = 22.0
+		wave_t = 14.0
+		n_en = 3
+	else:
+		wave_len = 40.0
+		wave_t = 30.0
+		n_en = 1
 		fort_c = _rand_pos(150, 210)
 		for i in 4:
 			var a := i * TAU / 4.0 + 0.4
@@ -1803,11 +2002,11 @@ func _start_op() -> void:
 			var d := _spawn("heavy" if i % 2 == 0 else "tank", Vector3(q.x, 0, q.y), 1, a + PI, true)
 			d["guard"] = true
 			fort.append(d)
+	_drop(_rand_pos(120, 220), "rare")
 	for i in n_en:
 		_spawn_enemy()
-	var g: int = o.g + (4 * rnd if o.t == "kill" else 0)
-	var txt: String = {"kill": "دمّر %d آلية معادية" % g, "crates": "اجمع %d صناديق إمداد (النقاط الصفراء في الرادار)" % o.g, "fort": "دمّر حراس الحصن (النقطة البرتقالية)", "survive": "اصمد %d ثانية أمام الموجات" % o.g}[o.t]
-	_say(o.n + " — " + txt, 6.0)
+	if ui != null:
+		ui._show("brief")
 
 func _drop(p: Vector2, k: String) -> void:
 	var n := Node3D.new()
@@ -1815,7 +2014,7 @@ func _drop(p: Vector2, k: String) -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(2.0, 1.6, 2.0)
 	m.mesh = bm
-	var col := Color(0.95, 0.8, 0.2) if k == "sup" else Color(0.3, 0.95, 0.4)
+	var col: Color = {"sup": Color(0.95, 0.8, 0.2), "rare": Color(0.75, 0.4, 1.0)}.get(k, Color(0.3, 0.95, 0.4))
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col
 	mat.emission_enabled = true
@@ -1842,10 +2041,10 @@ func _drop(p: Vector2, k: String) -> void:
 	crates.append({"n": n, "p": p, "k": k, "m": m})
 
 func _prog() -> Vector2:
-	var o: Dictionary = OPS[op % OPS.size()]
+	var o := _cop()
 	match o.t:
 		"kill":
-			return Vector2(kills, o.g + 4 * (op / OPS.size()))
+			return Vector2(kills, o.g)
 		"crates":
 			return Vector2(got, o.g)
 		"fort":
@@ -1859,7 +2058,7 @@ func _prog() -> Vector2:
 func _objs() -> Array:
 	var r: Array = []
 	for c in crates:
-		r.append([c.p, Color(1, 0.85, 0.2) if c.k == "sup" else Color(0.3, 1, 0.4)])
+		r.append([c.p, {"sup": Color(1, 0.85, 0.2), "rare": Color(0.75, 0.4, 1.0)}.get(c.k, Color(0.3, 1, 0.4))])
 	for f in fort:
 		if f.alive:
 			r.append([f.pos, Color(1, 0.55, 0.1)])
@@ -1869,14 +2068,17 @@ func _op_tick(dt: float) -> void:
 	if next_t > 0.0:
 		next_t -= dt
 		if next_t <= 0.0:
-			if not lost:
-				op += 1
-				lvl += 1
-				save_cfg()
 			if lost:
 				get_tree().reload_current_scene()
 			else:
-				_start_op()
+				op += 1
+				lvl += 1
+				save_cfg()
+				if op % 3 == 0:
+					Engine.set_meta("skip_menu", true)
+					get_tree().reload_current_scene()
+				else:
+					_start_op()
 		return
 	for i in range(crates.size() - 1, -1, -1):
 		var c: Dictionary = crates[i]
@@ -1886,16 +2088,19 @@ func _op_tick(dt: float) -> void:
 			if v.alive and v.team == 0 and v.pos.distance_to(c.p) < 8.0:
 				if c.k == "sup":
 					got += 1
-					_say("استلمت إمدادات %d / %d" % [got, OPS[1].g], 2.0)
+					_say("استلمت إمدادات %d / %d" % [got, int(_cop().g)], 2.0)
+				elif c.k == "rare":
+					rare_got += 1
+					lvl += 1
+					_say("صندوق الغنائم النادر! ترقية +1", 3.0)
 				else:
 					v.hp = minf(v.max, v.hp + v.max * 0.35)
 					_say("تم إصلاح المركبة", 2.0)
+				_play("pickup", c.n.global_position, 2.0)
 				c.n.queue_free()
 				crates.remove_at(i)
 				break
-	var o: Dictionary = OPS[op % OPS.size()]
-	if o.t == "survive":
-		op_t += dt
+	var o := _cop()
 	var pg := _prog()
 	if pg.x >= pg.y and not (o.t == "fort" and fort.is_empty()):
 		next_t = 4.0

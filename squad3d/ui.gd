@@ -22,7 +22,7 @@ func _ready() -> void:
 	knob = _make_knob()
 	if Engine.has_meta("skip_menu"):
 		Engine.remove_meta("skip_menu")
-		_show("none")
+		_show("brief")
 	else:
 		_show("main")
 
@@ -78,6 +78,7 @@ func _btn(t: String, cb: Callable, primary := false, h := 72) -> Button:
 	b.add_theme_stylebox_override("pressed", _sb(bg.darkened(0.2), Color(1, 0.92, 0.6), 3, 12))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(cb)
+	b.pressed.connect(g.ui_click)
 	b.pivot_offset = Vector2(200, h / 2.0)
 	b.button_down.connect(func(): create_tween().tween_property(b, "scale", Vector2(0.97, 0.97), 0.06))
 	b.button_up.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE, 0.08))
@@ -161,6 +162,8 @@ func _show(s: String) -> void:
 			_settings()
 		"pause":
 			_pause()
+		"brief":
+			_brief()
 
 func _main() -> void:
 	_dim(0.12)
@@ -174,7 +177,7 @@ func _main() -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 10)
 	vb.add_child(sp)
-	var lab := "تابع — العملية %d" % (g.op % g.OPS.size() + 1) if g.op > 0 else "ابدأ العملية"
+	var lab := "تابع — العملية %d" % (g.op % 3 + 1) if g.op > 0 else "ابدأ الحملة"
 	for e in [[lab, _start, true], ["اختيار الخريطة", func(): g.menu_from_main = true; _show("maps"), false], ["الإعدادات", func(): g.menu_from_main = true; _show("settings"), false], ["خروج", func(): get_tree().quit(), false]]:
 		var b := _btn(e[0], e[1], e[2])
 		vb.add_child(b)
@@ -186,7 +189,7 @@ func _main() -> void:
 	_fade_in(items)
 
 func _start() -> void:
-	_show("none")
+	_show("brief")
 
 func _maps() -> void:
 	_dim(0.82)
@@ -204,7 +207,7 @@ func _maps() -> void:
 	root.add_child(hb)
 	var cards: Array = []
 	for m in MAPS:
-		var sel: bool = g.S.map == m.id
+		var sel: bool = g.cur_mid == m.id
 		var c := Button.new()
 		c.custom_minimum_size = Vector2(340, 360)
 		c.add_theme_stylebox_override("normal", _sb(Color(0.1, 0.11, 0.12, 0.95), gold if sel else Color(0.4, 0.38, 0.3), 4 if sel else 2, 16))
@@ -240,7 +243,7 @@ func _maps() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)
-	var rb := _btn("عشوائية", func(): _pick_map(0), g.S.map == 0, 64)
+	var rb := _btn("عشوائية", func(): _pick_map(0), false, 64)
 	rb.custom_minimum_size = Vector2(240, 64)
 	var bb := _btn("رجوع", func(): _show("main" if g.menu_from_main else "pause"), false, 64)
 	bb.custom_minimum_size = Vector2(240, 64)
@@ -250,7 +253,9 @@ func _maps() -> void:
 	_fade_in(cards)
 
 func _pick_map(id: int) -> void:
-	g.S.map = id
+	g.S.map = 0
+	if id > 0:
+		g.op = g.MAPIDS.find(id) * 3
 	g.save_cfg()
 	Engine.set_meta("skip_menu", true)
 	get_tree().reload_current_scene()
@@ -333,3 +338,26 @@ func _pause() -> void:
 		g.menu_from_main = false
 		_show("settings")))
 	vb.add_child(_btn("القائمة الرئيسية", func(): get_tree().reload_current_scene()))
+
+func _wl(t: String, size: int, col: Color) -> Label:
+	var l := _lbl(t, size, col, HORIZONTAL_ALIGNMENT_RIGHT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(820, 0)
+	return l
+
+func _brief() -> void:
+	_dim(0.7)
+	var o: Dictionary = g._cop()
+	var vb := _center_panel(900)
+	vb.add_child(_lbl(String(o.map), 30, gold))
+	vb.add_child(_lbl(String(o.n), 26, cream))
+	var st := String(o.story)
+	if st.length() > 0:
+		vb.add_child(_wl(st, 16, Color(0.78, 0.76, 0.68)))
+	vb.add_child(_wl("المهمة الرئيسية", 22, gold))
+	vb.add_child(_wl(String(o.main), 20, cream))
+	vb.add_child(_wl("المهام الجانبية", 22, Color(0.8, 0.55, 1.0)))
+	var sd: Array = o.side
+	for i in mini(sd.size(), 2):
+		vb.add_child(_wl("• " + String(sd[i]), 15, Color(0.85, 0.83, 0.75)))
+	vb.add_child(_btn("انطلق", func(): _show("none"), true, 60))
