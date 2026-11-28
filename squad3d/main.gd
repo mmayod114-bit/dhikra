@@ -3,6 +3,7 @@ extends Node3D
 
 var HALF := 250.0
 var mapmode := false
+var flat := false
 var hg := PackedFloat32Array()
 var hg_nx := 0
 var hg_nz := 0
@@ -57,7 +58,13 @@ func _ready() -> void:
 	_env()
 	mapmode = not ("--flat" in OS.get_cmdline_user_args())
 	if mapmode:
-		_load_map("res://maps/map3.glb")
+		var ids := [3, 6]
+		var mid: int = ids[randi() % ids.size()]
+		var ua := OS.get_cmdline_user_args()
+		for i in ua.size() - 1:
+			if ua[i] == "--map":
+				mid = int(ua[i + 1])
+		_load_map("res://maps/map%d.glb" % mid)
 	else:
 		_terrain()
 		_props()
@@ -124,49 +131,61 @@ func _env() -> void:
 func _load_map(path: String) -> void:
 	var root: Node3D = load(path).instantiate()
 	add_child(root)
-	var skip := ["Terrain_Main", "Riverbed_Sand", "Dirt_Roads_Main", "Highland_Path", "Terrain_Lights"]
-	var tm: MeshInstance3D = root.get_node("Terrain_Main")
-	var vv: PackedVector3Array = tm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var mn := Vector3(1e9, 1e9, 1e9)
-	var mx := Vector3(-1e9, -1e9, -1e9)
-	for v in vv:
-		mn = mn.min(v)
-		mx = mx.max(v)
+	var kids: Array = root.get_children()
+	var tm: MeshInstance3D = null
+	for c in kids:
+		if String(c.name).ends_with("Terrain_Main"):
+			tm = c
 	hg_st = 4.0
-	hg_x0 = mn.x
-	hg_z0 = mn.z
-	hg_nx = int(round((mx.x - mn.x) / hg_st)) + 1
-	hg_nz = int(round((mx.z - mn.z) / hg_st)) + 1
-	hg.resize(hg_nx * hg_nz)
-	hg.fill(0.0)
-	for v in vv:
-		var ix := int(round((v.x - mn.x) / hg_st))
-		var iz := int(round((v.z - mn.z) / hg_st))
-		hg[iz * hg_nx + ix] = v.y
-	HALF = minf(mx.x, mx.z) - 8.0
-	for tn in ["Terrain_Main", "Riverbed_Sand", "Dirt_Roads_Main", "Highland_Path"]:
-		var tmi: MeshInstance3D = root.get_node(tn)
-		tmi.material_override = _terrain_mat(tn)
-		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for c in root.get_children():
-		if c.name in skip or not (c is MeshInstance3D):
+	if tm != null:
+		var vv: PackedVector3Array = tm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var mn := Vector3(1e9, 1e9, 1e9)
+		var mx := Vector3(-1e9, -1e9, -1e9)
+		for v in vv:
+			mn = mn.min(v)
+			mx = mx.max(v)
+		hg_x0 = mn.x
+		hg_z0 = mn.z
+		hg_nx = int(round((mx.x - mn.x) / hg_st)) + 1
+		hg_nz = int(round((mx.z - mn.z) / hg_st)) + 1
+		hg.resize(hg_nx * hg_nz)
+		hg.fill(0.0)
+		for v in vv:
+			var ix := int(round((v.x - mn.x) / hg_st))
+			var iz := int(round((v.z - mn.z) / hg_st))
+			hg[iz * hg_nx + ix] = v.y
+		HALF = minf(mx.x, mx.z) - 8.0
+		flat = false
+	else:
+		flat = true
+		HALF = 118.0
+	for c in kids:
+		var mi := c as MeshInstance3D
+		if mi == null:
 			continue
-		var bb: AABB = c.mesh.get_aabb()
-		var o: Vector3 = c.position
-		var cx: float = o.x + bb.get_center().x
-		var cz: float = o.z + bb.get_center().z
+		var nm := String(c.name)
+		if nm.ends_with("Terrain_Main") and not flat:
+			mi.material_override = _terrain_mat(nm)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif nm in ["Riverbed_Sand", "Dirt_Roads_Main", "Highland_Path"]:
+			mi.material_override = _terrain_mat(nm)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var bb: AABB = mi.mesh.get_aabb()
+		if bb.size.x > 40.0 or bb.size.z > 40.0 or bb.end.y < 0.6 or bb.size.y < 0.3:
+			continue
+		if nm.begins_with("Terrain") or nm.begins_with("Desert_") or nm.begins_with("Dune") or nm.begins_with("Floodlight") or nm.begins_with("Player_"):
+			continue
+		var o: Vector3 = mi.position
 		var r := clampf(maxf(bb.size.x, bb.size.z) * 0.42, 0.8, 14.0)
-		obst.append([cx, cz, r, bb.end.y])
-	# موضع البداية: أبعد نقطة مستوية عن العوائق
+		obst.append([o.x + bb.get_center().x, o.z + bb.get_center().z, r, bb.end.y])
 	var best := -1e9
-	for gx in range(-90, 91, 10):
-		for gz in range(-90, 91, 10):
-			var sc := 0.0
+	for gx in range(-int(HALF) + 12, int(HALF) - 11, 10):
+		for gz in range(-int(HALF) + 12, int(HALF) - 11, 10):
 			var dmin := 1e9
 			for ob in obst:
 				dmin = minf(dmin, Vector2(gx - ob[0], gz - ob[1]).length() - ob[2])
 			var sl := absf(hgt(gx + 8, gz) - hgt(gx - 8, gz)) + absf(hgt(gx, gz + 8) - hgt(gx, gz - 8))
-			sc = minf(dmin, 25.0) - sl * 3.0
+			var sc := minf(dmin, 25.0) - sl * 3.0
 			if sc > best:
 				best = sc
 				sp = Vector3(gx, 0, gz)
@@ -291,6 +310,8 @@ func _terrain_mat(nm: String) -> ShaderMaterial:
 	return m
 
 func hgt(x: float, z: float) -> float:
+	if mapmode and flat:
+		return 0.0
 	if mapmode:
 		var fx := clampf((x - hg_x0) / hg_st, 0.0, hg_nx - 1.001)
 		var fz := clampf((z - hg_z0) / hg_st, 0.0, hg_nz - 1.001)
