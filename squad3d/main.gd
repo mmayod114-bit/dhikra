@@ -32,7 +32,22 @@ var kills := 0
 var flash := 0.0
 var shake := 0.0
 var wave_t := 20.0
-var won := false
+var op := 0
+var lvl := 0
+var op_t := 0.0
+var got := 0
+var next_t := 0.0
+var lost := false
+var wave_len := 25.0
+var crates: Array = []
+var fort: Array = []
+var fort_c := Vector2.ZERO
+const OPS := [
+	{"n": "العملية ١: الاشتباك الأول", "t": "kill", "g": 10},
+	{"n": "العملية ٢: قافلة الإمداد", "t": "crates", "g": 6},
+	{"n": "العملية ٣: اقتحام الحصن", "t": "fort", "g": 4},
+	{"n": "العملية ٤: الصمود", "t": "survive", "g": 100},
+]
 var test := false
 var snd := {}
 var eng: AudioStreamPlayer
@@ -92,9 +107,8 @@ func _ready() -> void:
 	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, false)
 	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, false)
 	pl = vs[0]
-	for i in 6:
-		_spawn_enemy()
-	_say("العملية الأولى: دمّر %d آلية معادية" % KILLS_GOAL, 5.0)
+	_load_cfg()
+	_start_op()
 	eng = AudioStreamPlayer.new()
 	eng.stream = snd["engine"]
 	eng.volume_db = -10.0
@@ -1175,6 +1189,10 @@ func _boom(p: Vector3, s: float, sound := true) -> void:
 func _damage(v: Dictionary, a: float, src) -> void:
 	if not v.alive:
 		return
+	if src != null and src.team == 0 and v.team == 1:
+		a *= 1.0 + 0.12 * lvl
+	elif v.team == 0:
+		a /= 1.0 + 0.1 * lvl
 	v.hp -= a
 	if v == pl:
 		flash = 0.35
@@ -1211,10 +1229,9 @@ func _damage(v: Dictionary, a: float, src) -> void:
 		v.n.add_child(f)
 		if v.team == 1 and src != null and src.team == 0:
 			kills += 1
-			_say("دُمّرت آلية معادية  %d / %d" % [kills, KILLS_GOAL], 2.0)
-			if kills >= KILLS_GOAL and not won:
-				won = true
-				_say("تمت المهمة! يمكنك المتابعة", 6.0)
+			_say("دُمّرت آلية معادية  %d" % kills, 2.0)
+			if rng.randf() < 0.3:
+				_drop(v.pos, "rep")
 		if v == pl:
 			_say("دُمّرت مركبتك — اركب مركبة أخرى", 4.0)
 
@@ -1361,8 +1378,9 @@ func _process(dt: float) -> void:
 		_move(v, dt)
 	_step_shots(dt)
 	wave_t -= dt
-	if wave_t <= 0.0:
-		wave_t = 25.0
+	_op_tick(dt)
+	if wave_t <= 0.0 and next_t <= 0.0:
+		wave_t = wave_len
 		_spawn_enemy()
 		_spawn_enemy()
 	_camera(dt)
@@ -1558,7 +1576,27 @@ func draw_hud(c: Control) -> void:
 			if sp.length() < 70.0:
 				c.draw_circle(rc + sp, 4.0, Color(1, 0.25, 0.2) if v.team == 1 else Color(0.3, 0.8, 1.0))
 		c.draw_circle(rc, 4.0, Color.WHITE)
-	_t(c, "تدمير: %d / %d" % [kills, KILLS_GOAL], Vector2(sz.x / 2.0 - 150, 38), 28, gold, 300)
+	var pg := _prog()
+	var o: Dictionary = OPS[op % OPS.size()]
+	var tx := "%d / %d" % [pg.x, pg.y]
+	if o.t == "survive":
+		tx = "اصمد %d ث" % int(maxf(0.0, pg.y - pg.x))
+	_t(c, o.n, Vector2(sz.x / 2.0 - 250, 22), 20, Color(1, 1, 1, 0.8), 500)
+	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: ", "survive": ""}[o.t] + tx, Vector2(sz.x / 2.0 - 150, 52), 28, gold, 300)
+	_t(c, "مستوى الترقية %d" % lvl, Vector2(sz.x - 260, 30), 20, Color(0.6, 1, 0.6), 240)
+	if not pl.is_empty():
+		for q in _objs():
+			var rel2: Vector2 = q[0] - pl.pos
+			var fw2 := Vector2(-sin(aim_yaw), -cos(aim_yaw))
+			var rt2 := Vector2(cos(aim_yaw), -sin(aim_yaw))
+			var sp2 := Vector2(rel2.dot(rt2), -rel2.dot(fw2)) * (72.0 / 170.0)
+			if sp2.length() > 66.0:
+				sp2 = sp2.normalized() * 66.0
+			c.draw_circle(rc + sp2, 5.0, q[1])
+			c.draw_arc(rc + sp2, 7.0, 0, TAU, 12, Color.WHITE, 1.5)
+	if next_t > 0.0:
+		c.draw_rect(Rect2(0, sz.y / 2.0 - 60, sz.x, 110), Color(0, 0, 0, 0.6))
+		_t(c, "انتهت المحاولة — إعادة" if lost else "تمت المهمة ✔ — ترقية المركبات", Vector2(sz.x / 2.0 - 350, sz.y / 2.0 - 10), 40, Color(1, 0.4, 0.3) if lost else Color(0.5, 1, 0.5), 700)
 	if msg_t > 0.0:
 		_t(c, msg, Vector2(sz.x / 2.0 - 400, 82), 26, Color.WHITE, 800)
 	# أدوات التحكم
@@ -1607,3 +1645,172 @@ func _autotest() -> void:
 		get_viewport().get_texture().get_image().save_png("/tmp/q3_fps.png")
 	if tt > 9.0:
 		get_tree().quit()
+
+# ---------------------------------------------------------------- العمليات
+func _load_cfg() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://sq3.cfg") == OK and not test:
+		op = int(cf.get_value("g", "op", 0))
+		lvl = int(cf.get_value("g", "lvl", 0))
+	var a := OS.get_cmdline_user_args()
+	var i := a.find("--op")
+	if i >= 0 and i + 1 < a.size():
+		op = int(a[i + 1])
+
+func _save_cfg() -> void:
+	if test:
+		return
+	var cf := ConfigFile.new()
+	cf.set_value("g", "op", op)
+	cf.set_value("g", "lvl", lvl)
+	cf.save("user://sq3.cfg")
+
+func _rand_pos(rmin: float, rmax: float) -> Vector2:
+	var p := Vector2.ZERO
+	for t in 30:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(rmin, rmax)
+		p = Vector2(sp.x + cos(a) * r, sp.z + sin(a) * r)
+		p.x = clampf(p.x, -HALF + 25, HALF - 25)
+		p.y = clampf(p.y, -HALF + 25, HALF - 25)
+		var ok := true
+		for ob in obst:
+			if Vector2(ob[0], ob[1]).distance_to(p) < ob[2] + 5.0:
+				ok = false
+				break
+		if ok:
+			return p
+	return p
+
+func _start_op() -> void:
+	for c in crates:
+		c.n.queue_free()
+	crates.clear()
+	fort.clear()
+	kills = 0
+	got = 0
+	op_t = 0.0
+	next_t = 0.0
+	lost = false
+	var o: Dictionary = OPS[op % OPS.size()]
+	var rnd := op / OPS.size()
+	wave_len = {"kill": 25.0, "crates": 30.0, "fort": 45.0, "survive": 11.0}[o.t]
+	wave_t = 12.0
+	var n_en := 5
+	if o.t == "crates":
+		n_en = 4
+		for i in 6:
+			_drop(_rand_pos(60, 200), "sup")
+	elif o.t == "fort":
+		n_en = 2
+		fort_c = _rand_pos(150, 210)
+		for i in 4:
+			var a := i * TAU / 4.0 + 0.4
+			var q := fort_c + Vector2(cos(a), sin(a)) * 20.0
+			var d := _spawn("heavy" if i % 2 == 0 else "tank", Vector3(q.x, 0, q.y), 1, a + PI, true)
+			d["guard"] = true
+			fort.append(d)
+	for i in n_en:
+		_spawn_enemy()
+	var g: int = o.g + (4 * rnd if o.t == "kill" else 0)
+	var txt: String = {"kill": "دمّر %d آلية معادية" % g, "crates": "اجمع %d صناديق إمداد (النقاط الصفراء في الرادار)" % o.g, "fort": "دمّر حراس الحصن (النقطة البرتقالية)", "survive": "اصمد %d ثانية أمام الموجات" % o.g}[o.t]
+	_say(o.n + " — " + txt, 6.0)
+
+func _drop(p: Vector2, k: String) -> void:
+	var n := Node3D.new()
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.0, 1.6, 2.0)
+	m.mesh = bm
+	var col := Color(0.95, 0.8, 0.2) if k == "sup" else Color(0.3, 0.95, 0.4)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 0.8
+	m.material_override = mat
+	m.position.y = 1.2
+	n.add_child(m)
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.25
+	cm.bottom_radius = 0.25
+	cm.height = 30.0
+	b.mesh = cm
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(col.r, col.g, col.b, 0.35)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material_override = bmat
+	b.position.y = 15.0
+	n.add_child(b)
+	add_child(n)
+	n.position = Vector3(p.x, hgt(p.x, p.y), p.y)
+	crates.append({"n": n, "p": p, "k": k, "m": m})
+
+func _prog() -> Vector2:
+	var o: Dictionary = OPS[op % OPS.size()]
+	match o.t:
+		"kill":
+			return Vector2(kills, o.g + 4 * (op / OPS.size()))
+		"crates":
+			return Vector2(got, o.g)
+		"fort":
+			var dead := 0
+			for f in fort:
+				if not f.alive:
+					dead += 1
+			return Vector2(dead, fort.size())
+	return Vector2(op_t, o.g)
+
+func _objs() -> Array:
+	var r: Array = []
+	for c in crates:
+		r.append([c.p, Color(1, 0.85, 0.2) if c.k == "sup" else Color(0.3, 1, 0.4)])
+	for f in fort:
+		if f.alive:
+			r.append([f.pos, Color(1, 0.55, 0.1)])
+	return r
+
+func _op_tick(dt: float) -> void:
+	if next_t > 0.0:
+		next_t -= dt
+		if next_t <= 0.0:
+			if not lost:
+				op += 1
+				lvl += 1
+				_save_cfg()
+			if lost:
+				get_tree().reload_current_scene()
+			else:
+				_start_op()
+		return
+	for i in range(crates.size() - 1, -1, -1):
+		var c: Dictionary = crates[i]
+		c.m.rotation.y += dt * 1.5
+		c.m.position.y = 1.2 + sin(tt * 2.0 + i) * 0.25
+		for v in vs:
+			if v.alive and v.team == 0 and v.pos.distance_to(c.p) < 8.0:
+				if c.k == "sup":
+					got += 1
+					_say("استلمت إمدادات %d / %d" % [got, OPS[1].g], 2.0)
+				else:
+					v.hp = minf(v.max, v.hp + v.max * 0.35)
+					_say("تم إصلاح المركبة", 2.0)
+				c.n.queue_free()
+				crates.remove_at(i)
+				break
+	var o: Dictionary = OPS[op % OPS.size()]
+	if o.t == "survive":
+		op_t += dt
+	var pg := _prog()
+	if pg.x >= pg.y and not (o.t == "fort" and fort.is_empty()):
+		next_t = 4.0
+		return
+	var any := false
+	for v in vs:
+		if v.team == 0 and v.alive:
+			any = true
+	if not any:
+		lost = true
+		next_t = 4.0
