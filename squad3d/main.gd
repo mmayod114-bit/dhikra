@@ -1366,9 +1366,9 @@ func _input(ev: InputEvent) -> void:
 			aim_last = ev.position
 			aim_yaw -= dd.x * 0.006 * float(S.sens)
 			aim_pit = clampf(aim_pit - dd.y * 0.004 * float(S.sens), -0.2, 0.7)
-	elif ev is InputEventMouseButton:
+	elif ev is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
 		mouse_aim = ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
-	elif ev is InputEventMouseMotion and mouse_aim:
+	elif ev is InputEventMouseMotion and mouse_aim and not DisplayServer.is_touchscreen_available():
 		aim_yaw -= ev.relative.x * 0.004
 		aim_pit = clampf(aim_pit - ev.relative.y * 0.003, -0.2, 0.7)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
