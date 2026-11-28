@@ -335,7 +335,7 @@ func _gen_city() -> void:
 		for f in da.get_files():
 			if f.ends_with(".glb"):
 				files.append(f)
-	for nm in ["modular-buildings-building-sample-house-a", "modular-buildings-building-sample-house-b", "modular-buildings-building-sample-house-c", "modular-buildings-building-sample-tower-a", "modular-buildings-building-sample-tower-b", "modular-buildings-building-sample-tower-c", "modular-buildings-building-sample-tower-d"]:
+	for nm in ["modular-buildings-building-sample-house-a", "modular-buildings-building-sample-house-b", "modular-buildings-building-sample-house-c", "modular-buildings-building-sample-tower-a", "modular-buildings-building-sample-tower-b", "modular-buildings-building-sample-tower-c", "modular-buildings-building-sample-tower-d", "Building_Large_2", "Building_Medium_2_001", "Building_Small_1"]:
 		files.append("@" + nm)
 	var tints := [Color(0.62, 0.55, 0.42), Color(0.7, 0.62, 0.48), Color(0.55, 0.5, 0.42), Color(0.66, 0.58, 0.5), Color(0.5, 0.46, 0.4)]
 	for bx_i in range(-96, 96, 48):
@@ -345,7 +345,7 @@ func _gen_city() -> void:
 				if files.is_empty():
 					break
 				var fnm: String = files[rng2.randi() % files.size()]
-				var ps: PackedScene = load("res://props/" + fnm.substr(1) + ".glb") if fnm.begins_with("@") else load("res://city/" + fnm)
+				var ps: PackedScene = load("res://props/" + fnm.substr(1) + (".gltf" if fnm.begins_with("@Building_") else ".glb")) if fnm.begins_with("@") else load("res://city/" + fnm)
 				var b: Node3D = ps.instantiate()
 				var mis := b.find_children("*", "MeshInstance3D", true, false)
 				var bb := _aabb_of(b)
