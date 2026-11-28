@@ -97,7 +97,7 @@ func _env() -> void:
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = Color(0.32, 0.5, 0.82)
-	sm.sky_horizon_color = Color(0.72, 0.68, 0.6)
+	sm.sky_horizon_color = Color(0.74, 0.74, 0.72)
 	sm.ground_horizon_color = Color(0.8, 0.72, 0.58)
 	sm.ground_bottom_color = Color(0.55, 0.48, 0.38)
 	sky.sky_material = sm
@@ -108,13 +108,13 @@ func _env() -> void:
 	e.tonemap_exposure = 0.82
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.7, 0.64, 0.52)
-	e.fog_density = 0.0016
+	e.fog_light_color = Color(0.68, 0.66, 0.6)
+	e.fog_density = 0.0009
 	we.environment = e
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.62, 0.7, 0.0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.0
 	sun.light_color = Color(1.0, 0.94, 0.82)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
@@ -223,11 +223,13 @@ func _grain() -> NoiseTexture2D:
 
 const TSH := """
 shader_type spatial;
+uniform sampler2D sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
-uniform vec3 sand_a = vec3(0.55, 0.43, 0.28);
-uniform vec3 sand_b = vec3(0.80, 0.68, 0.47);
-uniform float mode = 0.0;
+uniform float road = 0.0;
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -236,24 +238,41 @@ void vertex() {
 }
 void fragment() {
 	vec3 n = normalize(wn);
-	float g1 = texture(grain, wp.xz * 0.012).r;
-	float g2 = texture(grain, wp.xz * 0.09).r;
-	float g3 = texture(grain, wp.xz * 0.7).r;
-	vec3 sand = mix(sand_a, sand_b, smoothstep(0.3, 0.7, g1));
-	sand *= (0.82 + 0.36 * g2) * (0.92 + 0.16 * g3);
-	vec3 b = pow(abs(n), vec3(4.0));
+	float g1 = texture(grain, wp.xz * 0.011).r;
+	float g2 = texture(grain, wp.xz * 0.07).r;
+	vec2 u1 = wp.xz * 0.22;
+	vec2 u2 = wp.xz * 0.037 + vec2(0.37, 0.71);
+	vec3 sd = mix(texture(sand, u1).rgb, texture(sand, u2).rgb, 0.5);
+	vec3 sdn = mix(texture(sand_n, u1).rgb, texture(sand_n, u2).rgb, 0.5) * 2.0 - 1.0;
+	sd *= (0.5 + 0.4 * g1) * vec3(1.0, 0.9, 0.78);
+	vec3 b = pow(abs(n), vec3(5.0));
 	b /= (b.x + b.y + b.z);
-	vec3 r = texture(rock, wp.zy * 0.05).rgb * b.x + texture(rock, wp.xz * 0.05).rgb * b.y + texture(rock, wp.xy * 0.05).rgb * b.z;
-	r = mix(r, vec3(dot(r, vec3(0.33))), 0.4) * vec3(1.05, 0.85, 0.68) * 0.9;
+	float rs = 0.11;
+	vec3 rx = texture(rock, wp.zy * rs).rgb;
+	vec3 ry = texture(rock, wp.xz * rs).rgb;
+	vec3 rz = texture(rock, wp.xy * rs).rgb;
+	vec3 r = rx * b.x + ry * b.y + rz * b.z;
+	vec3 nx = texture(rock_n, wp.zy * rs).rgb * 2.0 - 1.0;
+	vec3 ny = texture(rock_n, wp.xz * rs).rgb * 2.0 - 1.0;
+	vec3 nz = texture(rock_n, wp.xy * rs).rgb * 2.0 - 1.0;
+	vec3 pr = vec3(0.0, nx.y, nx.x) * b.x + vec3(ny.x, 0.0, ny.y) * b.y + vec3(nz.x, nz.y, 0.0) * b.z;
 	float slope = 1.0 - n.y;
-	float m = smoothstep(0.16, 0.36, slope + (g1 - 0.5) * 0.16);
-	vec3 c = mix(sand, r, m);
-	if (mode > 0.5) {
-		c = mix(c, vec3(0.34, 0.3, 0.25) * (0.8 + 0.4 * g3), 0.75);
+	float m = smoothstep(0.17, 0.34, slope + (g1 - 0.5) * 0.14 + (g2 - 0.5) * 0.06);
+	vec3 base = sd;
+	vec3 ps = vec3(sdn.x, 0.0, sdn.y);
+	if (road > 0.5) {
+		base = texture(dirt, u1).rgb * 0.8;
+		base = mix(base, sd * 0.55, 0.25);
 	}
+	vec3 c = mix(base, r * vec3(1.1, 0.92, 0.78), m);
+	// تعتيم الشقوق: ارتفاع منخفض + ميل
+	c *= 0.9 + 0.2 * g2;
+	vec3 pert = mix(ps * 0.7, pr * 0.9, m);
+	vec3 wn2 = normalize(n + pert);
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn2, 0.0)).xyz);
 	ALBEDO = c;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.15;
+	ROUGHNESS = mix(0.95, 0.85, m);
+	SPECULAR = 0.2;
 }
 """
 
@@ -262,9 +281,13 @@ func _terrain_mat(nm: String) -> ShaderMaterial:
 	sh.code = TSH
 	var m := ShaderMaterial.new()
 	m.shader = sh
-	m.set_shader_parameter("rock", load("res://maps/map3_cliff.png"))
+	m.set_shader_parameter("sand", load("res://maps/map3_sand.png"))
+	m.set_shader_parameter("sand_n", load("res://maps/map3_sand_n.png"))
+	m.set_shader_parameter("rock", load("res://maps/map3_rock.png"))
+	m.set_shader_parameter("rock_n", load("res://maps/map3_rock_n.png"))
+	m.set_shader_parameter("dirt", load("res://maps/map3_dirt.png"))
 	m.set_shader_parameter("grain", _grain())
-	m.set_shader_parameter("mode", 1.0 if nm == "Dirt_Roads_Main" or nm == "Highland_Path" else 0.0)
+	m.set_shader_parameter("road", 1.0 if nm == "Dirt_Roads_Main" or nm == "Highland_Path" else 0.0)
 	return m
 
 func hgt(x: float, z: float) -> float:
@@ -620,7 +643,18 @@ func _place(d: Dictionary, dt: float) -> void:
 		d.gun.rotation.x = d.pit
 		return
 	d.n.basis = (Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)).scaled(sc)
-	d.n.position = Vector3(p.x, (hf + hb + hr + hll) * 0.25, p.y)
+	var ty := (hf + hb + hr + hll) * 0.25
+	if d.has("sy"):
+		var k := 1.0 - exp(-10.0 * maxf(dt, 0.016))
+		d.sy = lerpf(d.sy, ty, k)
+		d.sp = lerpf(d.sp, pitch, k)
+		d.sr = lerpf(d.sr, roll, k)
+	else:
+		d["sy"] = ty
+		d["sp"] = pitch
+		d["sr"] = roll
+	d.n.basis = (Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, d.sp) * Basis(Vector3.BACK, d.sr)).scaled(sc)
+	d.n.position = Vector3(p.x, d.sy, p.y)
 	d.tur.rotation.y = wrapf(d.tur_yaw - y, -PI, PI)
 	d.gun.rotation.x = d.pit
 
@@ -1028,7 +1062,17 @@ func _move(v: Dictionary, dt: float) -> void:
 		v.v = move_toward(v.v, target, v.acc * dt)
 		v.yaw += st * v.turn * dt * (0.35 + 0.65 * (1.0 - absf(v.v) / v.spd * 0.5)) * (1.0 if v.v >= -0.1 else -1.0) * (1.0 if absf(thr) > 0.05 or absf(v.v) > 0.5 else 1.6)
 		var f := Vector2(-sin(v.yaw), -cos(v.yaw))
+		var op: Vector2 = v.pos
 		v.pos += f * v.v * dt
+		if not v.has("alt"):
+			var h0 := hgt(op.x, op.y)
+			var h1 := hgt(v.pos.x, v.pos.y)
+			var gr := (h1 - h0) / maxf(0.01, absf(v.v) * dt)
+			if gr > 0.75 and absf(v.v) > 0.01:
+				v.pos = op
+				v.v *= 0.3
+			elif gr > 0.25:
+				v.v *= 1.0 - minf(0.6, (gr - 0.25) * 1.2) * dt * 3.0
 		# تصادم
 		for o in ([] if v.has("alt") else obst):
 			var dx: float = v.pos.x - o[0]
