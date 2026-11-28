@@ -68,6 +68,7 @@ func _ready() -> void:
 			_gen_city()
 		else:
 			_load_map("res://maps/map%d.glb" % mid)
+		_dress(mid == 9)
 	else:
 		_terrain()
 		_props()
@@ -131,6 +132,146 @@ func _env() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
+var pb_cache := {}
+
+func _pb(nm: String) -> Array:
+	if pb_cache.has(nm):
+		return pb_cache[nm]
+	var ps: PackedScene = load("res://props/%s.glb" % nm)
+	var n: Node3D = ps.instantiate()
+	var bb := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	n.queue_free()
+	var r := [ps, bb]
+	pb_cache[nm] = r
+	return r
+
+func _put(nm: String, x: float, z: float, yaw: float, target: float, solid: bool, mat: Material = null, vis := 170.0) -> void:
+	var e := _pb(nm)
+	var bb: AABB = e[1]
+	var n: Node3D = (e[0] as PackedScene).instantiate()
+	var sc := target / maxf(0.1, maxf(bb.size.y, maxf(bb.size.x, bb.size.z)))
+	n.scale = Vector3.ONE * sc
+	n.rotation.y = yaw
+	n.position = Vector3(x, hgt(x, z) - bb.position.y * sc, z)
+	var pal := [Color(0.62, 0.55, 0.42), Color(0.35, 0.4, 0.3), Color(0.45, 0.45, 0.43), Color(0.55, 0.3, 0.2), Color(0.25, 0.27, 0.3), Color(0.7, 0.65, 0.5)]
+	var wt: Color = pal[randi() % pal.size()]
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.visibility_range_end = vis
+		m.visibility_range_end_margin = 20.0
+		if mat != null:
+			m.material_override = mat
+		else:
+			for si in m.mesh.get_surface_count():
+				var sm := m.mesh.surface_get_material(si) as StandardMaterial3D
+				if sm == null or sm.albedo_texture != null:
+					continue
+				var c := sm.albedo_color
+				if c.g > c.r + 0.12 and c.b > c.r + 0.12:
+					var nm2 := sm.duplicate() as StandardMaterial3D
+					nm2.albedo_color = Color(0.2, 0.36, 0.15)
+					nm2.roughness = 1.0
+					m.set_surface_override_material(si, nm2)
+				elif minf(c.r, minf(c.g, c.b)) > 0.8:
+					var nm3 := sm.duplicate() as StandardMaterial3D
+					nm3.albedo_color = wt
+					nm3.roughness = 0.8
+					m.set_surface_override_material(si, nm3)
+	add_child(n)
+	if solid:
+		var fw := bb.size.x * sc
+		var fd := bb.size.z * sc
+		if int(round(yaw / (PI / 2.0))) % 2 != 0:
+			var t := fw
+			fw = fd
+			fd = t
+		_obst_rect(x + bb.get_center().x * sc, z + bb.get_center().z * sc, maxf(fw, 0.8), maxf(fd, 0.8), bb.size.y * sc)
+
+func _free_spot(rg: RandomNumberGenerator, rad: float, avoid_road := false) -> Vector2:
+	for i in 40:
+		var x := rg.randf_range(-HALF + 8.0, HALF - 8.0)
+		var z := rg.randf_range(-HALF + 8.0, HALF - 8.0)
+		if Vector2(x - sp.x, z - sp.z).length() < 26.0:
+			continue
+		if absf(hgt(x + 3, z) - hgt(x - 3, z)) + absf(hgt(x, z + 3) - hgt(x, z - 3)) > 2.2:
+			continue
+		var ok := true
+		for ob in obst:
+			if Vector2(x - ob[0], z - ob[1]).length() < ob[2] + rad + 1.5:
+				ok = false
+				break
+		if ok:
+			return Vector2(x, z)
+	return Vector2(1e5, 1e5)
+
+func _dress(city: bool) -> void:
+	var rg := RandomNumberGenerator.new()
+	rg.randomize()
+	var rocks := ["nature-rock-largea", "nature-rock-largec", "nature-rock-largee", "nature-rock-talla", "nature-rock-tallc", "nature-stone-largea", "nature-stone-largeb", "survival-rock-sand-a", "survival-rock-sand-b", "survival-rock-sand-c"]
+	var smalls := ["nature-rock-smalla", "nature-rock-smalld", "nature-plant-bush", "nature-plant-bushlarge", "nature-cactus-short", "nature-cactus-tall"]
+	var palms := ["nature-tree-palm", "nature-tree-palmtall", "nature-tree-palmshort", "nature-tree-palmbend"]
+	var wrecks := ["car-sedan", "car-suv", "car-truck", "car-van", "car-delivery", "car-taxi", "car-tractor", "car-ambulance", "car-firetruck", "car-garbage-truck", "car-police"]
+	var junk := ["survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
+	var burnt := HM(Color(0.2, 0.18, 0.16), 0.0)
+	if not city:
+		for i in 26:
+			var pt := _free_spot(rg, 4.0)
+			if pt.x < 1e4:
+				var nm: String = rocks[rg.randi() % rocks.size()]
+				_put(nm, pt.x, pt.y, rg.randf() * TAU, rg.randf_range(4.0, 9.0), true)
+		for i in 22:
+			var pt := _free_spot(rg, 1.5)
+			if pt.x < 1e4:
+				_put(smalls[rg.randi() % smalls.size()], pt.x, pt.y, rg.randf() * TAU, rg.randf_range(1.8, 4.0), false)
+		for i in 7:
+			var pt := _free_spot(rg, 3.0)
+			if pt.x < 1e4:
+				_put(palms[rg.randi() % palms.size()], pt.x, pt.y, rg.randf() * TAU, rg.randf_range(6.0, 10.0), true)
+		for i in 7:
+			var pt := _free_spot(rg, 3.5)
+			if pt.x < 1e4:
+				var nm2: String = wrecks[rg.randi() % wrecks.size()]
+				_put(nm2, pt.x, pt.y, rg.randf() * TAU, rg.randf_range(4.5, 7.0), true, burnt if rg.randf() < 0.5 else null)
+		for i in 5:
+			var pt := _free_spot(rg, 6.0)
+			if pt.x < 1e4:
+				_put("survival-tent", pt.x, pt.y, rg.randf() * TAU, 5.0, true)
+				for k in 4:
+					var a := rg.randf() * TAU
+					var d := rg.randf_range(4.0, 7.0)
+					_put(junk[rg.randi() % junk.size()], pt.x + cos(a) * d, pt.y + sin(a) * d, rg.randf() * TAU, rg.randf_range(1.2, 2.0), true)
+				_put("survival-fence-fortified", pt.x + 8.0, pt.y, PI / 2.0, 6.0, true)
+				_put("retro-urban-detail-barrier-strong-type-a", pt.x - 8.0, pt.y, PI / 2.0, 4.5, true)
+	else:
+		for k in range(-96, 97, 48):
+			for t in range(-100, 101, 25):
+				for ax in 2:
+					var px := float(k) if ax == 0 else float(t)
+					var pz := float(t) if ax == 0 else float(k)
+					var side := 6.5 if rg.randf() < 0.5 else -6.5
+					var ox := side if ax == 0 else 0.0
+					var oz := 0.0 if ax == 0 else side
+					if rg.randf() < 0.35:
+						_put("city-roads-light-square", px + ox, pz + oz, 0.0, 8.0, false)
+					elif rg.randf() < 0.3:
+						_put(palms[rg.randi() % palms.size()], px + ox * 1.2, pz + oz * 1.2, rg.randf() * TAU, rg.randf_range(6.0, 9.0), false)
+					if rg.randf() < 0.28 and not (absf(px) < 12.0 and absf(pz) < 12.0):
+						var nm3: String = wrecks[rg.randi() % wrecks.size()]
+						_put(nm3, px + ox * 0.35 + rg.randf_range(-2, 2), pz + oz * 0.35 + rg.randf_range(-2, 2), (0.0 if ax == 1 else PI / 2.0) + rg.randf_range(-0.4, 0.4), rg.randf_range(4.5, 6.5), true, burnt if rg.randf() < 0.4 else null)
+		for i in 18:
+			var pt := _free_spot(rg, 2.0)
+			if pt.x < 1e4:
+				_put(junk[rg.randi() % junk.size()], pt.x, pt.y, rg.randf() * TAU, rg.randf_range(1.3, 2.6), true)
+		for i in 12:
+			var pt := _free_spot(rg, 2.0)
+			if pt.x < 1e4:
+				_put("retro-urban-detail-barrier-strong-type-b", pt.x, pt.y, rg.randf() * TAU, 4.2, true)
+
 func _obst_rect(cx: float, cz: float, w: float, d: float, h: float) -> void:
 	var m := minf(w, d)
 	var r := m * 0.52
@@ -173,6 +314,8 @@ func _gen_city() -> void:
 		for f in da.get_files():
 			if f.ends_with(".glb"):
 				files.append(f)
+	for nm in ["modular-buildings-building-sample-house-a", "modular-buildings-building-sample-house-b", "modular-buildings-building-sample-house-c", "modular-buildings-building-sample-tower-a", "modular-buildings-building-sample-tower-b", "modular-buildings-building-sample-tower-c", "modular-buildings-building-sample-tower-d"]:
+		files.append("@" + nm)
 	var tints := [Color(0.62, 0.55, 0.42), Color(0.7, 0.62, 0.48), Color(0.55, 0.5, 0.42), Color(0.66, 0.58, 0.5), Color(0.5, 0.46, 0.4)]
 	for bx_i in range(-96, 96, 48):
 		for bz_i in range(-96, 96, 48):
@@ -180,7 +323,8 @@ func _gen_city() -> void:
 			for q in nb:
 				if files.is_empty():
 					break
-				var ps: PackedScene = load("res://city/" + files[rng2.randi() % files.size()])
+				var fnm: String = files[rng2.randi() % files.size()]
+				var ps: PackedScene = load("res://props/" + fnm.substr(1) + ".glb") if fnm.begins_with("@") else load("res://city/" + fnm)
 				var b: Node3D = ps.instantiate()
 				var mis := b.find_children("*", "MeshInstance3D", true, false)
 				var bb := AABB()
@@ -204,7 +348,9 @@ func _gen_city() -> void:
 				var tint: Color = tints[rng2.randi() % tints.size()]
 				var mat: Material = HM(tint, 0.0)
 				for mi in mis:
-					(mi as MeshInstance3D).material_override = mat
+					(mi as MeshInstance3D).visibility_range_end = 260.0
+					if not fnm.begins_with("@"):
+						(mi as MeshInstance3D).material_override = mat
 				add_child(b)
 				var fw := bb.size.x * sc
 				var fd := bb.size.z * sc
