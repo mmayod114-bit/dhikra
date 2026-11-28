@@ -67,6 +67,7 @@ func _ready() -> void:
 	_spawn("tank", Vector3(0, 0, 0), 0, 0.0, false)
 	_spawn("car", Vector3(14, 0, 8), 0, 0.5, false)
 	_spawn("heavy", Vector3(-15, 0, 10), 0, -0.4, false)
+	_spawn("heli", Vector3(14, 0, 14), 0, 0.3, false)
 	pl = vs[0]
 	for i in 6:
 		_spawn_enemy()
@@ -276,7 +277,33 @@ func _build(type: String, team: int) -> Dictionary:
 	var gun := Node3D.new()
 	var muz := Marker3D.new()
 	var d := {"n": root, "tur": tur, "gun": gun, "muz": muz, "team": team, "type": type}
-	if type == "car":
+	if type == "heli":
+		var hm := M(Color(0.3, 0.33, 0.3) if team == 0 else Color(0.4, 0.26, 0.22), 0.15, 0.6)
+		_box(root, Vector3(1.8, 1.5, 4.2), Vector3(0, 0, 0), hm)
+		_box(root, Vector3(1.5, 0.9, 1.4), Vector3(0, 0.25, -2.1), glass, Vector3(0.4, 0, 0))
+		_box(root, Vector3(0.5, 0.5, 4.8), Vector3(0, 0.3, 4.4), hm)
+		_box(root, Vector3(0.12, 1.4, 0.8), Vector3(0, 1.0, 6.6), hm, Vector3(0.3, 0, 0))
+		_box(root, Vector3(2.4, 0.12, 0.6), Vector3(0, 0.3, 6.5), dark)
+		for sx in [-1, 1]:
+			_box(root, Vector3(0.15, 0.15, 3.2), Vector3(sx * 0.9, -1.1, 0), metal)
+			_box(root, Vector3(0.6, 0.5, 1.4), Vector3(sx * 1.3, -0.2, -0.3), dark)
+			_cyl(root, 0.1, 1.3, Vector3(sx * 1.3, -0.2, -1.4), metal, Vector3(PI / 2, 0, 0))
+		var ro := Node3D.new()
+		ro.position = Vector3(0, 1.1, 0)
+		root.add_child(ro)
+		_cyl(ro, 0.15, 0.5, Vector3.ZERO, metal)
+		_box(ro, Vector3(11.0, 0.05, 0.4), Vector3.ZERO, metal)
+		_box(ro, Vector3(0.4, 0.05, 11.0), Vector3.ZERO, metal)
+		d["rot"] = ro
+		tur.position = Vector3(0, -0.8, -1.9)
+		root.add_child(tur)
+		_cyl(tur, 0.28, 0.3, Vector3.ZERO, dark)
+		gun.position = Vector3(0, -0.2, 0)
+		tur.add_child(gun)
+		_cyl(gun, 0.07, 1.6, Vector3(0, 0, -0.8), metal, Vector3(PI / 2, 0, 0))
+		muz.position = Vector3(0, 0, -1.7)
+		d.merge({"hp": 200.0, "max": 200.0, "spd": 30.0, "turn": 1.5, "rl": 0.9, "dmg": 40.0, "bs": 170.0, "r": 3.0, "len": 6.0, "wid": 3.0, "acc": 14.0, "range": 150.0, "spread": 0.02, "name": "مروحية", "alt": 13.0})
+	elif type == "car":
 		_box(root, Vector3(2.3, 0.8, 5.0), Vector3(0, 1.0, 0), hull)
 		_box(root, Vector3(2.1, 0.7, 2.2), Vector3(0, 1.75, 0.3), hull)
 		_box(root, Vector3(1.9, 0.5, 0.1), Vector3(0, 1.8, -0.82), glass, Vector3(0.35, 0, 0))
@@ -350,7 +377,7 @@ func _spawn_enemy() -> void:
 		p = Vector3(pl.pos.x, 0, pl.pos.y) + Vector3(cos(a), 0, sin(a)) * rng.randf_range(120.0, 190.0)
 		p.x = clampf(p.x, -HALF + 12, HALF - 12)
 		p.z = clampf(p.z, -HALF + 12, HALF - 12)
-	var t: String = ["tank", "car", "tank", "car", "heavy"][rng.randi() % 5]
+	var t: String = ["tank", "car", "tank", "car", "heavy", "heli"][rng.randi() % 6]
 	var d := _spawn(t, p, 1, rng.randf() * TAU, true)
 	d.wp = Vector2(p.x, p.z)
 
@@ -368,6 +395,14 @@ func _place(d: Dictionary, dt: float) -> void:
 	var pitch := atan2(hf - hb, d.len)
 	var roll := atan2(hr - hll, d.wid)
 	var sc: Vector3 = d.n.scale
+	if d.has("alt"):
+		var ah: float = hgt(p.x, p.y) + float(d.alt) + sin(tt * 1.7 + y) * 0.4
+		d.n.basis = (Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, -clampf(d.v / d.spd, -1.0, 1.0) * 0.18))
+		d.n.position = Vector3(p.x, ah, p.y)
+		d.rot.rotation.y += 40.0 * (1.0 if d.alive else 0.1) * get_process_delta_time()
+		d.tur.rotation.y = wrapf(d.tur_yaw - y, -PI, PI)
+		d.gun.rotation.x = d.pit
+		return
 	d.n.basis = (Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)).scaled(sc)
 	d.n.position = Vector3(p.x, (hf + hb + hr + hll) * 0.25, p.y)
 	d.tur.rotation.y = wrapf(d.tur_yaw - y, -PI, PI)
@@ -779,7 +814,7 @@ func _move(v: Dictionary, dt: float) -> void:
 		var f := Vector2(-sin(v.yaw), -cos(v.yaw))
 		v.pos += f * v.v * dt
 		# تصادم
-		for o in obst:
+		for o in ([] if v.has("alt") else obst):
 			var dx: float = v.pos.x - o[0]
 			var dz: float = v.pos.y - o[1]
 			var rr: float = o[2] + v.r * 0.6
@@ -803,7 +838,7 @@ func _move(v: Dictionary, dt: float) -> void:
 		var df := wrapf(want - ty, -PI, PI)
 		v.tur_yaw = ty + clampf(df, -1.8 * dt, 1.8 * dt)
 		var wp: float = aim_pit if v == pl else v.get("wpit", 0.05)
-		v.pit = move_toward(v.pit, clampf(wp, -0.15, 0.6), 1.0 * dt)
+		v.pit = move_toward(v.pit, clampf(wp, -0.7 if v.has("alt") else -0.15, 0.6), 1.0 * dt)
 		v["aimerr"] = absf(df)
 	_place(v, dt)
 
