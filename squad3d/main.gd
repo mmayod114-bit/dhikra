@@ -134,17 +134,26 @@ func _env() -> void:
 
 var pb_cache := {}
 
+func _aabb_of(n: Node, xf := Transform3D.IDENTITY, acc: Array = []) -> AABB:
+	var t := xf
+	if n is Node3D:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D:
+		var a: AABB = t * (n as MeshInstance3D).get_aabb()
+		if acc.is_empty():
+			acc.append(a)
+		else:
+			acc[0] = (acc[0] as AABB).merge(a)
+	for c in n.get_children():
+		_aabb_of(c, t, acc)
+	return acc[0] if not acc.is_empty() else AABB()
+
 func _pb(nm: String) -> Array:
 	if pb_cache.has(nm):
 		return pb_cache[nm]
 	var ps: PackedScene = load("res://props/%s.glb" % nm)
 	var n: Node3D = ps.instantiate()
-	var bb := AABB()
-	var first := true
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-		bb = a if first else bb.merge(a)
-		first = false
+	var bb := _aabb_of(n)
 	n.queue_free()
 	var r := [ps, bb]
 	pb_cache[nm] = r
@@ -295,9 +304,7 @@ func _gen_city() -> void:
 	ground.material_override = _terrain_mat("Terrain_Main")
 	ground.position.y = -0.02
 	add_child(ground)
-	var road_m := StandardMaterial3D.new()
-	road_m.albedo_color = Color(0.2, 0.2, 0.21)
-	road_m.roughness = 1.0
+	var road_m: Material = BM("cobble", Color(0.55, 0.55, 0.58), 0.12)
 	for k in range(-96, 97, 48):
 		for ax in 2:
 			var bx := MeshInstance3D.new()
@@ -327,12 +334,7 @@ func _gen_city() -> void:
 				var ps: PackedScene = load("res://props/" + fnm.substr(1) + ".glb") if fnm.begins_with("@") else load("res://city/" + fnm)
 				var b: Node3D = ps.instantiate()
 				var mis := b.find_children("*", "MeshInstance3D", true, false)
-				var bb := AABB()
-				var first := true
-				for mi in mis:
-					var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-					bb = a if first else bb.merge(a)
-					first = false
+				var bb := _aabb_of(b)
 				var tgt := rng2.randf_range(11.0, 19.0)
 				var sc := tgt / maxf(0.1, maxf(bb.size.x, bb.size.z))
 				var yaw := (rng2.randi() % 4) * PI / 2.0
@@ -346,7 +348,8 @@ func _gen_city() -> void:
 				b.rotation.y = yaw
 				b.position = Vector3(cx, -bb.position.y * sc, cz)
 				var tint: Color = tints[rng2.randi() % tints.size()]
-				var mat: Material = HM(tint, 0.0)
+				var sets := ["sandblock", "redsand", "coral", "plaster"]
+				var mat: Material = BM(sets[rng2.randi() % sets.size()], tint * 1.5, 0.14)
 				for mi in mis:
 					(mi as MeshInstance3D).visibility_range_end = 260.0
 					if not fnm.begins_with("@"):
@@ -424,6 +427,54 @@ func _load_map(path: String) -> void:
 				sp = Vector3(gx, 0, gz)
 
 var grain_tex: NoiseTexture2D
+
+const BSH := """
+shader_type spatial;
+uniform sampler2D tc : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D tn : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 tint = vec3(1.0);
+uniform float sc = 0.18;
+uniform float nstr = 0.8;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec3 n = normalize(wn);
+	vec3 b = pow(abs(n), vec3(6.0));
+	b /= (b.x + b.y + b.z);
+	vec3 c = texture(tc, wp.zy * sc).rgb * b.x + texture(tc, wp.xz * sc).rgb * b.y + texture(tc, wp.xy * sc).rgb * b.z;
+	vec3 nx = texture(tn, wp.zy * sc).rgb * 2.0 - 1.0;
+	vec3 ny = texture(tn, wp.xz * sc).rgb * 2.0 - 1.0;
+	vec3 nz = texture(tn, wp.xy * sc).rgb * 2.0 - 1.0;
+	vec3 pr = vec3(0.0, nx.y, nx.x) * b.x + vec3(ny.x, 0.0, ny.y) * b.y + vec3(nz.x, nz.y, 0.0) * b.z;
+	vec3 w2 = normalize(n + pr * nstr);
+	NORMAL = normalize((VIEW_MATRIX * vec4(w2, 0.0)).xyz);
+	float grime = smoothstep(4.0, 0.0, wp.y) * 0.25;
+	ALBEDO = c * tint * (1.0 - grime);
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.2;
+}
+"""
+
+var bmat_cache := {}
+
+func BM(set_name: String, tint: Color, sc := 0.18) -> ShaderMaterial:
+	var key := "%s%s%s" % [set_name, tint.to_html(), sc]
+	if bmat_cache.has(key):
+		return bmat_cache[key]
+	var sh := Shader.new()
+	sh.code = BSH
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tc", load("res://tex/%s_c.jpg" % set_name))
+	m.set_shader_parameter("tn", load("res://tex/%s_n.jpg" % set_name))
+	m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	m.set_shader_parameter("sc", sc)
+	bmat_cache[key] = m
+	return m
 
 const HSH := """
 shader_type spatial;
@@ -844,6 +895,7 @@ func _t90(root: Node3D, tur: Node3D, gun: Node3D, muz: Marker3D, hull: Material,
 		if mi == null:
 			continue
 		inst.remove_child(c)
+		c.owner = null
 		if c.name == "DrawCall_1244" or c.name == "DrawCall_1301":
 			wrap_t.add_child(c)
 			mi.material_override = hull
