@@ -103,9 +103,9 @@ func _ready() -> void:
 	cl.add_child(hud)
 	# المركبات الصديقة
 	_spawn("tank", sp, 0, 0.0, false)
-	_spawn("car", sp + Vector3(14, 0, 8), 0, 0.5, false)
-	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, false)
-	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, false)
+	_spawn("car", sp + Vector3(14, 0, 8), 0, 0.5, true)
+	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, true)
+	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, true)
 	pl = vs[0]
 	_load_cfg()
 	_start_op()
@@ -773,6 +773,23 @@ func _cyl(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material, rot :
 	c.radial_segments = 14
 	return _mi(parent, c, pos, mat, rot)
 
+func _armored(root: Node3D, team: int) -> void:
+	var inst: Node3D = (load("res://models/armored.glb") as PackedScene).instantiate()
+	var wrap := Node3D.new()
+	wrap.rotation.y = PI / 2.0
+	wrap.scale = Vector3.ONE * 5.6
+	root.add_child(wrap)
+	wrap.add_child(inst)
+	if team == 1:
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for si in m.mesh.get_surface_count():
+				var sm := m.mesh.surface_get_material(si)
+				if sm is StandardMaterial3D:
+					var n2 := sm.duplicate() as StandardMaterial3D
+					n2.albedo_color = Color(1.0, 0.62, 0.5)
+					m.set_surface_override_material(si, n2)
+
 func _build(type: String, team: int) -> Dictionary:
 	var col := Color(0.26, 0.31, 0.27) if team == 0 else Color(0.42, 0.24, 0.2)
 	if type == "car":
@@ -816,15 +833,8 @@ func _build(type: String, team: int) -> Dictionary:
 		muz.position = Vector3(0, 0, -1.7)
 		d.merge({"hp": 200.0, "max": 200.0, "spd": 30.0, "turn": 1.5, "rl": 0.9, "dmg": 40.0, "bs": 170.0, "r": 3.0, "len": 6.0, "wid": 3.0, "acc": 14.0, "range": 150.0, "spread": 0.02, "name": "مروحية", "alt": 13.0})
 	elif type == "car":
-		_box(root, Vector3(2.3, 0.8, 5.0), Vector3(0, 1.0, 0), hull)
-		_box(root, Vector3(2.1, 0.7, 2.2), Vector3(0, 1.75, 0.3), hull)
-		_box(root, Vector3(1.9, 0.5, 0.1), Vector3(0, 1.8, -0.82), glass, Vector3(0.35, 0, 0))
-		_box(root, Vector3(2.4, 0.5, 1.6), Vector3(0, 1.15, -2.6), dark, Vector3(-0.25, 0, 0))
-		for sx in [-1, 1]:
-			for sz in [-1.7, 1.7]:
-				_cyl(root, 0.62, 0.5, Vector3(sx * 1.25, 0.62, sz), rub, Vector3(0, 0, PI / 2))
-				_cyl(root, 0.3, 0.52, Vector3(sx * 1.25, 0.62, sz), metal, Vector3(0, 0, PI / 2))
-		tur.position = Vector3(0, 2.15, 0.4)
+		_armored(root, team)
+		tur.position = Vector3(0, 2.45, 0.2)
 		root.add_child(tur)
 		_cyl(tur, 0.7, 0.35, Vector3(0, 0, 0), hull)
 		_box(tur, Vector3(1.0, 0.45, 1.3), Vector3(0, 0.3, 0.1), hull)
@@ -1355,7 +1365,6 @@ func _switch() -> void:
 		_say("لا توجد مركبة صديقة قريبة (اقترب أقل من 18 م)", 2.0)
 		return
 	pl.ai = true
-	pl.guard = true
 	pl = best
 	pl.ai = false
 	aim_yaw = pl.tur_yaw
@@ -1475,6 +1484,12 @@ func _ai(v: Dictionary, dt: float) -> void:
 	v.thr = 0.0
 	v.str = 0.0
 	if tgt.is_empty() or bd > 170.0:
+		if v.team == 0 and not pl.is_empty() and pl.alive:
+			var fd: float = v.pos.distance_to(pl.pos)
+			if fd > 28.0:
+				_steer(v, pl.pos + Vector2(v.pos.x - pl.pos.x, v.pos.y - pl.pos.y).normalized() * 20.0, 0.8 if fd < 80.0 else 1.0)
+			v.tyaw = v.yaw
+			return
 		if v.get("guard", false):
 			return
 		# دورية
