@@ -33,6 +33,11 @@ var flash := 0.0
 var shake := 0.0
 var wave_t := 20.0
 var op := 0
+var menu_open := false
+var menu_from_main := true
+var ui: Control
+var sun: DirectionalLight3D
+var S := {"vol": 0.8, "sens": 1.0, "shadows": true, "shake": true, "vib": true, "map": 0}
 var lvl := 0
 var op_t := 0.0
 var got := 0
@@ -70,11 +75,16 @@ func _ready() -> void:
 	noise.frequency = 0.011
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	test = "--test" in OS.get_cmdline_user_args()
+	if not test:
+		_load_settings()
 	_env()
+	apply_settings()
 	mapmode = not ("--flat" in OS.get_cmdline_user_args())
 	if mapmode:
 		var ids := [3, 6, 9]
 		var mid: int = ids[randi() % ids.size()]
+		if int(S.map) in ids:
+			mid = int(S.map)
 		var ua := OS.get_cmdline_user_args()
 		for i in ua.size() - 1:
 			if ua[i] == "--map":
@@ -109,6 +119,15 @@ func _ready() -> void:
 	pl = vs[0]
 	_load_cfg()
 	_start_op()
+	if "--nohud" in OS.get_cmdline_user_args():
+		hud.visible = false
+	if not test or "--ui" in OS.get_cmdline_user_args():
+		var ul := CanvasLayer.new()
+		ul.layer = 10
+		add_child(ul)
+		ui = preload("res://ui.gd").new()
+		ui.g = self
+		ul.add_child(ui)
 	eng = AudioStreamPlayer.new()
 	eng.stream = snd["engine"]
 	eng.volume_db = -10.0
@@ -137,7 +156,7 @@ func _env() -> void:
 	e.fog_density = 0.0009
 	we.environment = e
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.62, 0.7, 0.0)
 	sun.light_energy = 1.0
 	sun.light_color = Color(1.0, 0.94, 0.82)
@@ -1151,7 +1170,8 @@ func _fire(v: Dictionary, mg: bool) -> void:
 	if big:
 		_boom(gt.origin + dir * 1.0, 0.9, false)
 	if v == pl:
-		shake = maxf(shake, 0.25 if big else 0.06)
+		if S.shake:
+			shake = maxf(shake, 0.25 if big else 0.06)
 
 func _boom(p: Vector3, s: float, sound := true) -> void:
 	var n := Node3D.new()
@@ -1206,8 +1226,9 @@ func _damage(v: Dictionary, a: float, src) -> void:
 	v.hp -= a
 	if v == pl:
 		flash = 0.35
-		shake = maxf(shake, 0.4)
-		if not test:
+		if S.shake:
+			shake = maxf(shake, 0.4)
+		if not test and S.vib:
 			Input.vibrate_handheld(40)
 	if v.hp <= 0.0:
 		v.alive = false
@@ -1298,6 +1319,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _input(ev: InputEvent) -> void:
 	var sz := get_viewport().get_visible_rect().size
+	if menu_open:
+		return
+	if ui != null and ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
+		menu_from_main = false
+		ui.open_pause()
+		return
+	if ui != null and ev is InputEventScreenTouch and ev.pressed and ev.position.distance_to(Vector2(sz.x - 48, 48)) < 42.0:
+		menu_from_main = false
+		btn_ids.clear()
+		joy_id = -1
+		aim_id = -1
+		joy = Vector2.ZERO
+		ui.open_pause()
+		return
 	if ev is InputEventScreenTouch:
 		var p: Vector2 = ev.position
 		if ev.pressed:
@@ -1329,8 +1364,8 @@ func _input(ev: InputEvent) -> void:
 		elif ev.index == aim_id:
 			var dd: Vector2 = ev.position - aim_last
 			aim_last = ev.position
-			aim_yaw -= dd.x * 0.006
-			aim_pit = clampf(aim_pit - dd.y * 0.004, -0.2, 0.7)
+			aim_yaw -= dd.x * 0.006 * float(S.sens)
+			aim_pit = clampf(aim_pit - dd.y * 0.004 * float(S.sens), -0.2, 0.7)
 	elif ev is InputEventMouseButton:
 		mouse_aim = ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
 	elif ev is InputEventMouseMotion and mouse_aim:
@@ -1371,8 +1406,33 @@ func _switch() -> void:
 	_play("switch", pl.n.global_position)
 	_say("ركبتَ: " + pl.name, 2.0)
 
+var ui_seq := 0
+var ui_t := 0.0
+func _menu_tick(dt: float) -> void:
+	tt += dt
+	if "--ui" in OS.get_cmdline_user_args():
+		ui_t += dt
+		if ui_t > 2.5:
+			ui_t = 0.0
+			var names := ["main", "maps", "settings", "pause"]
+			get_viewport().get_texture().get_image().save_png("/tmp/ui_%s.png" % names[ui_seq])
+			ui_seq += 1
+			if ui_seq >= names.size():
+				get_tree().quit()
+				return
+			menu_from_main = ui_seq != 3
+			ui._show(names[ui_seq])
+	if ui != null and ui.screen != "pause" and not pl.is_empty():
+		var c: Vector3 = pl.n.global_position
+		var a := tt * 0.12
+		cam.global_position = c + Vector3(cos(a) * 15.0, 5.0, sin(a) * 15.0)
+		cam.look_at(c + Vector3(0, 1.6, 0))
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	if menu_open:
+		_menu_tick(dt)
+		return
 	tt += dt
 	msg_t -= dt
 	flash = maxf(0.0, flash - dt)
@@ -1598,7 +1658,12 @@ func draw_hud(c: Control) -> void:
 		tx = "اصمد %d ث" % int(maxf(0.0, pg.y - pg.x))
 	_t(c, o.n, Vector2(sz.x / 2.0 - 250, 22), 20, Color(1, 1, 1, 0.8), 500)
 	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: ", "survive": ""}[o.t] + tx, Vector2(sz.x / 2.0 - 150, 52), 28, gold, 300)
-	_t(c, "مستوى الترقية %d" % lvl, Vector2(sz.x - 260, 30), 20, Color(0.6, 1, 0.6), 240)
+	_t(c, "مستوى الترقية %d" % lvl, Vector2(sz.x - 330, 26), 20, Color(0.6, 1, 0.6), 240)
+	if ui != null:
+		c.draw_circle(Vector2(sz.x - 48, 48), 30.0, Color(0, 0, 0, 0.5))
+		c.draw_arc(Vector2(sz.x - 48, 48), 30.0, 0, TAU, 28, Color(1, 0.88, 0.45, 0.8), 2.0)
+		c.draw_rect(Rect2(sz.x - 57, 36, 6, 24), Color(1, 1, 1, 0.9))
+		c.draw_rect(Rect2(sz.x - 45, 36, 6, 24), Color(1, 1, 1, 0.9))
 	if not pl.is_empty():
 		for q in _objs():
 			var rel2: Vector2 = q[0] - pl.pos
@@ -1672,13 +1737,26 @@ func _load_cfg() -> void:
 	if i >= 0 and i + 1 < a.size():
 		op = int(a[i + 1])
 
-func _save_cfg() -> void:
+func save_cfg() -> void:
 	if test:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("g", "op", op)
 	cf.set_value("g", "lvl", lvl)
+	for k in S:
+		cf.set_value("s", k, S[k])
 	cf.save("user://sq3.cfg")
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://sq3.cfg") == OK:
+		for k in S:
+			S[k] = cf.get_value("s", k, S[k])
+
+func apply_settings() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(S.vol), 0.001)))
+	if sun != null:
+		sun.shadow_enabled = bool(S.shadows)
 
 func _rand_pos(rmin: float, rmax: float) -> Vector2:
 	var p := Vector2.ZERO
@@ -1794,7 +1872,7 @@ func _op_tick(dt: float) -> void:
 			if not lost:
 				op += 1
 				lvl += 1
-				_save_cfg()
+				save_cfg()
 			if lost:
 				get_tree().reload_current_scene()
 			else:
