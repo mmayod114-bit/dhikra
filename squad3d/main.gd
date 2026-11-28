@@ -517,54 +517,89 @@ func _build(type: String, team: int) -> Dictionary:
 		d.merge({"hp": 140.0, "max": 140.0, "spd": 20.0, "turn": 1.5, "rl": 0.12, "dmg": 9.0, "bs": 190.0, "r": 2.2, "len": 5.0, "wid": 2.4, "acc": 12.0, "range": 110.0, "spread": 0.03, "name": "مدرعة"})
 	else:
 		var sc := 1.0 if type == "tank" else 1.22
-		# بدن مائل الدروع
-		_box(root, Vector3(2.6, 0.75, 5.2), Vector3(0, 1.0, 0.2), hull)
-		_box(root, Vector3(2.6, 0.12, 2.4), Vector3(0, 1.0, -3.0), hull, Vector3(-0.5, 0, 0))
-		_box(root, Vector3(2.5, 0.7, 1.6), Vector3(0, 1.0, -2.45), hull, Vector3(-0.36, 0, 0))
-		_box(root, Vector3(2.6, 0.45, 1.1), Vector3(0, 1.1, 3.3), hull, Vector3(0.28, 0, 0))
-		_box(root, Vector3(2.0, 0.12, 1.2), Vector3(0, 1.45, 3.1), metal)
-		for sx in [-1, 1]:
-			_box(root, Vector3(0.8, 0.95, 6.6), Vector3(sx * 1.78, 0.62, 0), rub)
-			_box(root, Vector3(0.95, 0.1, 6.7), Vector3(sx * 1.78, 1.18, 0), dark)
-			_box(root, Vector3(0.1, 0.5, 6.0), Vector3(sx * 2.24, 0.82, 0), dark)
-			_cyl(root, 0.5, 0.9, Vector3(sx * 1.78, 0.52, 3.2), metal, Vector3(0, 0, PI / 2))
-			_cyl(root, 0.42, 0.9, Vector3(sx * 1.78, 0.58, -3.2), metal, Vector3(0, 0, PI / 2))
-			for i in 6:
-				_cyl(root, 0.4, 0.92, Vector3(sx * 1.78, 0.46, -2.4 + i * 1.0), metal, Vector3(0, 0, PI / 2))
-			_box(root, Vector3(0.25, 0.2, 0.6), Vector3(sx * 1.0, 1.5, 3.3), metal)
-		# برج مضلّع
-		tur.position = Vector3(0, 1.4, 0.2)
-		root.add_child(tur)
-		var tc := CylinderMesh.new()
-		tc.top_radius = 1.05
-		tc.bottom_radius = 1.4
-		tc.height = 0.85
-		tc.radial_segments = 8
-		var tmi := _mi(tur, tc, Vector3(0, 0.4, 0.2), hull)
-		tmi.scale = Vector3(1.0, 1.0, 1.25)
-		_box(tur, Vector3(1.9, 0.6, 0.9), Vector3(0, 0.4, -1.55), dark, Vector3(0.12, 0, 0))
-		_cyl(tur, 0.38, 0.22, Vector3(0.55, 0.95, 0.5), dark)
-		_cyl(tur, 0.3, 0.14, Vector3(0.55, 1.1, 0.5), metal)
-		_cyl(tur, 0.03, 2.2, Vector3(-0.85, 1.9, 1.4), metal)
-		_box(tur, Vector3(0.7, 0.35, 0.5), Vector3(-0.7, 0.9, 1.1), dark)
-		_box(tur, Vector3(0.3, 0.22, 0.4), Vector3(0.0, 0.98, -0.3), metal)
-		for sx in [-1, 1]:
-			for k in 3:
-				_cyl(tur, 0.07, 0.3, Vector3(sx * 1.3, 0.55, -0.9 + k * 0.28), metal, Vector3(0, 0, PI / 2 * 0.9))
-		gun.position = Vector3(0, 0.45, -1.9)
-		tur.add_child(gun)
-		_cyl(gun, 0.14, 4.9, Vector3(0, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
-		_cyl(gun, 0.2, 0.9, Vector3(0, 0, -1.2), dark, Vector3(PI / 2, 0, 0))
-		_cyl(gun, 0.22, 0.7, Vector3(0, 0, -4.5), metal, Vector3(PI / 2, 0, 0))
-		muz.position = Vector3(0, 0, -5.0)
-		if type == "heavy":
-			_cyl(gun, 0.14, 4.9, Vector3(0.6, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
-			gun.position = Vector3(-0.3, 0.45, -1.9)
+		var ps = load("res://models/t90.gltf")
+		if ps != null:
+			_t90(root, tur, gun, muz, hull, dark, d)
+		else:
+			# بدن مائل الدروع
+			_box(root, Vector3(2.6, 0.75, 5.2), Vector3(0, 1.0, 0.2), hull)
+			_box(root, Vector3(2.6, 0.12, 2.4), Vector3(0, 1.0, -3.0), hull, Vector3(-0.5, 0, 0))
+			_box(root, Vector3(2.5, 0.7, 1.6), Vector3(0, 1.0, -2.45), hull, Vector3(-0.36, 0, 0))
+			_box(root, Vector3(2.6, 0.45, 1.1), Vector3(0, 1.1, 3.3), hull, Vector3(0.28, 0, 0))
+			_box(root, Vector3(2.0, 0.12, 1.2), Vector3(0, 1.45, 3.1), metal)
+			for sx in [-1, 1]:
+				_box(root, Vector3(0.8, 0.95, 6.6), Vector3(sx * 1.78, 0.62, 0), rub)
+				_box(root, Vector3(0.95, 0.1, 6.7), Vector3(sx * 1.78, 1.18, 0), dark)
+				_box(root, Vector3(0.1, 0.5, 6.0), Vector3(sx * 2.24, 0.82, 0), dark)
+				_cyl(root, 0.5, 0.9, Vector3(sx * 1.78, 0.52, 3.2), metal, Vector3(0, 0, PI / 2))
+				_cyl(root, 0.42, 0.9, Vector3(sx * 1.78, 0.58, -3.2), metal, Vector3(0, 0, PI / 2))
+				for i in 6:
+					_cyl(root, 0.4, 0.92, Vector3(sx * 1.78, 0.46, -2.4 + i * 1.0), metal, Vector3(0, 0, PI / 2))
+				_box(root, Vector3(0.25, 0.2, 0.6), Vector3(sx * 1.0, 1.5, 3.3), metal)
+			# برج مضلّع
+			tur.position = Vector3(0, 1.4, 0.2)
+			root.add_child(tur)
+			var tc := CylinderMesh.new()
+			tc.top_radius = 1.05
+			tc.bottom_radius = 1.4
+			tc.height = 0.85
+			tc.radial_segments = 8
+			var tmi := _mi(tur, tc, Vector3(0, 0.4, 0.2), hull)
+			tmi.scale = Vector3(1.0, 1.0, 1.25)
+			_box(tur, Vector3(1.9, 0.6, 0.9), Vector3(0, 0.4, -1.55), dark, Vector3(0.12, 0, 0))
+			_cyl(tur, 0.38, 0.22, Vector3(0.55, 0.95, 0.5), dark)
+			_cyl(tur, 0.3, 0.14, Vector3(0.55, 1.1, 0.5), metal)
+			_cyl(tur, 0.03, 2.2, Vector3(-0.85, 1.9, 1.4), metal)
+			_box(tur, Vector3(0.7, 0.35, 0.5), Vector3(-0.7, 0.9, 1.1), dark)
+			_box(tur, Vector3(0.3, 0.22, 0.4), Vector3(0.0, 0.98, -0.3), metal)
+			for sx in [-1, 1]:
+				for k in 3:
+					_cyl(tur, 0.07, 0.3, Vector3(sx * 1.3, 0.55, -0.9 + k * 0.28), metal, Vector3(0, 0, PI / 2 * 0.9))
+			gun.position = Vector3(0, 0.45, -1.9)
+			tur.add_child(gun)
+			_cyl(gun, 0.14, 4.9, Vector3(0, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
+			_cyl(gun, 0.2, 0.9, Vector3(0, 0, -1.2), dark, Vector3(PI / 2, 0, 0))
+			_cyl(gun, 0.22, 0.7, Vector3(0, 0, -4.5), metal, Vector3(PI / 2, 0, 0))
+			muz.position = Vector3(0, 0, -5.0)
+			if type == "heavy":
+				_cyl(gun, 0.14, 4.9, Vector3(0.6, 0, -2.45), metal, Vector3(PI / 2, 0, 0))
+				gun.position = Vector3(-0.3, 0.45, -1.9)
 		root.scale = Vector3(sc, sc, sc)
 		d.merge({"hp": 320.0 if type == "tank" else 560.0, "max": 320.0 if type == "tank" else 560.0, "spd": 12.0 if type == "tank" else 9.0, "turn": 0.9, "rl": 1.5 if type == "tank" else 2.0, "dmg": 70.0 if type == "tank" else 110.0, "bs": 150.0, "r": 3.1 * sc, "len": 6.6 * sc, "wid": 3.4 * sc, "acc": 6.0, "range": 140.0, "spread": 0.012, "name": "دبابة" if type == "tank" else "دبابة ثقيلة"})
 	muz.name = "muz"
 	gun.add_child(muz)
 	return d
+
+func _t90(root: Node3D, tur: Node3D, gun: Node3D, muz: Marker3D, hull: Material, dark: Material, d: Dictionary) -> void:
+	var k := 0.72
+	var inst: Node3D = (load("res://models/t90.gltf") as PackedScene).instantiate()
+	var cen := Vector3(0.25, 0.0, -16.3)
+	var piv := Vector3(0.25, 2.25, -17.2)
+	var rot := Basis(Vector3.UP, PI)
+	var xf := Transform3D(rot.scaled(Vector3.ONE * 46.0 * k), -(rot * (cen * k)))
+	var wrap_h := Node3D.new()
+	wrap_h.transform = xf
+	root.add_child(wrap_h)
+	tur.position = rot * ((piv - cen) * k)
+	root.add_child(tur)
+	var wrap_t := Node3D.new()
+	wrap_t.transform = Transform3D(rot.scaled(Vector3.ONE * 46.0 * k), -(rot * (piv * k)))
+	tur.add_child(wrap_t)
+	for c in inst.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		inst.remove_child(c)
+		if c.name == "DrawCall_1244" or c.name == "DrawCall_1301":
+			wrap_t.add_child(c)
+			mi.material_override = hull
+		else:
+			wrap_h.add_child(c)
+			mi.material_override = hull if c.name == "DrawCall_1245" else dark
+	inst.queue_free()
+	gun.position = Vector3(0, 0.75, -1.5)
+	tur.add_child(gun)
+	muz.position = Vector3(0, 0, -(7.3 * k * 1.0))
 
 func _spawn(type: String, pos: Vector3, team: int, yaw: float, ai: bool) -> Dictionary:
 	var d := _build(type, team)
