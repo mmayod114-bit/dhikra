@@ -808,7 +808,7 @@ void fragment() {
 	vec2 u2 = wp.xz * 0.037 + vec2(0.37, 0.71);
 	vec3 sd = mix(texture(sand, u1).rgb, texture(sand, u2).rgb, 0.5);
 	vec3 sdn = mix(texture(sand_n, u1).rgb, texture(sand_n, u2).rgb, 0.5) * 2.0 - 1.0;
-	sd *= (0.5 + 0.4 * g1) * vec3(1.0, 0.9, 0.78);
+	sd *= (0.6 + 0.4 * g1) * vec3(0.78, 0.64, 0.46);
 	vec3 b = pow(abs(n), vec3(5.0));
 	b /= (b.x + b.y + b.z);
 	float rs = 0.11;
@@ -845,11 +845,11 @@ func _terrain_mat(nm: String) -> ShaderMaterial:
 	sh.code = TSH
 	var m := ShaderMaterial.new()
 	m.shader = sh
-	m.set_shader_parameter("sand", load("res://maps/map3_sand.png"))
-	m.set_shader_parameter("sand_n", load("res://maps/map3_sand_n.png"))
-	m.set_shader_parameter("rock", load("res://maps/map3_rock.png"))
-	m.set_shader_parameter("rock_n", load("res://maps/map3_rock_n.png"))
-	m.set_shader_parameter("dirt", load("res://maps/map3_dirt.png"))
+	m.set_shader_parameter("sand", load("res://maps/pbr_sand.jpg"))
+	m.set_shader_parameter("sand_n", load("res://maps/pbr_sand_n.jpg"))
+	m.set_shader_parameter("rock", load("res://maps/pbr_rock.jpg"))
+	m.set_shader_parameter("rock_n", load("res://maps/pbr_rock_n.jpg"))
+	m.set_shader_parameter("dirt", load("res://maps/pbr_dirt.jpg"))
 	m.set_shader_parameter("grain", _grain())
 	m.set_shader_parameter("road", 1.0 if nm == "Dirt_Roads_Main" or nm == "Highland_Path" else 0.0)
 	return m
