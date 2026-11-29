@@ -156,8 +156,9 @@ func _env() -> void:
 	sky.sky_material = sm
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.7
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.66, 0.64, 0.6)
+	e.ambient_light_energy = 0.72
 	e.tonemap_exposure = 0.82
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
@@ -171,7 +172,7 @@ func _env() -> void:
 	e.glow_hdr_threshold = 1.1
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.12
-	e.adjustment_saturation = 1.18
+	e.adjustment_saturation = 1.05
 	sm.sky_curve = 0.18
 	sm.sun_angle_max = 28.0
 	sm.sun_curve = 0.12
@@ -381,7 +382,7 @@ func _gen_city() -> void:
 	ground.material_override = _terrain_mat("Terrain_Main")
 	ground.position.y = -0.02
 	add_child(ground)
-	var road_m: Material = BM("cobble", Color(0.55, 0.55, 0.58), 0.12)
+	var road_m: Material = BM("asphalt", Color(0.72, 0.7, 0.66), 0.16)
 	for k in range(-96, 97, 48):
 		for ax in 2:
 			var bx := MeshInstance3D.new()
@@ -393,7 +394,7 @@ func _gen_city() -> void:
 			bx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(bx)
 	# أرصفة على جانبي الطرق
-	var walk_m := M(Color(0.4, 0.38, 0.35), 0.0, 1.0)
+	var walk_m: Material = BM("concrete", Color(0.7, 0.67, 0.62), 0.3)
 	for k in range(-96, 97, 48):
 		for ax in 2:
 			for sd in [-1.0, 1.0]:
@@ -808,7 +809,7 @@ void fragment() {
 	vec2 u2 = wp.xz * 0.037 + vec2(0.37, 0.71);
 	vec3 sd = mix(texture(sand, u1).rgb, texture(sand, u2).rgb, 0.5);
 	vec3 sdn = mix(texture(sand_n, u1).rgb, texture(sand_n, u2).rgb, 0.5) * 2.0 - 1.0;
-	sd *= (0.6 + 0.4 * g1) * vec3(0.78, 0.64, 0.46);
+	sd *= (0.6 + 0.4 * g1) * vec3(0.72, 0.63, 0.5);
 	vec3 b = pow(abs(n), vec3(5.0));
 	b /= (b.x + b.y + b.z);
 	float rs = 0.11;
@@ -917,7 +918,11 @@ func _terrain() -> void:
 	var gr := Gradient.new()
 	gr.colors = PackedColorArray([Color(0.5, 0.4, 0.27), Color(0.66, 0.55, 0.38)])
 	nt.color_ramp = gr
-	mat.albedo_texture = nt
+	mat.albedo_texture = load("res://maps/pbr_sand.jpg")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://maps/pbr_sand_n.jpg")
+	mat.albedo_color = Color(0.82, 0.68, 0.5)
+	mat.uv1_scale = Vector3(7, 7, 7)
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
