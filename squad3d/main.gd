@@ -585,7 +585,7 @@ func WM(set_name: String, tint: Color, w: float, h: float, d: float, sd: float, 
 
 var shader_cache := {}
 
-func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberGenerator) -> void:
+func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberGenerator, gy := 0.0) -> void:
 	var h := fl * 3.4 + 1.0
 	var sets := ["sandblock", "redsand", "coral", "plaster"]
 	var tints := [Color(0.9, 0.82, 0.66), Color(0.95, 0.88, 0.74), Color(0.82, 0.74, 0.62), Color(0.88, 0.78, 0.68), Color(0.75, 0.7, 0.62)]
@@ -597,7 +597,7 @@ func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberG
 	bm.size = Vector3(w, h, d)
 	mi.mesh = bm
 	mi.material_override = m
-	mi.position = Vector3(cx, h * 0.5, cz)
+	mi.position = Vector3(cx, gy + h * 0.5, cz)
 	mi.visibility_range_end = 280.0
 	add_child(mi)
 	# أسطح: خزانات وتكييف وهوائيات
@@ -616,13 +616,13 @@ func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberG
 			cy.radial_segments = 10
 			pm.mesh = cy
 			pm.material_override = tank
-			pm.position = Vector3(rx, h + 1.1, rz)
+			pm.position = Vector3(rx, gy + h + 1.1, rz)
 		elif pick == 1:
 			var bx := BoxMesh.new()
 			bx.size = Vector3(1.8, 1.0, 1.3)
 			pm.mesh = bx
 			pm.material_override = roofm
-			pm.position = Vector3(rx, h + 0.5, rz)
+			pm.position = Vector3(rx, gy + h + 0.5, rz)
 		else:
 			var cy2 := CylinderMesh.new()
 			cy2.top_radius = 0.05
@@ -631,7 +631,7 @@ func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberG
 			cy2.radial_segments = 4
 			pm.mesh = cy2
 			pm.material_override = roofm
-			pm.position = Vector3(rx, h + 3.0, rz)
+			pm.position = Vector3(rx, gy + h + 3.0, rz)
 		pm.visibility_range_end = 150.0
 		add_child(pm)
 	# مظلة المدخل
@@ -644,7 +644,7 @@ func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberG
 	aw.mesh = ab
 	var acols := [Color(0.65, 0.18, 0.15), Color(0.15, 0.3, 0.5), Color(0.2, 0.42, 0.25), Color(0.7, 0.55, 0.15)]
 	aw.material_override = M(acols[r.randi() % acols.size()], 0.0, 0.9)
-	aw.position = Vector3(cx + u0, 2.9, cz + d * 0.5 + 0.7)
+	aw.position = Vector3(cx + u0, gy + 2.9, cz + d * 0.5 + 0.7)
 	aw.rotation.x = 0.22
 	aw.visibility_range_end = 120.0
 	add_child(aw)
@@ -1999,6 +1999,13 @@ func draw_hud(c: Control) -> void:
 				sp2 = sp2.normalized() * 66.0
 			c.draw_circle(rc + sp2, 5.0, q[1])
 			c.draw_arc(rc + sp2, 7.0, 0, TAU, 12, Color.WHITE, 1.5)
+	for f in fort:
+		if f.get("boss", false) and f.alive:
+			var bw := 360.0
+			var bx0 := sz.x / 2.0 - bw / 2.0
+			c.draw_rect(Rect2(bx0 - 3, 112, bw + 6, 20), Color(0, 0, 0, 0.6))
+			c.draw_rect(Rect2(bx0, 115, bw * clampf(f.hp / f.max, 0.0, 1.0), 14), Color(0.85, 0.15, 0.12))
+			_t(c, "الحارس الأكبر", Vector2(bx0, 94), 20, Color(1, 0.8, 0.6), bw)
 	if next_t > 0.0:
 		c.draw_rect(Rect2(0, sz.y / 2.0 - 60, sz.x, 110), Color(0, 0, 0, 0.6))
 		_t(c, "انتهت المحاولة — إعادة" if lost else "تمت المهمة ✔ — ترقية المركبات", Vector2(sz.x / 2.0 - 350, sz.y / 2.0 - 10), 40, Color(1, 0.4, 0.3) if lost else Color(0.5, 1, 0.5), 700)
@@ -2153,6 +2160,43 @@ func _cop() -> Dictionary:
 		d["g"] = d.g + 2 * (op / 9)
 	return d
 
+func _compound(c: Vector2) -> void:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	var wall_m: Material = BM("sandblock", Color(0.8, 0.72, 0.58), 0.35)
+	var R := 30.0
+	var gate := 10.0
+	var seg := (2.0 * R - gate) * 0.5
+	var off := gate * 0.5 + seg * 0.5
+	for side in 4:
+		for k in [-1.0, 1.0]:
+			var horiz := side < 2
+			var sx: float = c.x + (k * off if horiz else (R if side == 2 else -R))
+			var sz: float = c.y + ((R if side == 0 else -R) if horiz else k * off)
+			var gy := hgt(sx, sz)
+			var w := seg if horiz else 1.6
+			var dd := 1.6 if horiz else seg
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(w, 6.0, dd)
+			mi.mesh = bm
+			mi.material_override = wall_m
+			mi.position = Vector3(sx, gy + 1.5, sz)
+			mi.visibility_range_end = 320.0
+			add_child(mi)
+			_obst_rect(sx, sz, w, dd, 4.5)
+	for cx_ in [-1.0, 1.0]:
+		for cz_ in [-1.0, 1.0]:
+			var tx: float = c.x + cx_ * R
+			var tz: float = c.y + cz_ * R
+			var g0 := minf(minf(hgt(tx - 3, tz - 3), hgt(tx + 3, tz + 3)), minf(hgt(tx - 3, tz + 3), hgt(tx + 3, tz - 3)))
+			_wbuild(tx, tz, 6.0, 6.0, 3, r, g0 - 1.0)
+	var bars := ["retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
+	for i in 14:
+		var a := r.randf() * TAU
+		var rr := r.randf_range(8.0, 22.0)
+		_put(bars[r.randi() % bars.size()], c.x + cos(a) * rr, c.y + sin(a) * rr, r.randf() * TAU, r.randf_range(1.8, 3.2), true)
+
 func _start_op() -> void:
 	for c in crates:
 		c.n.queue_free()
@@ -2185,7 +2229,13 @@ func _start_op() -> void:
 			var q := fort_c + Vector2(cos(a), sin(a)) * 20.0
 			var d := _spawn("heavy" if i % 2 == 0 else "tank", Vector3(q.x, 0, q.y), 1, a + PI, true)
 			d["guard"] = true
+			if i == 3:
+				d["boss"] = true
+				d.hp *= 3.0
+				d.max *= 3.0
+				d.n.scale = Vector3.ONE * 1.35
 			fort.append(d)
+		_compound(fort_c)
 	_drop(_rand_pos(120, 220), "rare")
 	for i in n_en:
 		_spawn_enemy()
