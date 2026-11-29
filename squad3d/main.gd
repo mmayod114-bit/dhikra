@@ -30,6 +30,8 @@ var msg := ""
 var msg_t := 0.0
 var kills := 0
 var flash := 0.0
+var dnums: Array = []
+var hitm := 0.0
 var shake := 0.0
 var wave_t := 20.0
 var op := 0
@@ -1550,6 +1552,9 @@ func _damage(v: Dictionary, a: float, src) -> void:
 	elif v.team == 0:
 		a /= 1.0 + 0.1 * lvl
 	v.hp -= a
+	if src == pl and v.team == 1:
+		hitm = 0.25
+		dnums.append({"p": v.n.global_position + Vector3(0, 3.0, 0), "t": 0.0, "a": int(a), "k": v.hp <= 0.0})
 	if v == pl:
 		flash = 0.35
 		if S.shake:
@@ -1762,6 +1767,10 @@ func _process(dt: float) -> void:
 	tt += dt
 	msg_t -= dt
 	flash = maxf(0.0, flash - dt)
+	hitm = maxf(0.0, hitm - dt)
+	for dn in dnums:
+		dn.t += dt
+	dnums = dnums.filter(func(x): return x.t < 1.2)
 	shake = maxf(0.0, shake - dt * 1.5)
 	for v in vs:
 		v.cd = maxf(0.0, v.cd - dt)
@@ -1946,6 +1955,15 @@ func draw_hud(c: Control) -> void:
 	var gold := Color(1, 0.88, 0.45)
 	if flash > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 0.1, 0.05, flash * 0.5))
+	if hitm > 0.0:
+		var hc := Color(1, 0.3, 0.2, hitm * 4.0)
+		for dd in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			c.draw_line(sz / 2.0 + dd * 8.0, sz / 2.0 + dd * 18.0, hc, 3.0)
+	for dn in dnums:
+		if cam != null and not cam.is_position_behind(dn.p):
+			var sp := cam.unproject_position(dn.p + Vector3(0, dn.t * 2.0, 0))
+			var al := clampf(1.2 - dn.t, 0.0, 1.0)
+			_t(c, str(dn.a), sp, 30 if dn.k else 22, Color(1, 0.35, 0.2, al) if dn.k else Color(1, 0.95, 0.5, al), 80)
 	if fp:
 		c.draw_circle(sz / 2.0, 3.0, Color(1, 1, 1, 0.9))
 		c.draw_line(sz / 2.0 + Vector2(-30, 0), sz / 2.0 + Vector2(-8, 0), Color(1, 1, 1, 0.8), 2.0)
