@@ -1057,7 +1057,12 @@ func _build(type: String, team: int) -> Dictionary:
 	else:
 		var sc := 1.0 if type == "tank" else 1.22
 		var ps = load("res://models/t90.gltf")
-		if ps != null:
+		var qn := ""
+		if team == 1 and ResourceLoader.exists("res://models/qtank4.fbx"):
+			qn = "qtank4" if type == "heavy" else "qtank%d" % (1 + randi() % 3)
+		if qn != "":
+			_qtank(root, tur, gun, muz, qn)
+		elif ps != null:
 			_t90(root, tur, gun, muz, hull, dark, d)
 		else:
 			# بدن مائل الدروع
@@ -1108,6 +1113,37 @@ func _build(type: String, team: int) -> Dictionary:
 	muz.name = "muz"
 	gun.add_child(muz)
 	return d
+
+func _qtank(root: Node3D, tur: Node3D, gun: Node3D, muz: Marker3D, nm: String) -> void:
+	var inst: Node3D = (load("res://models/%s.fbx" % nm) as PackedScene).instantiate()
+	var tt: Node3D = inst.get_node("Tank_Turret")
+	var tg: Node3D = inst.get_node("Tank_Gun")
+	var ap := inst.get_node_or_null("AnimationPlayer")
+	if ap != null:
+		ap.queue_free()
+	var bb := _aabb_of(inst)
+	var gb := _aabb_of(tg)
+	var k := 8.0 / maxf(bb.size.x, bb.size.z)
+	var cen := Vector3(bb.position.x + bb.size.x * 0.5, bb.position.y, bb.position.z + bb.size.z * 0.5)
+	var piv := tt.position
+	var rot := Basis(Vector3.UP, -PI / 2.0)
+	var tip := Vector3(gb.position.x, gb.position.y + gb.size.y * 0.5, gb.position.z + gb.size.z * 0.5)
+	inst.remove_child(tt)
+	inst.remove_child(tg)
+	var wrap_h := Node3D.new()
+	wrap_h.transform = Transform3D(rot.scaled(Vector3.ONE * k), -(rot * (cen * k)))
+	root.add_child(wrap_h)
+	wrap_h.add_child(inst)
+	tur.position = rot * ((piv - cen) * k)
+	root.add_child(tur)
+	var wrap_t := Node3D.new()
+	wrap_t.transform = Transform3D(rot.scaled(Vector3.ONE * k), -(rot * (piv * k)))
+	tur.add_child(wrap_t)
+	wrap_t.add_child(tt)
+	wrap_t.add_child(tg)
+	gun.position = wrap_t.transform * tip
+	tur.add_child(gun)
+	muz.position = Vector3.ZERO
 
 func _t90(root: Node3D, tur: Node3D, gun: Node3D, muz: Marker3D, hull: Material, dark: Material, d: Dictionary) -> void:
 	var k := 0.72
@@ -2108,6 +2144,20 @@ func draw_hud(c: Control) -> void:
 func _autotest() -> void:
 	if pl.is_empty():
 		return
+	if "--enemy" in OS.get_cmdline_user_args():
+		for w in vs:
+			if w.alive and w.team == 1 and not w.has("alt"):
+				var ep: Vector2 = w.pos + Vector2(0, 16)
+				pl.pos = ep
+				pl.n.position = Vector3(ep.x, hgt(ep.x, ep.y), ep.y)
+				aim_yaw = 0.0
+				aim_pit = 0.12
+				joy = Vector2.ZERO
+				w.v = 0.0
+				if tt > 5.0 and tt < 5.1 and not has_meta("s1"):
+					set_meta("s1", true)
+					get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
+				return
 	if "--crate" in OS.get_cmdline_user_args() and not crates.is_empty():
 		var cp: Vector2 = crates[0].p + Vector2(0, 9)
 		pl.pos = cp
