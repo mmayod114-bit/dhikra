@@ -1570,6 +1570,39 @@ func _smoke(p: Vector3, amount: int, size: float, life: float, col: Color, vel: 
 	f.emitting = true
 	get_tree().create_timer(life + 0.3).timeout.connect(f.queue_free)
 
+var marks: Array = []
+var mark_i := 0
+var mark_mat: StandardMaterial3D
+
+func _track_mark(v: Dictionary) -> void:
+	if mark_mat == null:
+		mark_mat = StandardMaterial3D.new()
+		mark_mat.albedo_color = Color(0.12, 0.09, 0.06, 0.45)
+		mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mark_mat.no_depth_test = false
+	var half := 1.5 if v.type == "tank" or v.type == "heavy" else 1.1
+	var rt := Vector2(cos(v.yaw), -sin(v.yaw))
+	for sd in [-1.0, 1.0]:
+		var p: Vector2 = v.pos + rt * half * sd
+		var mi: MeshInstance3D
+		if marks.size() < 220:
+			mi = MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.55, 2.2)
+			qm.orientation = PlaneMesh.FACE_Y
+			mi.mesh = qm
+			mi.material_override = mark_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 120.0
+			add_child(mi)
+			marks.append(mi)
+		else:
+			mi = marks[mark_i]
+			mark_i = (mark_i + 1) % marks.size()
+		mi.position = Vector3(p.x, hgt(p.x, p.y) + 0.05, p.y)
+		mi.rotation = Vector3(0, v.yaw, 0)
+
 func _trail(n: Node3D) -> void:
 	var f := CPUParticles3D.new()
 	f.amount = 22
@@ -2075,6 +2108,11 @@ func _move(v: Dictionary, dt: float) -> void:
 		v["aimerr"] = absf(df)
 		if v.has("dust"):
 			v.dust.emitting = absf(v.v) > 3.0
+		if absf(v.v) > 2.0 and v.type != "heli" and v.n.visible:
+			var lm: Vector2 = v.get("lmark", Vector2(1e9, 1e9))
+			if lm.distance_to(v.pos) > 1.8:
+				v["lmark"] = v.pos
+				_track_mark(v)
 	_place(v, dt)
 
 func _ai(v: Dictionary, dt: float) -> void:
