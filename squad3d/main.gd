@@ -31,6 +31,9 @@ var msg_t := 0.0
 var kills := 0
 var flash := 0.0
 var kick := 0.0
+var cr := 150
+var army := {"car": 1, "heavy": 1, "heli": 1}
+var upg := {"dmg": 0, "hp": 0}
 var vill: Array = []
 var dnums: Array = []
 var hitm := 0.0
@@ -123,9 +126,12 @@ func _ready() -> void:
 	cl.add_child(hud)
 	# المركبات الصديقة
 	_spawn("tank", sp, 0, 0.0, false)
-	_spawn("car", sp + Vector3(14, 0, 8), 0, 0.5, true)
-	_spawn("heavy", sp + Vector3(-15, 0, 10), 0, -0.4, true)
-	_spawn("heli", sp + Vector3(14, 0, 14), 0, 0.3, true)
+	var ai := 0
+	for k in ["car", "heavy", "heli"]:
+		for j in int(army[k]):
+			var an := ai * 0.9 + 0.5
+			_spawn(k, sp + Vector3(cos(an) * (14.0 + ai * 1.5), 0, sin(an) * (14.0 + ai * 1.5) + 6.0), 0, an, true)
+			ai += 1
 	pl = vs[0]
 	_start_op()
 	if "--nohud" in OS.get_cmdline_user_args():
@@ -1743,9 +1749,9 @@ func _damage(v: Dictionary, a: float, src) -> void:
 	if not v.alive:
 		return
 	if src != null and src.team == 0 and v.team == 1:
-		a *= 1.0 + 0.12 * lvl
+		a *= 1.0 + 0.12 * lvl + 0.08 * upg.dmg
 	elif v.team == 0:
-		a /= 1.0 + 0.1 * lvl
+		a /= 1.0 + 0.1 * lvl + 0.08 * upg.hp
 	v.hp -= a
 	if src == pl and v.team == 1:
 		hitm = 0.25
@@ -1759,6 +1765,8 @@ func _damage(v: Dictionary, a: float, src) -> void:
 	if v.hp <= 0.0:
 		v.alive = false
 		v.v = 0.0
+		if v.team == 1 and src != null and src.team == 0:
+			cr += 15
 		_boom(v.n.global_position + Vector3(0, 1.5, 0), 2.2)
 		var ch := M(Color(0.07, 0.07, 0.07), 0.0, 1.0)
 		for c in v.n.find_children("*", "MeshInstance3D", true, false):
@@ -1943,7 +1951,7 @@ func _menu_tick(dt: float) -> void:
 		ui_t += dt
 		if ui_t > 2.5:
 			ui_t = 0.0
-			var names := ["main", "brief", "maps", "settings"]
+			var names := ["main", "brief", "maps", "settings", "army"]
 			get_viewport().get_texture().get_image().save_png("/tmp/ui_%s.png" % names[ui_seq])
 			ui_seq += 1
 			if ui_seq >= names.size():
@@ -2249,7 +2257,7 @@ func draw_hud(c: Control) -> void:
 	if next_t > 0.0:
 		c.draw_rect(Rect2(0, sz.y / 2.0 - 60, sz.x, 110), Color(0, 0, 0, 0.6))
 		if not lost:
-			_t(c, "الزمن %d ث   •   المستوى %d" % [int(op_t), lvl + 1], Vector2(0, sz.y / 2.0 + 36), 20, Color(1, 1, 1, 0.8), sz.x)
+			_t(c, "الزمن %d ث   •   المستوى %d   •   الرصيد %d" % [int(op_t), lvl + 1, cr], Vector2(0, sz.y / 2.0 + 36), 20, Color(1, 1, 1, 0.8), sz.x)
 		_t(c, "انتهت المحاولة — إعادة" if lost else "تمت المهمة ✔ — ترقية المركبات", Vector2(sz.x / 2.0 - 350, sz.y / 2.0 - 10), 40, Color(1, 0.4, 0.3) if lost else Color(0.5, 1, 0.5), 700)
 	if msg_t > 0.0:
 		_t(c, msg, Vector2(sz.x / 2.0 - 400, 128), 24, Color.WHITE, 800)
@@ -2379,6 +2387,11 @@ func _load_cfg() -> void:
 	if cf.load("user://sq3.cfg") == OK and not test:
 		op = int(cf.get_value("g", "op", 0))
 		lvl = int(cf.get_value("g", "lvl", 0))
+		cr = int(cf.get_value("g", "cr", 150))
+		for k in army:
+			army[k] = int(cf.get_value("a", k, army[k]))
+		for k in upg:
+			upg[k] = int(cf.get_value("u", k, 0))
 	var a := OS.get_cmdline_user_args()
 	var i := a.find("--op")
 	if i >= 0 and i + 1 < a.size():
@@ -2390,6 +2403,11 @@ func save_cfg() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("g", "op", op)
 	cf.set_value("g", "lvl", lvl)
+	cf.set_value("g", "cr", cr)
+	for k in army:
+		cf.set_value("a", k, army[k])
+	for k in upg:
+		cf.set_value("u", k, upg[k])
 	for k in S:
 		cf.set_value("s", k, S[k])
 	cf.save("user://sq3.cfg")
@@ -2587,6 +2605,7 @@ func _op_tick(dt: float) -> void:
 			else:
 				op += 1
 				lvl += 1
+				cr += 120 + 40 * (op % 3)
 				save_cfg()
 				if op % 3 == 0:
 					Engine.set_meta("skip_menu", true)

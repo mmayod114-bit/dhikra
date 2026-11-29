@@ -164,6 +164,8 @@ func _show(s: String) -> void:
 			_pause()
 		"brief":
 			_brief()
+		"army":
+			_army()
 
 func _main() -> void:
 	_dim(0.12)
@@ -178,7 +180,7 @@ func _main() -> void:
 	sp.custom_minimum_size = Vector2(0, 10)
 	vb.add_child(sp)
 	var lab := "تابع — العملية %d" % (g.op % 3 + 1) if g.op > 0 else "ابدأ الحملة"
-	for e in [[lab, _start, true], ["اختيار الخريطة", func(): g.menu_from_main = true; _show("maps"), false], ["الإعدادات", func(): g.menu_from_main = true; _show("settings"), false], ["خروج", func(): get_tree().quit(), false]]:
+	for e in [[lab, _start, true], ["الحظيرة والجيش", func(): _show("army"), false], ["اختيار الخريطة", func(): g.menu_from_main = true; _show("maps"), false], ["الإعدادات", func(): g.menu_from_main = true; _show("settings"), false], ["خروج", func(): get_tree().quit(), false]]:
 		var b := _btn(e[0], e[1], e[2])
 		vb.add_child(b)
 		items.append(b)
@@ -400,3 +402,40 @@ func _brief() -> void:
 	row.add_child(_card("المهام الجانبية", sdt.strip_edges(), Color(0.8, 0.55, 1.0), 17))
 	vb.add_child(row)
 	vb.add_child(_btn("انطلق", func(): _show("none"), true, 60))
+
+
+const UNITS := [["car", "مدرّعة دعم", 100, "مركبة مسلحة سريعة ترافقك"], ["heavy", "دبابة ثقيلة", 220, "حماية أمامية وقوة نيران عالية"], ["heli", "مروحية هجومية", 300, "غطاء جوي ضد الآليات"]]
+const UPGS := [["dmg", "قوة النيران", 180, "+8% ضرر لكل مستوى"], ["hp", "تدريع الفرقة", 180, "-8% ضرر مستلم لكل مستوى"]]
+
+func _army() -> void:
+	_dim(0.7)
+	var vb := _center_panel(900)
+	vb.add_child(_lbl("الحظيرة وبناء الجيش", 40, gold))
+	var cl := _lbl("الرصيد: %d  (يزداد بالتدمير وإنهاء العمليات)" % g.cr, 22, Color(0.6, 1, 0.6))
+	vb.add_child(cl)
+	for e in UNITS:
+		var k: String = e[0]
+		var n := int(g.army[k])
+		var b := _btn("شراء  (%d)" % e[2], func():
+			if g.cr >= e[2] and int(g.army[k]) < 4:
+				g.cr -= e[2]
+				g.army[k] = int(g.army[k]) + 1
+				g.save_cfg()
+				g.ui_click()
+				_show("army"), false, 48)
+		b.disabled = g.cr < e[2] or n >= 4
+		_row(vb, "%s  ×%d   —  %s" % [e[1], n, e[3]], b)
+	for e in UPGS:
+		var k2: String = e[0]
+		var lv := int(g.upg[k2])
+		var b2 := _btn("ترقية  (%d)" % (e[2] + lv * 120), func():
+			var cost: int = e[2] + int(g.upg[k2]) * 120
+			if g.cr >= cost and int(g.upg[k2]) < 5:
+				g.cr -= cost
+				g.upg[k2] = int(g.upg[k2]) + 1
+				g.save_cfg()
+				g.ui_click()
+				_show("army"), false, 48)
+		b2.disabled = g.cr < e[2] + lv * 120 or lv >= 5
+		_row(vb, "%s  مستوى %d   —  %s" % [e[1], lv, e[3]], b2)
+	vb.add_child(_btn("رجوع", func(): _show("main"), true, 60))
