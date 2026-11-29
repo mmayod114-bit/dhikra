@@ -30,6 +30,7 @@ var msg := ""
 var msg_t := 0.0
 var kills := 0
 var flash := 0.0
+var kick := 0.0
 var dnums: Array = []
 var hitm := 0.0
 var shake := 0.0
@@ -1446,18 +1447,22 @@ func _fire(v: Dictionary, mg: bool) -> void:
 	var gt := m.global_transform
 	var dir: Vector3 = -gt.basis.z
 	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+	var big0 := not mg and type != "car"
 	var b := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.07
-	cm.bottom_radius = 0.07
-	cm.height = 1.6 if not mg and type != "car" else 1.0
+	cm.top_radius = 0.13 if big0 else 0.035
+	cm.bottom_radius = cm.top_radius
+	cm.height = 2.6 if big0 else 3.2
+	cm.radial_segments = 6
 	b.mesh = cm
 	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(1, 0.7, 0.2)
+	bm.albedo_color = Color(1, 0.75, 0.3) if big0 else Color(1, 0.95, 0.6)
 	bm.emission_enabled = true
-	bm.emission = Color(1, 0.55, 0.15)
-	bm.emission_energy_multiplier = 3.0
+	bm.emission = Color(1, 0.5, 0.12) if big0 else Color(1, 0.85, 0.35)
+	bm.emission_energy_multiplier = 4.0
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	b.material_override = bm
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.position = gt.origin
@@ -1470,7 +1475,12 @@ func _fire(v: Dictionary, mg: bool) -> void:
 	if big:
 		_boom(gt.origin + dir * 1.0, 0.9, false)
 		_muzzle(gt.origin + dir * 1.2, dir)
+		_trail(b)
+	else:
+		_light(gt.origin + dir * 0.8, Color(1, 0.85, 0.5), 1.6, 7.0, 0.05)
+		_sparks(gt.origin + dir * 0.9, dir, 3, 5.0, 0.12)
 	if v == pl:
+		kick = maxf(kick, 1.0 if big else 0.18)
 		if S.shake:
 			shake = maxf(shake, 0.25 if big else 0.06)
 
@@ -1521,6 +1531,114 @@ func _smoke(p: Vector3, amount: int, size: float, life: float, col: Color, vel: 
 	add_child(f)
 	f.emitting = true
 	get_tree().create_timer(life + 0.3).timeout.connect(f.queue_free)
+
+func _trail(n: Node3D) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = 22
+	f.lifetime = 0.9
+	f.local_coords = false
+	f.direction = Vector3.ZERO
+	f.spread = 180.0
+	f.initial_velocity_min = 0.0
+	f.initial_velocity_max = 0.4
+	f.gravity = Vector3(0, 0.3, 0)
+	var sm := SphereMesh.new()
+	sm.radius = 0.22
+	sm.height = 0.44
+	sm.radial_segments = 5
+	sm.rings = 2
+	f.mesh = sm
+	var fm := StandardMaterial3D.new()
+	fm.vertex_color_use_as_albedo = true
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f.material_override = fm
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.9, 0.88, 0.85, 0.5))
+	gr.set_color(1, Color(0.8, 0.78, 0.75, 0.0))
+	f.color_ramp = gr
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.5))
+	sc.add_point(Vector2(1, 2.2))
+	f.scale_amount_curve = sc
+	n.add_child(f)
+
+func _sparks(p: Vector3, dir: Vector3, amount: int, vel: float, life: float) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = amount
+	f.one_shot = true
+	f.explosiveness = 1.0
+	f.lifetime = life
+	f.direction = dir
+	f.spread = 35.0
+	f.initial_velocity_min = vel * 0.4
+	f.initial_velocity_max = vel
+	f.gravity = Vector3(0, -9.0, 0)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.04, 0.04, 0.25)
+	f.mesh = bm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(1, 0.8, 0.3)
+	fm.emission_enabled = true
+	fm.emission = Color(1, 0.65, 0.2)
+	fm.emission_energy_multiplier = 3.0
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f.material_override = fm
+	f.position = p
+	add_child(f)
+	f.emitting = true
+	get_tree().create_timer(life + 0.3).timeout.connect(f.queue_free)
+
+func _debris(p: Vector3, amount: int, vel: float) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = amount
+	f.one_shot = true
+	f.explosiveness = 1.0
+	f.lifetime = 0.9
+	f.direction = Vector3.UP
+	f.spread = 55.0
+	f.initial_velocity_min = vel * 0.4
+	f.initial_velocity_max = vel
+	f.gravity = Vector3(0, -14.0, 0)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.14, 0.14, 0.14)
+	f.mesh = bm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.5, 0.4, 0.28)
+	fm.roughness = 1.0
+	f.material_override = fm
+	f.position = p
+	add_child(f)
+	f.emitting = true
+	get_tree().create_timer(1.3).timeout.connect(f.queue_free)
+
+func _impact(p: Vector3, metal: bool, big: bool) -> void:
+	if metal:
+		_sparks(p, Vector3.UP, 12 if big else 7, 9.0, 0.45)
+		_light(p, Color(1, 0.7, 0.3), 2.5, 7.0, 0.09)
+		return
+	_smoke(p, 8 if big else 4, 0.5 if big else 0.3, 1.3, Color(0.72, 0.62, 0.46), Vector3(0, 3.5, 0), 40.0)
+	_debris(p, 10 if big else 4, 7.0 if big else 4.0)
+	if big and p.y < hgt(p.x, p.z) + 0.6:
+		var d := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 2.4
+		cy.bottom_radius = 2.4
+		cy.height = 0.02
+		cy.radial_segments = 14
+		d.mesh = cy
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color(0.05, 0.04, 0.03, 0.6)
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		d.material_override = dm
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d.position = Vector3(p.x, hgt(p.x, p.z) + 0.06, p.z)
+		add_child(d)
+		var tw := create_tween()
+		tw.tween_interval(14.0)
+		tw.tween_property(dm, "albedo_color:a", 0.0, 6.0)
+		tw.tween_callback(d.queue_free)
 
 func _muzzle(p: Vector3, dir: Vector3) -> void:
 	_light(p, Color(1, 0.7, 0.35), 4.0, 16.0, 0.14)
@@ -1660,6 +1778,7 @@ func _step_shots(dt: float) -> void:
 		var np: Vector3 = s.p + s.v * dt
 		var dead: bool = s.t <= 0.0
 		var hit := false
+		var hmetal := false
 		if np.y < hgt(np.x, np.z) + 0.1:
 			hit = true
 		if not hit:
@@ -1674,15 +1793,17 @@ func _step_shots(dt: float) -> void:
 					var c: Vector3 = v.n.global_position
 					if Vector2(np.x - c.x, np.z - c.z).length() < v.r and np.y > c.y - 0.2 and np.y < c.y + 3.4:
 						hit = true
+						hmetal = true
 						_play("hit", np, 0.0)
 						_damage(v, s.dmg, s.src)
 						break
 		if hit or dead:
 			if s.big:
 				_boom(np, 1.0)
+				_impact(np, hmetal, true)
 				_blast(np, 6.0, s.dmg * 0.55, s.team, s.src)
 			elif hit:
-				_boom(np, 0.25, false)
+				_impact(np, hmetal, false)
 			s.n.queue_free()
 			shots.remove_at(i)
 		else:
@@ -1815,6 +1936,7 @@ func _process(dt: float) -> void:
 	tt += dt
 	msg_t -= dt
 	flash = maxf(0.0, flash - dt)
+	kick = maxf(0.0, kick - dt * 5.0)
 	hitm = maxf(0.0, hitm - dt)
 	for dn in dnums:
 		dn.t += dt
@@ -1990,6 +2112,8 @@ func _camera(dt: float) -> void:
 			want.y = gh
 		cam.global_position = cam.global_position.lerp(want, minf(1.0, dt * 10.0)) if tt > 0.3 else want
 		cam.look_at(look + dir * 40.0, Vector3.UP)
+	if kick > 0.0:
+		cam.global_position += dir * (-kick * 0.7) + Vector3(0, kick * 0.25, 0)
 	if shake > 0.0:
 		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.25
 
