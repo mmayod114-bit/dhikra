@@ -31,6 +31,9 @@ var msg_t := 0.0
 var kills := 0
 var flash := 0.0
 var kick := 0.0
+var conv: Array = []
+var conv_dest := Vector2.ZERO
+var conv_beacon: Node3D
 var cr := 150
 var army := {"car": 1, "heavy": 1, "heli": 1}
 var upg := {"dmg": 0, "hp": 0}
@@ -2075,6 +2078,17 @@ func _move(v: Dictionary, dt: float) -> void:
 	_place(v, dt)
 
 func _ai(v: Dictionary, dt: float) -> void:
+	if v.get("convoy", false):
+		v.thr = 0.0
+		v.str = 0.0
+		v.tyaw = v.yaw
+		if not v.done:
+			if v.pos.distance_to(conv_dest) < 14.0:
+				v.done = true
+				_say("وصلت مركبة من الرتل!", 2.0)
+			else:
+				_steer(v, conv_dest, 0.7)
+		return
 	var tgt: Dictionary = {}
 	var bd := 1e9
 	for w in vs:
@@ -2216,7 +2230,7 @@ func draw_hud(c: Control) -> void:
 	psb.set_corner_radius_all(10)
 	c.draw_style_box(psb, Rect2(cx0, 8, cw, 92))
 	_t(c, o.n, Vector2(cx0 + 10, 30), 17, Color(1, 1, 1, 0.75), cw - 20)
-	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: "}[o.t] + tx, Vector2(cx0 + 10, 58), 24, gold, cw - 20)
+	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: ", "convoy": "إيصال الرتل: "}[o.t] + tx, Vector2(cx0 + 10, 58), 24, gold, cw - 20)
 	var frac := clampf(float(pg.x) / maxf(1.0, float(pg.y)), 0.0, 1.0)
 	c.draw_rect(Rect2(cx0 + 20, 66, cw - 40, 7), Color(1, 1, 1, 0.15))
 	c.draw_rect(Rect2(cx0 + 20, 66, (cw - 40) * frac, 7), gold)
@@ -2452,7 +2466,10 @@ func _cop() -> Dictionary:
 	d["desc"] = o.get("desc", "")
 	d["main"] = o.get("main", "")
 	d["side"] = o.get("side", [])
-	if d.t == "kill":
+	if d.t == "kill" and (op / 3) % 3 == 1:
+		d["t"] = "convoy"
+		d["g"] = 2
+	elif d.t == "kill":
 		d["g"] = d.g + 2 * (op / 9)
 	return d
 
@@ -2502,6 +2519,10 @@ func _start_op() -> void:
 		c.n.queue_free()
 	crates.clear()
 	fort.clear()
+	conv.clear()
+	if conv_beacon != null:
+		conv_beacon.queue_free()
+		conv_beacon = null
 	kills = 0
 	got = 0
 	rare_got = 0
@@ -2515,6 +2536,35 @@ func _start_op() -> void:
 		wave_t = 55.0
 		for i in 5:
 			_drop(_rand_pos(25, 120), "sup")
+	elif o.t == "convoy":
+		wave_len = 24.0
+		wave_t = 18.0
+		n_en = 2
+		var cs := _rand_pos(30, 70)
+		conv_dest = _rand_pos(170, 230)
+		for i in 3:
+			var cp := cs + Vector2(i * 9.0, (i % 2) * 5.0)
+			var cv := _spawn("car", Vector3(cp.x, 0, cp.y), 0, atan2(-(conv_dest.x - cp.x), -(conv_dest.y - cp.y)), true)
+			cv["convoy"] = true
+			cv["done"] = false
+			cv.hp *= 1.6
+			cv.max *= 1.6
+			conv.append(cv)
+		var bc := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 6.0
+		cyl.bottom_radius = 6.0
+		cyl.height = 90.0
+		bc.mesh = cyl
+		var bmt := StandardMaterial3D.new()
+		bmt.albedo_color = Color(0.3, 1, 0.45, 0.25)
+		bmt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bc.material_override = bmt
+		bc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bc.position = Vector3(conv_dest.x, hgt(conv_dest.x, conv_dest.y) + 45.0, conv_dest.y)
+		add_child(bc)
+		conv_beacon = bc
 	elif o.t == "kill":
 		wave_len = 22.0
 		wave_t = 14.0
@@ -2579,6 +2629,12 @@ func _prog() -> Vector2:
 			return Vector2(kills, o.g)
 		"crates":
 			return Vector2(got, o.g)
+		"convoy":
+			var dl := 0
+			for c in conv:
+				if c.done and c.alive:
+					dl += 1
+			return Vector2(dl, o.g)
 		"fort":
 			var dead := 0
 			for f in fort:
@@ -2594,6 +2650,11 @@ func _objs() -> Array:
 	for f in fort:
 		if f.alive:
 			r.append([f.pos, Color(1, 0.55, 0.1)])
+	if not conv.is_empty():
+		r.append([conv_dest, Color(0.3, 1, 0.45)])
+		for c in conv:
+			if c.alive and not c.done:
+				r.append([c.pos, Color(0.4, 0.8, 1)])
 	return r
 
 func _op_tick(dt: float) -> void:
@@ -2642,6 +2703,13 @@ func _op_tick(dt: float) -> void:
 	for v in vs:
 		if v.team == 0 and v.alive:
 			any = true
+	if o.t == "convoy":
+		var cl := 0
+		for c in conv:
+			if c.alive or c.done:
+				cl += 1
+		if cl < int(o.g):
+			any = false
 	if not any:
 		lost = true
 		next_t = 4.0
