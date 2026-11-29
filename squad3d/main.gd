@@ -2108,6 +2108,17 @@ func draw_hud(c: Control) -> void:
 func _autotest() -> void:
 	if pl.is_empty():
 		return
+	if "--crate" in OS.get_cmdline_user_args() and not crates.is_empty():
+		var cp: Vector2 = crates[0].p + Vector2(0, 9)
+		pl.pos = cp
+		pl.n.position = Vector3(cp.x, hgt(cp.x, cp.y), cp.y)
+		aim_yaw = 0.0
+		aim_pit = 0.1
+		joy = Vector2.ZERO
+		if tt > 5.0 and tt < 5.1 and not has_meta("s1"):
+			set_meta("s1", true)
+			get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
+		return
 	var tgt: Dictionary = {}
 	var bd := 1e9
 	for w in vs:
