@@ -2232,6 +2232,10 @@ func _compound(c: Vector2) -> void:
 			var tz: float = c.y + cz_ * R
 			var g0 := minf(minf(hgt(tx - 3, tz - 3), hgt(tx + 3, tz + 3)), minf(hgt(tx - 3, tz + 3), hgt(tx + 3, tz - 3)))
 			_wbuild(tx, tz, 6.0, 6.0, 3, r, g0 - 1.0)
+	var deco := ["res-ammo-station", "res-armor-repair-bay", "res-heavy-ammo-dispenser", "res-specialty-ammo-box", "res-epic-supply-crate"]
+	for i in 5:
+		var da := TAU * i / 5.0 + 0.4
+		_put(deco[i], c.x + cos(da) * 14.0, c.y + sin(da) * 14.0, da + PI, 3.2, true)
 	var bars := ["retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
 	for i in 14:
 		var a := r.randf() * TAU
@@ -2285,17 +2289,15 @@ func _start_op() -> void:
 
 func _drop(p: Vector2, k: String) -> void:
 	var n := Node3D.new()
-	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.0, 1.6, 2.0)
-	m.mesh = bm
+	var m := Node3D.new()
+	var e := _pb({"sup": "res-common-supply-crate", "rare": "res-rare-supply-crate"}.get(k, "res-field-repair-kit"))
+	var mdl: Node3D = (e[0] as PackedScene).instantiate()
+	var bb: AABB = e[1]
+	var msc := 2.2 / maxf(0.1, maxf(bb.size.y, maxf(bb.size.x, bb.size.z)))
+	mdl.scale = Vector3.ONE * msc
+	mdl.position = -(bb.position + bb.size * 0.5) * msc
+	m.add_child(mdl)
 	var col: Color = {"sup": Color(0.95, 0.8, 0.2), "rare": Color(0.75, 0.4, 1.0)}.get(k, Color(0.3, 0.95, 0.4))
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 0.8
-	m.material_override = mat
 	m.position.y = 1.2
 	n.add_child(m)
 	var b := MeshInstance3D.new()
