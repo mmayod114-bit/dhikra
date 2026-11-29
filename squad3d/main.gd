@@ -2696,6 +2696,8 @@ func _op_tick(dt: float) -> void:
 				break
 	var o := _cop()
 	var pg := _prog()
+	if test and not conv.is_empty() and int(tt * 2.0) % 10 == 0:
+		print("CONV ", int(tt), " ", conv.map(func(c): return [int(c.pos.distance_to(conv_dest)), c.alive, c.done]))
 	if pg.x >= pg.y and not (o.t == "fort" and fort.is_empty()):
 		next_t = 4.0
 		return
