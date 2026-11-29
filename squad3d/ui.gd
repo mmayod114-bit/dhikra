@@ -345,19 +345,58 @@ func _wl(t: String, size: int, col: Color) -> Label:
 	l.custom_minimum_size = Vector2(820, 0)
 	return l
 
+func _short(t: String, n: int) -> String:
+	if t.length() <= n:
+		return t
+	var cut := t.substr(0, n)
+	var p := maxi(cut.rfind("،"), cut.rfind(" "))
+	return (cut.substr(0, p) if p > n / 2 else cut) + "…"
+
+func _card(title: String, body: String, col: Color, size: int) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.11, 0.13, 0.96), col, 2, 14))
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var mc := MarginContainer.new()
+	for k in ["left", "right", "top", "bottom"]:
+		mc.add_theme_constant_override("margin_" + k, 14)
+	pc.add_child(mc)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	mc.add_child(vb)
+	var t := _lbl(title, 20, col, HORIZONTAL_ALIGNMENT_RIGHT)
+	vb.add_child(t)
+	var b := _lbl(body, size, cream, HORIZONTAL_ALIGNMENT_RIGHT)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(440, 0)
+	vb.add_child(b)
+	return pc
+
 func _brief() -> void:
-	_dim(0.7)
+	_dim(0.75)
 	var o: Dictionary = g._cop()
-	var vb := _center_panel(900)
-	vb.add_child(_lbl(String(o.map), 30, gold))
-	vb.add_child(_lbl(String(o.n), 26, cream))
-	var st := String(o.story)
+	var vb := _center_panel(1060)
+	var hd := _lbl(String(o.map), 26, gold)
+	vb.add_child(hd)
+	vb.add_child(_lbl(String(o.n), 24, cream))
+	var line := ColorRect.new()
+	line.color = Color(gold.r, gold.g, gold.b, 0.5)
+	line.custom_minimum_size = Vector2(0, 2)
+	vb.add_child(line)
+	var st := _short(String(o.story), 150)
 	if st.length() > 0:
-		vb.add_child(_wl(st, 16, Color(0.78, 0.76, 0.68)))
-	vb.add_child(_wl("المهمة الرئيسية", 22, gold))
-	vb.add_child(_wl(String(o.main), 20, cream))
-	vb.add_child(_wl("المهام الجانبية", 22, Color(0.8, 0.55, 1.0)))
+		var sl := _wl(st, 18, Color(0.82, 0.8, 0.72))
+		sl.custom_minimum_size = Vector2(980, 0)
+		sl.visible_ratio = 0.0
+		vb.add_child(sl)
+		create_tween().tween_property(sl, "visible_ratio", 1.0, 2.2)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	var sd: Array = o.side
+	var sdt := ""
 	for i in mini(sd.size(), 2):
-		vb.add_child(_wl("• " + String(sd[i]), 15, Color(0.85, 0.83, 0.75)))
+		sdt += "◆ " + _short(String(sd[i]), 70) + "\n"
+	row.add_child(_card("المهمة الرئيسية", _short(String(o.main), 110), gold, 20))
+	row.add_child(_card("المهام الجانبية", sdt.strip_edges(), Color(0.8, 0.55, 1.0), 17))
+	vb.add_child(row)
 	vb.add_child(_btn("انطلق", func(): _show("none"), true, 60))

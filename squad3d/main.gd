@@ -1980,9 +1980,30 @@ func draw_hud(c: Control) -> void:
 	var pg := _prog()
 	var o := _cop()
 	var tx := "%d / %d" % [pg.x, pg.y]
-	_t(c, o.n, Vector2(sz.x / 2.0 - 250, 22), 20, Color(1, 1, 1, 0.8), 500)
-	_t(c, "جانبي: صندوق الغنائم النادر %d/1" % rare_got, Vector2(sz.x / 2.0 - 150, 88), 18, Color(0.8, 0.55, 1.0), 300)
-	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: "}[o.t] + tx, Vector2(sz.x / 2.0 - 150, 52), 28, gold, 300)
+	var cw := 460.0
+	var cx0 := sz.x / 2.0 - cw / 2.0
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.04, 0.05, 0.07, 0.72)
+	psb.border_color = Color(1, 0.88, 0.45, 0.7)
+	psb.border_width_left = 4
+	psb.set_corner_radius_all(10)
+	c.draw_style_box(psb, Rect2(cx0, 8, cw, 92))
+	_t(c, o.n, Vector2(cx0 + 10, 30), 17, Color(1, 1, 1, 0.75), cw - 20)
+	_t(c, {"kill": "تدمير: ", "crates": "إمدادات: ", "fort": "حراس الحصن: "}[o.t] + tx, Vector2(cx0 + 10, 58), 24, gold, cw - 20)
+	var frac := clampf(float(pg.x) / maxf(1.0, float(pg.y)), 0.0, 1.0)
+	c.draw_rect(Rect2(cx0 + 20, 66, cw - 40, 7), Color(1, 1, 1, 0.15))
+	c.draw_rect(Rect2(cx0 + 20, 66, (cw - 40) * frac, 7), gold)
+	var sdone := rare_got >= 1
+	c.draw_rect(Rect2(cx0 + cw - 34, 79, 14, 14), Color(0.8, 0.55, 1.0, 0.9) if sdone else Color(0.8, 0.55, 1.0, 0.25))
+	_t(c, "جانبي: صندوق الغنائم النادر" + (" ✔" if sdone else ""), Vector2(cx0 + 10, 92), 16, Color(0.8, 0.55, 1.0), cw - 50)
+	if op_t < 4.0:
+		var a := clampf(minf(op_t, 4.0 - op_t) * 2.0, 0.0, 1.0)
+		var by := sz.y * 0.55
+		c.draw_rect(Rect2(0, by - 44, sz.x, 88), Color(0, 0, 0, 0.55 * a))
+		c.draw_rect(Rect2(0, by - 44, sz.x, 3), Color(1, 0.88, 0.45, a))
+		c.draw_rect(Rect2(0, by + 41, sz.x, 3), Color(1, 0.88, 0.45, a))
+		_t(c, "العملية %d" % (op + 1), Vector2(0, by - 4), 40, Color(1, 0.88, 0.45, a), sz.x)
+		_t(c, String(o.n), Vector2(0, by + 30), 20, Color(1, 1, 1, a), sz.x)
 	_t(c, "مستوى الترقية %d" % lvl, Vector2(sz.x - 330, 26), 20, Color(0.6, 1, 0.6), 240)
 	if ui != null:
 		c.draw_circle(Vector2(sz.x - 48, 48), 30.0, Color(0, 0, 0, 0.5))
@@ -2003,14 +2024,16 @@ func draw_hud(c: Control) -> void:
 		if f.get("boss", false) and f.alive:
 			var bw := 360.0
 			var bx0 := sz.x / 2.0 - bw / 2.0
-			c.draw_rect(Rect2(bx0 - 3, 112, bw + 6, 20), Color(0, 0, 0, 0.6))
-			c.draw_rect(Rect2(bx0, 115, bw * clampf(f.hp / f.max, 0.0, 1.0), 14), Color(0.85, 0.15, 0.12))
-			_t(c, "الحارس الأكبر", Vector2(bx0, 94), 20, Color(1, 0.8, 0.6), bw)
+			c.draw_rect(Rect2(bx0 - 3, 158, bw + 6, 20), Color(0, 0, 0, 0.6))
+			c.draw_rect(Rect2(bx0, 161, bw * clampf(f.hp / f.max, 0.0, 1.0), 14), Color(0.85, 0.15, 0.12))
+			_t(c, "الحارس الأكبر", Vector2(bx0, 152), 18, Color(1, 0.8, 0.6), bw)
 	if next_t > 0.0:
 		c.draw_rect(Rect2(0, sz.y / 2.0 - 60, sz.x, 110), Color(0, 0, 0, 0.6))
+		if not lost:
+			_t(c, "الزمن %d ث   •   المستوى %d" % [int(op_t), lvl + 1], Vector2(0, sz.y / 2.0 + 36), 20, Color(1, 1, 1, 0.8), sz.x)
 		_t(c, "انتهت المحاولة — إعادة" if lost else "تمت المهمة ✔ — ترقية المركبات", Vector2(sz.x / 2.0 - 350, sz.y / 2.0 - 10), 40, Color(1, 0.4, 0.3) if lost else Color(0.5, 1, 0.5), 700)
 	if msg_t > 0.0:
-		_t(c, msg, Vector2(sz.x / 2.0 - 400, 82), 26, Color.WHITE, 800)
+		_t(c, msg, Vector2(sz.x / 2.0 - 400, 128), 24, Color.WHITE, 800)
 	# أدوات التحكم
 	var jc := joy_c if joy_id >= 0 else Vector2(130, sz.y - 150)
 	var jk := joy * 80.0 if joy_id >= 0 else Vector2.ZERO
