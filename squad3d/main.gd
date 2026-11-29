@@ -190,7 +190,7 @@ func _env() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.62, 0.7, 0.0)
 	sun.light_energy = 1.0
-	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_color = Color(1.0, 0.96, 0.9)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -319,7 +319,7 @@ func _dress(city: bool) -> void:
 			var pt := _free_spot(rg, 4.0)
 			if pt.x < 1e4:
 				var nm: String = rocks[rg.randi() % rocks.size()]
-				_put(nm, pt.x, pt.y, rg.randf() * TAU, rg.randf_range(4.0, 9.0), true)
+				_put(nm, pt.x, pt.y, rg.randf() * TAU, rg.randf_range(4.0, 9.0), true, BM("rock", Color(0.82, 0.74, 0.64), 0.16))
 		for i in 22:
 			var pt := _free_spot(rg, 1.5)
 			if pt.x < 1e4:
