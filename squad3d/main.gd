@@ -353,53 +353,30 @@ func _gen_city() -> void:
 			bx.position = Vector3(k, 0.0, 0.0) if ax == 0 else Vector3(0.0, 0.0, k)
 			bx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(bx)
-	var files: Array = []
-	var da := DirAccess.open("res://city")
-	if da != null:
-		for f in da.get_files():
-			if f.ends_with(".glb"):
-				files.append(f)
-	for nm in ["modular-buildings-building-sample-house-a", "modular-buildings-building-sample-house-b", "modular-buildings-building-sample-house-c", "modular-buildings-building-sample-tower-a", "modular-buildings-building-sample-tower-b", "modular-buildings-building-sample-tower-c", "modular-buildings-building-sample-tower-d", "Building_Large_2", "Building_Medium_2_001", "Building_Small_1"]:
-		files.append("@" + nm)
-	var tints := [Color(0.62, 0.55, 0.42), Color(0.7, 0.62, 0.48), Color(0.55, 0.5, 0.42), Color(0.66, 0.58, 0.5), Color(0.5, 0.46, 0.4)]
+	# أرصفة على جانبي الطرق
+	var walk_m := M(Color(0.4, 0.38, 0.35), 0.0, 1.0)
+	for k in range(-96, 97, 48):
+		for ax in 2:
+			for sd in [-1.0, 1.0]:
+				var wk := MeshInstance3D.new()
+				var wb := BoxMesh.new()
+				wb.size = Vector3(2.4, 0.22, 260) if ax == 0 else Vector3(260, 0.22, 2.4)
+				wk.mesh = wb
+				wk.material_override = walk_m
+				wk.position = Vector3(k + sd * 6.2, 0.11, 0.0) if ax == 0 else Vector3(0.0, 0.11, k + sd * 6.2)
+				wk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(wk)
 	for bx_i in range(-96, 96, 48):
 		for bz_i in range(-96, 96, 48):
-			var nb := 1 + rng2.randi() % 2
-			for q in nb:
-				if files.is_empty():
-					break
-				var fnm: String = files[rng2.randi() % files.size()]
-				var ps: PackedScene = load("res://props/" + fnm.substr(1) + (".gltf" if fnm.begins_with("@Building_") else ".glb")) if fnm.begins_with("@") else load("res://city/" + fnm)
-				var b: Node3D = ps.instantiate()
-				var mis := b.find_children("*", "MeshInstance3D", true, false)
-				var bb := _aabb_of(b)
-				var tgt := rng2.randf_range(11.0, 19.0)
-				var sc := tgt / maxf(0.1, maxf(bb.size.x, bb.size.z))
-				var yaw := (rng2.randi() % 4) * PI / 2.0
-				var cx := bx_i + 24.0 + (rng2.randf() - 0.5) * 8.0 + (q * 2 - nb + 1) * 0.0
-				var cz := bz_i + 24.0 + (rng2.randf() - 0.5) * 8.0
-				if nb == 2:
-					cz += (q * 2 - 1) * 11.0
-					tgt = minf(tgt, 12.0)
-					sc = tgt / maxf(0.1, maxf(bb.size.x, bb.size.z))
-				b.scale = Vector3.ONE * sc
-				b.rotation.y = yaw
-				b.position = Vector3(cx, -bb.position.y * sc, cz)
-				var tint: Color = tints[rng2.randi() % tints.size()]
-				var sets := ["sandblock", "redsand", "coral", "plaster"]
-				var mat: Material = BM(sets[rng2.randi() % sets.size()], tint * 1.5, 0.14)
-				for mi in mis:
-					(mi as MeshInstance3D).visibility_range_end = 260.0
-					if not fnm.begins_with("@"):
-						(mi as MeshInstance3D).material_override = mat
-				add_child(b)
-				var fw := bb.size.x * sc
-				var fd := bb.size.z * sc
-				if int(round(yaw / (PI / 2.0))) % 2 == 1:
-					var t2 := fw
-					fw = fd
-					fd = t2
-				_obst_rect(cx, cz, fw, fd, bb.size.y * sc)
+			var ccx := bx_i + 24.0
+			var ccz := bz_i + 24.0
+			if bx_i == -48 and bz_i == -48:
+				continue
+			if rng2.randf() < 0.5:
+				_wbuild(ccx + rng2.randf_range(-2, 2), ccz + rng2.randf_range(-2, 2), rng2.randf_range(24, 31), rng2.randf_range(24, 31), rng2.randi_range(2, 7), rng2)
+			else:
+				for q in 2:
+					_wbuild(ccx + rng2.randf_range(-2, 2), ccz + (q * 2 - 1) * 10.5, rng2.randf_range(26, 32), rng2.randf_range(12, 15), rng2.randi_range(2, 5), rng2)
 	sp = Vector3(0, 0, 0)
 
 func _load_map(path: String) -> void:
@@ -465,6 +442,213 @@ func _load_map(path: String) -> void:
 				sp = Vector3(gx, 0, gz)
 
 var grain_tex: NoiseTexture2D
+
+const WSH := """
+shader_type spatial;
+uniform sampler2D tc : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D tn : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 tint = vec3(1.0);
+uniform float sc = 0.2;
+uniform vec3 size = vec3(20.0, 12.0, 20.0);
+uniform float seed = 0.0;
+uniform float cw = 4.0;
+uniform float fh = 3.4;
+uniform vec3 trim = vec3(0.86, 0.82, 0.72);
+uniform vec3 shut = vec3(0.28, 0.4, 0.3);
+varying vec3 lp;
+varying vec3 ln_;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	lp = VERTEX;
+	ln_ = NORMAL;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+float h21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453);
+}
+void fragment() {
+	vec3 n = normalize(wn);
+	vec3 b = pow(abs(n), vec3(6.0));
+	b /= (b.x + b.y + b.z);
+	vec3 c = texture(tc, wp.zy * sc).rgb * b.x + texture(tc, wp.xz * sc).rgb * b.y + texture(tc, wp.xy * sc).rgb * b.z;
+	vec3 nx = texture(tn, wp.zy * sc).rgb * 2.0 - 1.0;
+	vec3 ny = texture(tn, wp.xz * sc).rgb * 2.0 - 1.0;
+	vec3 nz = texture(tn, wp.xy * sc).rgb * 2.0 - 1.0;
+	vec3 pr = vec3(0.0, nx.y, nx.x) * b.x + vec3(ny.x, 0.0, ny.y) * b.y + vec3(nz.x, nz.y, 0.0) * b.z;
+	vec3 w2 = normalize(n + pr * 0.7);
+	float y = lp.y + size.y * 0.5;
+	vec3 alb = c * tint;
+	float rough = 0.9;
+	float spec = 0.2;
+	vec3 emis = vec3(0.0);
+	if (abs(ln_.y) < 0.5) {
+		bool xf = abs(ln_.x) > abs(ln_.z);
+		float u = xf ? lp.z : lp.x;
+		float span = xf ? size.z : size.x;
+		float ncell = max(1.0, floor(span / cw));
+		float cwid = span / ncell;
+		float uu = (u + span * 0.5) / cwid;
+		float vv = y / fh;
+		vec2 id = vec2(floor(uu), floor(vv));
+		vec2 f = vec2(fract(uu), fract(vv));
+		float face = xf ? (ln_.x > 0.0 ? 1.0 : 2.0) : (ln_.z > 0.0 ? 3.0 : 4.0);
+		float hh = h21(id + vec2(face * 7.0, face));
+		bool ground = id.y < 0.5;
+		bool roofline = y > size.y - 1.0;
+		vec2 lo = ground ? vec2(0.12, 0.1) : vec2(0.25, 0.27);
+		vec2 hi = ground ? vec2(0.88, 0.66) : vec2(0.75, 0.8);
+		bool door = ground && face == 3.0 && id.x == floor(ncell * 0.5);
+		float slab = smoothstep(0.0, 0.07, f.y) * 0.18 + 0.82;
+		if (!ground) alb *= slab;
+		if (y < size.y - 1.0 && !roofline) {
+			bool inw = f.x > lo.x && f.x < hi.x && f.y > lo.y && f.y < hi.y;
+			bool inner = f.x > lo.x + 0.04 && f.x < hi.x - 0.04 && f.y > lo.y + 0.05 && f.y < hi.y - 0.05;
+			bool sill = f.x > lo.x - 0.04 && f.x < hi.x + 0.04 && f.y > lo.y - 0.06 && f.y <= lo.y;
+			if (door) {
+				bool dr = f.x > 0.22 && f.x < 0.78 && f.y < 0.78;
+				if (dr) {
+					alb = vec3(0.16, 0.1, 0.07) * (0.8 + 0.4 * step(0.5, fract(f.x * 5.0)));
+					rough = 0.5;
+				}
+			} else if (inw) {
+				if (!inner) {
+					alb = trim * 0.95;
+				} else {
+					float t = (f.y - lo.y) / (hi.y - lo.y);
+					vec3 gl = mix(vec3(0.05, 0.08, 0.11), vec3(0.38, 0.5, 0.6), smoothstep(0.0, 1.0, t) * 0.85);
+					gl += vec3(0.1) * step(0.55, fract(f.x * 1.2 + f.y * 0.9));
+					float mull = step(0.47, f.x) * step(f.x, 0.53);
+					if (hh < 0.17) {
+						gl = shut * (0.65 + 0.35 * step(0.5, fract(f.y * 16.0)));
+						rough = 0.8;
+					} else if (hh > 0.92) {
+						gl *= 0.25;
+						rough = 0.3;
+					} else if (hh > 0.17 && hh < 0.26) {
+						gl = vec3(0.95, 0.78, 0.45);
+						emis = gl * 0.35;
+					} else {
+						rough = 0.08;
+						spec = 0.9;
+					}
+					if (mull > 0.5) gl = trim * 0.9;
+					alb = gl;
+				}
+			} else if (sill) {
+				alb = trim;
+			}
+		}
+		if (roofline) {
+			alb = mix(alb, trim, 0.75);
+			if (y < size.y - 0.9) alb *= 0.6;
+		}
+		alb *= mix(0.7, 1.0, smoothstep(0.0, 2.5, y));
+		if (y < 0.6) alb *= 0.65;
+		float streak = h21(vec2(floor(u * 3.0), 1.0));
+		alb *= 1.0 - 0.1 * streak * smoothstep(size.y, 0.0, y) * step(0.6, streak);
+		w2 = ((alb.r > 0.0) && rough > 0.85) ? w2 : n;
+	} else if (ln_.y > 0.5) {
+		float ed = min(size.x * 0.5 - abs(lp.x), size.z * 0.5 - abs(lp.z));
+		alb = vec3(0.34, 0.32, 0.3) * (0.75 + 0.5 * h21(floor(wp.xz * 1.3)));
+		if (ed < 0.45) alb = trim * 0.85;
+		else if (ed < 0.75) alb *= 0.55;
+		if (fract(wp.x * 0.25) < 0.02 || fract(wp.z * 0.25) < 0.02) alb *= 0.8;
+		w2 = n;
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(w2, 0.0)).xyz);
+	ALBEDO = alb;
+	ROUGHNESS = rough;
+	SPECULAR = spec;
+	EMISSION = emis;
+}
+"""
+
+func WM(set_name: String, tint: Color, w: float, h: float, d: float, sd: float, cw: float, trim: Color) -> ShaderMaterial:
+	var sh: Shader = shader_cache.get("w", null)
+	if sh == null:
+		sh = Shader.new()
+		sh.code = WSH
+		shader_cache["w"] = sh
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tc", load("res://tex/%s_c.jpg" % set_name))
+	m.set_shader_parameter("tn", load("res://tex/%s_n.jpg" % set_name))
+	m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	m.set_shader_parameter("size", Vector3(w, h, d))
+	m.set_shader_parameter("seed", sd)
+	m.set_shader_parameter("cw", cw)
+	m.set_shader_parameter("sc", 0.5)
+	m.set_shader_parameter("trim", Vector3(trim.r, trim.g, trim.b))
+	return m
+
+var shader_cache := {}
+
+func _wbuild(cx: float, cz: float, w: float, d: float, fl: int, r: RandomNumberGenerator) -> void:
+	var h := fl * 3.4 + 1.0
+	var sets := ["sandblock", "redsand", "coral", "plaster"]
+	var tints := [Color(0.9, 0.82, 0.66), Color(0.95, 0.88, 0.74), Color(0.82, 0.74, 0.62), Color(0.88, 0.78, 0.68), Color(0.75, 0.7, 0.62)]
+	var trims := [Color(0.88, 0.84, 0.74), Color(0.8, 0.76, 0.68), Color(0.9, 0.88, 0.82)]
+	var cwid := r.randf_range(3.2, 4.6)
+	var m := WM(sets[r.randi() % sets.size()], tints[r.randi() % tints.size()], w, h, d, r.randf() * 100.0, cwid, trims[r.randi() % trims.size()])
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, h, d)
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = Vector3(cx, h * 0.5, cz)
+	mi.visibility_range_end = 280.0
+	add_child(mi)
+	# أسطح: خزانات وتكييف وهوائيات
+	var roofm := M(Color(0.55, 0.57, 0.58), 0.4, 0.7)
+	var tank := M(Color(0.45, 0.35, 0.28), 0.3, 0.8)
+	for q in r.randi_range(1, 3):
+		var rx := cx + r.randf_range(-w * 0.32, w * 0.32)
+		var rz := cz + r.randf_range(-d * 0.32, d * 0.32)
+		var pick := r.randi() % 3
+		var pm := MeshInstance3D.new()
+		if pick == 0:
+			var cy := CylinderMesh.new()
+			cy.top_radius = 1.1
+			cy.bottom_radius = 1.1
+			cy.height = 2.2
+			cy.radial_segments = 10
+			pm.mesh = cy
+			pm.material_override = tank
+			pm.position = Vector3(rx, h + 1.1, rz)
+		elif pick == 1:
+			var bx := BoxMesh.new()
+			bx.size = Vector3(1.8, 1.0, 1.3)
+			pm.mesh = bx
+			pm.material_override = roofm
+			pm.position = Vector3(rx, h + 0.5, rz)
+		else:
+			var cy2 := CylinderMesh.new()
+			cy2.top_radius = 0.05
+			cy2.bottom_radius = 0.08
+			cy2.height = 6.0
+			cy2.radial_segments = 4
+			pm.mesh = cy2
+			pm.material_override = roofm
+			pm.position = Vector3(rx, h + 3.0, rz)
+		pm.visibility_range_end = 150.0
+		add_child(pm)
+	# مظلة المدخل
+	var ncell := maxf(1.0, floorf(w / cwid))
+	var cwd := w / ncell
+	var u0 := (floorf(ncell * 0.5) + 0.5) * cwd - w * 0.5
+	var aw := MeshInstance3D.new()
+	var ab := BoxMesh.new()
+	ab.size = Vector3(cwd * 0.8, 0.12, 1.5)
+	aw.mesh = ab
+	var acols := [Color(0.65, 0.18, 0.15), Color(0.15, 0.3, 0.5), Color(0.2, 0.42, 0.25), Color(0.7, 0.55, 0.15)]
+	aw.material_override = M(acols[r.randi() % acols.size()], 0.0, 0.9)
+	aw.position = Vector3(cx + u0, 2.9, cz + d * 0.5 + 0.7)
+	aw.rotation.x = 0.22
+	aw.visibility_range_end = 120.0
+	add_child(aw)
+	_obst_rect(cx, cz, w, d, h)
 
 const BSH := """
 shader_type spatial;
