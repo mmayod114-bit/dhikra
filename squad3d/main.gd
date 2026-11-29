@@ -147,8 +147,8 @@ func _env() -> void:
 	var e := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.32, 0.5, 0.82)
-	sm.sky_horizon_color = Color(0.74, 0.74, 0.72)
+	sm.sky_top_color = Color(0.17, 0.36, 0.78)
+	sm.sky_horizon_color = Color(0.72, 0.8, 0.9)
 	sm.ground_horizon_color = Color(0.8, 0.72, 0.58)
 	sm.ground_bottom_color = Color(0.55, 0.48, 0.38)
 	sky.sky_material = sm
@@ -160,7 +160,19 @@ func _env() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.68, 0.66, 0.6)
-	e.fog_density = 0.0009
+	e.fog_density = 0.0011
+	e.fog_sky_affect = 0.12
+	e.fog_light_color = Color(0.78, 0.74, 0.66)
+	e.glow_enabled = true
+	e.glow_intensity = 0.5
+	e.glow_bloom = 0.08
+	e.glow_hdr_threshold = 1.1
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.12
+	e.adjustment_saturation = 1.18
+	sm.sky_curve = 0.18
+	sm.sun_angle_max = 28.0
+	sm.sun_curve = 0.12
 	we.environment = e
 	add_child(we)
 	sun = DirectionalLight3D.new()
