@@ -31,6 +31,7 @@ var msg_t := 0.0
 var kills := 0
 var flash := 0.0
 var kick := 0.0
+var vill: Array = []
 var dnums: Array = []
 var hitm := 0.0
 var shake := 0.0
@@ -271,6 +272,27 @@ func _free_spot(rg: RandomNumberGenerator, rad: float, avoid_road := false) -> V
 			return Vector2(x, z)
 	return Vector2(1e5, 1e5)
 
+func _village(rg: RandomNumberGenerator) -> void:
+	var c := _free_spot(rg, 26.0)
+	if c.x > 1e4:
+		return
+	vill.append(c)
+	var n := rg.randi_range(5, 8)
+	for i in n:
+		var a := TAU * i / float(n) + rg.randf_range(-0.2, 0.2)
+		var rr := rg.randf_range(11.0, 24.0)
+		var bx := c.x + cos(a) * rr
+		var bz := c.y + sin(a) * rr
+		var w := rg.randf_range(7.0, 12.0)
+		var d := rg.randf_range(7.0, 12.0)
+		var g0 := minf(minf(hgt(bx - w / 2, bz - d / 2), hgt(bx + w / 2, bz + d / 2)), minf(hgt(bx - w / 2, bz + d / 2), hgt(bx + w / 2, bz - d / 2)))
+		_wbuild(bx, bz, w, d, rg.randi_range(1, 3), rg, g0 - 0.6)
+		_obst_rect(bx, bz, w, d, 6.0)
+	for i in 5:
+		var a2 := rg.randf() * TAU
+		var rr2 := rg.randf_range(4.0, 10.0)
+		_put(["survival-barrel", "survival-box-large", "retro-urban-pallet", "car-truck", "car-van"][rg.randi() % 5], c.x + cos(a2) * rr2, c.y + sin(a2) * rr2, rg.randf() * TAU, 3.0, true)
+
 func _dress(city: bool) -> void:
 	var rg := RandomNumberGenerator.new()
 	rg.randomize()
@@ -281,6 +303,8 @@ func _dress(city: bool) -> void:
 	var junk := ["survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
 	var burnt := HM(Color(0.2, 0.18, 0.16), 0.0)
 	if not city:
+		for vi in 3:
+			_village(rg)
 		for i in 26:
 			var pt := _free_spot(rg, 4.0)
 			if pt.x < 1e4:
@@ -2279,6 +2303,17 @@ func draw_hud(c: Control) -> void:
 # ---------------------------------------------------------------- اختبار آلي
 func _autotest() -> void:
 	if pl.is_empty():
+		return
+	if "--village" in OS.get_cmdline_user_args() and not vill.is_empty():
+		var vp: Vector2 = vill[0] + Vector2(0, 40)
+		pl.pos = vp
+		pl.n.position = Vector3(vp.x, hgt(vp.x, vp.y), vp.y)
+		aim_yaw = 0.0
+		aim_pit = 0.08
+		joy = Vector2.ZERO
+		if tt > 5.0 and tt < 5.1 and not has_meta("s1"):
+			set_meta("s1", true)
+			get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
 		return
 	if "--enemy" in OS.get_cmdline_user_args():
 		for w in vs:
