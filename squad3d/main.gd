@@ -185,12 +185,34 @@ func _env() -> void:
 	sm.sky_curve = 0.18
 	sm.sun_angle_max = 28.0
 	sm.sun_curve = 0.12
+	var tod := (op / 3) % 3
+	var srot := Vector3(-0.62, 0.7, 0.0)
+	var scol := Color(1.0, 0.96, 0.9)
+	var sen := 1.0
+	if tod == 1:
+		srot = Vector3(-0.3, 0.9, 0.0)
+		scol = Color(1.0, 0.72, 0.46)
+		sen = 1.15
+		sm.sky_top_color = Color(0.22, 0.32, 0.62)
+		sm.sky_horizon_color = Color(0.96, 0.7, 0.48)
+		e.fog_light_color = Color(0.92, 0.66, 0.46)
+		e.fog_density = 0.0016
+		e.ambient_light_color = Color(0.62, 0.5, 0.45)
+	elif tod == 2:
+		srot = Vector3(-0.95, 0.5, 0.0)
+		scol = Color(0.86, 0.89, 0.94)
+		sen = 0.8
+		sm.sky_top_color = Color(0.42, 0.5, 0.62)
+		sm.sky_horizon_color = Color(0.72, 0.76, 0.8)
+		e.fog_light_color = Color(0.62, 0.66, 0.7)
+		e.fog_density = 0.0022
+		e.ambient_light_color = Color(0.62, 0.64, 0.68)
 	we.environment = e
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation = Vector3(-0.62, 0.7, 0.0)
-	sun.light_energy = 1.0
-	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.rotation = srot
+	sun.light_energy = sen
+	sun.light_color = scol
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
