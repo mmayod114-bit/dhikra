@@ -331,7 +331,7 @@ func _dress(city: bool) -> void:
 	var rocks := ["nature-rock-largea", "nature-rock-largec", "nature-rock-largee", "nature-rock-talla", "nature-rock-tallc", "nature-stone-largea", "nature-stone-largeb", "survival-rock-sand-a", "survival-rock-sand-b", "survival-rock-sand-c"]
 	var smalls := ["nature-rock-smalla", "nature-rock-smalld", "nature-plant-bush", "nature-plant-bushlarge", "nature-cactus-short", "nature-cactus-tall"]
 	var palms := ["nature-tree-palm", "nature-tree-palmtall", "nature-tree-palmshort", "nature-tree-palmbend"]
-	var wrecks := ["car-sedan", "car-suv", "car-truck", "car-van", "car-delivery", "car-taxi", "car-tractor", "car-ambulance", "car-firetruck", "car-garbage-truck", "car-police"]
+	var wrecks := ["car-sedan", "car-suv", "car-truck", "car-van", "car-delivery", "car-taxi", "car-tractor", "car-ambulance", "car-firetruck", "car-garbage-truck"]
 	var junk := ["survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
 	var burnt := HM(Color(0.2, 0.18, 0.16), 0.0)
 	if not city:
