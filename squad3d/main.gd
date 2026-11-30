@@ -1589,7 +1589,7 @@ func _track_mark(v: Dictionary) -> void:
 		if marks.size() < 220:
 			mi = MeshInstance3D.new()
 			var qm := QuadMesh.new()
-			qm.size = Vector2(0.55, 2.2)
+			qm.size = Vector2(0.5, 2.25)
 			qm.orientation = PlaneMesh.FACE_Y
 			mi.mesh = qm
 			mi.material_override = mark_mat
@@ -2110,7 +2110,7 @@ func _move(v: Dictionary, dt: float) -> void:
 			v.dust.emitting = absf(v.v) > 3.0
 		if absf(v.v) > 2.0 and v.type != "heli" and v.n.visible:
 			var lm: Vector2 = v.get("lmark", Vector2(1e9, 1e9))
-			if lm.distance_to(v.pos) > 1.8:
+			if lm.distance_to(v.pos) > 2.2:
 				v["lmark"] = v.pos
 				_track_mark(v)
 	_place(v, dt)
@@ -2368,6 +2368,12 @@ func draw_hud(c: Control) -> void:
 # ---------------------------------------------------------------- اختبار آلي
 func _autotest() -> void:
 	if pl.is_empty():
+		return
+	if "--drive" in OS.get_cmdline_user_args():
+		joy = Vector2(0, -1)
+		if tt > 6.0 and tt < 6.1 and not has_meta("s1"):
+			set_meta("s1", true)
+			get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
 		return
 	if "--village" in OS.get_cmdline_user_args() and not vill.is_empty():
 		var vp: Vector2 = vill[0] + Vector2(0, 40)
