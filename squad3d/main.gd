@@ -2664,13 +2664,19 @@ func _drop(p: Vector2, k: String) -> void:
 	var e := _pb({"sup": "res-common-supply-crate", "rare": "res-rare-supply-crate"}.get(k, "res-field-repair-kit"))
 	var mdl: Node3D = (e[0] as PackedScene).instantiate()
 	var bb: AABB = e[1]
-	var msc := 2.2 / maxf(0.1, maxf(bb.size.y, maxf(bb.size.x, bb.size.z)))
+	var msc := 3.0 / maxf(0.1, maxf(bb.size.y, maxf(bb.size.x, bb.size.z)))
 	mdl.scale = Vector3.ONE * msc
 	mdl.position = -(bb.position + bb.size * 0.5) * msc
 	m.add_child(mdl)
 	var col: Color = {"sup": Color(0.95, 0.8, 0.2), "rare": Color(0.75, 0.4, 1.0)}.get(k, Color(0.3, 0.95, 0.4))
-	m.position.y = 1.2
+	m.position.y = 1.6
 	n.add_child(m)
+	var ol := OmniLight3D.new()
+	ol.light_color = col
+	ol.light_energy = 1.6
+	ol.omni_range = 7.0
+	ol.position.y = 2.0
+	n.add_child(ol)
 	var b := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.25
