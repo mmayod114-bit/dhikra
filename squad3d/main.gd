@@ -2148,6 +2148,14 @@ func _ai(v: Dictionary, dt: float) -> void:
 				_say("وصلت مركبة من الرتل!", 2.0)
 			else:
 				_steer(v, conv_dest, 0.7)
+				var sm := 0.0
+				var cn := 0
+				for w in vs:
+					if w.get("convoy", false) and w.alive and not w.done:
+						sm += w.pos.distance_to(conv_dest)
+						cn += 1
+				if cn > 1 and v.pos.distance_to(conv_dest) < sm / cn - 8.0:
+					v.thr *= 0.3
 		return
 	var tgt: Dictionary = {}
 	var bd := 1e9
