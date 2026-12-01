@@ -1499,6 +1499,10 @@ func _sounds() -> void:
 		var rs = load("res://snd/%s.ogg" % k)
 		if rs != null:
 			snd[k] = rs
+	var es = load("res://snd/engine.ogg")
+	if es != null:
+		es.loop = true
+		snd["engine"] = es
 
 func ui_click() -> void:
 	var a := AudioStreamPlayer.new()
