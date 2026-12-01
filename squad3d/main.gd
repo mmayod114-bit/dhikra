@@ -243,7 +243,10 @@ func _aabb_of(n: Node, xf := Transform3D.IDENTITY, acc: Array = []) -> AABB:
 func _pb(nm: String) -> Array:
 	if pb_cache.has(nm):
 		return pb_cache[nm]
-	var ps: PackedScene = load("res://props/%s.glb" % nm)
+	var pp := "res://props/%s.glb" % nm
+	if not ResourceLoader.exists(pp):
+		pp = "res://props/%s.gltf" % nm
+	var ps: PackedScene = load(pp)
 	var n: Node3D = ps.instantiate()
 	var bb := _aabb_of(n)
 	n.queue_free()
@@ -338,7 +341,7 @@ func _dress(city: bool) -> void:
 	var smalls := ["nature-rock-smalla", "nature-rock-smalld", "nature-plant-bush", "nature-plant-bushlarge", "nature-cactus-short", "nature-cactus-tall"]
 	var palms := ["nature-tree-palm", "nature-tree-palmtall", "nature-tree-palmshort", "nature-tree-palmbend"]
 	var wrecks := ["car-sedan", "car-suv", "car-truck", "car-van", "car-delivery", "car-taxi", "car-tractor", "car-ambulance", "car-firetruck", "car-garbage-truck"]
-	var junk := ["survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
+	var junk := ["Barrel_01/Barrel_01", "concrete_road_barrier/concrete_road_barrier", "survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
 	var burnt := HM(Color(0.2, 0.18, 0.16), 0.0)
 	if not city:
 		for vi in 3:
@@ -2626,7 +2629,7 @@ func _compound(c: Vector2) -> void:
 	for i in 5:
 		var da := TAU * i / 5.0 + 0.4
 		_put(deco[i], c.x + cos(da) * 14.0, c.y + sin(da) * 14.0, da + PI, 3.2, true)
-	var bars := ["retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
+	var bars := ["concrete_road_barrier/concrete_road_barrier", "Barrel_01/Barrel_01", "retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
 	for i in 14:
 		var a := r.randf() * TAU
 		var rr := r.randf_range(8.0, 22.0)
@@ -2713,7 +2716,7 @@ func _start_op() -> void:
 func _drop(p: Vector2, k: String) -> void:
 	var n := Node3D.new()
 	var m := Node3D.new()
-	var e := _pb({"sup": "res-common-supply-crate", "rare": "res-rare-supply-crate"}.get(k, "res-field-repair-kit"))
+	var e := _pb({"sup": "ammo_box/ammo_box", "rare": "res-rare-supply-crate"}.get(k, "res-field-repair-kit"))
 	var mdl: Node3D = (e[0] as PackedScene).instantiate()
 	var bb: AABB = e[1]
 	var msc := 3.0 / maxf(0.1, maxf(bb.size.y, maxf(bb.size.x, bb.size.z)))
