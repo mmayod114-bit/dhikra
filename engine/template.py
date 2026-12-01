@@ -151,5 +151,5 @@ def build(P,t0,t1,END,out):
     fc.append("[va][am]"+"".join(f"[wd{i}]" for i in range(N))+"".join(f"[xd{q}]" for q in range(len(XL)))+f"amix=inputs={N+2+len(XL)}:normalize=0,alimiter=limit=0.9[a]")
     import os
     if os.environ.get('DRY'): print('DRY ok: inputs',len(ins),'filters',len(fc),'chars',len(';'.join(fc)));return
-    r=subprocess.run(["ffmpeg","-v","error","-y"]+ins+["-filter_complex",";".join(fc),"-map","[v]","-map","[a]","-c:v","libx264","-pix_fmt","yuv420p","-crf","18","-r","60","-preset","fast","-c:a","aac","-b:a","192k","-t",str(T),out],capture_output=True,text=True);print(out,r.stderr[-600:])
+    r=subprocess.run(["ffmpeg","-v","error","-y"]+ins+["-filter_complex_threads","1","-filter_complex",";".join(fc),"-map","[v]","-map","[a]","-c:v","libx264","-pix_fmt","yuv420p","-crf","18","-r","60","-preset","veryfast","-threads","2","-c:a","aac","-b:a","192k","-t",str(T),out],capture_output=True,text=True);print(out,r.stderr[-600:])
 build(P,0.0,a1+0.3,END,SPEC['out'])
