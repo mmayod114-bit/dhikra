@@ -17,7 +17,7 @@ jobs:
       - name: deps
         timeout-minutes: 12
         run: |
-          which ffmpeg || (sudo apt-get install -y -qq ffmpeg >/dev/null)
+          sudo apt-get update -qq || true; which ffmpeg || (sudo apt-get install -y -qq ffmpeg >/dev/null)
           fc-list | grep -qi freeserif || (sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null)
           pip install -q numpy scipy pillow playwright && python -m playwright install chromium
       - name: render
