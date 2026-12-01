@@ -207,6 +207,12 @@ func _env() -> void:
 		e.fog_light_color = Color(0.62, 0.66, 0.7)
 		e.fog_density = 0.0022
 		e.ambient_light_color = Color(0.62, 0.64, 0.68)
+	var hd = load("res://sky/%s.hdr" % ["noon", "dusk", "over"][tod])
+	if hd != null:
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = hd
+		pm.energy_multiplier = [1.7, 1.0, 1.0][tod]
+		sky.sky_material = pm
 	we.environment = e
 	add_child(we)
 	sun = DirectionalLight3D.new()
