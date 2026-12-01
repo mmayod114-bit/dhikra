@@ -1,5 +1,6 @@
 'use strict';
 // ذِكْرَى montage engine. Rules baked in: no music, no faces, no stars/cross/eye-like icons, new design on every axis.
+const API = location.pathname.indexOf('/montage') === 0 ? '/montage' : '';
 const W = 1080, H = 1920, TOTAL_SHAPES = 1200;
 const $ = (i) => document.getElementById(i);
 const cv = $('stage'), ctx = cv.getContext('2d');
@@ -267,10 +268,10 @@ async function api(path, body, raw) {
 }
 async function transcribe() {
   if (!S.file) return null; log('تفريغ الصوت بـ Whisper…');
-  const j = await api('/api/transcribe', await S.file.arrayBuffer(), true); log(`تم: ${j.segments.length} مقطعًا.`, 'ok'); return j;
+  const j = await api(API+'/api/transcribe', await S.file.arrayBuffer(), true); log(`تم: ${j.segments.length} مقطعًا.`, 'ok'); return j;
 }
 async function aiLines(task) {
-  const j = await api('/api/ai', { task, lines: S.scenes.map((s) => s.text) });
+  const j = await api(API+'/api/ai', { task, lines: S.scenes.map((s) => s.text) });
   log(`(${j.engine})`);
   if (task === 'review') { log(j.ok ? 'الفحص الشرعي: لا ملاحظات.' : 'ملاحظات شرعية:', j.ok ? 'ok' : 'bad'); (j.flags || []).forEach((f) => log('• ' + f, 'bad')); return; }
   j.lines.forEach((l, i) => { if (S.scenes[i] && l && l !== S.scenes[i].text) { log(`${i + 1}: «${S.scenes[i].text}» ← «${l}»`); S.scenes[i].text = l; } });
