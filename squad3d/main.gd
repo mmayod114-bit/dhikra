@@ -1495,7 +1495,7 @@ func _sounds() -> void:
 		var am := 0.75 + 0.25 * sin(TAU * 12.0 * t)
 		return (base * am + _nz(st, "a", 0.06) * 0.35) * 0.55
 	snd["engine"] = _synth(1.0, ef, true)
-	for k in ["mg", "cannon"]:
+	for k in ["mg", "cannon", "boom"]:
 		var rs = load("res://snd/%s.ogg" % k)
 		if rs != null:
 			snd[k] = rs
