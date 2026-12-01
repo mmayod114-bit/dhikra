@@ -341,7 +341,7 @@ func _dress(city: bool) -> void:
 	var smalls := ["nature-rock-smalla", "nature-rock-smalld", "nature-plant-bush", "nature-plant-bushlarge", "nature-cactus-short", "nature-cactus-tall"]
 	var palms := ["nature-tree-palm", "nature-tree-palmtall", "nature-tree-palmshort", "nature-tree-palmbend"]
 	var wrecks := ["car-sedan", "car-suv", "car-truck", "car-van", "car-delivery", "car-taxi", "car-tractor", "car-ambulance", "car-firetruck", "car-garbage-truck"]
-	var junk := ["Barrel_01/Barrel_01", "concrete_road_barrier/concrete_road_barrier", "survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
+	var junk := ["Barrel_01/Barrel_01", "Barrel_02/Barrel_02", "barrel_03/barrel_03", "concrete_road_barrier/concrete_road_barrier", "survival-barrel", "survival-box-large", "retro-urban-pallet", "retro-urban-detail-dumpster-closed", "city-roads-construction-barrier"]
 	var burnt := HM(Color(0.2, 0.18, 0.16), 0.0)
 	if not city:
 		for vi in 3:
@@ -2629,7 +2629,7 @@ func _compound(c: Vector2) -> void:
 	for i in 5:
 		var da := TAU * i / 5.0 + 0.4
 		_put(deco[i], c.x + cos(da) * 14.0, c.y + sin(da) * 14.0, da + PI, 3.2, true)
-	var bars := ["concrete_road_barrier/concrete_road_barrier", "Barrel_01/Barrel_01", "retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
+	var bars := ["concrete_road_barrier/concrete_road_barrier", "Barrel_01/Barrel_01", "Barrel_02/Barrel_02", "barrel_03/barrel_03", "retro-urban-detail-barrier-strong-type-a", "retro-urban-detail-barrier-strong-type-b", "survival-fence-fortified", "survival-box-large", "survival-barrel"]
 	for i in 14:
 		var a := r.randf() * TAU
 		var rr := r.randf_range(8.0, 22.0)
