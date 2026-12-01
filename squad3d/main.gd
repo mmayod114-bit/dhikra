@@ -424,6 +424,36 @@ func _gen_city() -> void:
 			bx.position = Vector3(k, 0.0, 0.0) if ax == 0 else Vector3(0.0, 0.0, k)
 			bx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(bx)
+	var lm := MultiMesh.new()
+	lm.transform_format = MultiMesh.TRANSFORM_3D
+	var lbm := BoxMesh.new()
+	lbm.size = Vector3(0.2, 0.02, 3.0)
+	lm.mesh = lbm
+	var lxf: Array = []
+	for k in range(-96, 97, 48):
+		for ax in 2:
+			var pz := -126.0
+			while pz < 126.0:
+				var near := false
+				for k2 in range(-96, 97, 48):
+					if absf(pz - k2) < 7.5:
+						near = true
+				if not near:
+					var bs := Basis() if ax == 0 else Basis(Vector3.UP, PI * 0.5)
+					var org := Vector3(k, 0.045, pz) if ax == 0 else Vector3(pz, 0.045, k)
+					lxf.append(Transform3D(bs, org))
+				pz += 7.0
+	lm.instance_count = lxf.size()
+	for i in lxf.size():
+		lm.set_instance_transform(i, lxf[i])
+	var lmi := MultiMeshInstance3D.new()
+	lmi.multimesh = lm
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.85, 0.82, 0.7)
+	lmat.roughness = 0.9
+	lmi.material_override = lmat
+	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lmi)
 	# أرصفة على جانبي الطرق
 	var walk_m: Material = BM("concrete", Color(0.7, 0.67, 0.62), 0.3)
 	for k in range(-96, 97, 48):
