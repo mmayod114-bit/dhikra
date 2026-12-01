@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {fetch-depth: 2}
       - name: deps
-        timeout-minutes: 12
+        timeout-minutes: 36
         run: |
           sudo apt-get update -qq || true; which ffmpeg || (sudo apt-get install -y -qq ffmpeg >/dev/null)
           fc-list | grep -qi freeserif || (sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null)
