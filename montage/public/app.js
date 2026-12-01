@@ -1,0 +1,326 @@
+'use strict';
+// ذِكْرَى montage engine. Rules baked in: no music, no faces, no stars/cross/eye-like icons, new design on every axis.
+const W = 1080, H = 1920, TOTAL_SHAPES = 1200;
+const $ = (i) => document.getElementById(i);
+const cv = $('stage'), ctx = cv.getContext('2d');
+const audioEl = new Audio();
+const DIAC = /[ً-ْٰـ]/g;
+
+const PALS = [
+  { n: 'أبيض وزعفران', bg: ['#FFFFFF', '#FFF4DC'], tx: '#16181D', a: '#FFB400', b: '#16181D' },
+  { n: 'تيل ومرجان', bg: ['#0B3C49', '#0E5566'], tx: '#F7F2E8', a: '#FF7F6B', b: '#7FD1C3' },
+  { n: 'رمل وبني', bg: ['#EFE0C3', '#E2CBA0'], tx: '#3B2414', a: '#8A5A2B', b: '#C98A3D' },
+  { n: 'زمردي', bg: ['#06281F', '#0B3D2E'], tx: '#F1F5EC', a: '#2FBF8F', b: '#D9B25A' },
+  { n: 'برقوقي ونحاسي', bg: ['#2B1030', '#3F1A45'], tx: '#FBEFE6', a: '#D9825B', b: '#E8C4A0' },
+  { n: 'نيلي وكريمي', bg: ['#EAE6DA', '#F7F3E8'], tx: '#1B2250', a: '#3B4BC8', b: '#E4572E' },
+  { n: 'غابة', bg: ['#1E2A24', '#2F4036'], tx: '#EEF3EA', a: '#9CC57A', b: '#E6C66B' },
+  { n: 'كحلي وذهبي', bg: ['#0A1630', '#13284F'], tx: '#F6F1E3', a: '#E2B24A', b: '#5FA8D3' },
+  { n: 'وردي', bg: ['#FBE7E4', '#F4CFCB'], tx: '#3A1620', a: '#C2415D', b: '#7A2E48' },
+  { n: 'أردوازي وليموني', bg: ['#1C1F26', '#2A2F3A'], tx: '#F4F5F0', a: '#B7E04A', b: '#F2994A' }
+];
+const TRANS = ['بابان عموديان', 'مسح قطري', 'ستائر عمودية', 'صعود', 'دائرة من الزاوية', 'شرائط أفقية'];
+const CAMS = ['اقتراب بطيء', 'ابتعاد بطيء', 'انجراف جانبي', 'ميلان رأسي'];
+const DUSTS = ['كرات ناعمة صاعدة', 'خطوط هابطة', 'قصاصات ورق', 'فقاعات سداسية', 'حلقات صغيرة'];
+const LAYS = ['النص أعلى والشكل أسفل', 'الشكل أعلى والنص أسفل', 'نص في الوسط وشكل شبحي'];
+const SFXS = ['ريح خفيفة + نقرات خشب', 'همس ماء + فقاعات', 'غرفة هادئة + ورق', 'ريح جبلية + سحب', 'لا محيط + نقرات خفيفة'];
+
+let S = { scenes: [], d: { pal: 0, tr: 0, cam: 0, dust: 0, lay: 0, sfx: 0, seed: 1 }, dur: 0, hasAudio: false, file: null };
+let playing = false, t0 = 0, tBase = 0, lastIdx = -1, ac = null, bus = null, dest = null, ambNodes = null, srcWired = false;
+
+const log = (m, c) => { const e = $('log'); e.innerHTML += `\n<span class="${c || ''}">${m}</span>`; e.scrollTop = e.scrollHeight; };
+const clean = (s) => s.replace(DIAC, '');
+const h = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const hdr = () => ({ 'x-code': $('code').value || '' });
+
+/* ---------------- text / scenes ---------------- */
+function tok(s) {
+  s = (s || '').trim().replace(',', '.'); const p = s.split(':');
+  if (p.length === 2) return parseFloat(p[0]) * 60 + parseFloat(p[1]);
+  const v = parseFloat(s); return isNaN(v) ? null : v;
+}
+function parseLines(raw) {
+  const out = [];
+  raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    const m = l.match(/^\[?\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*\]?\s*(.*)$/);
+    if (m) out.push({ start: tok(m[1]), end: tok(m[2]), text: m[3].trim() });
+    else out.push({ start: null, end: null, text: l });
+  });
+  return out;
+}
+function shapeFor(text, i) {
+  let x = S.d.seed * 37 + (i + 1) * 19;
+  for (const c of text) x = (x * 31 + c.charCodeAt(0)) % 1000003;
+  return (Math.abs(x) % TOTAL_SHAPES) + 1;
+}
+function normalize() {
+  S.scenes.sort((a, b) => a.start - b.start);
+  let pe = 0;
+  S.scenes.forEach((s, i) => {
+    s.start = Math.max(pe, +s.start || 0);
+    if (!(s.end > s.start + 0.4)) s.end = s.start + Math.max(1.6, clean(s.text).length * 0.08);
+    if (!s.shape || s.shape < 1 || s.shape > TOTAL_SHAPES) s.shape = shapeFor(s.text, i);
+    s.start = +s.start.toFixed(2); s.end = +s.end.toFixed(2); pe = s.end;
+  });
+}
+const total = () => { normalize(); const e = S.scenes.length ? S.scenes[S.scenes.length - 1].end : 3; return Math.max(e, S.dur || 0, 3); };
+
+/* snap proportional boundaries to Whisper segment edges (pauses) */
+function align(lines, segs, dur) {
+  const n = lines.length; if (!n) return;
+  const w = lines.map((l) => Math.max(6, clean(l.text).length));
+  const sw = w.reduce((a, b) => a + b, 0);
+  const a0 = segs && segs.length ? Math.max(0, segs[0].start - 0.05) : 0.15;
+  const a1 = segs && segs.length ? segs[segs.length - 1].end : (dur || 3 * n);
+  const cand = []; (segs || []).forEach((s) => { cand.push(s.start, s.end); });
+  const b = [a0]; let acc = 0;
+  for (let i = 0; i < n - 1; i++) {
+    acc += w[i]; let x = a0 + (acc / sw) * (a1 - a0);
+    let best = x, bd = 0.7; cand.forEach((c) => { const d = Math.abs(c - x); if (d < bd) { bd = d; best = c; } });
+    b.push(Math.max(best, b[b.length - 1] + 0.5));
+  }
+  b.push(a1 + 0.25);
+  S.scenes = lines.map((l, i) => ({ start: b[i], end: Math.min(b[i + 1], dur || 1e9), text: l.text, shape: 0 }));
+  normalize();
+}
+
+/* ---------------- design ---------------- */
+function lastUsed() { try { return JSON.parse(localStorage.getItem('dk_log') || '[]'); } catch { return []; } }
+function newDesign() {
+  const L = lastUsed(), d = { seed: (S.d.seed + 13 + Math.floor(Math.random() * 97)) % 99999 };
+  const axes = { pal: PALS.length, tr: TRANS.length, cam: CAMS.length, dust: DUSTS.length, lay: LAYS.length, sfx: SFXS.length };
+  for (const k in axes) {
+    let v, g = 0; const avoid = L.slice(-2).map((x) => x[k]);
+    do { v = Math.floor(Math.random() * axes[k]); g++; } while (avoid.includes(v) && g < 20);
+    d[k] = v;
+  }
+  S.d = d; S.scenes.forEach((s, i) => { s.shape = shapeFor(s.text, i); });
+  try { L.push(d); localStorage.setItem('dk_log', JSON.stringify(L.slice(-8))); } catch (e) { }
+  syncSel(); list(); draw(cur());
+  log('تصميم جديد: ' + [PALS[d.pal].n, TRANS[d.tr], CAMS[d.cam], DUSTS[d.dust], LAYS[d.lay]].join(' • '));
+}
+
+/* ---------------- geometric shapes (no stars, no cross, no eye-like rings) ---------------- */
+function poly(n, r, rot) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const a = rot + (i * Math.PI * 2) / n; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+}
+function shape(id, size, t, P) {
+  const fam = id % 10, k = Math.floor(id / 10) % 120, n = 3 + (k % 6), m = 4 + ((k >> 1) % 8), lw = 4 + (k % 4);
+  ctx.save(); ctx.rotate(((id * 17) % 360) * Math.PI / 180 * (fam === 2 || fam === 4 ? 0 : 1) + Math.sin(t * 0.5 + id) * 0.05);
+  ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const col = (i) => (i % 2 ? P.b : P.a);
+  if (fam === 0) { for (let r = 1; r <= n + 1; r++) { ctx.strokeStyle = col(r); poly(6, size * 0.85 * r / (n + 1), r * 0.1); } }
+  else if (fam === 1) { for (let r = 1; r <= n + 3; r++) { ctx.save(); ctx.rotate(r * 0.13); ctx.strokeStyle = col(r); const q = size * 0.62 * r / (n + 3); ctx.strokeRect(-q, -q, 2 * q, 2 * q); ctx.restore(); } }
+  else if (fam === 2) { const c = m + 1, w = (size * 2) / c; for (let i = 0; i < c; i++) { const x = -size + i * w, top = -size * 0.15 - h(id + i) * size * 0.5; ctx.strokeStyle = col(i); ctx.beginPath(); ctx.moveTo(x + 4, size * 0.7); ctx.lineTo(x + 4, top); ctx.arc(x + w / 2, top, w / 2 - 4, Math.PI, 0); ctx.lineTo(x + w - 4, size * 0.7); ctx.stroke(); } }
+  else if (fam === 3) { for (let r = 0; r < n + 2; r++) { ctx.strokeStyle = col(r); ctx.beginPath(); for (let x = -size; x <= size; x += 12) { const y = (r - (n + 1) / 2) * size * 0.3 + Math.sin(x / size * (2 + m / 3) * 3 + t * 1.2 + r) * size * 0.1; x === -size ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); } }
+  else if (fam === 4) { const c = m + 3, w = (size * 2) / c; for (let i = 0; i < c; i++) { const hh = size * (0.3 + h(id * 3 + i) * 1.0); ctx.fillStyle = col(i); ctx.globalAlpha = 0.9; const x = -size + i * w + w * 0.15; ctx.beginPath(); ctx.roundRect(x, size * 0.7 - hh, w * 0.7, hh, w * 0.2); ctx.fill(); } ctx.globalAlpha = 1; }
+  else if (fam === 5) { const rows = n + 1, tw = (size * 1.8) / (m / 2 + 2); for (let r = 0; r < rows; r++) for (let c = 0; c < m / 2 + 2; c++) { const x = -size * 0.9 + c * tw + (r % 2) * tw / 2, y = -size * 0.7 + r * tw * 0.9; ctx.strokeStyle = col(r + c); ctx.beginPath(); ctx.moveTo(x, y + tw * 0.8); ctx.lineTo(x + tw / 2, y); ctx.lineTo(x + tw, y + tw * 0.8); ctx.closePath(); ctx.stroke(); } }
+  else if (fam === 6) { ctx.strokeStyle = P.a; ctx.beginPath(); const turns = 2 + n / 2; for (let a = 0; a < turns * Math.PI * 2; a += 0.08) { const r = size * 0.9 * a / (turns * Math.PI * 2); const x = Math.cos(a) * r, y = Math.sin(a) * r; a === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); }
+  else if (fam === 7) { for (let r = 1; r <= n + 2; r++) { ctx.strokeStyle = col(r); const q = size * 0.9 * r / (n + 2), ar = r % 2 ? 0.7 : 1; ctx.beginPath(); ctx.roundRect(-q, -q * ar, 2 * q, 2 * q * ar, q * 0.3); ctx.stroke(); } }
+  else if (fam === 8) { const R = size * 0.22; for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) { if (Math.abs(q + r) > 2) continue; ctx.save(); ctx.translate(R * 1.73 * (q + r / 2), R * 1.5 * r); ctx.strokeStyle = col(q + r + 4); poly(6, R * 0.95, Math.PI / 6); ctx.restore(); } }
+  else { const c = m / 2 + 2, s = (size * 1.8) / c; for (let i = 0; i < c; i++) for (let j = 0; j < c; j++) { const x = -size * 0.9 + i * s + s / 2, y = -size * 0.9 + j * s + s / 2; if ((i + j) % 2) continue; ctx.strokeStyle = col(i + j); ctx.beginPath(); ctx.moveTo(x, y - s / 2); ctx.lineTo(x + s / 2, y); ctx.lineTo(x, y + s / 2); ctx.lineTo(x - s / 2, y); ctx.closePath(); ctx.stroke(); } }
+  ctx.restore();
+}
+
+/* ---------------- background layers ---------------- */
+function dust(t, P, type) {
+  ctx.save();
+  for (let i = 0; i < 34; i++) {
+    const r1 = h(i + 1), r2 = h(i + 50), r3 = h(i + 99);
+    if (type === 0) { const y = H - ((r2 * H + t * (30 + r3 * 50)) % H), x = (r1 * W + Math.sin(t * 0.4 + i) * 30), rad = 8 + r3 * 18; ctx.globalAlpha = 0.11; ctx.fillStyle = P.a; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); }
+    else if (type === 1) { const y = (r2 * H + t * (260 + r3 * 260)) % H, x = r1 * W; ctx.globalAlpha = 0.14; ctx.strokeStyle = P.b; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 70); ctx.stroke(); }
+    else if (type === 2) { const x = (r1 * W + t * (20 + r3 * 40)) % W, y = (r2 * H + t * (30 + r3 * 30)) % H; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.3 + i); ctx.globalAlpha = 0.16; ctx.fillStyle = i % 2 ? P.a : P.b; ctx.fillRect(-14, -9, 28 + r3 * 14, 18); ctx.restore(); }
+    else if (type === 3) { const x = (r1 * W + t * 14 * (1 + r3)) % W, y = H - ((r2 * H + t * (20 + r3 * 30)) % H); ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 0.1; ctx.strokeStyle = P.a; ctx.lineWidth = 3; poly(6, 34 + r3 * 50, 0); ctx.restore(); }
+    else { const y = H - ((r2 * H + t * (40 + r3 * 60)) % H), x = r1 * W + Math.sin(t * 0.6 + i) * 20; ctx.globalAlpha = 0.18; ctx.strokeStyle = P.b; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 12 + r3 * 20, 0, 7); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function overlay(type, f, color) {
+  if (f <= 0) return; f = Math.min(1, f); ctx.save(); ctx.fillStyle = color;
+  if (type === 0) { ctx.fillRect(0, 0, (W / 2) * f, H); ctx.fillRect(W - (W / 2) * f, 0, (W / 2) * f, H); }
+  else if (type === 1) { ctx.translate(W / 2, H / 2); ctx.rotate(0.35); ctx.fillRect(-W * 1.6, -H * 1.3, W * 3.2 * f, H * 2.6); }
+  else if (type === 2) { for (let i = 0; i < 10; i++) ctx.fillRect(i * W / 10, 0, (W / 10) * f + 1, H); }
+  else if (type === 3) ctx.fillRect(0, H * (1 - f), W, H * f);
+  else if (type === 4) { ctx.beginPath(); ctx.arc(0, H, Math.hypot(W, H) * f, 0, 7); ctx.fill(); }
+  else { for (let i = 0; i < 12; i++) ctx.fillRect(0, i * H / 12, W * f, H / 12 + 1); }
+  ctx.restore();
+}
+
+/* ---------------- text ---------------- */
+const FONT = (px) => `700 ${px}px Amiri, "Noto Naskh Arabic", "Noto Sans Arabic", "DejaVu Sans", serif`;
+function wrap(text, maxW) {
+  let px = 84, lines;
+  for (; px >= 46; px -= 4) {
+    ctx.font = FONT(px); const words = text.trim().split(/\s+/); lines = []; let cur = '';
+    for (const w of words) { const tt = cur ? cur + ' ' + w : w; if (ctx.measureText(tt).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tt; }
+    if (cur) lines.push(cur);
+    if (lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= maxW)) break;
+  }
+  return { lines, px };
+}
+function drawText(text, cy, P, a, rise) {
+  ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const { lines, px } = wrap(text, W - 200), lh = px * 1.75, y0 = cy - (lines.length * lh) / 2 + lh / 2 + rise;
+  ctx.globalAlpha = a;
+  lines.forEach((l, i) => {
+    const y = y0 + i * lh;
+    if (i === lines.length - 1 && lines.length > 1 || lines.length === 1) { const w = ctx.measureText(l).width; ctx.fillStyle = P.a; ctx.globalAlpha = a * 0.85; ctx.fillRect(W / 2 - w / 2 - 24, y + px * 0.18, w + 48, px * 0.42); ctx.globalAlpha = a; }
+    ctx.fillStyle = P.tx; ctx.fillText(l, W / 2, y);
+  });
+  ctx.restore();
+}
+
+/* ---------------- frame ---------------- */
+function idxAt(t) { const i = S.scenes.findIndex((s) => t >= s.start && t < s.end); return i >= 0 ? i : (t >= total() - 0.01 ? S.scenes.length - 1 : -1); }
+function draw(t) {
+  const T = total(), P = PALS[S.d.pal]; t = Math.max(0, Math.min(T, t));
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, P.bg[0]); g.addColorStop(1, P.bg[1]);
+  ctx.save();
+  // camera
+  const p = T ? t / T : 0; let sc = 1, tx = 0, ty = 0;
+  const c = S.d.cam; if (c === 0) sc = 1.02 + 0.1 * p; else if (c === 1) sc = 1.12 - 0.1 * p; else if (c === 2) { sc = 1.08; tx = Math.sin(t * 0.45) * 50; } else { sc = 1.06; ty = Math.sin(t * 0.4) * 60; }
+  ctx.translate(W / 2 + tx, H / 2 + ty); ctx.scale(sc, sc); ctx.translate(-W / 2, -H / 2);
+  ctx.fillStyle = g; ctx.fillRect(-100, -100, W + 200, H + 200);
+  dust(t, P, S.d.dust);
+  const i = idxAt(t), s = S.scenes[i];
+  let ov = 0;
+  if (s) {
+    const lt = t - s.start, rem = s.end - t, shapeY = S.d.lay === 1 ? H * 0.27 : S.d.lay === 0 ? H * 0.74 : H * 0.5;
+    const fi = Math.min(1, lt / 0.45), e = 1 - Math.pow(1 - fi, 3);
+    ctx.save();
+    if (S.d.lay === 2) { ctx.globalAlpha = 0.14 * e; ctx.translate(W / 2, shapeY); shape(s.shape, 360, t, P); }
+    else { ctx.globalAlpha = e; ctx.translate(W / 2, shapeY + (1 - e) * 40); shape(s.shape, 270, t, P); }
+    ctx.restore();
+    const ty2 = S.d.lay === 0 ? H * 0.36 : S.d.lay === 1 ? H * 0.66 : H * 0.5;
+    drawText(s.text, ty2, P, e, (1 - e) * 36);
+    ov = Math.max(lt < 0.35 && i > 0 ? 1 - lt / 0.35 : 0, rem < 0.35 && i < S.scenes.length - 1 ? 1 - rem / 0.35 : 0);
+  }
+  ctx.restore();
+  overlay(S.d.tr, ov, P.b === '#16181D' || P.b === '#7A2E48' ? P.a : P.b);
+  $('tm').textContent = `${t.toFixed(1)} / ${T.toFixed(1)}`;
+  $('seek').max = T.toFixed(2); $('seek').value = t.toFixed(2);
+  document.querySelectorAll('.sc').forEach((el, k) => el.classList.toggle('on', k === i));
+  return i;
+}
+
+/* ---------------- audio: effects + ambience (no music) ---------------- */
+function ensureAC() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)(); dest = ac.createMediaStreamDestination();
+    bus = ac.createGain(); bus.gain.value = 1; bus.connect(ac.destination); bus.connect(dest);
+  }
+  if (!srcWired && S.hasAudio) { const src = ac.createMediaElementSource(audioEl); src.connect(bus); srcWired = true; }
+  ac.resume(); return ac;
+}
+function noise(len) { const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+function sfx(kind) {
+  if (!ac) return; const now = ac.currentTime, g = ac.createGain(); g.connect(bus);
+  if (kind === 0) { const s = ac.createBufferSource(); s.buffer = noise(0.4); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, now); f.frequency.exponentialRampToValueAtTime(1800, now + 0.3); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.1, now + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38); s.connect(f); f.connect(g); s.start(now); }
+  else { const o = ac.createOscillator(); o.type = kind === 1 ? 'sine' : 'triangle'; const f0 = [0, 170, 650, 1100, 900][kind] || 300; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 0.4, now + 0.12); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(kind === 1 ? 0.22 : 0.1, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14); o.connect(g); o.start(now); o.stop(now + 0.2); }
+}
+function ambienceStart() {
+  if (!ac || ambNodes || S.d.sfx === 4) return;
+  const s = ac.createBufferSource(); s.buffer = noise(3); s.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = [0, 520, 380, 700, 300][S.d.sfx] || 500;
+  const g = ac.createGain(); g.gain.value = 0.025; s.connect(f); f.connect(g); g.connect(bus); s.start(); ambNodes = { s, g };
+}
+function ambienceStop() { if (ambNodes) { try { ambNodes.s.stop(); } catch (e) { } ambNodes = null; } }
+
+/* ---------------- playback ---------------- */
+const cur = () => (S.hasAudio && playing ? audioEl.currentTime : playing ? tBase + (performance.now() - t0) / 1000 : +$('seek').value || 0);
+function loop() {
+  if (!playing) return;
+  const T = total(), t = cur(), i = draw(t);
+  if (i !== lastIdx) { if (i >= 0) { const k = (i + S.d.sfx) % 4; sfx(k); } lastIdx = i; }
+  if (t >= T - 0.02) { stop(); return; }
+  requestAnimationFrame(loop);
+}
+function play(from) {
+  ensureAC(); const T = total(); let st = from != null ? from : +$('seek').value || 0; if (st >= T - 0.1) st = 0;
+  playing = true; lastIdx = -1; $('bPlay').textContent = 'إيقاف'; ambienceStart();
+  if (S.hasAudio) { audioEl.currentTime = st; audioEl.play().catch(() => { }); } else { t0 = performance.now(); tBase = st; }
+  requestAnimationFrame(loop);
+}
+function stop() { playing = false; $('bPlay').textContent = 'تشغيل'; if (S.hasAudio) audioEl.pause(); ambienceStop(); }
+
+async function exportVideo() {
+  if (!window.MediaRecorder) return log('متصفحك لا يدعم التسجيل.', 'bad');
+  stop(); await document.fonts.load('700 40px Amiri', 'بسم'); ensureAC(); draw(0);
+  const stream = cv.captureStream(60); dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+  const mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'];
+  const mime = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6 }), chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise((r) => { rec.onstop = r; }); rec.start(500); log('جارٍ التسجيل… أبقِ التبويب مفتوحًا حتى النهاية.');
+  play(0);
+  await new Promise((res) => { const iv = setInterval(() => { if (!playing) { clearInterval(iv); res(); } }, 200); });
+  await new Promise((r) => setTimeout(r, 400)); rec.stop(); await done;
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime || 'video/webm' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `dhikra_${Date.now()}.${ext}`; a.click();
+  log(`تم التصدير (${(blob.size / 1048576).toFixed(1)} MB, ${ext}).`, 'ok');
+}
+
+/* ---------------- AI ---------------- */
+async function api(path, body, raw) {
+  const r = await fetch(path, { method: 'POST', headers: raw ? hdr() : { ...hdr(), 'content-type': 'application/json' }, body: raw ? body : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function transcribe() {
+  if (!S.file) return null; log('تفريغ الصوت بـ Whisper…');
+  const j = await api('/api/transcribe', await S.file.arrayBuffer(), true); log(`تم: ${j.segments.length} مقطعًا.`, 'ok'); return j;
+}
+async function aiLines(task) {
+  const j = await api('/api/ai', { task, lines: S.scenes.map((s) => s.text) });
+  log(`(${j.engine})`);
+  if (task === 'review') { log(j.ok ? 'الفحص الشرعي: لا ملاحظات.' : 'ملاحظات شرعية:', j.ok ? 'ok' : 'bad'); (j.flags || []).forEach((f) => log('• ' + f, 'bad')); return; }
+  j.lines.forEach((l, i) => { if (S.scenes[i] && l && l !== S.scenes[i].text) { log(`${i + 1}: «${S.scenes[i].text}» ← «${l}»`); S.scenes[i].text = l; } });
+  (j.dialect || []).length && log('كلمات عامية محفوظة: ' + j.dialect.join('، '));
+  (j.flags || []).forEach((f) => log('• ' + f, 'bad'));
+  list(); draw(cur());
+}
+async function auto() {
+  const lines = parseLines($('txt').value); if (!lines.length) return log('اكتب النص أولًا.', 'bad');
+  $('bAuto').disabled = true;
+  try {
+    let segs = null; try { const tr = await transcribe(); segs = tr && tr.segments; } catch (e) { log('تعذّر التفريغ: ' + e.message + ' — سأوزّع بالتناسب.', 'bad'); }
+    const timed = lines.every((l) => l.start != null && l.end != null);
+    if (timed) S.scenes = lines.map((l) => ({ start: l.start, end: l.end, text: l.text, shape: 0 })); else align(lines, segs, S.dur);
+    normalize(); try { await aiLines('fix'); } catch (e) { log('تعذّر التصحيح الذكي: ' + e.message, 'bad'); }
+    try { await aiLines('review'); } catch (e) { }
+    newDesign(); list();
+    log(`جاهز: ${S.scenes.length} مشاهد. راجع الشرائح في القائمة ثم صدّر.`, 'ok');
+  } finally { $('bAuto').disabled = false; }
+}
+
+/* ---------------- UI ---------------- */
+function fillSel(id, arr, key) { const s = $(id); s.innerHTML = arr.map((x, i) => `<option value="${i}">${typeof x === 'string' ? x : x.n}</option>`).join(''); s.onchange = () => { S.d[key] = +s.value; draw(cur()); }; }
+function syncSel() { [['sPal', 'pal'], ['sTr', 'tr'], ['sCam', 'cam'], ['sDust', 'dust'], ['sLay', 'lay'], ['sSfx', 'sfx']].forEach(([i, k]) => { $(i).value = S.d[k]; }); }
+function list() {
+  normalize(); const el = $('list'); el.innerHTML = '';
+  S.scenes.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'sc';
+    d.innerHTML = `<input type="number" step="0.1" value="${s.start}" title="بداية"><input type="number" step="0.1" value="${s.end}" title="نهاية"><input type="number" min="1" max="1200" value="${s.shape}" title="الشكل"><input class="t" type="text" value="${s.text.replace(/"/g, '&quot;')}"><button class="dan">حذف</button>`;
+    const [a, b, c, t, x] = d.querySelectorAll('input,button');
+    a.onchange = () => { s.start = +a.value; draw(s.start); }; b.onchange = () => { s.end = +b.value; draw(s.start); };
+    c.onchange = () => { s.shape = Math.max(1, Math.min(1200, +c.value || 1)); draw(s.start); };
+    t.onchange = () => { s.text = t.value; draw(s.start); }; x.onclick = () => { S.scenes.splice(i, 1); list(); draw(0); };
+    el.appendChild(d);
+  });
+}
+$('aud').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return; S.file = f; audioEl.src = URL.createObjectURL(f); S.hasAudio = true; srcWired = false;
+  audioEl.onloadedmetadata = () => { S.dur = audioEl.duration; log(`الصوت: ${S.dur.toFixed(1)} ث`, 'ok'); draw(0); };
+};
+$('bPlay').onclick = () => (playing ? stop() : play());
+$('bNew').onclick = newDesign; $('bExp').onclick = exportVideo; $('bAuto').onclick = auto;
+$('bFix').onclick = () => aiLines('fix').catch((e) => log(e.message, 'bad'));
+$('bRev').onclick = () => aiLines('review').catch((e) => log(e.message, 'bad'));
+$('bAlign').onclick = async () => { const ls = S.scenes.map((s) => ({ text: s.text })); let segs = null; try { segs = (await transcribe()).segments; } catch (e) { } align(ls, segs, S.dur); list(); draw(0); log('أُعيد التوقيت.', 'ok'); };
+$('bAdd').onclick = () => { const e = S.scenes.length ? S.scenes[S.scenes.length - 1].end : 0; S.scenes.push({ start: e, end: e + 2.5, text: 'مشهد جديد', shape: 0 }); list(); draw(e); };
+$('bRep').onclick = async () => { normalize(); const r = ['تقرير المونتاج', `الصوت: ${S.dur.toFixed(2)} ث`, ...S.scenes.map((s, i) => `${i + 1}) [${s.start}-${s.end}] ${s.text}`)].join('\n'); try { await navigator.clipboard.writeText(r); log('نُسخ التقرير.', 'ok'); } catch { log(r); } };
+$('seek').oninput = () => { if (playing) stop(); const v = +$('seek').value; if (S.hasAudio) audioEl.currentTime = v; draw(v); };
+try { $('code').value = localStorage.getItem('dk_code') || ''; $('code').onchange = () => localStorage.setItem('dk_code', $('code').value); } catch (e) { }
+fillSel('sPal', PALS, 'pal'); fillSel('sTr', TRANS, 'tr'); fillSel('sCam', CAMS, 'cam'); fillSel('sDust', DUSTS, 'dust'); fillSel('sLay', LAYS, 'lay'); fillSel('sSfx', SFXS, 'sfx');
+$('txt').value = 'ابدأ يومك بنية صافية\nالكلمة الطيبة أثرها باقٍ\nنظّم وقتك بهدوء';
+S.scenes = parseLines($('txt').value).map((l, i) => ({ start: i * 2.8, end: i * 2.8 + 2.8, text: l.text, shape: 0 }));
+normalize(); syncSel(); list(); document.fonts.load('700 40px Amiri', 'بسم').finally(() => draw(0));

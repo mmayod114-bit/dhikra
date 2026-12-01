@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مونتاج ذِكْرَى</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c1218;--p:#141e27;--p2:#1b2834;--ln:#283a4b;--tx:#eef4f8;--mu:#98aec0;--ac:#22b59b;--gd:#e0a43b;--wr:#e06c53}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.55;padding:12px}
+.app{max-width:1000px;margin:0 auto;display:grid;gap:12px}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:1.1rem}.sub{font-size:.82rem;color:var(--mu)}
+button{background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:9px 13px;font-size:.88rem;font-weight:600;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--ac)}button:disabled{opacity:.5}
+button.pri{background:var(--ac);color:#061411;border-color:var(--ac)}button.gold{background:var(--gd);color:#191103;border-color:var(--gd)}button.dan{border-color:var(--wr);color:#ffd4ca}
+button.big{width:100%;padding:14px;font-size:1rem}
+canvas{width:100%;max-width:340px;aspect-ratio:9/16;background:#000;border:1px solid var(--ln);border-radius:12px;display:block;margin:0 auto}
+input,textarea,select{width:100%;background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font-size:.88rem;font-family:inherit}
+textarea{min-height:130px;resize:vertical}
+label{display:block;font-size:.82rem;color:var(--mu);margin-bottom:4px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.sc{display:grid;grid-template-columns:70px 70px 70px 1fr auto;gap:6px;align-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:6px}
+.sc.on{border-color:var(--ac)}
+.sc input{padding:6px;font-size:.82rem}
+#list{display:grid;gap:6px;max-height:340px;overflow:auto}
+#log{font-size:.82rem;color:var(--mu);white-space:pre-wrap;max-height:220px;overflow:auto}
+.ok{color:var(--ac)}.bad{color:var(--wr)}
+@media(max-width:560px){.sc{grid-template-columns:1fr 1fr 1fr}.sc input.t{grid-column:1/4}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="card"><h1>مونتاج ذِكْرَى التلقائي</h1>
+  <div class="sub">صوت + نص ← مونتاج عمودي 1080×1920 بدون موسيقى وبدون وجوه، مرتبط بالذكاء الاصطناعي</div></div>
+
+ <div class="card">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+  <input type="range" id="seek" min="0" max="10" step="0.05" value="0" style="margin-top:8px;padding:0">
+  <div class="row" style="justify-content:space-between;margin-top:4px"><span class="sub" id="tm">0.0 / 0.0</span><span class="sub" id="dsg"></span></div>
+  <div class="row" style="margin-top:8px">
+   <button class="pri" id="bPlay">تشغيل</button>
+   <button class="gold" id="bNew">تصميم جديد كليًا</button>
+   <button id="bExp">تصدير فيديو</button>
+  </div>
+ </div>
+
+ <div class="card g2">
+  <div><label>1) الملف الصوتي</label><input type="file" id="aud" accept="audio/*"></div>
+  <div><label>رمز الدخول (إن فعّلته)</label><input type="password" id="code" placeholder="اختياري"></div>
+  <div style="grid-column:1/-1"><label>2) النص (سطر لكل مشهد، ويقبل التوقيت [00:00.0 - 00:03.0] اختياريًا)</label><textarea id="txt"></textarea></div>
+  <div style="grid-column:1/-1"><button class="pri big" id="bAuto">3) مونتاج تلقائي كامل (تفريغ الصوت + تصحيح + توقيت + تصميم)</button></div>
+  <div class="row" style="grid-column:1/-1">
+   <button id="bFix">تصحيح النص بالذكاء</button>
+   <button id="bRev">فحص شرعي</button>
+   <button id="bAlign">إعادة التوقيت</button>
+   <button id="bRep">نسخ تقرير</button>
+  </div>
+ </div>
+
+ <div class="card"><label>التصميم الحالي (يمكن تغيير أي محور)</label>
+  <div class="g2">
+   <div><label>الألوان</label><select id="sPal"></select></div>
+   <div><label>التنقل بين المشاهد</label><select id="sTr"></select></div>
+   <div><label>الكاميرا</label><select id="sCam"></select></div>
+   <div><label>الغبار</label><select id="sDust"></select></div>
+   <div><label>التخطيط</label><select id="sLay"></select></div>
+   <div><label>الصوت المحيط والمؤثرات</label><select id="sSfx"></select></div>
+  </div></div>
+
+ <div class="card"><label>المشاهد (البداية / النهاية / رقم الشكل 1–1200 / النص)</label><div id="list"></div>
+  <div class="row" style="margin-top:8px"><button id="bAdd">+ مشهد</button></div></div>
+
+ <div class="card"><label>السجل والتقرير</label><div id="log">جاهز.</div></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
