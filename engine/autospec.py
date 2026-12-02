@@ -40,6 +40,9 @@ LG='web_jobs/looks_log.json'
 try: used=json.load(open(LG))
 except Exception: used=[]
 pool=[l for l in LOOKS if l not in used[-2:]] or LOOKS;look=random.choice(pool)
+try:
+    o=json.load(open(f'{D}/opts.json'));look=o['look'] if o.get('look') in LOOKS else look
+except Exception: pass
 T=json.load(open(f'render_jobs/{look}.json'))
 g={};exec(open(T['icons'][0]).read(),g);keys=[k for k in g['S'] if not k.startswith('m_') and k not in BAN]
 random.shuffle(keys);last=None

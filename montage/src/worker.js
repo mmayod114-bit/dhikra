@@ -11,6 +11,7 @@ const SYS = `أنت مدقق لغوي وشرعي لمقاطع «ذِكْرَى»
 
 function prompt(task, lines) {
   const data = JSON.stringify(lines);
+  if (task === 'title') return `اقترح عنوانًا قصيرًا (أقل من 60 حرفًا) أمينًا لمحتوى هذه الأسطر، دون مبالغة ودون وعود لا يقولها النص. أخرج {"title":"..."}\n${data}`;
   if (task === 'review') return `افحص هذه الأسطر شرعيًا. أخرج {"ok":true|false,"flags":["..."]}\n${data}`;
   return `صحّح هذه الأسطر (نفس العدد ونفس الترتيب). أخرج {"lines":["..."],"changes":["..."],"dialect":["..."],"flags":["..."]}\n${data}`;
 }
@@ -44,7 +45,7 @@ async function ai(req, env) {
   const m = txt.match(/\{[\s\S]*\}/);
   if (!m) return J({ error: 'AI returned no JSON', raw: txt.slice(0, 300) }, 502);
   let out; try { out = JSON.parse(m[0]); } catch { return J({ error: 'bad JSON from AI' }, 502); }
-  if (task !== 'review' && (!Array.isArray(out.lines) || out.lines.length !== lines.length)) out.lines = lines; // never break the count
+  if (task === 'fix' && (!Array.isArray(out.lines) || out.lines.length !== lines.length)) out.lines = lines; // never break the count
   return J({ engine, ...out });
 }
 
@@ -74,6 +75,7 @@ async function jobCreate(req, env) {
   const id = 'w' + Date.now().toString(36), put = (name, content) => GH(env, '/contents/web_jobs/' + id + '/' + name, { method: 'PUT', body: JSON.stringify({ message: 'web job ' + id, content, branch: 'main' }) });
   const r1 = await put('audio.mp3', b64(buf)); if (!r1.ok) return J({ error: 'github audio: ' + r1.status }, 502);
   const r2 = await put('text.txt', btoa(String.fromCharCode(...new TextEncoder().encode(text)))); if (!r2.ok) return J({ error: 'github text: ' + r2.status }, 502);
+  const look = String(f.get('look') || ''); if (look) await put('opts.json', btoa(JSON.stringify({ look })));
   const r3 = await GH(env, '/actions/workflows/web_job.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { id } }) });
   if (!r3.ok) return J({ error: 'dispatch: ' + r3.status }, 502);
   return J({ id });
