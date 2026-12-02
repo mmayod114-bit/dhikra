@@ -21,6 +21,7 @@ jobs:
       - name: build
         id: b
         run: |
+          ( while true; do echo "MON $(date +%T) $(free -m | awk 'NR==2{print "mem_used="$3" free="$4}') disk=$(df -m . | awk 'NR==2{print $4}') load=$(cut -d' ' -f1 /proc/loadavg) top=$(ps -eo comm,rss --sort=-rss | sed -n 2p | tr -s ' ' ':')"; sleep 30; done ) &
           mkdir -p work; ID="${{ github.event.inputs.id }}"
           (python engine/autospec.py "$ID" && python engine/make.py "render_jobs/$ID.json" && python engine/autoqc.py "render_jobs/$ID.json") 2>&1 | tail -60 | tee work/render.log
       - name: publish
