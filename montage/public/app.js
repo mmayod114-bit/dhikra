@@ -3,7 +3,7 @@
 const API = location.pathname.indexOf('/montage') === 0 ? '/montage' : '';
 const W = 1080, H = 1920, TOTAL_SHAPES = 1200;
 const $ = (i) => document.getElementById(i);
-const cv = $('stage'), ctx = cv.getContext('2d');
+const cv = $('stage'); let ctx = cv.getContext('2d'); const mainCtx = ctx; let voiceG = null, EXPORTING = false;
 const audioEl = new Audio();
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 let Q = 0.5, audioSrc = null;
@@ -163,14 +163,18 @@ function wrap(text, maxW) {
   }
   return { lines, px };
 }
-function drawText(text, cy, P, a, rise) {
-  ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const { lines, px } = wrap(text, W - 200), lh = px * 1.75, y0 = cy - (lines.length * lh) / 2 + lh / 2 + rise;
-  ctx.globalAlpha = a;
+function drawText(text, cy, P, e, lt, dur) {
+  const an = +$('sAn').value; ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const { lines, px } = wrap(text, W - 200), lh = px * 1.75, y0 = cy - (lines.length * lh) / 2 + lh / 2 + (an === 0 ? (1 - e) * 36 : 0);
+  ctx.globalAlpha = e;
+  if (an === 3) { const sc = 0.88 + 0.12 * e; ctx.translate(W / 2, cy); ctx.scale(sc, sc); ctx.translate(-W / 2, -cy); }
+  const wp = an === 2 ? Math.min(1, lt / Math.max(0.5, Math.min(1.4, dur * 0.6))) : 1;
   lines.forEach((l, i) => {
-    const y = y0 + i * lh;
-    if (FS.hl && (i === lines.length - 1 && lines.length > 1 || lines.length === 1)) { const w = ctx.measureText(l).width; ctx.fillStyle = P.a; ctx.globalAlpha = a * 0.85; ctx.fillRect(W / 2 - w / 2 - 24, y + px * 0.18, w + 48, px * 0.42); ctx.globalAlpha = a; }
-    ctx.fillStyle = FS.tcol || P.tx; ctx.fillText(l, W / 2, y);
+    const y = y0 + i * lh, w = ctx.measureText(l).width, lp = an === 2 ? Math.max(0, Math.min(1, wp * lines.length - i)) : 1;
+    if (lp <= 0) return; ctx.save();
+    if (an === 2) { const xr = W / 2 + w / 2 + 24; ctx.beginPath(); ctx.rect(xr - lp * (w + 48), y - lh / 2, lp * (w + 48) + 1, lh); ctx.clip(); }
+    if (FS.hl && (i === lines.length - 1 && lines.length > 1 || lines.length === 1)) { ctx.fillStyle = P.a; ctx.globalAlpha = e * 0.85; ctx.fillRect(W / 2 - w / 2 - 24, y + px * 0.18, w + 48, px * 0.42); ctx.globalAlpha = e; }
+    ctx.fillStyle = FS.tcol || P.tx; ctx.fillText(l, W / 2, y); ctx.restore();
   });
   ctx.restore();
 }
@@ -198,11 +202,13 @@ function draw(t) {
     else { ctx.globalAlpha = e; ctx.translate(W / 2, shapeY + (1 - e) * 40); shape(s.shape, 270, t, P); }
     ctx.restore();
     const ty2 = S.d.lay === 0 ? H * 0.36 : S.d.lay === 1 ? H * 0.66 : H * 0.5;
-    drawText(s.text, ty2, P, e, (1 - e) * 36);
+    drawText(s.text, ty2, P, e, lt, s.end - s.start);
     ov = Math.max(lt < 0.35 && i > 0 ? 1 - lt / 0.35 : 0, rem < 0.35 && i < S.scenes.length - 1 ? 1 - rem / 0.35 : 0);
   }
   ctx.restore();
   overlay(S.d.tr, ov, P.b === '#16181D' || P.b === '#7A2E48' ? P.a : P.b);
+  if ($('fade').checked) { const fa = Math.max(0, 0.92 * (1 - t / 0.4), 0.92 * (1 - (T - t) / 0.6)); if (fa > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fa.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); } }
+  if ($('guides').checked && !EXPORTING) { ctx.fillStyle = 'rgba(224,60,60,.22)'; ctx.fillRect(0, 0, W, 220); ctx.fillRect(0, H - 420, W, 420); ctx.fillRect(W - 170, 220, 170, H - 640); ctx.fillStyle = '#fff'; ctx.font = '28px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('منطقة واجهة المنصة', W / 2, 120); }
   $('tm').textContent = `${t.toFixed(1)} / ${T.toFixed(1)}`;
   $('seek').max = T.toFixed(2); $('seek').value = t.toFixed(2);
   document.querySelectorAll('.sc').forEach((el, k) => el.classList.toggle('on', k === i));
@@ -216,19 +222,19 @@ function ensureAC() {
     ac = new (window.AudioContext || window.webkitAudioContext)(); dest = ac.createMediaStreamDestination();
     bus = ac.createGain(); bus.gain.value = 1; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; bus.connect(comp); comp.connect(ac.destination); comp.connect(dest);
   }
-  if (!audioSrc && S.hasAudio) { audioSrc = ac.createMediaElementSource(audioEl); audioSrc.connect(bus); }
+  if (!audioSrc && S.hasAudio) { audioSrc = ac.createMediaElementSource(audioEl); voiceG = ac.createGain(); voiceG.gain.value = +$('vg').value; audioSrc.connect(voiceG); voiceG.connect(bus); }
   ac.resume(); return ac;
 }
 function noise(len) { const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
 function sfx(kind) {
-  if (!ac) return; const now = ac.currentTime, g = ac.createGain(); g.connect(bus);
+  if (!ac) return; const now = ac.currentTime, g = ac.createGain(), vv = ac.createGain(); vv.gain.value = +$('sv').value; g.connect(vv); vv.connect(bus);
   if (kind === 0) { const s = ac.createBufferSource(); s.buffer = noise(0.4); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, now); f.frequency.exponentialRampToValueAtTime(1800, now + 0.3); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.1, now + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38); s.connect(f); f.connect(g); s.start(now); }
   else { const o = ac.createOscillator(); o.type = kind === 1 ? 'sine' : 'triangle'; const f0 = [0, 170, 650, 1100, 900][kind] || 300; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 0.4, now + 0.12); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(kind === 1 ? 0.22 : 0.1, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14); o.connect(g); o.start(now); o.stop(now + 0.2); }
 }
 function ambienceStart() {
   if (!ac || ambNodes || S.d.sfx === 4) return;
   const s = ac.createBufferSource(); s.buffer = noise(3); s.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = [0, 520, 380, 700, 300][S.d.sfx] || 500;
-  const g = ac.createGain(); g.gain.value = 0.025; s.connect(f); f.connect(g); g.connect(bus); s.start(); ambNodes = { s, g };
+  const g = ac.createGain(); g.gain.value = 0.025 * +$('av').value; s.connect(f); f.connect(g); g.connect(bus); s.start(); ambNodes = { s, g };
 }
 function ambienceStop() { if (ambNodes) { try { ambNodes.s.stop(); } catch (e) { } ambNodes = null; } }
 
@@ -251,7 +257,7 @@ function stop() { playing = false; $('bPlay').textContent = 'تشغيل'; if (S.
 
 async function exportVideo() {
   if (!window.MediaRecorder) return log('متصفحك لا يدعم التسجيل.', 'bad');
-  stop(); await document.fonts.load('700 40px Amiri', 'بسم'); ensureAC(); draw(0);
+  stop(); EXPORTING = true; await document.fonts.load('700 40px Amiri', 'بسم'); ensureAC(); draw(0);
   const qv = $('sq').value, fps = qv === '1080' ? 60 : 30; setQ(qv === '1080' ? 1 : qv === '720' ? 0.667 : 0.5);
   const stream = cv.captureStream(fps); dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
   const mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'];
@@ -264,7 +270,7 @@ async function exportVideo() {
   await new Promise((r) => setTimeout(r, 400)); rec.stop(); await done;
   const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime || 'video/webm' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `dhikra_${Date.now()}.${ext}`; a.click();
-  setQ(0.5); log(`تم التصدير (${(blob.size / 1048576).toFixed(1)} MB, ${ext}).`, 'ok');
+  EXPORTING = false; setQ(0.5); log(`تم التصدير (${(blob.size / 1048576).toFixed(1)} MB, ${ext}).`, 'ok');
 }
 
 /* ---------------- AI ---------------- */
@@ -434,3 +440,52 @@ $('endc').onchange = () => { snap(); const last = S.scenes[S.scenes.length - 1],
   if ($('endc').checked && !has) { const e = last ? last.end : 0; S.scenes.push({ start: e, end: e + 1.6, text: 'ذِكْرَى', shape: 7 }); } else if (!$('endc').checked && has) S.scenes.pop();
   list(); draw(cur()); };
 setQ(0.5);
+
+/* ---------------- more features ---------------- */
+$('vg').oninput = () => { if (voiceG) voiceG.gain.value = +$('vg').value; };
+$('sAn').onchange = () => draw(cur()); $('fade').onchange = () => draw(cur()); $('guides').onchange = () => draw(cur());
+function speechSpan() { let a = -1, b = -1; S.env.forEach((v, i) => { if (v >= 0.06) { if (a < 0) a = i; b = i; } }); return a < 0 ? null : [a * 0.05, (b + 1) * 0.05]; }
+function byPauses() {
+  const n = S.scenes.length - 1; if (n < 1) return log('تحتاج مشهدين على الأقل.', 'bad'); if (!S.pauses.length) return log('ارفع الصوت أولًا.', 'bad');
+  const ps = S.pauses.slice().sort((a, b) => (b.e - b.s) - (a.e - a.s)).slice(0, n).sort((a, b) => a.s - b.s);
+  if (ps.length < n) return log(`الوقفات المسموعة (${S.pauses.length}) أقل من الحدود المطلوبة (${n}). استخدم «التقاط الصمت» أو الإنتاج الاحترافي.`, 'bad');
+  snap(); const sp = speechSpan() || [0.1, S.dur], b = [sp[0], ...ps.map((p) => (p.s + p.e) / 2), sp[1] + 0.3];
+  S.scenes.forEach((c, i) => { c.start = +b[i].toFixed(2); c.end = +(i === n ? b[i + 1] : b[i + 1] - 0.02).toFixed(2); }); normalize(); list(); draw(S.scenes[0].start); log('وُزّعت المشاهد على أطول ' + n + ' وقفة.', 'ok');
+}
+let galPage = 0;
+function gallery() {
+  const g = $('gal'); g.style.display = 'block'; const grid = $('gGrid'); grid.innerHTML = ''; const P = PALS[S.d.pal]; $('gPg').textContent = `${galPage + 1} / 20`;
+  for (let k = 1; k <= 60; k++) {
+    const id = galPage * 60 + k, c = document.createElement('canvas'); c.width = c.height = 120; c.style.cssText = 'width:100%;height:auto;aspect-ratio:1;border-radius:8px;cursor:pointer;max-width:none';
+    const x = c.getContext('2d'); x.fillStyle = P.bg[0]; x.fillRect(0, 0, 120, 120);
+    try { ctx = x; ctx.save(); ctx.translate(60, 60); ctx.scale(0.2, 0.2); shape(id, 270, 0, P); ctx.restore(); } finally { ctx = mainCtx; }
+    x.fillStyle = P.tx; x.font = '12px sans-serif'; x.fillText(id, 4, 14);
+    c.onclick = () => { const sc = sel(); if (!sc) return; snap(); sc.shape = id; g.style.display = 'none'; list(); draw(sc.start); }; grid.appendChild(c);
+  }
+}
+$('bGal').onclick = gallery; $('gClose').onclick = () => { $('gal').style.display = 'none'; };
+$('gPrev').onclick = () => { galPage = (galPage + 19) % 20; gallery(); }; $('gNext').onclick = () => { galPage = (galPage + 1) % 20; gallery(); };
+$('bByP').onclick = byPauses;
+$('bThumb').onclick = () => { const t = S.scenes[0] ? S.scenes[0].start + 0.6 : 0, q = Q, f = $('fade').checked; $('fade').checked = false; EXPORTING = true; setQ(1); draw(t); cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'dhikra_cover.png'; a.click(); }); EXPORTING = false; $('fade').checked = f; setTimeout(() => setQ(q), 300); };
+$('srtIn').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return; const out = [];
+  (await f.text()).replace(/\r/g, '').split(/\n\n+/).forEach((b) => { const m = b.match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]+)/); if (m) { const T = (h2, mi, se, ms) => +h2 * 3600 + +mi * 60 + +se + +ms / 1000; out.push({ start: T(m[1], m[2], m[3], m[4]), end: T(m[5], m[6], m[7], m[8]), text: m[9].trim().replace(/\n+/g, ' '), shape: 0 }); } });
+  if (!out.length) return log('لا مشاهد في الملف.', 'bad'); snap(); S.scenes = out; S.sel = 0; $('txt').value = out.map((x) => x.text).join('\n'); list(); draw(0); log(`استُوردت ${out.length} مشاهد.`, 'ok');
+};
+const DIALECT = ['شفت', 'عشان', 'عشانْ', 'اللي', 'لساتك', 'ليش', 'وين', 'هاذا', 'هاد', 'شو', 'كيفك', 'مش', 'بدي', 'دلوقتي', 'إيش', 'ايش', 'شنو', 'مو', 'يبغى', 'بغيت', 'زي', 'حاجة', 'قاعد', 'هسا', 'لسه', 'جوز', 'سوى', 'يقولون'];
+function lint() {
+  const out = [];
+  S.scenes.forEach((s, i) => {
+    const t = s.text, n = i + 1, w = t.split(/\s+/).filter(Boolean);
+    if (/\s{2,}/.test(t)) out.push(`${n}: مسافات مزدوجة`); if (/[A-Za-z]/.test(t)) out.push(`${n}: حروف لاتينية`);
+    if ((t.match(/﴿/g) || []).length !== (t.match(/﴾/g) || []).length) out.push(`${n}: ﴿ ﴾ غير متطابقة`);
+    if ((t.match(/«/g) || []).length !== (t.match(/»/g) || []).length) out.push(`${n}: « » غير متطابقة`);
+    for (let k = 1; k < w.length; k++) if (w[k] === w[k - 1]) out.push(`${n}: كلمة مكررة «${w[k]}»`);
+    if (/ﷺ/.test(t)) out.push(`${n}: الرمز ﷺ قد لا يظهر في الخط، اكتب «صلى الله عليه وسلم»`);
+    if (t.length > 60) out.push(`${n}: سطر طويل (${t.length} حرفًا)، فكّر في التقسيم`);
+    const d = DIALECT.filter((x) => w.some((y) => clean(y) === clean(x))); if (d.length) out.push(`${n}: كلمات عامية تُحفظ كما نُطقت: ${d.join('، ')}`);
+    if (t.length > 12 && (t.match(/[ً-ْ]/g) || []).length < clean(t).replace(/\s/g, '').length * 0.2) out.push(`${n}: تشكيل قليل`);
+  });
+  log(out.length ? 'نتيجة الفحص:\n• ' + out.join('\n• ') : 'الفحص المحلي: لا ملاحظات.', out.length ? '' : 'ok');
+}
+$('bLint').onclick = lint;

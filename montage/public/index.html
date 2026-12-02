@@ -72,21 +72,24 @@ label{display:block;font-size:.82rem;color:var(--mu);margin-bottom:4px}
    <div><label>الصوت المحيط والمؤثرات</label><select id="sSfx"></select></div>
    <div><label>حجم الخط <span id="fsv">1.0</span></label><input type="range" id="fs" min="0.7" max="1.3" step="0.05" value="1"></div>
    <div><label>جودة التصدير</label><select id="sq"><option value="1080">1080×1920 — 60 إطارًا (الأعلى)</option><option value="720">720×1280 — 30 إطارًا (للهواتف)</option><option value="540">540×960 — 30 إطارًا (خفيف)</option></select><label style="margin-top:6px"><input type="checkbox" id="endc" style="width:auto"> بطاقة ختام «ذِكْرَى»</label></div>
+   <div><label>أسلوب ظهور النص</label><select id="sAn"><option value="0">صعود ناعم</option><option value="1">ظهور تدريجي</option><option value="2">كتابة من اليمين</option><option value="3">تكبير ناعم</option></select><label style="margin-top:6px"><input type="checkbox" id="fade" checked style="width:auto"> تعتيم بداية ونهاية الفيديو</label><label><input type="checkbox" id="guides" style="width:auto"> إظهار مناطق واجهة تيك توك/ريلز</label></div>
+   <div><label>مستوى الصوت <span class="sub">(صوتك / المؤثرات / المحيط)</span></label><input type="range" id="vg" min="0" max="1.5" step="0.05" value="1"><input type="range" id="sv" min="0" max="2" step="0.1" value="1" style="margin-top:6px"><input type="range" id="av" min="0" max="3" step="0.1" value="1" style="margin-top:6px"></div>
    <div><label><input type="checkbox" id="hl" checked style="width:auto"> تمييز السطر الأخير بشريط</label><label style="margin-top:6px"><input type="checkbox" id="tcOn" style="width:auto"> لون نص مخصص <input type="color" id="tc" value="#ffffff" style="width:50px;padding:0"></label></div>
   </div></div>
 
  <div class="card"><label>الموجة الصوتية (انقر للانتقال) والمشاهد (البداية / النهاية / رقم الشكل 1–1200 / النص)</label><canvas id="wave" width="1000" height="90" style="max-width:100%;width:100%;aspect-ratio:auto;height:90px;border-radius:8px;margin-bottom:8px;background:#090e13"></canvas><div id="list"></div>
   <div class="row" style="margin-top:8px"><button id="bAdd">+ مشهد</button></div></div>
  <div class="card"><label>أدوات المشهد المحدد وسجل التعديل</label><div class="row">
-  <button id="bUndo">تراجع</button><button id="bRedo">إعادة</button><button id="bSplit">تقسيم</button><button id="bMerge">دمج مع التالي</button><button id="bDup">نسخ</button><button id="bUp">↑</button><button id="bDown">↓</button><button id="bSnap">التقاط الصمت للتوقيت</button></div></div>
+  <button id="bUndo">تراجع</button><button id="bRedo">إعادة</button><button id="bSplit">تقسيم</button><button id="bMerge">دمج مع التالي</button><button id="bDup">نسخ</button><button id="bUp">↑</button><button id="bDown">↓</button><button id="bSnap">التقاط الصمت للتوقيت</button><button id="bByP" class="gold">توزيع المشاهد على الوقفات</button><button id="bGal">معرض الأشكال</button><button id="bLint">فحص النص محليًا</button></div></div>
  <div class="card"><label>المشاريع والتصدير النصي</label><div class="row">
   <button id="bSave">حفظ المشروع (ملف)</button><label class="btn" style="margin:0"><input type="file" id="load" accept=".json" style="display:none"><span style="display:inline-block;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:9px 13px;font-size:.88rem;font-weight:600;cursor:pointer">فتح مشروع</span></label>
-  <button id="bSrt">تنزيل SRT</button><button id="bCaps">العناوين والوصف</button></div>
+  <button id="bSrt">تنزيل SRT</button><button id="bThumb">صورة غلاف PNG</button><label style="margin:0"><input type="file" id="srtIn" accept=".srt" style="display:none"><span style="display:inline-block;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:9px 13px;font-size:.88rem;font-weight:600;cursor:pointer">استيراد SRT</span></label><button id="bCaps">العناوين والوصف</button></div>
   <div id="caps" style="display:grid;gap:8px;margin-top:8px"></div></div>
  <div class="card"><label>مهام الإنتاج الاحترافي (تُستأنف تلقائيًا بعد إعادة فتح الصفحة)</label><div id="jobs" class="sub">لا مهام بعد.</div></div>
 
  <div class="card"><label>السجل والتقرير</label><div id="log">جاهز.</div></div>
 </div>
+<div id="gal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9;padding:12px;overflow:auto"><div class="row" style="margin-bottom:8px"><button id="gPrev">السابق</button><button id="gNext">التالي</button><span id="gPg" class="sub"></span><button id="gClose" class="dan">إغلاق</button></div><div id="gGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div></div>
 <script src="app.js"></script>
 </body>
 </html>
