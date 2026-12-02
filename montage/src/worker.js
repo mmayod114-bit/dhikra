@@ -69,6 +69,7 @@ const GH = (env, path, init = {}) => fetch('https://api.github.com/repos/' + (en
 
 async function jobCreate(req, env) {
   if (!env.GH_TOKEN) return J({ error: 'GH_TOKEN غير مضاف في أسرار الـ Worker' }, 501);
+  if (!(env.MONTAGE_CODE || env.ACCESS_CODE)) return J({ error: 'أضف سرًّا باسم MONTAGE_CODE أولًا (حماية من إساءة الاستخدام)' }, 403);
   const f = await req.formData(), audio = f.get('audio'), text = String(f.get('text') || '').trim();
   if (!audio || !text) return J({ error: 'الصوت والنص مطلوبان' }, 400);
   const buf = await audio.arrayBuffer(); if (buf.byteLength > 20 * 1024 * 1024) return J({ error: 'الصوت أكبر من 20MB' }, 413);

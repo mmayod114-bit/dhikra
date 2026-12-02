@@ -5,6 +5,8 @@ const W = 1080, H = 1920, TOTAL_SHAPES = 1200;
 const $ = (i) => document.getElementById(i);
 const cv = $('stage'), ctx = cv.getContext('2d');
 const audioEl = new Audio();
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+let Q = 0.5, audioSrc = null;
 const FS = { fs: 1, hl: true, tcol: '' };
 const DIAC = /[ً-ْٰـ]/g;
 
@@ -176,6 +178,7 @@ function drawText(text, cy, P, a, rise) {
 /* ---------------- frame ---------------- */
 function idxAt(t) { const i = S.scenes.findIndex((s) => t >= s.start && t < s.end); return i >= 0 ? i : (t >= total() - 0.01 ? S.scenes.length - 1 : -1); }
 function draw(t) {
+  ctx.setTransform(Q, 0, 0, Q, 0, 0);
   const T = total(), P = PALS[S.d.pal]; t = Math.max(0, Math.min(T, t));
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, P.bg[0]); g.addColorStop(1, P.bg[1]);
   ctx.save();
@@ -213,7 +216,7 @@ function ensureAC() {
     ac = new (window.AudioContext || window.webkitAudioContext)(); dest = ac.createMediaStreamDestination();
     bus = ac.createGain(); bus.gain.value = 1; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; bus.connect(comp); comp.connect(ac.destination); comp.connect(dest);
   }
-  if (!srcWired && S.hasAudio) { const src = ac.createMediaElementSource(audioEl); src.connect(bus); srcWired = true; }
+  if (!audioSrc && S.hasAudio) { audioSrc = ac.createMediaElementSource(audioEl); audioSrc.connect(bus); }
   ac.resume(); return ac;
 }
 function noise(len) { const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
@@ -249,10 +252,11 @@ function stop() { playing = false; $('bPlay').textContent = 'تشغيل'; if (S.
 async function exportVideo() {
   if (!window.MediaRecorder) return log('متصفحك لا يدعم التسجيل.', 'bad');
   stop(); await document.fonts.load('700 40px Amiri', 'بسم'); ensureAC(); draw(0);
-  const stream = cv.captureStream(60); dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+  const qv = $('sq').value, fps = qv === '1080' ? 60 : 30; setQ(qv === '1080' ? 1 : qv === '720' ? 0.667 : 0.5);
+  const stream = cv.captureStream(fps); dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
   const mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'];
   const mime = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6 }), chunks = [];
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: qv === '1080' ? 9e6 : 5e6 }), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => { rec.onstop = r; }); rec.start(500); log('جارٍ التسجيل… أبقِ التبويب مفتوحًا حتى النهاية.');
   play(0);
@@ -260,7 +264,7 @@ async function exportVideo() {
   await new Promise((r) => setTimeout(r, 400)); rec.stop(); await done;
   const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime || 'video/webm' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `dhikra_${Date.now()}.${ext}`; a.click();
-  log(`تم التصدير (${(blob.size / 1048576).toFixed(1)} MB, ${ext}).`, 'ok');
+  setQ(0.5); log(`تم التصدير (${(blob.size / 1048576).toFixed(1)} MB, ${ext}).`, 'ok');
 }
 
 /* ---------------- AI ---------------- */
@@ -342,7 +346,7 @@ function list() {
   autosave();
 }
 $('aud').onchange = (e) => {
-  const f = e.target.files[0]; if (!f) return; S.file = f; audioEl.src = URL.createObjectURL(f); S.hasAudio = true; srcWired = false;
+  const f = e.target.files[0]; if (!f) return; S.file = f; audioEl.src = URL.createObjectURL(f); S.hasAudio = true;
   audioEl.onloadedmetadata = () => { S.dur = audioEl.duration; log(`الصوت: ${S.dur.toFixed(1)} ث`, 'ok'); draw(0); };
 };
 $('bPlay').onclick = () => (playing ? stop() : play());
@@ -424,3 +428,9 @@ document.addEventListener('keydown', (e) => { const tg = e.target.tagName; if (t
 const _aud = $('aud').onchange; $('aud').onchange = (e) => { _aud(e); if (e.target.files[0]) analyzeAudio(e.target.files[0]); };
 try { const o = localStorage.getItem('dk_proj'); if (o) loadProject(JSON.parse(o)); } catch (e) { }
 renderJobs(); checkJobs(); setInterval(checkJobs, 30000);
+
+function setQ(q) { Q = q; cv.width = Math.round(W * q); cv.height = Math.round(H * q); draw(cur()); }
+$('endc').onchange = () => { snap(); const last = S.scenes[S.scenes.length - 1], has = last && last.text === 'ذِكْرَى';
+  if ($('endc').checked && !has) { const e = last ? last.end : 0; S.scenes.push({ start: e, end: e + 1.6, text: 'ذِكْرَى', shape: 7 }); } else if (!$('endc').checked && has) S.scenes.pop();
+  list(); draw(cur()); };
+setQ(0.5);
