@@ -293,6 +293,28 @@ async function auto() {
   } finally { $('bAuto').disabled = false; }
 }
 
+async function pro() {
+  if (!S.file) return log('ارفع الصوت أولًا.', 'bad');
+  const lines = parseLines($('txt').value).map((l) => l.text); if (!lines.length) return log('اكتب النص أولًا.', 'bad');
+  $('bPro').disabled = true;
+  try {
+    S.scenes = lines.map((t, i) => ({ start: i * 3, end: i * 3 + 3, text: t, shape: 0 }));
+    try { await aiLines('fix'); await aiLines('review'); } catch (e) { log('تخطّيت التصحيح الذكي: ' + e.message, 'bad'); }
+    const fd = new FormData(); fd.append('audio', S.file); fd.append('text', S.scenes.map((s) => s.text).join('\n'));
+    const r = await fetch(API + '/api/job', { method: 'POST', headers: hdr(), body: fd }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    log('أُرسل إلى المحرّك (' + j.id + '). أبقِ الصفحة مفتوحة، يتم الفحص كل 30 ثانية…');
+    const code = encodeURIComponent($('code').value || '');
+    for (let k = 0; k < 120; k++) {
+      await new Promise((r2) => setTimeout(r2, 30000));
+      const st = await (await fetch(API + '/api/job?id=' + j.id, { headers: hdr() })).json().catch(() => ({}));
+      if (st.state === 'done') { log('انتهى الفيديو. <a style="color:#22b59b" href="' + API + '/api/result?id=' + j.id + '&code=' + code + '" download>تنزيل الفيديو</a>', 'ok'); return; }
+      if (st.state === 'failed') throw new Error('فشل الرندر على المحرّك');
+    }
+    throw new Error('انتهت مهلة الانتظار');
+  } catch (e) { log('خطأ: ' + e.message, 'bad'); } finally { $('bPro').disabled = false; }
+}
+$('bPro').onclick = pro;
 /* ---------------- UI ---------------- */
 function fillSel(id, arr, key) { const s = $(id); s.innerHTML = arr.map((x, i) => `<option value="${i}">${typeof x === 'string' ? x : x.n}</option>`).join(''); s.onchange = () => { S.d[key] = +s.value; draw(cur()); }; }
 function syncSel() { [['sPal', 'pal'], ['sTr', 'tr'], ['sCam', 'cam'], ['sDust', 'dust'], ['sLay', 'lay'], ['sSfx', 'sfx']].forEach(([i, k]) => { $(i).value = S.d[k]; }); }

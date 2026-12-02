@@ -63,15 +63,48 @@ async function transcribe(req, env) {
   return J({ text: r.text || '', segments: segs });
 }
 
+
+const GH = (env, path, init = {}) => fetch('https://api.github.com/repos/' + (env.GH_REPO || 'mmayod114-bit/dhikra') + path, { ...init, headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'User-Agent': 'dhikra-montage', Accept: 'application/vnd.github+json', ...(init.headers || {}) } });
+
+async function jobCreate(req, env) {
+  if (!env.GH_TOKEN) return J({ error: 'GH_TOKEN غير مضاف في أسرار الـ Worker' }, 501);
+  const f = await req.formData(), audio = f.get('audio'), text = String(f.get('text') || '').trim();
+  if (!audio || !text) return J({ error: 'الصوت والنص مطلوبان' }, 400);
+  const buf = await audio.arrayBuffer(); if (buf.byteLength > 20 * 1024 * 1024) return J({ error: 'الصوت أكبر من 20MB' }, 413);
+  const id = 'w' + Date.now().toString(36), put = (name, content) => GH(env, '/contents/web_jobs/' + id + '/' + name, { method: 'PUT', body: JSON.stringify({ message: 'web job ' + id, content, branch: 'main' }) });
+  const r1 = await put('audio.mp3', b64(buf)); if (!r1.ok) return J({ error: 'github audio: ' + r1.status }, 502);
+  const r2 = await put('text.txt', btoa(String.fromCharCode(...new TextEncoder().encode(text)))); if (!r2.ok) return J({ error: 'github text: ' + r2.status }, 502);
+  const r3 = await GH(env, '/actions/workflows/web_job.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { id } }) });
+  if (!r3.ok) return J({ error: 'dispatch: ' + r3.status }, 502);
+  return J({ id });
+}
+async function jobStatus(env, id) {
+  if (!env.GH_TOKEN) return J({ error: 'GH_TOKEN' }, 501);
+  if (!/^w[a-z0-9]{5,12}$/.test(id)) return J({ error: 'bad id' }, 400);
+  const r = await GH(env, '/contents/status.json?ref=web-' + id, { headers: { Accept: 'application/vnd.github.raw+json' } });
+  if (r.status === 404) return J({ state: 'running' });
+  if (!r.ok) return J({ error: 'github ' + r.status }, 502);
+  return J(await r.json());
+}
+async function jobResult(env, id) {
+  if (!/^w[a-z0-9]{5,12}$/.test(id)) return J({ error: 'bad id' }, 400);
+  const r = await GH(env, '/contents/final.mp4?ref=web-' + id, { headers: { Accept: 'application/vnd.github.raw+json' } });
+  if (!r.ok) return J({ error: 'not ready' }, 404);
+  return new Response(r.body, { headers: { 'content-type': 'video/mp4', 'content-disposition': 'attachment; filename="dhikra_' + id + '.mp4"' } });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    if (env.ACCESS_CODE && req.headers.get('x-code') !== env.ACCESS_CODE) return J({ error: 'code' }, 401);
+    if (env.ACCESS_CODE && (req.headers.get('x-code') || u.searchParams.get('code')) !== env.ACCESS_CODE) return J({ error: 'code' }, 401);
     try {
       if (u.pathname === '/api/status') return J({ claude: !!env.ANTHROPIC_API_KEY, workersAI: !!env.AI });
       if (u.pathname === '/api/transcribe' && req.method === 'POST') return await transcribe(req, env);
       if (u.pathname === '/api/ai' && req.method === 'POST') return await ai(req, env);
+      if (u.pathname === '/api/job' && req.method === 'POST') return await jobCreate(req, env);
+      if (u.pathname === '/api/job') return await jobStatus(env, u.searchParams.get('id') || '');
+      if (u.pathname === '/api/result') return await jobResult(env, u.searchParams.get('id') || '');
     } catch (e) { return J({ error: String(e.message || e) }, 500); }
     return J({ error: 'not found' }, 404);
   }
