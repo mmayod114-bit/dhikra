@@ -7,3 +7,4 @@
 2026-12-02T05:04:28Z outward-pass scope=workflow-monitor secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-02T05:11:34Z outward-pass scope=montage-fixes secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-02T05:13:52Z outward-pass scope=montage-features2 secrets=none ai-trace=none stale-claims=none findings: none
+2026-12-03T00:31:03Z outward-pass scope=ffmpeg-decoder-threads secrets=none ai-trace=none stale-claims=none findings: none
