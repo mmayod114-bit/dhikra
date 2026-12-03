@@ -6307,6 +6307,16 @@ async function callClaude(env, user) {
   return j.content?.map(c => c.text || '').join('') || '';
 }
 
+async function callGemini(env, user) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (env.GEMINI_MODEL || 'gemini-2.5-flash') + ':generateContent', {
+    method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYS }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || 'gemini error');
+  return j.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '';
+}
+
 async function callLlama(env, user) {
   const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
     messages: [{ role: 'system', content: SYS }, { role: 'user', content: user }], max_tokens: 1200
@@ -6320,6 +6330,7 @@ async function ai(req, env) {
   const user = prompt(task, lines);
   let txt, engine;
   if (env.ANTHROPIC_API_KEY) { txt = await callClaude(env, user); engine = 'claude'; }
+  else if (env.GEMINI_API_KEY) { txt = await callGemini(env, user); engine = 'gemini'; }
   else if (env.AI) { txt = await callLlama(env, user); engine = 'workers-ai'; }
   else return J({ error: 'no AI configured' }, 501);
   const m = txt.match(/\{[\s\S]*\}/);
