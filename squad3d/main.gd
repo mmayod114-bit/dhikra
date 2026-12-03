@@ -31,6 +31,8 @@ var msg_t := 0.0
 var kills := 0
 var flash := 0.0
 var kick := 0.0
+var msl := 4
+var msl_cd := 0.0
 var conv: Array = []
 var conv_dest := Vector2.ZERO
 var conv_beacon: Node3D
@@ -1591,6 +1593,52 @@ func _fire(v: Dictionary, mg: bool) -> void:
 		if S.shake:
 			shake = maxf(shake, 0.25 if big else 0.06)
 
+func _missile() -> void:
+	if pl.is_empty() or not pl.alive or msl_cd > 0.0:
+		return
+	if msl <= 0:
+		msl_cd = 1.0
+		_say("لا صواريخ — اجمع صناديق الإمداد", 1.6)
+		return
+	msl -= 1
+	msl_cd = 2.5
+	var gt: Transform3D = pl.muz.global_transform
+	var dir: Vector3 = -gt.basis.z
+	var tg = null
+	var bd := 140.0
+	for v in vs:
+		if v.alive and v.team != pl.team:
+			var d: Vector3 = v.n.global_position - gt.origin
+			if d.length() < bd and d.normalized().dot(dir) > 0.8:
+				bd = d.length()
+				tg = v
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.16
+	cm.bottom_radius = 0.16
+	cm.height = 2.4
+	cm.radial_segments = 6
+	b.mesh = cm
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.85, 0.85, 0.8)
+	bm.emission_enabled = true
+	bm.emission = Color(1, 0.55, 0.15)
+	bm.emission_energy_multiplier = 2.5
+	b.material_override = bm
+	b.position = gt.origin
+	add_child(b)
+	b.look_at(gt.origin + dir, Vector3.UP)
+	b.rotate_object_local(Vector3.RIGHT, PI / 2)
+	shots.append({"n": b, "p": gt.origin, "v": dir * 85.0, "t": 4.5, "team": pl.team, "dmg": maxf(60.0, float(pl.dmg) * 2.2), "big": true, "msl": true, "tg": tg, "src": pl})
+	_play("cannon", gt.origin, 3.0)
+	_muzzle(gt.origin + dir * 1.2, dir)
+	_trail(b)
+	if S.shake:
+		shake = maxf(shake, 0.3)
+	kick = maxf(kick, 1.2)
+	if tg != null:
+		_say("قفل على الهدف — صاروخ", 1.2)
+
 func _light(p: Vector3, col: Color, energy: float, rng_: float, life: float) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = col
@@ -1916,7 +1964,15 @@ func _step_shots(dt: float) -> void:
 	for i in range(shots.size() - 1, -1, -1):
 		var s: Dictionary = shots[i]
 		s.t -= dt
-		s.v.y -= 6.0 * dt
+		if s.get("msl", false):
+			var tgt = s.get("tg")
+			if tgt != null and tgt.alive:
+				var want: Vector3 = ((tgt.n.global_position + Vector3(0, 1.2, 0)) - s.p).normalized() * 85.0
+				s.v = s.v.lerp(want, clampf(dt * 2.6, 0.0, 1.0))
+			s.n.look_at(s.p + s.v, Vector3.UP)
+			s.n.rotate_object_local(Vector3.RIGHT, PI / 2)
+		else:
+			s.v.y -= 6.0 * dt
 		var np: Vector3 = s.p + s.v * dt
 		var dead: bool = s.t <= 0.0
 		var hit := false
@@ -1943,7 +1999,11 @@ func _step_shots(dt: float) -> void:
 			if s.big:
 				_boom(np, 1.0)
 				_impact(np, hmetal, true)
-				_blast(np, 6.0, s.dmg * 0.55, s.team, s.src)
+				if s.get("msl", false):
+					_blast(np, 11.0, s.dmg * 0.9, s.team, s.src)
+					_boom(np + Vector3(0, 1, 0), 1.6)
+				else:
+					_blast(np, 6.0, s.dmg * 0.55, s.team, s.src)
 			elif hit:
 				_impact(np, hmetal, false)
 			s.n.queue_free()
@@ -2020,7 +2080,7 @@ func _input(ev: InputEvent) -> void:
 			_switch()
 
 func btn_rects(sz: Vector2) -> Dictionary:
-	return {"fire": [Vector2(sz.x - 115, sz.y - 125), 80.0], "mg": [Vector2(sz.x - 255, sz.y - 78), 50.0], "cam": [Vector2(sz.x - 62, sz.y - 275), 44.0], "sw": [Vector2(sz.x - 190, sz.y - 215), 48.0]}
+	return {"fire": [Vector2(sz.x - 115, sz.y - 125), 80.0], "mg": [Vector2(sz.x - 255, sz.y - 78), 50.0], "cam": [Vector2(sz.x - 62, sz.y - 275), 44.0], "sw": [Vector2(sz.x - 190, sz.y - 215), 48.0], "ms": [Vector2(sz.x - 345, sz.y - 175), 46.0]}
 
 func _btn_at(p: Vector2, sz: Vector2) -> String:
 	var r := btn_rects(sz)
@@ -2128,6 +2188,9 @@ func _control(dt: float) -> void:
 		_fire(pl, false)
 	if mg and pl.type != "car":
 		_fire(pl, true)
+	msl_cd = maxf(0.0, msl_cd - get_process_delta_time())
+	if Input.is_key_pressed(KEY_R) or btn_ids.values().has("ms"):
+		_missile()
 
 func _move(v: Dictionary, dt: float) -> void:
 	if v.alive:
@@ -2430,6 +2493,12 @@ func draw_hud(c: Control) -> void:
 					var bx := p.x - 16.0 + q * 16.0
 					c.draw_rect(Rect2(bx - 4, p.y - 14, 8, 22), ic)
 					c.draw_circle(Vector2(bx, p.y - 14), 4.0, ic)
+			"ms":
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -20), p + Vector2(7, -8), p + Vector2(7, 12), p + Vector2(-7, 12), p + Vector2(-7, -8)]), ic if msl > 0 else Color(1, 1, 1, 0.35))
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(7, 4), p + Vector2(15, 14), p + Vector2(7, 12)]), ic)
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 4), p + Vector2(-15, 14), p + Vector2(-7, 12)]), ic)
+				if msl_cd > 0.0:
+					c.draw_arc(p, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - msl_cd / 2.5), 40, Color(1, 0.85, 0.3), 5.0)
 			"cam":
 				c.draw_rect(Rect2(p.x - 17, p.y - 10, 34, 22), ic, false, 3.0)
 				c.draw_circle(p + Vector2(0, 1), 6.0, ic)
@@ -2439,7 +2508,7 @@ func draw_hud(c: Control) -> void:
 				c.draw_arc(p, 15.0, 0.54, 3.54, 14, ic, 3.0)
 				c.draw_colored_polygon(PackedVector2Array([p + Vector2(18, -6), p + Vector2(9, -3), p + Vector2(17, 4)]), ic)
 				c.draw_colored_polygon(PackedVector2Array([p + Vector2(-18, 6), p + Vector2(-9, 3), p + Vector2(-17, -4)]), ic)
-		var labels := {"fire": "نار", "mg": "رشاش", "cam": "منظور", "sw": "ركوب"}
+		var labels := {"fire": "نار", "mg": "رشاش", "cam": "منظور", "sw": "ركوب", "ms": "صاروخ ×%d" % msl}
 		c.draw_string(font, p + Vector2(-50, r + 18.0), labels[k], HORIZONTAL_ALIGNMENT_CENTER, 100, 16, Color(1, 1, 1, 0.85))
 
 # ---------------------------------------------------------------- اختبار آلي
@@ -2473,6 +2542,17 @@ func _autotest() -> void:
 				aim_pit = 0.12
 				joy = Vector2.ZERO
 				w.v = 0.0
+				if "--msl" in OS.get_cmdline_user_args():
+					if tt > 3.0 and not has_meta("m1"):
+						set_meta("m1", true)
+						_missile()
+					if tt > 3.4 and tt < 3.5 and not has_meta("s1"):
+						set_meta("s1", true)
+						get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
+					if tt > 6.0 and not has_meta("m2"):
+						set_meta("m2", true)
+						print("MSL left=", msl, " enemy hp=", w.hp, "/", w.max, " alive=", w.alive)
+					return
 				if tt > 5.0 and tt < 5.1 and not has_meta("s1"):
 					set_meta("s1", true)
 					get_viewport().get_texture().get_image().save_png("/tmp/q3_tps.png")
@@ -2807,6 +2887,7 @@ func _op_tick(dt: float) -> void:
 		c.m.position.y = 1.2 + sin(tt * 2.0 + i) * 0.25
 		for v in vs:
 			if v.alive and v.team == 0 and v.pos.distance_to(c.p) < 8.0:
+				msl = mini(8, msl + (4 if c.k == "rare" else 2))
 				if c.k == "sup":
 					got += 1
 					_say("استلمت إمدادات %d / %d" % [got, int(_cop().g)], 2.0)
