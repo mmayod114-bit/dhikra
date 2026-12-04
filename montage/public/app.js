@@ -288,17 +288,26 @@ async function transcribe() {
   if (!S.file) return null; log('تفريغ الصوت بـ Whisper…');
   const j = await api(API+'/api/transcribe', await S.file.arrayBuffer(), true); log(`تم: ${j.segments.length} مقطعًا.`, 'ok'); return j;
 }
+function regroup(items) {
+  const wc = items.reduce((n, x) => n + x.text.split(/\s+/).length, 0);
+  if (items.length <= 25 || wc / items.length >= 3) return items;
+  const out = []; for (let i = 0; i < items.length; i += 5) { const g = items.slice(i, i + 5); out.push({ start: g[0].start, end: g[g.length - 1].end, text: g.map((x) => x.text).join(' ') }); }
+  log(`النص ${items.length} سطرًا قصيرًا (جدول كلمات)، جمعته في ${out.length} عبارات.`); return out;
+}
 async function aiLines(task) {
-  const j = await api(API+'/api/ai', { task, lines: S.scenes.map((s) => s.text) });
-  log(`(${j.engine})`);
-  if (task === 'review') { log(j.ok ? 'الفحص الشرعي: لا ملاحظات.' : 'ملاحظات شرعية:', j.ok ? 'ok' : 'bad'); (j.flags || []).forEach((f) => log('• ' + f, 'bad')); return; }
-  j.lines.forEach((l, i) => { if (S.scenes[i] && l && l !== S.scenes[i].text) { log(`${i + 1}: «${S.scenes[i].text}» ← «${l}»`); S.scenes[i].text = l; } });
-  (j.dialect || []).length && log('كلمات عامية محفوظة: ' + j.dialect.join('، '));
-  (j.flags || []).forEach((f) => log('• ' + f, 'bad'));
-  list(); draw(cur());
+  const texts = S.scenes.map((s) => s.text), flags = [], dial = [], all = []; let eng = '';
+  for (let i = 0; i < texts.length; i += 40) {
+    const j = await api(API + '/api/ai', { task, lines: texts.slice(i, i + 40) }); eng = j.engine; flags.push(...(j.flags || []));
+    if (task !== 'review') { all.push(...j.lines); dial.push(...(j.dialect || [])); }
+  }
+  log(`(${eng})`);
+  if (task === 'review') { log(flags.length ? 'ملاحظات شرعية:' : 'الفحص الشرعي: لا ملاحظات.', flags.length ? 'bad' : 'ok'); flags.forEach((f) => log('• ' + f, 'bad')); return; }
+  all.forEach((l, i) => { if (S.scenes[i] && l && l !== S.scenes[i].text) { log(`${i + 1}: «${S.scenes[i].text}» ← «${l}»`); S.scenes[i].text = l; } });
+  dial.length && log('كلمات عامية محفوظة: ' + [...new Set(dial)].join('، '));
+  flags.forEach((f) => log('• ' + f, 'bad')); list(); draw(cur());
 }
 async function auto() {
-  const lines = parseLines($('txt').value); if (!lines.length) return log('اكتب النص أولًا.', 'bad');
+  let lines = parseLines($('txt').value); if (!lines.length) return log('اكتب النص أولًا.', 'bad'); lines = regroup(lines);
   $('bAuto').disabled = true;
   try {
     let segs = null; try { const tr = await transcribe(); segs = tr && tr.segments; } catch (e) { log('تعذّر التفريغ: ' + e.message + ' — سأوزّع بالتناسب.', 'bad'); }
@@ -327,7 +336,7 @@ async function checkJobs() {
 }
 async function pro() {
   if (!S.file) return log('ارفع الصوت أولًا.', 'bad');
-  const lines = parseLines($('txt').value).map((l) => l.text); if (!lines.length) return log('اكتب النص أولًا.', 'bad');
+  const lines = regroup(parseLines($('txt').value)).map((l) => l.text); if (!lines.length) return log('اكتب النص أولًا.', 'bad');
   $('bPro').disabled = true;
   try {
     S.scenes = lines.map((t, i) => ({ start: i * 3, end: i * 3 + 3, text: t, shape: 0 }));
