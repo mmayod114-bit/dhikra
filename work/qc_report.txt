@@ -1,0 +1,1 @@
+loudness: "input_i" : "-13.66", 	"input_tp" : "0.10", 	"input_lra" : "
