@@ -83,8 +83,8 @@ def build(P,t0,t1,END,out):
     if pi_: pa=tm[pi_[0]][0]-0.2; pb=tm[pi_[-1]][1]+0.05
     ins=["-loop","1","-framerate",FPS,"-t",str(T),"-i",f"c/{SPEC['assets']['bg']}.png"]
     fc=[f"[0:v]{DG['cam']}[bg]"]
-    for j,(png,a,bb,kd,i) in enumerate(layers): ins+=["-loop","1","-framerate",FPS,"-t",f"{bb-a:.3f}","-i",png]
-    for j,(png,a,bb,kd,i) in enumerate(layers): fc.append(f"[{j+1}:v]format=rgba,fade=t=in:st=0:d=0.18:alpha=1,fade=t=out:st={bb-a-0.22:.3f}:d=0.22:alpha=1,setpts=PTS+{a:.3f}/TB[k{j}]")
+    for j,(png,a,bb,kd,i) in enumerate(layers): ins+=["-itsoffset",f"{a:.3f}","-loop","1","-framerate",FPS,"-t",f"{bb-a:.3f}","-i",png]
+    for j,(png,a,bb,kd,i) in enumerate(layers): fc.append(f"[{j+1}:v]format=rgba,fade=t=in:st={a:.3f}:d=0.18:alpha=1,fade=t=out:st={bb-0.22:.3f}:d=0.22:alpha=1[k{j}]")
     ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i","c/wm.png","-ss",f"{t0:.3f}","-t",f"{D:.3f}","-i",vo]
     for i_ in range(len(tm)): ins+=["-i",f"fx/{FX[i_]}.wav"]
     base=L+3+len(tm)
