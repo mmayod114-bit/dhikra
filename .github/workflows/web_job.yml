@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       id: {description: 'job id', required: true}
+      fps: {description: 'frame rate', required: false, default: '30'}
 permissions:
   contents: write
 jobs:
@@ -21,7 +22,7 @@ jobs:
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q numpy scipy pillow playwright stable-ts && python -m playwright install --with-deps chromium >/dev/null
       - name: build
         id: b
-        env: {FPS: '30'}
+        env: {FPS: '${{ github.event.inputs.fps || 30 }}'}
         run: |
           set -o pipefail
           ( while true; do echo "MON $(date +%T) $(free -m | awk 'NR==2{print "mem_used="$3" free="$4}') disk=$(df -m . | awk 'NR==2{print $4}') load=$(cut -d' ' -f1 /proc/loadavg) top=$(ps -eo comm,rss --sort=-rss | sed -n 2p | tr -s ' ' ':')"; sleep 30; done ) &

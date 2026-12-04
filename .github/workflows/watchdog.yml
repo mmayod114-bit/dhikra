@@ -1,0 +1,13 @@
+name: watchdog
+on:
+  workflow_run: {workflows: [web_job], types: [completed]}
+  workflow_dispatch:
+permissions: {actions: write, contents: write}
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/watchdog.py
+        env: {GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'}
