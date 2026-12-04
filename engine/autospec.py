@@ -8,6 +8,14 @@ BAN={'n1','n2','n3','n2b','n3b','tick3','tick4','tick2','mosq','mic','ring1','sa
 LOOKS=['baz','dua2','fajr','ibtila','kursi','roblox','tarkus']
 lines=[l.strip() for l in open(f'{D}/text.txt',encoding='utf8').read().splitlines() if l.strip()]
 lines=[re.sub(r'^\[[^\]]*\]\s*','',l) for l in lines]
+# word-per-line tables -> phrases (break at punctuation after >=3 words, max 6)
+if len(lines)>25 and sum(len(l.split()) for l in lines)/len(lines)<3:
+    ws=' '.join(lines).split();g=[];cur=[]
+    for w in ws:
+        cur.append(w)
+        if len(cur)>=6 or (len(cur)>=3 and re.search(r'[،,.؟!:؛]$',w)): g.append(' '.join(cur));cur=[]
+    if cur: g.append(' '.join(cur))
+    lines=g
 # 1) alignment
 import stable_whisper
 m=stable_whisper.load_model('medium',device='cpu')
