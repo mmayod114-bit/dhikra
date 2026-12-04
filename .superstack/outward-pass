@@ -9,3 +9,4 @@
 2026-12-02T05:13:52Z outward-pass scope=montage-features2 secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-03T00:31:03Z outward-pass scope=ffmpeg-decoder-threads secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-03T00:31:24Z outward-pass scope=gemini-support secrets=none ai-trace=none stale-claims=none findings: none
+2026-12-04T00:35:12Z outward-pass scope=montage-bugfixes secrets=none ai-trace=none stale-claims=none findings: none

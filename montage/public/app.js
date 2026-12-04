@@ -161,6 +161,7 @@ function wrap(text, maxW) {
     if (cur) lines.push(cur);
     if (lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= maxW)) break;
   }
+  px = Math.max(px, 40); ctx.font = FONT(px);
   return { lines, px };
 }
 function drawText(text, cy, P, e, lt, dur) {
@@ -180,7 +181,7 @@ function drawText(text, cy, P, e, lt, dur) {
 }
 
 /* ---------------- frame ---------------- */
-function idxAt(t) { const i = S.scenes.findIndex((s) => t >= s.start && t < s.end); return i >= 0 ? i : (t >= total() - 0.01 ? S.scenes.length - 1 : -1); }
+function idxAt(t) { let k = -1; for (let i = 0; i < S.scenes.length; i++) if (S.scenes[i].start <= t) k = i; return k; }
 function draw(t) {
   ctx.setTransform(Q, 0, 0, Q, 0, 0);
   const T = total(), P = PALS[S.d.pal]; t = Math.max(0, Math.min(T, t));
@@ -203,7 +204,7 @@ function draw(t) {
     ctx.restore();
     const ty2 = S.d.lay === 0 ? H * 0.36 : S.d.lay === 1 ? H * 0.66 : H * 0.5;
     drawText(s.text, ty2, P, e, lt, s.end - s.start);
-    ov = Math.max(lt < 0.35 && i > 0 ? 1 - lt / 0.35 : 0, rem < 0.35 && i < S.scenes.length - 1 ? 1 - rem / 0.35 : 0);
+    ov = Math.max(lt < 0.35 && i > 0 ? 1 - lt / 0.35 : 0, rem >= 0 && rem < 0.35 && i < S.scenes.length - 1 ? 1 - rem / 0.35 : 0);
   }
   ctx.restore();
   overlay(S.d.tr, ov, P.b === '#16181D' || P.b === '#7A2E48' ? P.a : P.b);
@@ -239,7 +240,12 @@ function ambienceStart() {
 function ambienceStop() { if (ambNodes) { try { ambNodes.s.stop(); } catch (e) { } ambNodes = null; } }
 
 /* ---------------- playback ---------------- */
-const cur = () => (S.hasAudio && playing ? audioEl.currentTime : playing ? tBase + (performance.now() - t0) / 1000 : +$('seek').value || 0);
+let audEndPerf = 0; audioEl.onended = () => { audEndPerf = performance.now(); };
+const cur = () => {
+  if (!playing) return +$('seek').value || 0;
+  if (S.hasAudio) { if (audioEl.ended || (S.dur && audioEl.currentTime >= S.dur - 0.03)) { if (!audEndPerf) audEndPerf = performance.now(); return S.dur + (performance.now() - audEndPerf) / 1000; } return audioEl.currentTime; }
+  return tBase + (performance.now() - t0) / 1000;
+};
 function loop() {
   if (!playing) return;
   const T = total(), t = cur(), i = draw(t);
@@ -249,7 +255,7 @@ function loop() {
 }
 function play(from) {
   ensureAC(); const T = total(); let st = from != null ? from : +$('seek').value || 0; if (st >= T - 0.1) st = 0;
-  playing = true; lastIdx = -1; $('bPlay').textContent = 'إيقاف'; ambienceStart();
+  playing = true; lastIdx = -1; audEndPerf = 0; $('bPlay').textContent = 'إيقاف'; ambienceStart();
   if (S.hasAudio) { audioEl.currentTime = st; audioEl.play().catch(() => { }); } else { t0 = performance.now(); tBase = st; }
   requestAnimationFrame(loop);
 }
@@ -489,3 +495,5 @@ function lint() {
   log(out.length ? 'نتيجة الفحص:\n• ' + out.join('\n• ') : 'الفحص المحلي: لا ملاحظات.', out.length ? '' : 'ok');
 }
 $('bLint').onclick = lint;
+
+if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) $('sq').value = '720';
