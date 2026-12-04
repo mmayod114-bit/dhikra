@@ -1,0 +1,43 @@
+name: Build Montage APK
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Build debug APK (loads /montage, downloads enabled)
+        working-directory: zaytouna/apk
+        run: |
+          mkdir -p mont && cd mont && npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 >/dev/null
+          mkdir -p www && echo '<!doctype html><meta charset=utf-8><title>مونتاج ذِكْرَى</title>' > www/index.html
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.dhikra.montage","appName":"مونتاج ذِكْرَى","webDir":"www","backgroundColor":"#0b3c49","server":{"url":"https://zaytouna-platform.lymwyd265.workers.dev/montage","cleartext":false}}
+          JSON
+          npx cap add android >/dev/null
+          for d in android/app/src/main/res/mipmap-*; do
+            case $d in *anydpi*) rm -rf "$d" ;; *) for n in ic_launcher ic_launcher_round ic_launcher_foreground; do cp ../montage_icon.png "$d/$n.png"; done ;; esac
+          done
+          cp ../MainActivity.java android/app/src/main/java/com/dhikra/montage/MainActivity.java
+          sed -i 's/#3F51B5/#0b3c49/;s/#303F9F/#082c36/;s/#FF4081/#f4c430/' android/app/src/main/res/values/colors.xml 2>/dev/null || true
+          npx cap sync android >/dev/null
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
+      - name: Check APK
+        run: |
+          A=zaytouna/apk/mont/android/app/build/outputs/apk/debug/app-debug.apk
+          ls -l $A; "$ANDROID_HOME"/build-tools/*/aapt dump badging $A | grep -E "^package|application-label|uses-permission" | head
+          unzip -l $A | grep -c classes.dex
+      - uses: actions/upload-artifact@v4
+        with: {name: montage-apk, path: zaytouna/apk/mont/android/app/build/outputs/apk/debug/app-debug.apk}
+      - name: Publish to branch apk-montage
+        run: |
+          mkdir /tmp/o && cp zaytouna/apk/mont/android/app/build/outputs/apk/debug/app-debug.apk /tmp/o/montage.apk
+          git config user.name apk-bot; git config user.email bot@users.noreply.github.com
+          git checkout --orphan apk-tmp && git rm -rfq . && cp /tmp/o/montage.apk . && git add montage.apk && git commit -qm apk && git push -f origin HEAD:refs/heads/apk-montage

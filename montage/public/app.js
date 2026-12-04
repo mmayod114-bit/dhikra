@@ -331,7 +331,7 @@ function eta(j) {
 function renderJobs() {
   const js = getJobs().slice().reverse(), el = $('jobs'); if (!js.length) { el.textContent = 'لا مهام بعد.'; return; }
   const code = encodeURIComponent($('code').value || '');
-  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>` : j.state === 'failed' ? '<span class="bad">فشل</span>' : '⏳ ' + eta(j)) + '</div>').join('');
+  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>` : j.state === 'failed' ? '<span class="bad">فشل' + (j.reason ? ' — ' + String(j.reason).replace(/[<>&]/g, '') : '') + '</span>' : '⏳ ' + eta(j)) + '</div>').join('');
 }
 async function checkJobs() {
   const js = getJobs(); let ch = false;
@@ -339,7 +339,7 @@ async function checkJobs() {
     try {
       const st = await (await fetch(API + '/api/job?id=' + j.id, { headers: hdr() })).json();
       if (st.state === 'running') { if (j.state === 'failed') { j.state = 'running'; ch = true; } j.step = st.step; }
-      else if ((st.state === 'done' || st.state === 'failed') && st.state !== j.state) { j.state = st.state; ch = true; log(st.state === 'done' ? 'اكتمل فيديو ' + j.id + ' — انظر قائمة المهام.' : 'فشل فيديو ' + j.id, st.state === 'done' ? 'ok' : 'bad'); }
+      else if ((st.state === 'done' || st.state === 'failed') && st.state !== j.state) { j.state = st.state; if (st.reason) j.reason = st.reason; ch = true; log(st.state === 'done' ? 'اكتمل فيديو ' + j.id + ' — انظر قائمة المهام.' : 'فشل فيديو ' + j.id + (st.reason ? ' — ' + st.reason : ''), st.state === 'done' ? 'ok' : 'bad'); }
     } catch (e) { }
     if (j.state === 'running' && Date.now() - j.t > 3 * 3600e3) { j.state = 'failed'; ch = true; }
   }
