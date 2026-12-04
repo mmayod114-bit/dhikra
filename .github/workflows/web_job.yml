@@ -53,9 +53,9 @@ jobs:
             pkill -x ffmpeg || true; FPS=20 timeout 15m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -40 | tee -a work/render.log
           fi
           python engine/autoqc.py "render_jobs/$ID.json" 2>&1 | tail -20 | tee -a work/render.log || true
-          if [ ! -f "work/${ID}_f.mp4" ] && git fetch -q --tags origin 2>/dev/null && git rev-parse -q --verify engine-stable >/dev/null; then
-            echo "FALLBACK: using last known-good engine (tag engine-stable)" | tee -a work/render.log
-            git checkout engine-stable -- engine 2>&1 | tee -a work/render.log
+          if [ ! -f "work/${ID}_f.mp4" ] && git fetch -q origin engine-stable 2>/dev/null; then
+            echo "FALLBACK: using last known-good engine (branch engine-stable)" | tee -a work/render.log
+            git checkout FETCH_HEAD -- engine 2>&1 | tee -a work/render.log
             python engine/autospec.py "$ID" 2>&1 | tail -5 | tee -a work/render.log
             timeout 18m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -30 | tee -a work/render.log || true
             python engine/autoqc.py "render_jobs/$ID.json" 2>&1 | tail -10 | tee -a work/render.log || true
