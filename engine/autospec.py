@@ -31,7 +31,7 @@ else:
 # 2) cards: chunks of <=5 words per line, two display lines each
 def sz(s):
     n=len(DIAC.sub('',s));return 190 if n<=8 else 160 if n<=12 else 130 if n<=16 else 110 if n<=22 else 95
-cards=[]
+cards=[];gaps=[];pe=0.0
 for li,(a,b) in enumerate(idx):
     lt=lines[li].split();same=len(W)==sum(toks)
     words=[(lt[k-a] if same else W[k][0],W[k][1],W[k][2]) for k in range(a,b)] if b>a else []
@@ -40,7 +40,7 @@ for li,(a,b) in enumerate(idx):
     for j in range(0,len(words),size):
         ch=words[j:j+size];h=-(-len(ch)//2);l1=' '.join(w[0] for w in ch[:h]);l2=' '.join(w[0] for w in ch[h:]) or l1
         if len(ch)==1: l1,l2=ch[0][0],''
-        cards.append([ch[0][1],ch[-1][2],[[l1,0,sz(l1)]]+([[l2,1,sz(l2)]] if l2 else []),None])
+        cards.append([ch[0][1],ch[-1][2],[[l1,0,sz(l1)]]+([[l2,1,sz(l2)]] if l2 else []),None]);gaps.append(ch[0][1]-pe);pe=ch[-1][2]
 for i in range(len(cards)-1): cards[i][1]=max(cards[i][0]+0.5,cards[i+1][0]-0.02)
 cards[0][0]=max(0.1,cards[0][0]-0.1);cards[-1][1]+=0.35
 # 3) look: least recently used
@@ -48,6 +48,7 @@ LG='web_jobs/looks_log.json'
 try: used=json.load(open(LG))
 except Exception: used=[]
 pool=[l for l in LOOKS if l not in used[-2:]] or LOOKS;look=random.choice(pool)
+o={}
 try:
     o=json.load(open(f'{D}/opts.json'));look=o['look'] if o.get('look') in LOOKS else look
 except Exception: pass
@@ -60,6 +61,8 @@ for i,c in enumerate(cards):
     if k==last: k=keys[(i+1)%len(keys)]
     c[3]=k;last=k
 S=copy.deepcopy(T);S.update(name=ID,audio=f'{D}/audio.mp3',out=f'{ID}.mp4',cards=cards,AN=[[cards[0][0],cards[0][0]],[cards[-1][1],cards[-1][1]]])
+import director
+if o.get('vary',True): S['design']=director.vary(S['design'],cards,gaps,o,seed=ID)
 json.dump(S,open(f'render_jobs/{ID}.json','w'),ensure_ascii=False,indent=1)
 json.dump((used+[look])[-8:],open(LG,'w'))
-print('look',look,'cards',len(cards),'dur',round(cards[-1][1],1))
+print('trans',len(S['design'].get('wipe_at',[])),'look',look,'cards',len(cards),'dur',round(cards[-1][1],1))

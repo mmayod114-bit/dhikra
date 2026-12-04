@@ -88,8 +88,9 @@ def build(P,t0,t1,END,out):
     ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i","c/wm.png","-ss",f"{t0:.3f}","-t",f"{D:.3f}","-i",vo]
     for i_ in range(len(tm)): ins+=["-i",f"fx/{FX[i_]}.wav"]
     base=L+3+len(tm)
-    for k_ in range(2,len(tm),2): ins+=["-f","lavfi","-t","0.8","-i","color=c="+DG["wipe_color"]+":s=1080x1920:r="+FPS]
-    nS=len(range(2,len(tm),2))
+    WIPES=list(DG["wipe_at"]) if "wipe_at" in DG else list(range(DG["wipe_start"],len(tm),DG["wipe_step"]))
+    for k_ in WIPES: ins+=["-f","lavfi","-t","0.8","-i","color=c="+DG["wipe_color"]+":s=1080x1920:r="+FPS]
+    nS=len(WIPES)
     for nm in tuple(SPEC['assets'][k] for k in ('dust1','dust2','ring','vig')): ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i",f"c/{nm}.png"]
     ins+=["-f","lavfi","-t",str(T),"-i","anoisesrc=color=white:amplitude=0.5:sample_rate=44100"]
     for q_ in XL: ins+=["-i",f"fx/{q_[3]}.wav"]
@@ -136,7 +137,7 @@ def build(P,t0,t1,END,out):
             fc.append(f"[k{j}]{pre.rstrip(',')}[s{j}]");src=f"s{j}"
         else: src=f"k{j}"
         fc.append(f"[{last}][{src}]overlay={xy}:eof_action=pass[o{j}]");last=f"o{j}"
-    for j_,k_ in enumerate(range(DG['wipe_start'],len(tm),DG['wipe_step'])):
+    for j_,k_ in enumerate(WIPES):
         a_=max(tm[k_][0]-0.35,0.0); iA=base+j_
         pp_="min(1,T/0.7)"
         ang="0"

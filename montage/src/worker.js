@@ -87,7 +87,7 @@ async function jobCreate(req, env) {
   const id = 'w' + Date.now().toString(36), put = (name, content) => GH(env, '/contents/web_jobs/' + id + '/' + name, { method: 'PUT', body: JSON.stringify({ message: 'web job ' + id, content, branch: 'main' }) });
   const r1 = await put('audio.mp3', b64(buf)); if (!r1.ok) return J({ error: 'github audio: ' + r1.status }, 502);
   const r2 = await put('text.txt', btoa(String.fromCharCode(...new TextEncoder().encode(text)))); if (!r2.ok) return J({ error: 'github text: ' + r2.status }, 502);
-  const look = String(f.get('look') || ''); if (look) await put('opts.json', btoa(JSON.stringify({ look })));
+  const look = String(f.get('look') || ''), trans = String(f.get('trans') || ''), o = {}; if (look) o.look = look; if (['few', 'normal', 'many'].includes(trans)) o.trans = trans; if (Object.keys(o).length) await put('opts.json', btoa(JSON.stringify(o)));
   const r3 = await GH(env, '/actions/workflows/web_job.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { id } }) });
   if (!r3.ok) return J({ error: 'dispatch: ' + r3.status }, 502);
   return J({ id });

@@ -352,7 +352,7 @@ async function pro() {
   try {
     S.scenes = lines.map((t, i) => ({ start: i * 3, end: i * 3 + 3, text: t, shape: 0 }));
     try { await aiLines('fix'); await aiLines('review'); } catch (e) { log('تخطّيت التصحيح الذكي: ' + e.message, 'bad'); }
-    const fd = new FormData(); fd.append('audio', S.file); fd.append('text', S.scenes.map((s) => s.text).join('\n')); fd.append('look', $('sLook').value);
+    const fd = new FormData(); fd.append('audio', S.file); fd.append('text', S.scenes.map((s) => s.text).join('\n')); fd.append('look', $('sLook').value); if ($('sTrans')) fd.append('trans', $('sTrans').value);
     const r = await fetch(API + '/api/job', { method: 'POST', headers: hdr(), body: fd }), j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || r.status);
     const js = getJobs(); js.push({ id: j.id, t: Date.now(), state: 'running' }); setJobs(js); renderJobs();
