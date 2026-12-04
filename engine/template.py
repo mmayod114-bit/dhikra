@@ -53,6 +53,22 @@ def m_old(t):
     c=[(abs(d0+w0/2-v),d0+w0/2) for d0,w0 in DP_ if abs(d0+w0/2-v)<0.22]
     return min(c)[1]+0.02 if c else v
 exec(open(SPEC['design_py']).read())
+OFF={}
+def crop_png(path):
+    from PIL import Image
+    im=Image.open(path).convert('RGBA');bb=im.getchannel('A').point(lambda v:255 if v>6 else 0).getbbox()
+    if not bb: OFF[path]=(0,0,im.width,im.height);return
+    x0,y0,x1,y1=max(bb[0]-6,0),max(bb[1]-6,0),min(bb[2]+6,im.width),min(bb[3]+6,im.height)
+    im.crop((x0,y0,x1,y1)).save(path);OFF[path]=(x0,y0,x1-x0,y1-y0)
+def fix_xy(xy,path):
+    """re-express an overlay position that assumed a full 1080x1920 layer for the cropped layer"""
+    ox,oy,bw,bh=OFF.get(path,(0,0,1080,1920))
+    if (ox,oy,bw,bh)==(0,0,1080,1920): return xy
+    if "(W-w)/2" in xy:
+        xy=xy.replace("(W-w)/2",f"(W/2+({ox+bw/2}-W/2)*(w/{bw})-w/2)").replace("(H-h)/2",f"(H/2+({oy+bh/2}-H/2)*(h/{bh})-h/2)");return xy
+    import re as _re
+    mx=_re.match(r"x='(.*)':y='(.*)'$",xy)
+    return f"x='{ox}+({mx.group(1)})':y='{oy}+({mx.group(2)})'" if mx else xy
 def build(P,t0,t1,END,out):
     cards=[list(c) for c in P]
     tm=[]
@@ -67,10 +83,10 @@ def build(P,t0,t1,END,out):
     with sync_playwright() as p:
         b_=p.chromium.launch();pg=b_.new_page(viewport={'width':1080,'height':1920})
         for i,c in enumerate(cards):
-            pg.set_content(H(c[2],c[3],'text'));pg.screenshot(path=f'c/t{i}.png',omit_background=True)
+            pg.set_content(H(c[2],c[3],'text'));pg.screenshot(path=f'c/t{i}.png',omit_background=True);crop_png(f'c/t{i}.png')
             layers.append((f'c/t{i}.png',tm[i][0],tm[i][1],'t',i))
             if c[3]:
-                pg.set_content(H(c[2],c[3],'icon'));pg.screenshot(path=f'c/k{i}.png',omit_background=True)
+                pg.set_content(H(c[2],c[3],'icon'));pg.screenshot(path=f'c/k{i}.png',omit_background=True);crop_png(f'c/k{i}.png')
                 layers.append((f'c/k{i}.png',tm[i][0],tm[i][1],'k',i))
             for (xk,cx,cy,sz,dl,fxn) in (c[4] if len(c)>4 else []):
                 dl=min(dl,max(0.0,(tm[i][1]-tm[i][0])*0.3))
@@ -131,6 +147,7 @@ def build(P,t0,t1,END,out):
             else:
                 pre=f"scale=w='trunc(iw*(0.5+0.5*(1-{E})+0.18*sin(3.14159*{U}))/2)*2':h='trunc(ih*(0.5+0.5*(1-{E})+0.18*sin(3.14159*{U}))/2)*2':eval=frame,"
                 xy="x='(W-w)/2':y='(H-h)/2+8*sin(4*t)'"
+        xy=fix_xy(xy,png)
         EX=f"90*pow(max(0,(t-{bb-0.26:.3f})/0.26),2)"
         i0=xy.index("y='")+3; xy=xy[:i0]+"("+xy[i0:-1]+")+"+EX+"'"
         if pre:
