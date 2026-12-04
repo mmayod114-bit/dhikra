@@ -27,6 +27,8 @@ def m(t):
     c=[(abs(d0-v),d0) for d0,w0 in DP_ if abs(d0-v)<0.14]
     return min(c)[1] if c else v
 ic={}
+import os
+FPS=os.environ.get("FPS","60")
 import importlib.util as _iu
 for _p in SPEC['icons']:
     _sp=_iu.spec_from_file_location('icm',_p);_m=_iu.module_from_spec(_sp);_sp.loader.exec_module(_m);ic.update(_m.S)
@@ -79,19 +81,19 @@ def build(P,t0,t1,END,out):
     L=len(layers)
     pi_=[i for i,c in enumerate(cards) if any(len(z)>3 and z[3]==1 for z in c[2])]
     if pi_: pa=tm[pi_[0]][0]-0.2; pb=tm[pi_[-1]][1]+0.05
-    ins=["-loop","1","-framerate","60","-t",str(T),"-i",f"c/{SPEC['assets']['bg']}.png"]
+    ins=["-loop","1","-framerate",FPS,"-t",str(T),"-i",f"c/{SPEC['assets']['bg']}.png"]
     fc=[f"[0:v]{DG['cam']}[bg]"]
-    for j,(png,a,bb,kd,i) in enumerate(layers): ins+=["-loop","1","-framerate","60","-t",f"{bb-a:.3f}","-i",png]
+    for j,(png,a,bb,kd,i) in enumerate(layers): ins+=["-loop","1","-framerate",FPS,"-t",f"{bb-a:.3f}","-i",png]
     for j,(png,a,bb,kd,i) in enumerate(layers): fc.append(f"[{j+1}:v]format=rgba,fade=t=in:st=0:d=0.18:alpha=1,fade=t=out:st={bb-a-0.22:.3f}:d=0.22:alpha=1,setpts=PTS+{a:.3f}/TB[k{j}]")
-    ins+=["-loop","1","-framerate","60","-t",str(T),"-i","c/wm.png","-ss",f"{t0:.3f}","-t",f"{D:.3f}","-i",vo]
+    ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i","c/wm.png","-ss",f"{t0:.3f}","-t",f"{D:.3f}","-i",vo]
     for i_ in range(len(tm)): ins+=["-i",f"fx/{FX[i_]}.wav"]
     base=L+3+len(tm)
-    for k_ in range(2,len(tm),2): ins+=["-f","lavfi","-t","0.8","-i","color=c="+DG["wipe_color"]+":s=1080x1920:r=60"]
+    for k_ in range(2,len(tm),2): ins+=["-f","lavfi","-t","0.8","-i","color=c="+DG["wipe_color"]+":s=1080x1920:r="+FPS]
     nS=len(range(2,len(tm),2))
-    for nm in tuple(SPEC['assets'][k] for k in ('dust1','dust2','ring','vig')): ins+=["-loop","1","-framerate","60","-t",str(T),"-i",f"c/{nm}.png"]
+    for nm in tuple(SPEC['assets'][k] for k in ('dust1','dust2','ring','vig')): ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i",f"c/{nm}.png"]
     ins+=["-f","lavfi","-t",str(T),"-i","anoisesrc=color=white:amplitude=0.5:sample_rate=44100"]
     for q_ in XL: ins+=["-i",f"fx/{q_[3]}.wav"]
-    if pi_: ins+=["-loop","1","-framerate","60","-t",f"{pb-pa:.3f}","-i","c/ink58.png"]
+    if pi_: ins+=["-loop","1","-framerate",FPS,"-t",f"{pb-pa:.3f}","-i","c/ink58.png"]
     I1,I2,I3,I4,IA=[base+nS+q for q in range(5)]
     fc.append(f"[{I3}:v]format=rgba[rg]");fc.append(f"[bg][rg]overlay={DG['ring_xy']}:eof_action=pass[b1]")
     fc.append(f"[{I2}:v]format=rgba[d2]");fc.append(f"[b1][d2]overlay={DG['dust2_xy']}:eof_action=pass[b2]")
@@ -152,5 +154,5 @@ def build(P,t0,t1,END,out):
     import os
     if os.environ.get('DRY'): print('DRY ok: inputs',len(ins),'filters',len(fc),'chars',len(';'.join(fc)));return
     ins=[y for k_,x_ in enumerate(ins) for y in (["-threads","1","-i"] if x_=="-i" else [x_])]  # 1 decoder thread per input: big RAM saving
-    r=subprocess.run(["ffmpeg","-v","error","-y"]+ins+["-filter_complex_threads","1","-filter_complex",";".join(fc),"-map","[v]","-map","[a]","-c:v","libx264","-pix_fmt","yuv420p","-crf","18","-r","60","-preset","veryfast","-threads","2","-c:a","aac","-b:a","192k","-t",str(T),out],capture_output=True,text=True);print(out,r.stderr[-600:])
+    r=subprocess.run(["ffmpeg","-v","error","-y"]+ins+["-filter_complex_threads","1","-filter_complex",";".join(fc),"-map","[v]","-map","[a]","-c:v","libx264","-pix_fmt","yuv420p","-crf","20" if FPS=="30" else "18","-r",FPS,"-preset","veryfast","-threads","2","-c:a","aac","-b:a","192k","-t",str(T),out],capture_output=True,text=True);print(out,r.stderr[-600:])
 build(P,0.0,a1+0.3,END,SPEC['out'])
