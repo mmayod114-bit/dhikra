@@ -36,16 +36,35 @@ jobs:
           from playwright.sync_api import sync_playwright
           with sync_playwright() as p: p.chromium.launch().close()
           P
+      - name: restore checkpoint
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            render_jobs/${{ github.event.inputs.id }}.json
+            web_jobs/looks_log.json
+          key: dk-job-${{ github.event.inputs.id }}-v1
+      - name: prep (align + validate; skipped when a checkpoint exists)
+        run: |
+          set -o pipefail
+          mkdir -p work; ID="${{ github.event.inputs.id }}"
+          python tools/preflight.py "web_jobs/$ID" 2>&1 | tee work/render.log
+          if [ -f "render_jobs/$ID.json" ]; then echo "RESUME: alignment loaded from checkpoint, skipping it" | tee -a work/render.log
+          else python engine/autospec.py "$ID" 2>&1 | tail -20 | tee -a work/render.log; fi
+          python engine/validate.py "render_jobs/$ID.json" 2>&1 | tee -a work/render.log
+      - name: save checkpoint
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            render_jobs/${{ github.event.inputs.id }}.json
+            web_jobs/looks_log.json
+          key: dk-job-${{ github.event.inputs.id }}-v1
       - name: build
         id: b
         env: {FPS: '${{ github.event.inputs.fps || 30 }}'}
         run: |
           set -o pipefail
           ( while true; do echo "MON $(date +%T) $(free -m | awk 'NR==2{print "mem_used="$3" free="$4}') load=$(cut -d' ' -f1 /proc/loadavg) top=$(ps -eo comm,rss --sort=-rss | sed -n 2p | tr -s ' ' ':')"; sleep 30; done ) > work_mon.log 2>&1 &
-          mkdir -p work; ID="${{ github.event.inputs.id }}"
-          python tools/preflight.py "web_jobs/$ID" 2>&1 | tee work/render.log
-          python engine/autospec.py "$ID" 2>&1 | tail -20 | tee -a work/render.log
-          python engine/validate.py "render_jobs/$ID.json" 2>&1 | tee -a work/render.log
+          ID="${{ github.event.inputs.id }}"
           python engine/make.py "render_jobs/$ID.json" --dry 2>&1 | tail -5 | tee -a work/render.log || echo "DRY failed (will fall back to stable engine)" | tee -a work/render.log
           # slow-run guard: first attempt capped at 20 min; if it stalls or dies, retry once lighter (20 fps) instead of burning the full timeout
           if ! timeout 20m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -40 | tee -a work/render.log; then

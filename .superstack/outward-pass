@@ -23,3 +23,4 @@
 2026-12-04T11:53:59Z outward-pass scope=fix-sound-patch-selftest-fallback secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-04T11:54:23Z outward-pass scope=fallback-branch secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-04T12:07:11Z outward-pass scope=crop-layers-ram secrets=none ai-trace=none stale-claims=none findings: none
+2026-12-04T12:11:34Z outward-pass scope=checkpoint-resume-cost secrets=none ai-trace=none stale-claims=none findings: none
