@@ -4,8 +4,7 @@ def patch(s,var,trn):
         nonlocal s
         assert s.count(a)==1,(a[:60],s.count(a)); s=s.replace(a,b)
     mt=re.search(r"d=\(([^)]*)\)%5",s);dform=mt.group(1)
-    mr=re.search(r"for j_,k_ in enumerate\((range\(.*?\))\):",s);tr=mr.group(1)
-    s=s.replace("range(2,len(tm),2)",tr)
+    tr="WIPES"
     rep('for i_ in range(len(tm)): ins+=["-i",f"fx/{FX[i_]}.wav"]',
         f'import fxmix;fxmix.render(fxmix.plan(cards,tm,T,{var},lambda i:({dform}),list({tr}),"{trn}"),T,"fx_mix.wav");ins+=["-i","fx_mix.wav"]')
     rep("base=L+3+len(tm)","base=L+3+1")

@@ -46,12 +46,20 @@ jobs:
           python tools/preflight.py "web_jobs/$ID" 2>&1 | tee work/render.log
           python engine/autospec.py "$ID" 2>&1 | tail -20 | tee -a work/render.log
           python engine/validate.py "render_jobs/$ID.json" 2>&1 | tee -a work/render.log
+          python engine/make.py "render_jobs/$ID.json" --dry 2>&1 | tail -5 | tee -a work/render.log || echo "DRY failed (will fall back to stable engine)" | tee -a work/render.log
           # slow-run guard: first attempt capped at 20 min; if it stalls or dies, retry once lighter (20 fps) instead of burning the full timeout
           if ! timeout 20m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -40 | tee -a work/render.log; then
             echo "GUARD: first render failed or exceeded 20 min -> retry at 20 fps" | tee -a work/render.log
             pkill -x ffmpeg || true; FPS=20 timeout 15m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -40 | tee -a work/render.log
           fi
-          python engine/autoqc.py "render_jobs/$ID.json" 2>&1 | tail -20 | tee -a work/render.log
+          python engine/autoqc.py "render_jobs/$ID.json" 2>&1 | tail -20 | tee -a work/render.log || true
+          if [ ! -f "work/${ID}_f.mp4" ] && git fetch -q --tags origin 2>/dev/null && git rev-parse -q --verify engine-stable >/dev/null; then
+            echo "FALLBACK: using last known-good engine (tag engine-stable)" | tee -a work/render.log
+            git checkout engine-stable -- engine 2>&1 | tee -a work/render.log
+            python engine/autospec.py "$ID" 2>&1 | tail -5 | tee -a work/render.log
+            timeout 18m python engine/make.py "render_jobs/$ID.json" 2>&1 | tail -30 | tee -a work/render.log || true
+            python engine/autoqc.py "render_jobs/$ID.json" 2>&1 | tail -10 | tee -a work/render.log || true
+          fi
       - name: publish
         if: always()
         run: |

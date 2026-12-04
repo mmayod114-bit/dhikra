@@ -24,7 +24,8 @@ t=open(E+'/template.py').read()
 name=S['name'];open(f'build_{name}.py','w').write(sound_patch.patch(t,S['sound_var'],S['sound_trn']))
 env=dict(os.environ);env['PYTHONPATH']=E
 if '--dry' in sys.argv: env['DRY']='1'
+if '--smoke' in sys.argv: env['SMOKE']='1'
 rc=subprocess.call([sys.executable,f'build_{name}.py','spec_run.json'],env=env)
-if rc==0 and '--dry' not in sys.argv and os.path.exists(S['out']):  # tame peaks: loud SFX push true peak above 0 dBTP
+if rc==0 and '--dry' not in sys.argv and '--smoke' not in sys.argv and os.path.exists(S['out']):  # tame peaks: loud SFX push true peak above 0 dBTP
     subprocess.call(['ffmpeg','-v','error','-y','-i',S['out'],'-c:v','copy','-af','volume=-1.8dB,alimiter=limit=0.78:attack=2:release=40','-c:a','aac','-b:a','192k',S['out'][:-4]+'_f.mp4'])
 sys.exit(rc)

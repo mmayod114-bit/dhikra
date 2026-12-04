@@ -86,9 +86,9 @@ def build(P,t0,t1,END,out):
     for j,(png,a,bb,kd,i) in enumerate(layers): ins+=["-itsoffset",f"{a:.3f}","-loop","1","-framerate",FPS,"-t",f"{bb-a:.3f}","-i",png]
     for j,(png,a,bb,kd,i) in enumerate(layers): fc.append(f"[{j+1}:v]format=rgba,fade=t=in:st={a:.3f}:d=0.18:alpha=1,fade=t=out:st={bb-0.22:.3f}:d=0.22:alpha=1[k{j}]")
     ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i","c/wm.png","-ss",f"{t0:.3f}","-t",f"{D:.3f}","-i",vo]
+    WIPES=list(DG["wipe_at"]) if "wipe_at" in DG else list(range(DG["wipe_start"],len(tm),DG["wipe_step"]))
     for i_ in range(len(tm)): ins+=["-i",f"fx/{FX[i_]}.wav"]
     base=L+3+len(tm)
-    WIPES=list(DG["wipe_at"]) if "wipe_at" in DG else list(range(DG["wipe_start"],len(tm),DG["wipe_step"]))
     for k_ in WIPES: ins+=["-f","lavfi","-t","0.8","-i","color=c="+DG["wipe_color"]+":s=1080x1920:r="+FPS]
     nS=len(WIPES)
     for nm in tuple(SPEC['assets'][k] for k in ('dust1','dust2','ring','vig')): ins+=["-loop","1","-framerate",FPS,"-t",str(T),"-i",f"c/{nm}.png"]
@@ -155,5 +155,6 @@ def build(P,t0,t1,END,out):
     import os
     if os.environ.get('DRY'): print('DRY ok: inputs',len(ins),'filters',len(fc),'chars',len(';'.join(fc)));return
     ins=[y for k_,x_ in enumerate(ins) for y in (["-threads","1","-i"] if x_=="-i" else [x_])]  # 1 decoder thread per input: big RAM saving
+    if os.environ.get('SMOKE'): out='smoke.mp4'; T=2.5
     r=subprocess.run(["ffmpeg","-v","error","-y"]+ins+["-filter_complex_threads","1","-filter_complex",";".join(fc),"-map","[v]","-map","[a]","-c:v","libx264","-pix_fmt","yuv420p","-crf","20" if FPS=="30" else "18","-r",FPS,"-preset","veryfast","-threads","2","-c:a","aac","-b:a","192k","-t",str(T),out],capture_output=True,text=True);print(out,r.stderr[-600:])
 build(P,0.0,a1+0.3,END,SPEC['out'])
