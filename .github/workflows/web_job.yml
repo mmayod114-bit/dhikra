@@ -1,4 +1,5 @@
 name: web_job
+run-name: web ${{ inputs.id }}
 on:
   workflow_dispatch:
     inputs:

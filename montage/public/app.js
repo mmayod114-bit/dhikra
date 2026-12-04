@@ -321,18 +321,29 @@ async function auto() {
 }
 
 const JK = 'dk_jobs', getJobs = () => { try { return JSON.parse(localStorage.getItem(JK) || '[]'); } catch (e) { return []; } }, setJobs = (j) => { try { localStorage.setItem(JK, JSON.stringify(j.slice(-20))); } catch (e) { } };
+var STEPN = { 'Set up job': 'تجهيز', 'Run actions/checkout@v4': 'تجهيز', deps: 'تثبيت الأدوات', build: 'المونتاج والتصيير', publish: 'تجهيز التنزيل' }, STEPW = { deps: [0, 25], build: [25, 95], publish: [95, 99] };
+function eta(j) {
+  const mins = Math.round((Date.now() - j.t) / 6e4), s = j.step || ''; let pct = 3, lbl = 'في الانتظار';
+  for (const k in STEPW) if (s.indexOf(k) >= 0) { pct = STEPW[k][0]; lbl = STEPN[k]; if (k === 'build') pct += Math.min(60, mins * 4); if (k === 'deps') pct += Math.min(20, mins * 3); }
+  pct = Math.min(97, pct); const left = Math.max(1, Math.round(mins * (100 - pct) / Math.max(pct, 8)));
+  return `${lbl} — ${pct}% — مضى ${mins} د، المتبقي تقريبًا ${Math.min(left, 40)} د`;
+}
 function renderJobs() {
   const js = getJobs().slice().reverse(), el = $('jobs'); if (!js.length) { el.textContent = 'لا مهام بعد.'; return; }
   const code = encodeURIComponent($('code').value || '');
-  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>` : j.state === 'failed' ? '<span class="bad">فشل</span>' : 'قيد الإنتاج…') + '</div>').join('');
+  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>` : j.state === 'failed' ? '<span class="bad">فشل</span>' : '⏳ ' + eta(j)) + '</div>').join('');
 }
 async function checkJobs() {
   const js = getJobs(); let ch = false;
-  for (const j of js) if (j.state === 'running') {
-    try { const st = await (await fetch(API + '/api/job?id=' + j.id, { headers: hdr() })).json(); if (st.state === 'done' || st.state === 'failed') { j.state = st.state; ch = true; log(st.state === 'done' ? 'اكتمل فيديو ' + j.id + ' — انظر قائمة المهام.' : 'فشل فيديو ' + j.id, st.state === 'done' ? 'ok' : 'bad'); } } catch (e) { }
-    if (Date.now() - j.t > 3 * 3600e3) { j.state = 'failed'; ch = true; }
+  for (const j of js) if (j.state === 'running' || (j.state === 'failed' && Date.now() - j.t < 6 * 3600e3)) {
+    try {
+      const st = await (await fetch(API + '/api/job?id=' + j.id, { headers: hdr() })).json();
+      if (st.state === 'running') { if (j.state === 'failed') { j.state = 'running'; ch = true; } j.step = st.step; }
+      else if ((st.state === 'done' || st.state === 'failed') && st.state !== j.state) { j.state = st.state; ch = true; log(st.state === 'done' ? 'اكتمل فيديو ' + j.id + ' — انظر قائمة المهام.' : 'فشل فيديو ' + j.id, st.state === 'done' ? 'ok' : 'bad'); }
+    } catch (e) { }
+    if (j.state === 'running' && Date.now() - j.t > 3 * 3600e3) { j.state = 'failed'; ch = true; }
   }
-  if (ch) setJobs(js); renderJobs();
+  if (ch) setJobs(js); else setJobs(js); renderJobs();
 }
 async function pro() {
   if (!S.file) return log('ارفع الصوت أولًا.', 'bad');

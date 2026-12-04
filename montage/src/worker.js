@@ -95,6 +95,15 @@ async function jobCreate(req, env) {
 async function jobStatus(env, id) {
   if (!env.GH_TOKEN) return J({ error: 'GH_TOKEN' }, 501);
   if (!/^w[a-z0-9]{5,12}$/.test(id)) return J({ error: 'bad id' }, 400);
+  try {
+    const rr = await (await GH(env, '/actions/workflows/web_job.yml/runs?per_page=20')).json();
+    const run = (rr.workflow_runs || []).find((x) => x.name === 'web ' + id || x.display_title === 'web ' + id);
+    if (run && run.status !== 'completed') {
+      const jj = await (await GH(env, '/actions/runs/' + run.id + '/jobs')).json(), steps = ((jj.jobs || [])[0] || {}).steps || [];
+      const cur = steps.find((x) => x.status === 'in_progress') || steps.filter((x) => x.status === 'completed').pop() || {};
+      return J({ state: 'running', step: cur.name || 'queued', done: steps.filter((x) => x.status === 'completed').length, total: steps.length, started: run.run_started_at || run.created_at });
+    }
+  } catch (e) { }
   const r = await GH(env, '/contents/status.json?ref=web-' + id, { headers: { Accept: 'application/vnd.github.raw+json' } });
   if (r.status === 404) return J({ state: 'running' });
   if (!r.ok) return J({ error: 'github ' + r.status }, 502);
