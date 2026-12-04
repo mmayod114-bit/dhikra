@@ -18,14 +18,16 @@ jobs:
         run: |
           sudo apt-get update -qq || true; which ffmpeg || sudo apt-get install -y -qq ffmpeg >/dev/null
           fc-list | grep -qi freeserif || sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q numpy scipy pillow playwright stable-ts && python -m playwright install --with-deps chromium >/dev/null
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q numpy scipy pillow playwright stable-ts && python -m playwright install --with-deps chromium >/dev/null
       - name: build
         id: b
         env: {FPS: '30'}
         run: |
+          set -o pipefail
           ( while true; do echo "MON $(date +%T) $(free -m | awk 'NR==2{print "mem_used="$3" free="$4}') disk=$(df -m . | awk 'NR==2{print $4}') load=$(cut -d' ' -f1 /proc/loadavg) top=$(ps -eo comm,rss --sort=-rss | sed -n 2p | tr -s ' ' ':')"; sleep 30; done ) &
           mkdir -p work; ID="${{ github.event.inputs.id }}"
-          (python engine/autospec.py "$ID" && python engine/make.py "render_jobs/$ID.json" && python engine/autoqc.py "render_jobs/$ID.json") 2>&1 | tail -60 | tee work/render.log
+          python tools/preflight.py "web_jobs/$ID" 2>&1 | tee work/render.log
+          (python engine/autospec.py "$ID" && python engine/make.py "render_jobs/$ID.json" && python engine/autoqc.py "render_jobs/$ID.json") 2>&1 | tail -60 | tee -a work/render.log
       - name: publish
         if: always()
         run: |
