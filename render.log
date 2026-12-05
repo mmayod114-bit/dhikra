@@ -1,0 +1,24 @@
+audio 22.7 s
+lines 12
+OK
+Align:   0%|          | 0/22.66 [00:00<?, ?sec/s]Align:  48%|████▊     | 10.96/22.66 [00:21<00:22,  1.94s/sec]Align:  98%|█████████▊| 22.26/22.66 [00:38<00:00,  1.67s/sec]Align: 100%|██████████| 22.66/22.66 [00:38<00:00,  1.68s/sec]
+Adjustment:   0%|          | 0/22.26 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 22.26/22.26 [00:00<00:00, 24602.16sec/s]
+ai_director: gemini-flash-latest The read operation timed out
+ai_director: gemini-2.5-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. 
+ai_director: gemini-2.0-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.0-flash is no longer available. Please update
+ai_director: used gemini-flash-lite-latest
+AI director:  12 cards
+icons look trans 3 look fajr cards 12 dur 22.4
+OK 12 cards, 22s, 3 wipes
+[(0, np.float64(0.07)), (11.45, 11.35), (11.75, 11.6), (15.58, np.float64(22.05))]
+4 anchors 0.07 22.05 [(2.88, 3.06), (11.35, 11.6), (16.12, 16.27), (19.7, 20.94)]
+[0.1, np.float64(1.51), 3.16, 4.64, np.float64(6.13), 7.64, 9.8, 11.68, np.float64(13.27), np.float64(15.57), np.float64(17.22), 18.7]
+DRY ok: inputs 320 filters 76 chars 9437
+assets amber ok
+[(0, np.float64(0.07)), (11.45, 11.35), (11.75, 11.6), (15.58, np.float64(22.05))]
+4 anchors 0.07 22.05 [(2.88, 3.06), (11.35, 11.6), (16.12, 16.27), (19.7, 20.94)]
+[0.1, np.float64(1.51), 3.16, 4.64, np.float64(6.13), 7.64, 9.8, 11.68, np.float64(13.27), np.float64(15.57), np.float64(17.22), 18.7]
+wmxafknx5.mp4 
+assets amber ok
+loudness: "input_i" : "-13.01", 	"input_tp" : "-0.12", 	"input_lra" : 
+DIAGNOSE peak_mb=2489 reason=unknown (see render.log)
