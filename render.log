@@ -1,0 +1,24 @@
+audio 15.7 s
+lines 9
+OK
+Align:   0%|          | 0/15.74 [00:00<?, ?sec/s]Align:  72%|███████▏  | 11.26/15.74 [00:23<00:09,  2.13s/sec]Align:  98%|█████████▊| 15.38/15.74 [00:42<00:01,  2.91s/sec]Align: 100%|██████████| 15.74/15.74 [00:42<00:00,  2.67s/sec]
+Adjustment:   0%|          | 0/15.38 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 15.38/15.38 [00:00<00:00, 13681.53sec/s]
+ai_director: gemini-flash-latest The read operation timed out
+ai_director: gemini-2.5-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. 
+ai_director: gemini-2.0-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.0-flash is no longer available. Please update
+ai_director: used gemini-flash-lite-latest
+AI director:  8 cards
+icons lib trans 1 look roblox cards 8 dur 15.1
+OK 8 cards, 15s, 1 wipes
+[(0, np.float64(0.06)), (11.45, 11.59), (11.75, 11.81), (13.68, 13.52), (14.65, 14.09), (15.58, np.float64(14.92))]
+6 anchors 0.06 14.92 [(4.16, 4.41), (11.59, 11.81), (13.52, 14.09)]
+[0.1, 2.16, 3.28, 4.58, np.float64(6.64), np.float64(7.54), np.float64(8.97), np.float64(11.97)]
+DRY ok: inputs 228 filters 53 chars 6373
+assets cobalt ok
+[(0, np.float64(0.06)), (11.45, 11.59), (11.75, 11.81), (13.68, 13.52), (14.65, 14.09), (15.58, np.float64(14.92))]
+6 anchors 0.06 14.92 [(4.16, 4.41), (11.59, 11.81), (13.52, 14.09)]
+[0.1, 2.16, 3.28, 4.58, np.float64(6.64), np.float64(7.54), np.float64(8.97), np.float64(11.97)]
+wmxa0ouzr.mp4 
+assets cobalt ok
+loudness: "input_i" : "-13.90", 	"input_tp" : "-0.18", 	"input_lra" : 
+DIAGNOSE peak_mb=2669 reason=unknown (see render.log)
