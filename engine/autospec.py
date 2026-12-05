@@ -4,7 +4,7 @@ Forced alignment (stable-ts) -> cards from the user's lines -> a proven look (de
 import json,sys,os,re,copy,random,glob
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));os.chdir(R)
 ID=sys.argv[1];D=f'web_jobs/{ID}';DIAC=re.compile('[ً-ْٰـ]')
-BAN={'n1','n2','n3','n2b','n3b','tick3','tick4','tick2','mosq','mic','ring1','sajda','whale','speech','qbubble','pinmemo','padx','noentry'}
+BAN={'n1','n2','n3','n2b','n3b','tick3','tick4','tick2','mosq','mic','ring1','sajda','whale','speech','qbubble','pinmemo','padx','noentry','dome3'}
 LOOKS=['baz','dua2','fajr','ibtila','kursi','roblox','tarkus']
 lines=[l.strip() for l in open(f'{D}/text.txt',encoding='utf8').read().splitlines() if l.strip()]
 def clean(l):
