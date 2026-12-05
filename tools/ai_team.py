@@ -30,7 +30,24 @@ def post(url, headers, body):
     except Exception as e:
         return {"_err": str(e)[:300]}
 
+def _all_secrets():
+    try:
+        return json.loads(os.environ.get("ALL_SECRETS", "{}") or "{}")
+    except Exception:
+        return {}
+
 def key(*names):
+    for n in names:
+        v = os.environ.get(n, "").strip()
+        if v:
+            return v
+    word = names[0].split("_")[0]
+    for n, v in _all_secrets().items():
+        if word in n.upper() and v and v.strip():
+            return v.strip()
+    return ""
+
+def _key_old(*names):
     for n in names:
         v = os.environ.get(n, "").strip()
         if v:
@@ -40,14 +57,15 @@ def key(*names):
 def ask_gemini(system, prompt):
     k = key("GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not k: return "⚠ لا يوجد مفتاح Gemini (GEMINI_KEY)"
-    for m in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    errs = []
+    for m in ("gemini-3.8-flash", "gemini-2.5-flash"):
         r = post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={k}", {},
                  {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": [{"text": prompt}]}]})
         try:
             return r["candidates"][0]["content"]["parts"][0]["text"]
         except Exception:
-            err = r.get("_err", str(r)[:200])
-    return "⚠ فشل Gemini: " + err
+            errs.append(m + ": " + r.get("_err", str(r))[:160])
+    return "⚠ فشل Gemini: " + " | ".join(errs)
 
 def ask_mistral(system, prompt):
     k = key("MISTRAL_API_KEY", "MISTRAL_KEY")
