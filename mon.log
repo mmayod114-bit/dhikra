@@ -1,0 +1,14 @@
+MON 00:50:37 mem_used=1196 free=4373 load=1.24 top=Runner.Worker:127040
+MON 00:51:07 mem_used=3179 free=2169 load=1.08 top=ffmpeg:1853096
+MON 00:51:37 mem_used=3480 free=1868 load=2.25 top=ffmpeg:2167336
+MON 00:52:07 mem_used=3627 free=1720 load=2.43 top=ffmpeg:2315700
+MON 00:52:37 mem_used=3751 free=1595 load=2.98 top=ffmpeg:2433876
+MON 00:53:07 mem_used=3871 free=1475 load=3.46 top=ffmpeg:2560816
+MON 00:53:37 mem_used=3973 free=1372 load=3.12 top=ffmpeg:2671300
+MON 00:54:07 mem_used=4082 free=1262 load=4.09 top=ffmpeg:2765112
+MON 00:54:37 mem_used=4106 free=1238 load=4.24 top=ffmpeg:2803212
+MON 00:55:07 mem_used=4197 free=1146 load=3.72 top=ffmpeg:2897948
+MON 00:55:38 mem_used=4232 free=1110 load=3.61 top=ffmpeg:2908776
+MON 00:56:08 mem_used=4270 free=1071 load=4.11 top=ffmpeg:2960524
+MON 00:56:38 mem_used=4313 free=1027 load=4.43 top=ffmpeg:3000416
+MON 00:57:08 mem_used=1038 free=4292 load=4.97 top=Runner.Worker:128576

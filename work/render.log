@@ -1,0 +1,20 @@
+audio 30.3 s
+lines 25
+OK
+Align:   0%|          | 0/30.34 [00:00<?, ?sec/s]Align:  37%|███▋      | 11.36/30.34 [00:23<00:39,  2.10s/sec]Align:  70%|███████   | 21.24/30.34 [00:44<00:19,  2.09s/sec]Align:  97%|█████████▋| 29.4/30.34 [01:05<00:02,  2.27s/sec] Align: 100%|██████████| 30.34/30.34 [01:05<00:00,  2.15s/sec]
+Adjustment:   0%|          | 0/29.4 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 29.4/29.4 [00:00<00:00, 24491.07sec/s]
+AI director: off (deterministic pacing)
+trans 5 look tarkus cards 12 dur 29.3
+warn: card 11: long line
+OK 12 cards, 29s, 5 wipes
+[(0, np.float64(0.12)), (8.24, 8.15), (8.51, 8.34), (11.45, 11.7), (11.75, 11.87), (15.58, np.float64(29.08))]
+6 anchors 0.12 29.08 [(8.15, 8.34), (11.7, 11.87), (22.39, 23.25), (23.45, 23.8), (26.76, 27.93)]
+[0.22, 2.52, np.float64(4.64), np.float64(6.71), np.float64(8.46), 10.92, np.float64(12.4), 14.32, np.float64(16.35), np.float64(18.67), 20.12, np.float64(23.77)]
+DRY ok: inputs 332 filters 80 chars 10101
+assets sand ok
+[(0, np.float64(0.12)), (8.24, 8.15), (8.51, 8.34), (11.45, 11.7), (11.75, 11.87), (15.58, np.float64(29.08))]
+6 anchors 0.12 29.08 [(8.15, 8.34), (11.7, 11.87), (22.39, 23.25), (23.45, 23.8), (26.76, 27.93)]
+[0.22, 2.52, np.float64(4.64), np.float64(6.71), np.float64(8.46), 10.92, np.float64(12.4), 14.32, np.float64(16.35), np.float64(18.67), 20.12, np.float64(23.77)]
+wmx8o63lv.mp4 
+assets sand ok
+loudness: "input_i" : "-13.99", 	"input_tp" : "-0.15", 	"input_lra" : 
