@@ -70,13 +70,16 @@ def ask_gemini(system, prompt):
 def ask_mistral(system, prompt):
     k = key("MISTRAL_API_KEY", "MISTRAL_KEY")
     if not k: return "⚠ لا يوجد مفتاح Mistral (MISTRAL_API_KEY)"
-    r = post("https://api.mistral.ai/v1/chat/completions", {"Authorization": "Bearer " + k},
-             {"model": "mistral-large-latest", "temperature": 0.3,
-              "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
-    try:
-        return r["choices"][0]["message"]["content"]
-    except Exception:
-        return "⚠ فشل Mistral: " + r.get("_err", str(r)[:200])
+    errs = []
+    for m in ("mistral-large-latest", "codestral-latest", "mistral-medium-latest", "mistral-small-latest", "open-mistral-nemo"):
+        r = post("https://api.mistral.ai/v1/chat/completions", {"Authorization": "Bearer " + k},
+                 {"model": m, "temperature": 0.3,
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt[:90000]}]})
+        try:
+            return r["choices"][0]["message"]["content"]
+        except Exception:
+            errs.append(m + ": " + r.get("_err", str(r))[:90])
+    return "⚠ فشل Mistral: " + " | ".join(errs)
 
 def main():
     task = pathlib.Path("ai/task.md").read_text(encoding="utf8").strip()
