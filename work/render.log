@@ -1,0 +1,24 @@
+audio 30.3 s
+lines 25
+OK
+Align:   0%|          | 0/30.34 [00:00<?, ?sec/s]Align:  37%|███▋      | 11.36/30.34 [00:21<00:35,  1.86s/sec]Align:  70%|███████   | 21.24/30.34 [00:39<00:16,  1.85s/sec]Align:  97%|█████████▋| 29.4/30.34 [00:57<00:01,  1.98s/sec] Align: 100%|██████████| 30.34/30.34 [00:57<00:00,  1.89s/sec]
+Adjustment:   0%|          | 0/29.4 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 29.4/29.4 [00:00<00:00, 29814.44sec/s]
+ai_director: gemini-flash-latest The read operation timed out
+ai_director: gemini-2.5-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. 
+ai_director: gemini-2.0-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.0-flash is no longer available. Please update
+ai_director: used gemini-flash-lite-latest
+AI director:  14 cards
+icons look trans 3 look tarkus cards 14 dur 29.3
+warn: card 13: long line
+OK 14 cards, 29s, 3 wipes
+[(0, np.float64(0.12)), (8.24, 8.15), (8.51, 8.34), (11.45, 11.7), (11.75, 11.87), (15.58, np.float64(29.08))]
+6 anchors 0.12 29.08 [(8.15, 8.34), (11.7, 11.87), (22.39, 23.25), (23.45, 23.8), (26.76, 27.93)]
+[0.22, np.float64(1.56), np.float64(3.78), 6.08, np.float64(7.18), np.float64(8.46), np.float64(9.64), np.float64(12.24), 13.76, 15.02, np.float64(16.35), np.float64(18.67), 20.12, np.float64(23.77)]
+DRY ok: inputs 360 filters 81 chars 9730
+assets sand ok
+[(0, np.float64(0.12)), (8.24, 8.15), (8.51, 8.34), (11.45, 11.7), (11.75, 11.87), (15.58, np.float64(29.08))]
+6 anchors 0.12 29.08 [(8.15, 8.34), (11.7, 11.87), (22.39, 23.25), (23.45, 23.8), (26.76, 27.93)]
+[0.22, np.float64(1.56), np.float64(3.78), 6.08, np.float64(7.18), np.float64(8.46), np.float64(9.64), np.float64(12.24), 13.76, 15.02, np.float64(16.35), np.float64(18.67), 20.12, np.float64(23.77)]
+wmx8ai0002.mp4 
+assets sand ok
+loudness: "input_i" : "-13.96", 	"input_tp" : "-0.07", 	"input_lra" : 
