@@ -336,6 +336,57 @@ func _village(rg: RandomNumberGenerator) -> void:
 		var rr2 := rg.randf_range(4.0, 10.0)
 		_put(["survival-barrel", "survival-box-large", "retro-urban-pallet", "car-truck", "car-van"][rg.randi() % 5], c.x + cos(a2) * rr2, c.y + sin(a2) * rr2, rg.randf() * TAU, 3.0, true)
 
+func _street(rg: RandomNumberGenerator, c: Vector2, n: int) -> void:
+	# صفّان من المباني متلاصقة بمسافة متوازنة (4-6 م) على جانبي شارع عرضه 9 م
+	var along_x := rg.randf() < 0.5
+	var gap := rg.randf_range(4.0, 6.0)
+	for side in [-1.0, 1.0]:
+		var pos := -float(n) * 5.0
+		for i in n:
+			var w := rg.randf_range(7.0, 11.0)
+			var d := rg.randf_range(7.0, 10.0)
+			var off: float = float(side) * (4.5 + d / 2.0)
+			var bx: float = c.x + (pos + w / 2.0 if along_x else off)
+			var bz: float = c.y + (off if along_x else pos + w / 2.0)
+			pos += w + gap
+			if absf(bx) > HALF - 6.0 or absf(bz) > HALF - 6.0 or Vector2(bx - sp.x, bz - sp.z).length() < 24.0:
+				continue
+			var ww := w if along_x else d
+			var dd := d if along_x else w
+			var g0 := minf(minf(hgt(bx - ww / 2, bz - dd / 2), hgt(bx + ww / 2, bz + dd / 2)), minf(hgt(bx - ww / 2, bz + dd / 2), hgt(bx + ww / 2, bz - dd / 2)))
+			var g1 := maxf(maxf(hgt(bx - ww / 2, bz - dd / 2), hgt(bx + ww / 2, bz + dd / 2)), maxf(hgt(bx - ww / 2, bz + dd / 2), hgt(bx + ww / 2, bz - dd / 2)))
+			if g1 - g0 > 2.0:
+				continue
+			var bad := false
+			for ob in obst:
+				if Vector2(bx - ob[0], bz - ob[1]).length() < ob[2] + minf(ww, dd) * 0.5 + 1.0:
+					bad = true
+					break
+			if bad:
+				continue
+			_wbuild(bx, bz, ww, dd, rg.randi_range(1, 3), rg, g0 - 0.6)
+			_obst_rect(bx, bz, ww, dd, 6.0)
+
+func _fill_gaps(rg: RandomNumberGenerator) -> void:
+	# يقصّ المساحات الفارغة الطويلة: كل خلية 44 م بلا أي عائق فيها تُملأ بشارع مبانٍ
+	var step := 44.0
+	var x := -HALF + 22.0
+	while x < HALF - 18.0:
+		var z := -HALF + 22.0
+		while z < HALF - 18.0:
+			var c := Vector2(x + rg.randf_range(-6, 6), z + rg.randf_range(-6, 6))
+			var empty := Vector2(c.x - sp.x, c.y - sp.z).length() > 40.0
+			if empty:
+				for ob in obst:
+					if Vector2(c.x - ob[0], c.y - ob[1]).length() < 30.0:
+						empty = false
+						break
+			if empty:
+				vill.append(c)
+				_street(rg, c, rg.randi_range(2, 3))
+			z += step
+		x += step
+
 func _dress(city: bool) -> void:
 	var rg := RandomNumberGenerator.new()
 	rg.randomize()
@@ -348,6 +399,7 @@ func _dress(city: bool) -> void:
 	if not city:
 		for vi in 3:
 			_village(rg)
+		_fill_gaps(rg)
 		for i in 26:
 			var pt := _free_spot(rg, 4.0)
 			if pt.x < 1e4:
