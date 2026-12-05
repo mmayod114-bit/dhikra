@@ -96,7 +96,8 @@ def main():
         prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review", "realism") else "")
         ans = (ask_gemini if prov == "gemini" else ask_mistral)(role_sys + "\n\n" + RULES, prompt)
         if ans.startswith("⚠") and prov == "mistral":
-            ans = "(احتياط: Gemini بدل Mistral)\n" + ask_gemini(role_sys + "\n\n" + RULES, prompt)
+            why = ans[:400]
+            ans = "(احتياط: Gemini بدل Mistral — سبب فشل Mistral: " + why + ")\n" + ask_gemini(role_sys + "\n\n" + RULES, prompt)
         out.append(f"## {title} ({prov})\n{ans}\n")
     p = pathlib.Path("ai/report.md")
     p.write_text("\n".join(out), encoding="utf8")
