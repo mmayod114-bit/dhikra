@@ -1,0 +1,24 @@
+name: ai-team
+on:
+  push:
+    paths: ["ai/task.md"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  team:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: run roles
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_KEY: ${{ secrets.MISTRAL_KEY }}
+        run: python3 tools/ai_team.py
+      - name: commit report
+        run: |
+          git config user.name "ai-team"; git config user.email "ai-team@users.noreply.github.com"
+          git add ai/report.md && git commit -qm "ai-team report [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
