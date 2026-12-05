@@ -25,7 +25,23 @@ def wipes(cards,gaps,mode='auto',r=None):
 def vary(design,cards,gaps,opts=None,seed=None):
     o=opts or {};r=random.Random(seed);d=dict(design)
     d['wipe_at']=wipes(cards,gaps,o.get('trans','auto'),r)
-    d['wipe_color']=r.choice(WIPE_COLORS);d['wipe_hh']=r.choice(WIPE_SHAPES)
+    d['wipe_hh']=r.choice(WIPE_SHAPES)   # keep the look's own wipe colour (random colours clashed with the palette)
     d['cam']=cam(r);d['ambience']=r.choice(AMBS)
     d['text_a']=r.choice([1,2,3,4]);d['text_b']=r.randint(0,4);d['icon_a']=r.choice([1,2]);d['icon_b']=r.randint(0,2)
     return d
+
+def pack(FW,tmin=1.5,tmax=3.6,wmax=7):
+    """FW=[(word,start,end,line_end)] -> list of index groups. Natural phrasing: break at line ends / pauses / punctuation once a card is long enough."""
+    import re
+    G=[];cur=[]
+    for i,(w,s,e,le) in enumerate(FW):
+        cur.append(i)
+        dur=e-FW[cur[0]][1];n=len(cur)
+        nxt_gap=(FW[i+1][1]-e) if i+1<len(FW) else 9
+        punct=bool(re.search(r'[،,.؟!:؛]$',w))
+        brk=le or punct or nxt_gap>0.3
+        if (dur>=tmin and brk) or n>=wmax or dur>=tmax or (n>=5 and dur>=1.1 and brk and (punct or nxt_gap>0.3)): G.append(cur);cur=[]
+    if cur:
+        if G and (FW[cur[-1]][2]-FW[cur[0]][1]<0.9 or len(cur)<2): G[-1]+=cur
+        else: G.append(cur)
+    return G

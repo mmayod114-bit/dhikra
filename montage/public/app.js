@@ -328,10 +328,17 @@ function eta(j) {
   pct = Math.min(97, pct); const left = Math.max(1, Math.round(mins * (100 - pct) / Math.max(pct, 8)));
   return `${lbl} — ${pct}% — مضى ${mins} د، المتبقي تقريبًا ${Math.min(left, 40)} د`;
 }
+function inApp() { return !!(window.DkSaver || (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())); }
+function openExt(u) {
+  try { if (window.DkSaver && DkSaver.openExternal) return DkSaver.openExternal(u); } catch (e) { }
+  location.href = 'googlechrome://navigate?url=' + encodeURIComponent(u);
+  setTimeout(() => log('إن لم يفتح المتصفح: اضغط «نسخ الرابط» والصقه في أي متصفح.', 'bad'), 2500);
+}
+function copyLink(u) { try { navigator.clipboard.writeText(u); log('تم نسخ رابط التنزيل.', 'ok'); } catch (e) { prompt('انسخ الرابط:', u); } }
 function renderJobs() {
   const js = getJobs().slice().reverse(), el = $('jobs'); if (!js.length) { el.textContent = 'لا مهام بعد.'; return; }
   const code = encodeURIComponent($('code').value || '');
-  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>` : j.state === 'failed' ? '<span class="bad">فشل' + (j.reason ? ' — ' + String(j.reason).replace(/[<>&]/g, '') : '') + '</span>' : '⏳ ' + eta(j)) + '</div>').join('');
+  el.innerHTML = js.map((j) => `<div style="padding:4px 0">${new Date(j.t).toLocaleTimeString('ar')} — ${j.id} — ` + (j.state === 'done' ? (inApp() ? `<a style="color:#22b59b" href="#" onclick="openExt('${location.origin}${API}/api/result?id=${j.id}&code=${code}');return false">تنزيل الفيديو (يفتح المتصفح)</a> <a style="color:#9aa" href="#" onclick="copyLink('${location.origin}${API}/api/result?id=${j.id}&code=${code}');return false">نسخ الرابط</a>` : `<a style="color:#22b59b" href="${API}/api/result?id=${j.id}&code=${code}" download>تنزيل الفيديو</a>`) : j.state === 'failed' ? '<span class="bad">فشل' + (j.reason ? ' — ' + String(j.reason).replace(/[<>&]/g, '') : '') + '</span>' : '⏳ ' + eta(j)) + '</div>').join('');
 }
 async function checkJobs() {
   const js = getJobs(); let ch = false;

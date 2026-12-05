@@ -21,6 +21,16 @@ import java.io.OutputStream;
 public class MainActivity extends BridgeActivity {
   class Saver {
     @JavascriptInterface
+    public void openExternal(String url) {
+      try {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url));
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+      } catch (Exception e) {
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذّر فتح المتصفح", Toast.LENGTH_LONG).show());
+      }
+    }
+    @JavascriptInterface
     public void save(String b64, String mime, String name) {
       try {
         byte[] data = Base64.decode(b64, Base64.DEFAULT);
@@ -54,15 +64,7 @@ public class MainActivity extends BridgeActivity {
         String js = "fetch('" + url + "').then(r=>r.blob()).then(b=>{var f=new FileReader();f.onloadend=function(){DkSaver.save(f.result.split(',')[1],'" + (mime == null || mime.isEmpty() ? "video/webm" : mime) + "','" + (name.contains(".") ? name : name + ".webm") + "')};f.readAsDataURL(b)})";
         runOnUiThread(() -> w.evaluateJavascript(js, null));
       } else {
-        try {
-          DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-          r.setMimeType(mime); r.addRequestHeader("User-Agent", ua);
-          String ck = CookieManager.getInstance().getCookie(url); if (ck != null) r.addRequestHeader("Cookie", ck);
-          r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-          r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-          ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
-          Toast.makeText(this, "بدأ التنزيل: " + name, Toast.LENGTH_SHORT).show();
-        } catch (Exception e) { Toast.makeText(this, "تعذّر التنزيل: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        new Saver().openExternal(url);
       }
     });
   }

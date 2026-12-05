@@ -20,3 +20,8 @@
 - إن فشل المحرك الجديد يعمل fallback على فرع `engine-stable` (آخر نسخة ثبت نجاحها).
 - `tools/cost.py`: يعرض الدقائق المستهلكة هذا الشهر من الـ2000.
 - `tools/selftest.sh`: اختبار ذاتي (مراجعة + dry + تصيير 2.5 ثانية) قبل أي دفع للمحرك.
+
+## مخرج Gemini (اختياري، مجاني)
+- `engine/ai_director.py`: يرسل الكلمات وأوقاتها إلى Gemini مع تعليمات المخرج (إيقاع، حدود المعنى، أيقونة لكل جملة حسب معناها، مواضع الانتقالات). لا يغيّر أي نص أبدًا؛ يختار البنية فقط، وكل جواب يُتحقق منه، وعند أي خلل يعمل المخرج الآلي `director.py` + `semantic.py` (مطابقة المعنى بالكلمات المفتاحية، بلا إنترنت).
+- للتفعيل: GitHub → Settings → Secrets and variables → Actions → New repository secret باسم `GEMINI_API_KEY` (مفتاح مجاني من aistudio.google.com).
+- `tools/test_ai_director.py`: اختبار بلا مفتاح.

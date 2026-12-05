@@ -44,6 +44,7 @@ jobs:
             web_jobs/looks_log.json
           key: dk-job-${{ github.event.inputs.id }}-v1
       - name: prep (align + validate; skipped when a checkpoint exists)
+        env: {GEMINI_API_KEY: '${{ secrets.GEMINI_API_KEY }}'}
         run: |
           set -o pipefail
           mkdir -p work; ID="${{ github.event.inputs.id }}"

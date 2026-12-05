@@ -2,3 +2,5 @@ work/
 godot_game/.godot/
 squad3d/.godot/
 squad2d/.godot/
+__pycache__/
+*.pyc
