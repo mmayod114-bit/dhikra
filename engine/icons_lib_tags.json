@@ -1,0 +1,655 @@
+{
+"L_heart": [
+"heart"
+],
+"L_heart_handshake": [
+"heart",
+"help",
+"bond"
+],
+"L_hand_heart": [
+"heart",
+"mercy"
+],
+"L_heart_pulse": [
+"heart"
+],
+"L_book_heart": [
+"heart"
+],
+"L_calendar_heart": [
+"heart"
+],
+"L_book_open": [
+"book"
+],
+"L_book": [
+"book"
+],
+"L_book_open_text": [
+"book"
+],
+"L_scroll_text": [
+"book"
+],
+"L_library": [
+"book"
+],
+"L_notebook_pen": [
+"book"
+],
+"L_bookmark": [
+"book"
+],
+"L_book_marked": [
+"book"
+],
+"L_book_text": [
+"book"
+],
+"L_book_a": [
+"book"
+],
+"L_library_big": [
+"book"
+],
+"L_graduation_cap": [
+"knowledge"
+],
+"L_brain": [
+"knowledge",
+"mind"
+],
+"L_pen_line": [
+"knowledge"
+],
+"L_book_open_check": [
+"knowledge"
+],
+"L_glasses": [
+"knowledge"
+],
+"L_hourglass": [
+"time",
+"patience",
+"death"
+],
+"L_timer": [
+"time",
+"patience"
+],
+"L_clock": [
+"time"
+],
+"L_calendar_days": [
+"time"
+],
+"L_alarm_clock": [
+"time"
+],
+"L_calendar_clock": [
+"time"
+],
+"L_history": [
+"time"
+],
+"L_moon": [
+"night"
+],
+"L_cloud_moon": [
+"night"
+],
+"L_bed": [
+"night"
+],
+"L_sunrise": [
+"morning",
+"hope",
+"light",
+"start"
+],
+"L_sun": [
+"morning",
+"hope",
+"light"
+],
+"L_sunset": [
+"morning",
+"death"
+],
+"L_coffee": [
+"morning",
+"drink"
+],
+"L_cloud_sun": [
+"morning",
+"hope",
+"sky"
+],
+"L_globe": [
+"world"
+],
+"L_network": [
+"world",
+"people",
+"system",
+"community",
+"together"
+],
+"L_earth": [
+"world"
+],
+"L_handshake": [
+"people",
+"help",
+"community",
+"together",
+"bond"
+],
+"L_house": [
+"people",
+"place",
+"community"
+],
+"L_cloud_rain": [
+"mercy"
+],
+"L_droplets": [
+"mercy",
+"water"
+],
+"L_umbrella": [
+"mercy",
+"protect"
+],
+"L_cloud_drizzle": [
+"mercy"
+],
+"L_droplet": [
+"water"
+],
+"L_glass_water": [
+"water",
+"drink"
+],
+"L_waves": [
+"water",
+"trial",
+"sea"
+],
+"L_sprout": [
+"growth",
+"patience"
+],
+"L_trending_up": [
+"growth",
+"rise"
+],
+"L_leaf": [
+"growth",
+"mind",
+"death"
+],
+"L_tree_pine": [
+"growth"
+],
+"L_flower_2": [
+"growth"
+],
+"L_chart_no_axes_column_increasing": [
+"growth"
+],
+"L_leafy_green": [
+"growth"
+],
+"L_tree_deciduous": [
+"growth"
+],
+"L_footprints": [
+"steps"
+],
+"L_mountain": [
+"steps",
+"trial",
+"patience",
+"rise"
+],
+"L_mountain_snow": [
+"steps"
+],
+"L_route": [
+"path",
+"journey"
+],
+"L_signpost": [
+"path"
+],
+"L_milestone": [
+"path"
+],
+"L_map": [
+"path"
+],
+"L_compass": [
+"path"
+],
+"L_navigation": [
+"path"
+],
+"L_map_pinned": [
+"path"
+],
+"L_door_open": [
+"door",
+"paradise"
+],
+"L_door_closed": [
+"door"
+],
+"L_key": [
+"door"
+],
+"L_lock_open": [
+"door"
+],
+"L_key_round": [
+"door",
+"secret"
+],
+"L_flower": [
+"paradise"
+],
+"L_rainbow": [
+"paradise",
+"hope"
+],
+"L_tree_palm": [
+"paradise"
+],
+"L_triangle_alert": [
+"warning"
+],
+"L_shield_alert": [
+"warning"
+],
+"L_octagon_alert": [
+"warning"
+],
+"L_siren": [
+"warning"
+],
+"L_circle_alert": [
+"warning"
+],
+"L_ban": [
+"sin"
+],
+"L_octagon_x": [
+"sin"
+],
+"L_circle_x": [
+"sin"
+],
+"L_shield_x": [
+"sin"
+],
+"L_flame": [
+"anger",
+"power"
+],
+"L_zap": [
+"anger",
+"power"
+],
+"L_cloud_lightning": [
+"anger",
+"trial"
+],
+"L_flame_kindling": [
+"anger"
+],
+"L_smartphone": [
+"phone"
+],
+"L_tablet": [
+"phone"
+],
+"L_monitor": [
+"phone"
+],
+"L_tv": [
+"phone"
+],
+"L_wifi": [
+"phone"
+],
+"L_laptop": [
+"phone"
+],
+"L_video": [
+"media"
+],
+"L_clapperboard": [
+"media"
+],
+"L_film": [
+"media"
+],
+"L_image": [
+"media"
+],
+"L_images": [
+"media"
+],
+"L_play": [
+"media",
+"start"
+],
+"L_hand_helping": [
+"help"
+],
+"L_life_buoy": [
+"help"
+],
+"L_link": [
+"help",
+"together",
+"bond"
+],
+"L_hand_coins": [
+"help",
+"give"
+],
+"L_gift": [
+"give"
+],
+"L_coins": [
+"give"
+],
+"L_banknote": [
+"give"
+],
+"L_wallet": [
+"give"
+],
+"L_hand_platter": [
+"give"
+],
+"L_scale": [
+"justice"
+],
+"L_gavel": [
+"justice"
+],
+"L_target": [
+"goal",
+"focus"
+],
+"L_flag": [
+"goal",
+"start"
+],
+"L_trophy": [
+"goal"
+],
+"L_medal": [
+"goal"
+],
+"L_award": [
+"goal"
+],
+"L_rocket": [
+"goal",
+"rise",
+"start"
+],
+"L_crown": [
+"goal"
+],
+"L_circle_help": [
+"question"
+],
+"L_badge_help": [
+"question"
+],
+"L_search": [
+"question"
+],
+"L_refresh_cw": [
+"change"
+],
+"L_repeat": [
+"change",
+"habit"
+],
+"L_shuffle": [
+"change"
+],
+"L_rotate_ccw": [
+"change"
+],
+"L_recycle": [
+"change"
+],
+"L_arrow_left_right": [
+"change"
+],
+"L_calendar_check": [
+"habit"
+],
+"L_calendar_sync": [
+"habit"
+],
+"L_infinity": [
+"habit",
+"dhikr"
+],
+"L_hammer": [
+"work",
+"build"
+],
+"L_wrench": [
+"work"
+],
+"L_settings": [
+"work"
+],
+"L_cog": [
+"work",
+"system"
+],
+"L_briefcase": [
+"work"
+],
+"L_pickaxe": [
+"work"
+],
+"L_battery_full": [
+"power"
+],
+"L_dumbbell": [
+"power"
+],
+"L_shield": [
+"power",
+"secret",
+"protect"
+],
+"L_check": [
+"truth"
+],
+"L_circle_check": [
+"truth"
+],
+"L_badge_check": [
+"truth"
+],
+"L_shield_check": [
+"truth",
+"protect"
+],
+"L_check_check": [
+"truth"
+],
+"L_audio_lines": [
+"dhikr",
+"speak"
+],
+"L_audio_waveform": [
+"dhikr"
+],
+"L_circle_dot": [
+"dhikr"
+],
+"L_mail": [
+"message"
+],
+"L_send": [
+"message"
+],
+"L_mail_open": [
+"message"
+],
+"L_newspaper": [
+"message"
+],
+"L_file_text": [
+"message"
+],
+"L_mailbox": [
+"message"
+],
+"L_school": [
+"place"
+],
+"L_building_2": [
+"place"
+],
+"L_warehouse": [
+"place"
+],
+"L_flashlight": [
+"hope",
+"light"
+],
+"L_sun_medium": [
+"light"
+],
+"L_wind": [
+"trial",
+"mind"
+],
+"L_tornado": [
+"trial"
+],
+"L_sailboat": [
+"sea",
+"journey"
+],
+"L_ship": [
+"sea"
+],
+"L_lock": [
+"secret",
+"protect"
+],
+"L_lock_keyhole": [
+"secret"
+],
+"L_package": [
+"secret"
+],
+"L_link_2": [
+"near",
+"bond"
+],
+"L_map_pin": [
+"near"
+],
+"L_radar": [
+"near"
+],
+"L_scan": [
+"focus"
+],
+"L_focus": [
+"focus"
+],
+"L_scan_line": [
+"focus"
+],
+"L_blocks": [
+"build"
+],
+"L_brick_wall": [
+"build"
+],
+"L_construction": [
+"build"
+],
+"L_layers": [
+"build"
+],
+"L_workflow": [
+"system"
+],
+"L_git_branch": [
+"system"
+],
+"L_boxes": [
+"system",
+"community",
+"together"
+],
+"L_cloud": [
+"sky",
+"death"
+],
+"L_cloudy": [
+"sky"
+],
+"L_plane": [
+"sky",
+"journey"
+],
+"L_fence": [
+"protect"
+],
+"L_hand": [
+"protect"
+],
+"L_cup_soda": [
+"drink"
+],
+"L_milk": [
+"drink"
+],
+"L_feather": [
+"mind"
+],
+"L_puzzle": [
+"mind",
+"together"
+],
+"L_megaphone": [
+"speak"
+],
+"L_volume_2": [
+"speak"
+],
+"L_radio": [
+"speak"
+],
+"L_train_front": [
+"journey"
+],
+"L_bus": [
+"journey"
+],
+"L_arrow_up": [
+"rise"
+],
+"L_chevrons_up": [
+"rise"
+]
+}

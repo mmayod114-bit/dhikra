@@ -63,6 +63,9 @@ try:
 except Exception: pass
 T=json.load(open(f'render_jobs/{look}.json'))
 g={};exec(open(T['icons'][0]).read(),g);keys=[k for k in g['S'] if not k.startswith('m_') and k not in BAN]
+pool=o.get('icons') or ('lib' if random.random()<0.55 else 'look')
+if pool=='lib':
+    gl={};exec(open('engine/icons_lib.py').read(),gl);keys=list(gl['S'])
 random.shuffle(keys);last=None
 AI=None
 if o.get('ai',True):
@@ -81,10 +84,12 @@ for i,c in enumerate(cards):
 if AI and AI.get('icons'):
     for c,k in zip(cards[:-1],AI['icons'][:-1]):
         if k: c[3]=k
-S=copy.deepcopy(T);S.update(name=ID,audio=f'{D}/audio.mp3',out=f'{ID}.mp4',cards=cards,AN=[[cards[0][0],cards[0][0]],[cards[-1][1],cards[-1][1]]])
+S=copy.deepcopy(T)
+if pool=='lib': S['icons']=list(T['icons'])+['engine/icons_lib.py']
+S.update(name=ID,audio=f'{D}/audio.mp3',out=f'{ID}.mp4',cards=cards,AN=[[cards[0][0],cards[0][0]],[cards[-1][1],cards[-1][1]]])
 import director
 if o.get('vary',True): S['design']=director.vary(S['design'],cards,gaps,o,seed=ID)
 if AI and AI.get('wipe_at'): S['design']['wipe_at']=AI['wipe_at']
 json.dump(S,open(f'render_jobs/{ID}.json','w'),ensure_ascii=False,indent=1)
 json.dump((used+[look])[-8:],open(LG,'w'))
-print('trans',len(S['design'].get('wipe_at',[])),'look',look,'cards',len(cards),'dur',round(cards[-1][1],1))
+print('icons',pool,'trans',len(S['design'].get('wipe_at',[])),'look',look,'cards',len(cards),'dur',round(cards[-1][1],1))

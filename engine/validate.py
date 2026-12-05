@@ -10,8 +10,11 @@ if not os.path.exists(sp['audio']):E.append('audio file missing: '+sp['audio'])
 C=sp['cards'];D=sp['design']
 if not C:E.append('no cards')
 g={}
-try:exec(open(sp['icons'][0]).read(),g);ic=g.get('S',{})
-except Exception as e:ic={};E.append('icons file: '+str(e))
+ic={}
+for _f in sp['icons']:
+    try:
+        g={};exec(open(_f).read(),g);ic.update(g.get('S',{}))
+    except Exception as e:E.append('icons file: '+str(e))
 prev=-1
 for i,c in enumerate(C):
     a,b,tx,k=c[0],c[1],c[2],c[3]

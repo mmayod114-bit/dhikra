@@ -36,7 +36,11 @@ LEX={
  'start':['بدا','ابدا','ابتداء','اول','انطلق'],'revelation':['وحي','انزل','تنزيل'],'worship':['عباده','عبد','طاعه','تعبد'],'community':['مجتمع','اسره','عائله','جيران'],'spirit':['روح','نفس','تزكيه'],'mind':['عقل','فكر','تفكر','تامل','ذهن'],'sky':['سماء','فوق','علا','غيم'],
 }
 def _base(k): return re.sub(r'(\d+[a-z]?|[2-9]|w)$','',k) if len(k)>3 else re.sub(r'\d+$','',k)
+import json,os
+try: LIBTAGS=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'icons_lib_tags.json')))
+except Exception: LIBTAGS={}
 def tags(key):
+    if key in LIBTAGS: return LIBTAGS[key]
     b=_base(key);return KEYTAGS.get(key) or KEYTAGS.get(b) or KEYTAGS.get(re.sub(r'\d+','',key)) or []
 def concepts(text):
     toks=[]
