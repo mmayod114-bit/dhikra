@@ -1,0 +1,10 @@
+name: ai_ping
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ai_ping.py
+        env: {GEMINI_API_KEY: '${{ secrets.GEMINI_API_KEY }}'}

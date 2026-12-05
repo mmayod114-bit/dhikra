@@ -2,7 +2,7 @@
 and where transition wipes go. It never writes or changes text (religious wording is untouched).
 Every answer is validated; any failure returns None and the deterministic director (director.py) is used instead.
 Needs env GEMINI_API_KEY (free key from aistudio.google.com) and optional GEMINI_MODEL."""
-import os,json,re,urllib.request
+import os,json,re,urllib.request,urllib.error
 
 RULES = """You are the art director of ذِكْرَى, an Arabic Islamic short-video brand (vertical 1080x1920, voice only, no music, no faces).
 You receive the spoken words with start times (seconds) and must plan the on-screen cards. Think like a careful editor:
@@ -48,16 +48,32 @@ def validate(p,FW,keys):
         if all(abs(FW[out[w][0]][1]-FW[out[q][0]][1])>=3.5 for q in pick): pick.append(w)
     return {"groups":out,"icons":icons if len(icons)==len(out) else None,"wipe_at":pick}
 
+def _models(key):
+    """candidate model names: env override, known names, then whatever ListModels says supports generateContent"""
+    out=[m for m in (os.environ.get("GEMINI_MODEL"),"gemini-flash-latest","gemini-2.5-flash","gemini-2.0-flash") if m]
+    try:
+        rq=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",headers={"x-goog-api-key":key})
+        with urllib.request.urlopen(rq,timeout=30) as r: j=json.load(r)
+        ms=[m["name"].split("/")[-1] for m in j.get("models",[]) if "generateContent" in m.get("supportedGenerationMethods",[]) and "flash" in m["name"] and "preview" not in m["name"] and "image" not in m["name"] and "tts" not in m["name"]]
+        out+= [m for m in ms if m not in out]
+    except Exception as e: print("ai_director: list models failed",str(e)[:100])
+    return out
+
 def plan(FW,keys,look=None):
     key=os.environ.get("GEMINI_API_KEY")
     if not key: return None
-    model=os.environ.get("GEMINI_MODEL","gemini-2.5-flash")
     words="\n".join(f"{i}:{w}@{s:.2f}{' <line-end>' if le else ''}" for i,(w,s,e,le) in enumerate(FW))
     prompt=f"{RULES}\n\nALLOWED_ICONS (key (meanings)): {__import__('semantic').describe(keys)}\nTOTAL_DURATION: {FW[-1][2]:.1f}s, WORDS: {len(FW)}\n\nWORDS:\n{words}\n"
-    for attempt in range(2):
+    tried=0
+    for model in _models(key):
+        if tried>=4: break
+        tried+=1
         try:
             v=validate(_call(prompt,key,model),FW,set(keys))
-            if v: return v
+            if v: print("ai_director: used",model);return v
+            print("ai_director: invalid plan from",model)
+        except urllib.error.HTTPError as e:
+            print("ai_director:",model,"HTTP",e.code,(e.read() or b"")[:120].decode("utf8","ignore").replace("\n"," "))
         except Exception as e:
-            print("ai_director:",str(e)[:120])
+            print("ai_director:",model,str(e)[:120])
     return None
