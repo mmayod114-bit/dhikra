@@ -63,7 +63,7 @@ try:
 except Exception: pass
 T=json.load(open(f'render_jobs/{look}.json'))
 g={};exec(open(T['icons'][0]).read(),g);keys=[k for k in g['S'] if not k.startswith('m_') and k not in BAN]
-pool=o.get('icons') or ('lib' if random.random()<0.55 else 'look')
+pool=o.get('icons') or ('lib' if (len(keys)<9 or random.random()<0.55) else 'look')   # small illustrated sets repeat too much -> use the 194-icon library
 if pool=='lib':
     gl={};exec(open('engine/icons_lib.py').read(),gl);keys=list(gl['S'])
 random.shuffle(keys);last=None
