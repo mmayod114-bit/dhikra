@@ -107,3 +107,5 @@
 2026-12-06T20:49:40 gate=outward PASS-override verb=git push cmd=git pull -q --rebase 2>&1 | tail -3; git push -q origin HEAD 2>&1 | tail -3; git
 2026-12-06T20:49:45 gate=outward BOUNCE verb=git push cmd=git add -A .superstack 2>/dev/null; git commit -qm "superstack logs" 2>&1 | tail
 2026-12-06T20:49:48 gate=outward PASS-override verb=git push cmd=git add -A .superstack 2>/dev/null; git commit -qm "superstack logs" 2>&1 | tail
+2026-12-06T20:50:12 gate=outward BOUNCE verb=git push cmd=git add -A .superstack && git commit -qm "superstack logs" ; git push -q origin 
+2026-12-06T20:50:14 gate=outward PASS-override verb=git push cmd=git add -A .superstack && git commit -qm "superstack logs" ; git push -q origin 
