@@ -88,3 +88,5 @@
 2026-12-06T07:02:32 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && git add -A tools zaytouna && C='git commit -qm "upload
 2026-12-06T07:02:40 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra && git add -A tools zaytouna && C='git commit -qm "upload
 2026-12-06T07:03:11 gate=outward PASS-override verb=git push cmd=git add -A .superstack && C='git commit -qm "superstack: gate logs\n\nCo-Authore
+2026-12-06T07:03:45 gate=outward BOUNCE verb=git push cmd=git status --short | head -5; git add -A .superstack && C='git commit -qm "super
+2026-12-06T07:03:48 gate=outward PASS-override verb=git push cmd=git status --short | head -5; git add -A .superstack && C='git commit -qm "super
