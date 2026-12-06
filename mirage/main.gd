@@ -49,6 +49,32 @@ var msg_t := 0.0
 var shake := 0.0
 var flood_started := false
 var root_map: Node3D
+var tut := 0
+var tut_wait := -1.0
+var moved := 0.0
+var look_acc := 0.0
+var f_jump := false
+var f_djump := false
+var f_dash := false
+var f_climb := false
+var f_grap := false
+var f_chest := false
+var f_valve := false
+var ctx_idx := -1
+var chest_p := Vector3.INF
+var valve_p := Vector3.INF
+const TUT := [
+	["تحرّك: حرّك العصا اليسرى", "المركز: ممتاز، لنختبر المحركات."],
+	["انظر حولك: اسحب على يمين الشاشة", "المركز: راقب الحي من حولك."],
+	["اقفز: اضغط «قفز»", "المركز: التعليق يمتص الصدمة."],
+	["قفزة مزدوجة: اضغط «قفز» مرتين", "المركز: القفزة الثانية في الهواء."],
+	["اندفاع: اضغط «اندفاع»", "المركز: اندفاعة قصيرة لتجاوز الفجوات."],
+	["تسلّق: ادفع نحو الجدار المصدوع", "المركز: المغناطيس يثبّتك على الجدار."],
+	["خطّاف: وجّه الكاميرا للعلامة واضغط «خطّاف»", "المركز: نقاط التعلّق على العوارض."],
+	["افتح الصندوق: اقترب منه واضغط الزر", "المركز: فيه خلية طاقة."],
+	["أدِر صمام الفيضان", "المركز: سيبدأ الماء بالارتفاع!"],
+	["اهرب للأعلى: تسلّق أو استخدم الخطّاف", "المركز: اصعد قبل أن يغمرك الماء!"],
+]
 
 func _ready() -> void:
 	test = "--test" in OS.get_cmdline_user_args()
@@ -144,9 +170,9 @@ func _map() -> Vector3:
 	var c1 := _gp(mr, "Chest_01")
 	var s1 := _gp(mr, "Switch_Flood_Valve_01")
 	var b1 := _gp(mr, "Break_01")
-	if c1 != Vector3.INF: inter.append(["5_Chest_And_Relic_Core", c1, 3.2, "تم فتح الصندوق"])
-	if s1 != Vector3.INF: inter.append(["8_Flood_Valve_Switch", s1, 3.2, "فُتح صمام الفيضان: اهرب للأعلى"])
-	if b1 != Vector3.INF: inter.append(["6_Breakable_Impact_Sequence", b1, 3.5, "تحطّم الحاجز"])
+	if c1 != Vector3.INF: inter.append(["5_Chest_And_Relic_Core", c1, 3.2, "تم فتح الصندوق", "افتح"]); chest_p = c1
+	if s1 != Vector3.INF: inter.append(["8_Flood_Valve_Switch", s1, 3.2, "فُتح صمام الفيضان: اهرب للأعلى", "أدِر الصمام"]); valve_p = s1
+	if b1 != Vector3.INF: inter.append(["6_Breakable_Impact_Sequence", b1, 3.5, "تحطّم الحاجز", "حطّم"])
 	print("MAP colliders=", n_col, " anchors=", anchors.size(), " autos=", autos.size(), " spawn=", sp)
 	return sp
 
@@ -204,13 +230,15 @@ func _ui() -> void:
 
 func _btns() -> Dictionary:
 	var s := ui.size
-	return {
+	var d := {
 		"jump": [Vector2(s.x - 110, s.y - 110), 54.0, "قفز"],
 		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
-		"act": [Vector2(s.x - 225, s.y - 175), 42.0, "تفاعل"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
 	}
+	if ctx_idx >= 0:
+		d["ctx"] = [Vector2(s.x - 225, s.y - 175), 48.0, String(inter[ctx_idx][4])]
+	return d
 
 func _draw_ui() -> void:
 	var b := _btns()
@@ -222,10 +250,32 @@ func _draw_ui() -> void:
 	if joy_id >= 0:
 		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.12))
 		ui.draw_circle(joy_p, 30.0, Color(1, 1, 1, 0.35))
+	if tut < TUT.size():
+		var done := tut_wait >= 0.0
+		ui.draw_rect(Rect2(16, 14, 470, 66), Color(0, 0, 0, 0.5))
+		ui.draw_rect(Rect2(16, 14, 5, 66), Color(0.3, 0.9, 0.6) if done else Color(0.25, 0.65, 1.0))
+		ui.draw_string(font, Vector2(26, 38), "التدريب %d / %d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 450, 15, Color(0.7, 0.8, 0.9))
+		ui.draw_string(font, Vector2(26, 62), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 450, 21, Color(1, 1, 1))
+		ui.draw_string(font, Vector2(26, 76), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 450, 13, Color(0.75, 0.85, 0.95))
+		var tg := _tut_target()
+		if tg != Vector3.INF and cam != null:
+			var sz := ui.size
+			var p := cam.unproject_position(tg)
+			if cam.is_position_behind(tg):
+				p = sz * 0.5 - (p - sz * 0.5)
+			p = Vector2(clampf(p.x, 40.0, sz.x - 40.0), clampf(p.y, 120.0, sz.y - 40.0))
+			var pulse := 1.0 + 0.15 * sin(Time.get_ticks_msec() / 220.0)
+			var r := 13.0 * pulse
+			ui.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(1.0, 0.85, 0.2, 0.9))
+			var dist := cam.global_position.distance_to(tg)
+			ui.draw_string(font, p + Vector2(-30, r + 18), "%d م" % int(dist), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 0.95, 0.6))
+	if ctx_idx >= 0:
+		var cb: Array = _btns()["ctx"]
+		ui.draw_arc(cb[0], cb[1] + 6.0 + 3.0 * sin(Time.get_ticks_msec() / 180.0), 0.0, TAU, 40, Color(1.0, 0.85, 0.2, 0.9), 3.0)
 	if msg_t > 0.0:
 		var w := ui.size.x
-		ui.draw_rect(Rect2(w * 0.5 - 260, 18, 520, 38), Color(0, 0, 0, 0.45))
-		ui.draw_string(font, Vector2(w * 0.5 - 260, 45), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 22, Color(1, 1, 1, 0.95))
+		ui.draw_rect(Rect2(w * 0.5 - 260, 92, 520, 38), Color(0, 0, 0, 0.45))
+		ui.draw_string(font, Vector2(w * 0.5 - 260, 119), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 22, Color(1, 1, 1, 0.95))
 
 func _say(t: String) -> void:
 	msg = t
@@ -248,7 +298,7 @@ func _press(k: String) -> void:
 		_dash()
 	elif k == "grap":
 		_grapple()
-	elif k == "act":
+	elif k == "ctx":
 		_interact()
 
 func _input(ev: InputEvent) -> void:
@@ -281,6 +331,7 @@ func _input(ev: InputEvent) -> void:
 			in_vec = Vector2(v.x / 70.0, -v.y / 70.0)
 		elif d.index == look_id:
 			yaw -= d.relative.x * 0.006
+			look_acc += absf(d.relative.x) * 0.006
 			pitch = clampf(pitch - d.relative.y * 0.006, -1.2, 0.9)
 		ui.queue_redraw()
 	elif ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo:
@@ -289,7 +340,7 @@ func _input(ev: InputEvent) -> void:
 		elif k == KEY_V: _press("view")
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
-		elif k == KEY_E: _press("act")
+		elif k == KEY_E: _press("ctx")
 
 func _kb() -> Vector2:
 	var v := Vector2.ZERO
@@ -297,8 +348,12 @@ func _kb() -> Vector2:
 	if Input.is_key_pressed(KEY_S): v.y -= 1.0
 	if Input.is_key_pressed(KEY_D): v.x += 1.0
 	if Input.is_key_pressed(KEY_A): v.x -= 1.0
-	if Input.is_key_pressed(KEY_LEFT): yaw += 0.03
-	if Input.is_key_pressed(KEY_RIGHT): yaw -= 0.03
+	if Input.is_key_pressed(KEY_LEFT):
+		yaw += 0.03
+		look_acc += 0.03
+	if Input.is_key_pressed(KEY_RIGHT):
+		yaw -= 0.03
+		look_acc += 0.03
 	return v
 
 func _face() -> Vector3:
@@ -307,6 +362,7 @@ func _face() -> Vector3:
 func _dash() -> void:
 	if dash_cd > 0.0 or climbing:
 		return
+	f_dash = true
 	dash_t = 0.22
 	dash_cd = 0.9
 	dash_dir = _face()
@@ -331,6 +387,7 @@ func _grapple() -> void:
 	if bp == Vector3.INF:
 		_say("لا نقطة تعلّق أمامك")
 		return
+	f_grap = true
 	gp_on = true
 	gp_t = bp
 	gp_time = 0.0
@@ -346,11 +403,12 @@ func _interact() -> void:
 			bd = d
 			best = i
 	if best < 0:
-		_say("لا شيء للتفاعل هنا")
 		return
 	var it: Array = inter[best]
 	_dplay(it[0])
 	_say(it[3])
+	if String(it[0]).begins_with("5_"): f_chest = true
+	if String(it[0]).begins_with("8_"): f_valve = true
 	shake = 0.25
 	if String(it[0]).begins_with("8_") and not flood_started:
 		flood_started = true
@@ -421,11 +479,13 @@ func _physics_process(dt: float) -> void:
 			air_jumps = 0
 			pl.velocity.y = -1.0
 			if jump_q:
+				f_jump = true
 				pl.velocity.y = JUMP
 				_play("2_Parkour_Suspension_Jump")
 		else:
 			pl.velocity.y -= GRAV * dt
 			if jump_q and air_jumps < 1:
+				f_djump = true
 				air_jumps += 1
 				pl.velocity.y = JUMP * 0.9
 				_play("2_Parkour_Suspension_Jump")
@@ -433,9 +493,12 @@ func _physics_process(dt: float) -> void:
 			var h := _wall(0.6)
 			if not h.is_empty() and _climbable(h["position"] as Vector3):
 				climbing = true
+				f_climb = true
 				climb_n = h["normal"] as Vector3
 	jump_q = false
 	pl.move_and_slide()
+	if pl.is_on_floor():
+		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
 	mech.rotation.y = mdl_yaw
 	if climbing:
 		_play("3_Grapple_And_MagClimb_Deploy")
@@ -494,10 +557,58 @@ func _world_triggers(dt: float) -> void:
 		_dplay("7_Tabletop_Walk_And_Water_Reaction")
 	in_walk = inside
 
+func _tut_ok() -> bool:
+	match tut:
+		0: return moved > 6.0
+		1: return look_acc > 1.0
+		2: return f_jump
+		3: return f_djump
+		4: return f_dash
+		5: return f_climb
+		6: return f_grap
+		7: return f_chest
+		8: return f_valve
+		9: return pl.global_position.y > 4.5
+	return false
+
+func _tut_target() -> Vector3:
+	match tut:
+		5:
+			if climb_pts.size() > 0: return (climb_pts[0] as Vector3) + Vector3(2.0, -1.5, 0)
+		6:
+			if anchors.size() > 0: return anchors[0]
+		7: return chest_p
+		8: return valve_p
+	return Vector3.INF
+
+func _tut_tick(dt: float) -> void:
+	if tut >= TUT.size():
+		return
+	if tut_wait >= 0.0:
+		tut_wait -= dt
+		if tut_wait < 0.0:
+			tut += 1
+			tut_wait = -1.0
+			moved = 0.0
+			look_acc = 0.0
+			f_jump = false; f_djump = false; f_dash = false; f_climb = false; f_grap = false; f_chest = false; f_valve = false
+			if tut >= TUT.size():
+				_say("اكتمل التدريب — الحي مفتوح لك")
+		return
+	if _tut_ok():
+		tut_wait = 1.1
+
 func _process(dt: float) -> void:
 	msg_t = maxf(0.0, msg_t - dt)
-	if msg_t > 0.0 or ui.visible:
-		ui.queue_redraw()
+	ctx_idx = -1
+	var bd := 1e9
+	for i in inter.size():
+		var d := pl.global_position.distance_to(inter[i][1] as Vector3)
+		if d < (inter[i][2] as float) and d < bd:
+			bd = d
+			ctx_idx = i
+	_tut_tick(dt)
+	ui.queue_redraw()
 	var head := pl.global_position + Vector3(0, 0.85, 0)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 	if tps:
@@ -562,67 +673,87 @@ func _tp(p: Vector3, y: float) -> void:
 	yaw = y
 	mdl_yaw = y
 
+var tt_last := -1
+var tt_t := 0.0
+var fired := {}
+func _at(t: float, k: String) -> bool:
+	if tt_t >= t and not fired.has(k):
+		fired[k] = true
+		return true
+	return false
+
+func _wall_spot() -> Vector3:
+	for dz in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0]:
+		var cand := _free_near(Vector3(-10.5, 0.3, -6.5 + dz), 0.0)
+		if cand.x < -10.0 and cand.x > -11.0:
+			return cand
+	return Vector3(-10.5, 0.3, -6.5)
+
 func _autotest(dt: float) -> void:
 	t_t += dt
-	var arg := OS.get_cmdline_user_args()
-	# 1) اجتياز + قفز مزدوج
-	if step == 0 and t_t > 1.2:
-		_shot("spawn")
-		test_in = Vector2(0, 1)
-		step = 1
-	elif step == 1 and t_t > 3.0:
-		jump_q = true
-		step = 2
-	elif step == 2 and t_t > 3.25:
-		jump_q = true
-		step = 3
-	elif step == 3 and t_t > 3.7:
-		_shot("tps")
+	if tut != tt_last:
+		print("TEST tut=", tut, " t=", snappedf(t_t, 0.1))
+		tt_last = tut
+		tt_t = 0.0
+		fired = {}
 		test_in = Vector2.ZERO
-		print("TEST walk pos=", pl.global_position, " air_jumps=", air_jumps)
-		# 2) تسلّق: قرب سور صدع 03 (-10.8, 3.2, -6.5) من الداخل
-		var cp := Vector3(-10.4, 0.3, -6.5)
-		for dz in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0]:
-			var cand := _free_near(Vector3(-10.5, 0.3, -6.5 + dz), 0.0)
-			if cand.x < -10.0 and cand.x > -11.0:
-				cp = cand
-				break
-		_tp(cp, PI / 2.0)
-		print("TEST climb start=", pl.global_position)
-		step = 4
-	elif step == 4 and t_t > 4.2:
-		test_in = Vector2(0, 1)
-		step = 5
-	elif step == 5 and t_t > 6.2:
-		print("TEST climb pos=", pl.global_position, " climbing=", climbing)
-		_shot("climb")
-		step = 6
-	elif step == 6 and t_t > 8.2:
-		print("TEST climb2 pos=", pl.global_position, " climbing=", climbing)
-		test_in = Vector2.ZERO
-		# 3) خطّاف: نحو Grapple_Anchor_03 (0,8.2,2)
-		_tp(_free_near(Vector3(3.0, 0.3, 10.0)), 0.0)
-		print("TEST grap start=", pl.global_position)
-		pitch = 0.45
-		step = 7
-	elif step == 7 and t_t > 8.8:
-		_grapple()
-		step = 8
-	elif step == 8 and t_t > 9.4:
-		_shot("grapple")
-		step = 9
-	elif step == 9 and t_t > 11.0:
-		print("TEST grapple pos=", pl.global_position, " on=", gp_on)
-		# 4) بوابة الشارع وبوابة القلعة
-		print("TEST autos=", autos.map(func(a): return [a[0], a[1]]))
-		_tp(_free_near((autos[0][1] as Vector3) + Vector3(0, 0, 5.0)), 0.0)
-		pitch = -0.1
-		step = 10
-	elif step == 10 and t_t > 12.0:
-		print("TEST anim=", danim.current_animation if danim != null else "none")
-		_shot("gate")
-		tps = false
-		step = 11
-	elif step == 11 and t_t > 12.6:
-		_shot("fps")
+	tt_t += dt
+	if t_t > 170.0:
+		print("TEST timeout tut=", tut)
 		get_tree().quit()
+	match tut:
+		0:
+			test_in = Vector2(0, 1)
+		1:
+			look_acc += 0.05
+		2:
+			if _at(0.3, "j"):
+				jump_q = true
+		3:
+			if _at(0.3, "j1"):
+				jump_q = true
+			elif fired.has("j1") and not pl.is_on_floor() and _at(0.0, "j2"):
+				jump_q = true
+		4:
+			if _at(0.3, "d"):
+				_dash()
+		5:
+			if _at(0.0, "tp"):
+				_tp(_wall_spot(), PI / 2.0)
+			elif tt_t > 0.5:
+				test_in = Vector2(0, 1)
+			if _at(2.5, "shot"):
+				_shot("climb")
+		6:
+			if _at(0.0, "tp"):
+				_tp(_free_near(Vector3(4.0, 0.3, 10.0)), 0.0)
+				pitch = 0.45
+			elif _at(0.8, "g"):
+				_grapple()
+		7:
+			if _at(0.0, "tp"):
+				_tp(_free_near(chest_p + Vector3(0, 0, 2.0), 3.0), PI)
+				pitch = -0.15
+			elif _at(0.8, "ctx"):
+				print("TEST ctx_idx=", ctx_idx)
+				_shot("ctx")
+			elif _at(1.2, "i"):
+				_interact()
+		8:
+			if _at(0.0, "tp"):
+				_tp(_free_near(valve_p + Vector3(0, 0, 2.0), 3.0), PI)
+			elif _at(0.8, "i"):
+				_interact()
+		9:
+			if _at(0.0, "tp"):
+				_tp(_free_near(Vector3(4.0, 0.3, 10.0)), 0.0)
+				pitch = 0.45
+			elif _at(0.8, "g"):
+				_grapple()
+			elif _at(4.0, "shot"):
+				_shot("escape")
+		_:
+			if tt_t > 1.5:
+				_shot("done")
+				print("TEST all done, y=", pl.global_position.y)
+				get_tree().quit()
