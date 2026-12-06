@@ -242,40 +242,54 @@ func _btns() -> Dictionary:
 
 func _draw_ui() -> void:
 	var b := _btns()
+	var tm := Time.get_ticks_msec() / 1000.0
 	for k in b:
 		var d: Array = b[k]
-		ui.draw_circle(d[0], d[1], Color(1, 1, 1, 0.16))
-		ui.draw_arc(d[0], d[1], 0.0, TAU, 40, Color(1, 1, 1, 0.5), 2.0)
-		ui.draw_string(font, d[0] + Vector2(-d[1], 8), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 20, Color(1, 1, 1, 0.92))
+		var main: bool = k == "ctx"
+		ui.draw_circle(d[0], d[1], Color(1.0, 0.82, 0.25, 0.92) if main else Color(0.05, 0.07, 0.1, 0.38))
+		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95), 2.0, true)
+		ui.draw_string(font, d[0] + Vector2(-d[1], 7), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 19, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
 	if joy_id >= 0:
-		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.12))
-		ui.draw_circle(joy_p, 30.0, Color(1, 1, 1, 0.35))
+		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.10))
+		ui.draw_arc(joy_o, 70.0, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
+		ui.draw_circle(joy_p, 28.0, Color(1, 1, 1, 0.45))
+	var c := ui.size * 0.5
+	ui.draw_circle(c, 2.5, Color(1, 1, 1, 0.8))
 	if tut < TUT.size():
 		var done := tut_wait >= 0.0
-		ui.draw_rect(Rect2(16, 14, 470, 66), Color(0, 0, 0, 0.5))
-		ui.draw_rect(Rect2(16, 14, 5, 66), Color(0.3, 0.9, 0.6) if done else Color(0.25, 0.65, 1.0))
-		ui.draw_string(font, Vector2(26, 38), "التدريب %d / %d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 450, 15, Color(0.7, 0.8, 0.9))
-		ui.draw_string(font, Vector2(26, 62), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 450, 21, Color(1, 1, 1))
-		ui.draw_string(font, Vector2(26, 76), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 450, 13, Color(0.75, 0.85, 0.95))
+		ui.draw_rect(Rect2(16, 14, 480, 74), Color(0.03, 0.05, 0.08, 0.62))
+		ui.draw_rect(Rect2(16, 14, 4, 74), Color(0.3, 0.9, 0.6) if done else Color(1.0, 0.82, 0.25))
+		ui.draw_rect(Rect2(20, 85, 476.0 * float(tut + (1 if done else 0)) / float(TUT.size()), 3), Color(1.0, 0.82, 0.25, 0.9))
+		ui.draw_string(font, Vector2(28, 36), "%d/%d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 100, 14, Color(1.0, 0.82, 0.25))
+		ui.draw_string(font, Vector2(28, 36), "الهدف", HORIZONTAL_ALIGNMENT_RIGHT, 460, 14, Color(0.7, 0.8, 0.9))
+		ui.draw_string(font, Vector2(28, 60), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 460, 21, Color(1, 1, 1))
+		ui.draw_string(font, Vector2(28, 79), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 460, 12, Color(0.72, 0.82, 0.92))
 		var tg := _tut_target()
 		if tg != Vector3.INF and cam != null:
 			var sz := ui.size
 			var p := cam.unproject_position(tg)
-			if cam.is_position_behind(tg):
+			var off := cam.is_position_behind(tg)
+			if off:
 				p = sz * 0.5 - (p - sz * 0.5)
 			p = Vector2(clampf(p.x, 40.0, sz.x - 40.0), clampf(p.y, 120.0, sz.y - 40.0))
-			var pulse := 1.0 + 0.15 * sin(Time.get_ticks_msec() / 220.0)
-			var r := 13.0 * pulse
-			ui.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(1.0, 0.85, 0.2, 0.9))
-			var dist := cam.global_position.distance_to(tg)
-			ui.draw_string(font, p + Vector2(-30, r + 18), "%d م" % int(dist), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 0.95, 0.6))
-	if ctx_idx >= 0:
+			var r := 11.0 + 1.5 * sin(tm * 4.0)
+			ui.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(1.0, 0.82, 0.25, 0.95))
+			ui.draw_arc(p, r + 7.0, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
+			ui.draw_string(font, p + Vector2(-30, r + 24), "%d م" % int(cam.global_position.distance_to(tg)), HORIZONTAL_ALIGNMENT_CENTER, 60, 15, Color(1, 0.95, 0.7))
+	if ctx_idx >= 0 and cam != null:
 		var cb: Array = _btns()["ctx"]
-		ui.draw_arc(cb[0], cb[1] + 6.0 + 3.0 * sin(Time.get_ticks_msec() / 180.0), 0.0, TAU, 40, Color(1.0, 0.85, 0.2, 0.9), 3.0)
+		ui.draw_arc(cb[0], cb[1] + 7.0 + 3.0 * sin(tm * 6.0), 0.0, TAU, 48, Color(1.0, 0.82, 0.25, 0.8), 2.5, true)
+		var wp: Vector3 = inter[ctx_idx][1] + Vector3(0, 1.3, 0)
+		if not cam.is_position_behind(wp):
+			var q := cam.unproject_position(wp)
+			ui.draw_rect(Rect2(q.x - 58, q.y - 18, 116, 30), Color(0.03, 0.05, 0.08, 0.7))
+			ui.draw_rect(Rect2(q.x - 58, q.y + 10, 116, 2), Color(1.0, 0.82, 0.25))
+			ui.draw_string(font, Vector2(q.x - 58, q.y + 4), String(inter[ctx_idx][4]), HORIZONTAL_ALIGNMENT_CENTER, 116, 17, Color(1, 1, 1))
 	if msg_t > 0.0:
 		var w := ui.size.x
-		ui.draw_rect(Rect2(w * 0.5 - 260, 92, 520, 38), Color(0, 0, 0, 0.45))
-		ui.draw_string(font, Vector2(w * 0.5 - 260, 119), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 22, Color(1, 1, 1, 0.95))
+		var a := clampf(msg_t / 0.4, 0.0, 1.0)
+		ui.draw_rect(Rect2(w * 0.5 - 260, ui.size.y - 74, 520, 36), Color(0.03, 0.05, 0.08, 0.6 * a))
+		ui.draw_string(font, Vector2(w * 0.5 - 260, ui.size.y - 49), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 20, Color(1, 1, 1, a))
 
 func _say(t: String) -> void:
 	msg = t
