@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رافع الملفات إلى GitHub</title>
+<style>
+:root{--bg:#0e1218;--c:#171e28;--c2:#1f2835;--t:#e8edf3;--a:#3ea6ff;--m:#8a97a8;--ok:#4cd08a;--er:#ff6b6b;--ln:#2c3746}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5f8;--c:#fff;--c2:#eef1f5;--t:#14202e;--m:#5b6877;--ln:#d5dce5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:16px;max-width:680px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 2px}.sub{color:var(--m);font-size:13px;margin:0 0 8px}
+.card{background:var(--c);border:1px solid var(--ln);border-radius:12px;padding:14px;margin:12px 0}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--a)}
+label{display:block;color:var(--m);font-size:13px;margin:10px 0 4px}
+input,select,button{width:100%;padding:12px;border-radius:8px;border:1px solid var(--ln);background:var(--c2);color:var(--t);font-size:16px}
+button{background:var(--a);color:#fff;border:0;margin-top:12px;font-weight:700}button.s{background:var(--c2);color:var(--t);border:1px solid var(--ln)}button:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1}
+small{color:var(--m);display:block;margin-top:6px;line-height:1.6}
+.f{background:var(--c2);border-radius:10px;padding:10px;margin-top:8px}
+.f b{font-size:14px;word-break:break-all}.bar{height:10px;background:var(--ln);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;width:0;background:var(--a);transition:width .2s}.bar.ok i{background:var(--ok)}.bar.er i{background:var(--er)}
+.st{font-size:12px;color:var(--m);direction:ltr;text-align:right}
+#log{white-space:pre-wrap;font:12px ui-monospace,monospace;max-height:240px;overflow:auto;direction:ltr;text-align:left}
+.ok{color:var(--ok)}.er{color:var(--er)}a{color:var(--a);word-break:break-all}
+</style></head><body>
+<h1>رافع الملفات إلى GitHub</h1>
+<p class="sub">رفع مباشر بلا تقسيم · نسبة وسرعة ووقت متبقٍ · حتى 2 جيجا للملف عبر Releases</p>
+
+<div class="card"><h2>١ · الحساب</h2>
+<label>التوكن (يُحفظ في متصفحك فقط)</label>
+<input id="tok" type="password" autocomplete="off" placeholder="github_pat_... أو ghp_...">
+<label>عنوان الوسيط (Cloudflare Worker) — اتركه فارغًا للاتصال المباشر</label><input id="px" placeholder="https://gh-uploader.xxx.workers.dev">
+<div class="row"><button class="s" id="chk">تحقق من التوكن</button><button class="s" id="load">تحميل المستودعات</button></div>
+<small>صلاحية Contents: Read and write على المستودع المطلوب تكفي لـ Releases. للتوكن الكلاسيكي: نطاق repo.</small>
+<div id="who"></div>
+</div>
+
+<div class="card"><h2>٢ · الوجهة</h2>
+<label>المستودع</label><select id="repo"></select>
+<label>طريقة الرفع</label>
+<select id="mode">
+<option value="rel">Release — حتى 2 جيجا للملف (الأفضل للملفات الكبيرة)</option>
+<option value="repo">داخل المستودع نفسه — حتى 70 ميجا للملف (بلا وسيط)</option>
+</select>
+<div id="relbox"><label>اسم الإصدار (tag)</label><input id="tag" value="assets"></div>
+<div id="repobox" style="display:none"><label>الفرع</label><input id="br" value="main"><label>المجلد (اختياري)</label><input id="dir" placeholder="mirage/assets"></div>
+</div>
+
+<div class="card"><h2>٣ · الملفات</h2>
+<input id="files" type="file" multiple>
+<div id="list"></div>
+<div class="bar" id="allbar" style="display:none"><i></i></div><div class="st" id="allst"></div>
+<button id="go">بدء الرفع</button>
+</div>
+
+<div class="card"><h2>السجل</h2><div id="log"></div></div>
+
+<script>
+const $=i=>document.getElementById(i);
+const log=(m,c)=>{const d=document.createElement('div');if(c)d.className=c;d.textContent=new Date().toLocaleTimeString()+'  '+m;$('log').prepend(d)};
+const PX=()=>($('px').value.trim().replace(/\/$/,''));
+const API=()=>PX()?PX()+'/api':'https://api.github.com',UP=()=>PX()?PX()+'/up':'https://uploads.github.com';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}};
+$('tok').value=ls('ghtok');$('px').value=ls('ghpx')||(location.protocol.startsWith('http')&&/workers\.dev|pages\.dev/.test(location.hostname)?location.origin:'');$('tag').value=ls('ghtag')||'assets';$('br').value=ls('ghbr')||'main';$('dir').value=ls('ghdir');
+const H=()=>({'Authorization':'Bearer '+$('tok').value.trim(),'Accept':'application/vnd.github+json'});
+const gh=(p,o={})=>fetch(API()+p,{...o,headers:{...H(),...(o.headers||{})}});
+const mb=n=>(n/1048576).toFixed(n>1e8?0:1)+' MB';
+const tm=s=>{if(!isFinite(s))return '--';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+$('mode').onchange=()=>{$('relbox').style.display=$('mode').value=='rel'?'':'none';$('repobox').style.display=$('mode').value=='rel'?'none':''};
+
+$('chk').onclick=async()=>{
+ ls('ghtok',$('tok').value.trim());ls('ghpx',$('px').value.trim());
+ try{const r=await gh('/user');
+  if(!r.ok){const t=await r.text();$('who').innerHTML='';log('التوكن مرفوض: '+r.status+' '+t.slice(0,120)+' — أنشئ توكنًا جديدًا وانسخه كاملًا بلا مسافات','er');return}
+  const u=await r.json();const sc=r.headers.get('x-oauth-scopes');
+  $('who').innerHTML='<small class="ok">التوكن صالح: '+u.login+(sc?' · النطاقات: '+sc:' · توكن دقيق (fine-grained)')+'</small>';
+  log('التوكن صالح: '+u.login,'ok')}
+ catch(e){log('تعذّر الاتصال بـ GitHub: '+e.message,'er')}};
+$('load').onclick=async()=>{
+ ls('ghtok',$('tok').value.trim());$('repo').innerHTML='';let p=1,n=0;
+ while(p<=5){const r=await gh('/user/repos?per_page=100&sort=pushed&page='+p);
+  if(!r.ok){log('فشل تحميل المستودعات: '+r.status,'er');return}
+  const a=await r.json();a.forEach(x=>{const o=document.createElement('option');o.value=x.full_name;o.textContent=x.full_name+(x.private?' 🔒':'');$('repo').appendChild(o);n++});
+  if(a.length<100)break;p++}
+ const last=ls('ghrepo');if(last)$('repo').value=last;
+ log('تم تحميل '+n+' مستودعًا','ok')};
+
+let items=[];
+$('files').onchange=()=>{
+ items=[...$('files').files].map(f=>({f,el:null}));$('list').innerHTML='';
+ items.forEach(it=>{const d=document.createElement('div');d.className='f';
+  d.innerHTML='<b></b><div class="bar"><i></i></div><div class="st"></div>';
+  d.querySelector('b').textContent=it.f.name+'  ('+mb(it.f.size)+')';
+  d.querySelector('.st').textContent='في الانتظار';$('list').appendChild(d);it.el=d})};
+function setp(it,loaded,total,t0,cls){
+ const e=it.el,pct=total?Math.floor(loaded/total*100):0,sp=loaded/Math.max(.001,(Date.now()-t0)/1000);
+ e.querySelector('.bar i').style.width=pct+'%';
+ e.querySelector('.st').textContent=pct+'% · '+mb(loaded)+' / '+mb(total)+' · '+mb(sp)+'/s · متبقٍ '+tm((total-loaded)/sp);
+ if(cls)e.querySelector('.bar').classList.add(cls)}
+const xhr=(m,url,h,body,onp)=>new Promise((res,rej)=>{
+ const x=new XMLHttpRequest();x.open(m,url);for(const k in h)x.setRequestHeader(k,h[k]);
+ if(onp)x.upload.onprogress=e=>{if(e.lengthComputable)onp(e.loaded,e.total)};
+ x.onload=()=>res({status:x.status,text:x.responseText});
+ x.onerror=()=>rej(new Error('انقطع الاتصال أو حُجب (CORS/شبكة)'));x.ontimeout=()=>rej(new Error('انتهت المهلة'));x.timeout=0;x.send(body)});
+
+async function relUpload(repo,tag,f,onp){
+ let r=await gh(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`),rel;
+ if(r.status==404){
+  r=await gh(`/repos/${repo}/releases`,{method:'POST',body:JSON.stringify({tag_name:tag,name:tag,body:'ملفات مرفوعة',draft:false,prerelease:false})});
+  if(!r.ok)throw new Error('إنشاء الإصدار فشل '+r.status+' '+(await r.text()).slice(0,140));rel=await r.json()}
+ else if(r.ok)rel=await r.json();else throw new Error('قراءة الإصدار فشلت '+r.status+' '+(await r.text()).slice(0,140));
+ const ex=(rel.assets||[]).find(a=>a.name===f.name.replace(/ /g,'.'));
+ if(ex)await gh(`/repos/${repo}/releases/assets/${ex.id}`,{method:'DELETE'});
+ const x=await xhr('POST',`${UP()}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(f.name)}`,{...H(),'Content-Type':f.type||'application/octet-stream'},f,onp);
+ if(x.status!=201)throw new Error('الرفع فشل '+x.status+' '+x.text.slice(0,160));
+ return JSON.parse(x.text).browser_download_url}
+async function repoUpload(repo,br,dir,f,onp){
+ if(f.size>70*1048576)throw new Error('أكبر من 70 ميجا: استخدم طريقة Release');
+ const path=(dir?dir.replace(/^\/|\/$/g,'')+'/':'')+f.name,enc=path.split('/').map(encodeURIComponent).join('/');
+ let sha;const g=await gh(`/repos/${repo}/contents/${enc}?ref=${encodeURIComponent(br)}`);if(g.ok)sha=(await g.json()).sha;
+ const b=await new Promise((s,j)=>{const fr=new FileReader();fr.onload=()=>s(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(f)});
+ const body=JSON.stringify({message:'upload '+f.name,content:b,branch:br,...(sha?{sha}:{})});
+ const x=await xhr('PUT',`${API()}/repos/${repo}/contents/${enc}`,{...H(),'Content-Type':'application/json'},body,(l,t)=>onp(l/t*f.size,f.size));
+ if(x.status!=200&&x.status!=201)throw new Error('الرفع فشل '+x.status+' '+x.text.slice(0,160));
+ return `https://github.com/${repo}/blob/${br}/${path}`}
+
+$('go').onclick=async()=>{
+ const repo=$('repo').value,mode=$('mode').value;
+ if(!repo||!items.length||!$('tok').value.trim()){log('أدخل التوكن، حمّل المستودعات، واختر الملفات','er');return}
+ ls('ghtok',$('tok').value.trim());ls('ghpx',$('px').value.trim());ls('ghrepo',repo);ls('ghtag',$('tag').value);ls('ghbr',$('br').value);ls('ghdir',$('dir').value);
+ $('go').disabled=true;$('allbar').style.display='';
+ const total=items.reduce((a,i)=>a+i.f.size,0);let done=0;const T0=Date.now();
+ for(const it of items){
+  const t0=Date.now();it.el.querySelector('.bar').className='bar';
+  try{
+   const onp=(l,t)=>{setp(it,l,t,t0);const all=done+l,p=all/total,sp=all/Math.max(.001,(Date.now()-T0)/1000);
+    $('allbar').firstChild.style.width=(p*100)+'%';$('allst').textContent='الإجمالي '+Math.floor(p*100)+'% · '+mb(all)+' / '+mb(total)+' · متبقٍ '+tm((total-all)/sp)};
+   log('رفع '+it.f.name+' ...');
+   const url=mode=='rel'?await relUpload(repo,($('tag').value.trim()||'assets'),it.f,onp):await repoUpload(repo,$('br').value.trim()||'main',$('dir').value.trim(),it.f,onp);
+   setp(it,it.f.size,it.f.size,t0,'ok');it.el.querySelector('.st').innerHTML='اكتمل 100% · <a href="'+url+'" target="_blank" rel="noopener">الرابط</a>';
+   log('تم '+it.f.name+'  '+url,'ok')}
+  catch(e){it.el.querySelector('.bar').classList.add('er');it.el.querySelector('.st').textContent='فشل: '+e.message;log('فشل '+it.f.name+': '+e.message,'er')}
+  done+=it.f.size}
+ $('go').disabled=false;log('انتهى','ok')};
+</script></body></html>

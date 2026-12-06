@@ -26,6 +26,7 @@ small{color:var(--m);display:block;margin-top:6px;line-height:1.6}
 <div class="card"><h2>١ · الحساب</h2>
 <label>التوكن (يُحفظ في متصفحك فقط)</label>
 <input id="tok" type="password" autocomplete="off" placeholder="github_pat_... أو ghp_...">
+<label>عنوان الوسيط (Cloudflare Worker) — اتركه فارغًا للاتصال المباشر</label><input id="px" placeholder="https://gh-uploader.xxx.workers.dev">
 <div class="row"><button class="s" id="chk">تحقق من التوكن</button><button class="s" id="load">تحميل المستودعات</button></div>
 <small>صلاحية Contents: Read and write على المستودع المطلوب تكفي لـ Releases. للتوكن الكلاسيكي: نطاق repo.</small>
 <div id="who"></div>
@@ -36,7 +37,7 @@ small{color:var(--m);display:block;margin-top:6px;line-height:1.6}
 <label>طريقة الرفع</label>
 <select id="mode">
 <option value="rel">Release — حتى 2 جيجا للملف (الأفضل للملفات الكبيرة)</option>
-<option value="repo">داخل المستودع نفسه — حتى 50 ميجا للملف</option>
+<option value="repo">داخل المستودع نفسه — حتى 70 ميجا للملف (بلا وسيط)</option>
 </select>
 <div id="relbox"><label>اسم الإصدار (tag)</label><input id="tag" value="assets"></div>
 <div id="repobox" style="display:none"><label>الفرع</label><input id="br" value="main"><label>المجلد (اختياري)</label><input id="dir" placeholder="mirage/assets"></div>
@@ -54,17 +55,18 @@ small{color:var(--m);display:block;margin-top:6px;line-height:1.6}
 <script>
 const $=i=>document.getElementById(i);
 const log=(m,c)=>{const d=document.createElement('div');if(c)d.className=c;d.textContent=new Date().toLocaleTimeString()+'  '+m;$('log').prepend(d)};
-const API='https://api.github.com',UP='https://uploads.github.com';
+const PX=()=>($('px').value.trim().replace(/\/$/,''));
+const API=()=>PX()?PX()+'/api':'https://api.github.com',UP=()=>PX()?PX()+'/up':'https://uploads.github.com';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}};
-$('tok').value=ls('ghtok');$('tag').value=ls('ghtag')||'assets';$('br').value=ls('ghbr')||'main';$('dir').value=ls('ghdir');
+$('tok').value=ls('ghtok');$('px').value=ls('ghpx')||(location.protocol.startsWith('http')&&/workers\.dev|pages\.dev/.test(location.hostname)?location.origin:'');$('tag').value=ls('ghtag')||'assets';$('br').value=ls('ghbr')||'main';$('dir').value=ls('ghdir');
 const H=()=>({'Authorization':'Bearer '+$('tok').value.trim(),'Accept':'application/vnd.github+json'});
-const gh=(p,o={})=>fetch(API+p,{...o,headers:{...H(),...(o.headers||{})}});
+const gh=(p,o={})=>fetch(API()+p,{...o,headers:{...H(),...(o.headers||{})}});
 const mb=n=>(n/1048576).toFixed(n>1e8?0:1)+' MB';
 const tm=s=>{if(!isFinite(s))return '--';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 $('mode').onchange=()=>{$('relbox').style.display=$('mode').value=='rel'?'':'none';$('repobox').style.display=$('mode').value=='rel'?'none':''};
 
 $('chk').onclick=async()=>{
- ls('ghtok',$('tok').value.trim());
+ ls('ghtok',$('tok').value.trim());ls('ghpx',$('px').value.trim());
  try{const r=await gh('/user');
   if(!r.ok){const t=await r.text();$('who').innerHTML='';log('التوكن مرفوض: '+r.status+' '+t.slice(0,120)+' — أنشئ توكنًا جديدًا وانسخه كاملًا بلا مسافات','er');return}
   const u=await r.json();const sc=r.headers.get('x-oauth-scopes');
@@ -106,23 +108,23 @@ async function relUpload(repo,tag,f,onp){
  else if(r.ok)rel=await r.json();else throw new Error('قراءة الإصدار فشلت '+r.status+' '+(await r.text()).slice(0,140));
  const ex=(rel.assets||[]).find(a=>a.name===f.name.replace(/ /g,'.'));
  if(ex)await gh(`/repos/${repo}/releases/assets/${ex.id}`,{method:'DELETE'});
- const x=await xhr('POST',`${UP}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(f.name)}`,{...H(),'Content-Type':f.type||'application/octet-stream'},f,onp);
+ const x=await xhr('POST',`${UP()}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(f.name)}`,{...H(),'Content-Type':f.type||'application/octet-stream'},f,onp);
  if(x.status!=201)throw new Error('الرفع فشل '+x.status+' '+x.text.slice(0,160));
  return JSON.parse(x.text).browser_download_url}
 async function repoUpload(repo,br,dir,f,onp){
- if(f.size>50*1048576)throw new Error('أكبر من 50 ميجا: استخدم طريقة Release');
+ if(f.size>70*1048576)throw new Error('أكبر من 70 ميجا: استخدم طريقة Release');
  const path=(dir?dir.replace(/^\/|\/$/g,'')+'/':'')+f.name,enc=path.split('/').map(encodeURIComponent).join('/');
  let sha;const g=await gh(`/repos/${repo}/contents/${enc}?ref=${encodeURIComponent(br)}`);if(g.ok)sha=(await g.json()).sha;
  const b=await new Promise((s,j)=>{const fr=new FileReader();fr.onload=()=>s(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(f)});
  const body=JSON.stringify({message:'upload '+f.name,content:b,branch:br,...(sha?{sha}:{})});
- const x=await xhr('PUT',`${API}/repos/${repo}/contents/${enc}`,{...H(),'Content-Type':'application/json'},body,(l,t)=>onp(l/t*f.size,f.size));
+ const x=await xhr('PUT',`${API()}/repos/${repo}/contents/${enc}`,{...H(),'Content-Type':'application/json'},body,(l,t)=>onp(l/t*f.size,f.size));
  if(x.status!=200&&x.status!=201)throw new Error('الرفع فشل '+x.status+' '+x.text.slice(0,160));
  return `https://github.com/${repo}/blob/${br}/${path}`}
 
 $('go').onclick=async()=>{
  const repo=$('repo').value,mode=$('mode').value;
  if(!repo||!items.length||!$('tok').value.trim()){log('أدخل التوكن، حمّل المستودعات، واختر الملفات','er');return}
- ls('ghtok',$('tok').value.trim());ls('ghrepo',repo);ls('ghtag',$('tag').value);ls('ghbr',$('br').value);ls('ghdir',$('dir').value);
+ ls('ghtok',$('tok').value.trim());ls('ghpx',$('px').value.trim());ls('ghrepo',repo);ls('ghtag',$('tag').value);ls('ghbr',$('br').value);ls('ghdir',$('dir').value);
  $('go').disabled=true;$('allbar').style.display='';
  const total=items.reduce((a,i)=>a+i.f.size,0);let done=0;const T0=Date.now();
  for(const it of items){
