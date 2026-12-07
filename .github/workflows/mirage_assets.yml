@@ -1,0 +1,18 @@
+name: mirage-assets
+on:
+  push:
+    paths: ["mirage/assets_src/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ingest_assets.py
+      - name: commit manifest
+        run: |
+          git config user.name ingest; git config user.email ingest@users.noreply.github.com
+          git add mirage/assets/manifest.json mirage/assets/lib && git commit -qm "ingest assets [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main

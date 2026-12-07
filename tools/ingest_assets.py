@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""يستقبل خامات/نماذج (zip أو مجلدات) من mirage/assets_src، يفكّها، يتحقق من الأسماء الممنوعة
+وكمال خرائط PBR، ويولّد mirage/assets/manifest.json يقرأه mirage/lib/matlib.gd.
+الاستخدام: python3 tools/ingest_assets.py [--check] [--strict]"""
+import json, os, re, sys, zipfile, shutil, pathlib
+
+SRC = pathlib.Path("mirage/assets_src"); DST = pathlib.Path("mirage/assets/lib")
+BANNED = re.compile(r"(tree|grass|plant|flower|bush|palm|leaf|fern|moss|animal|bird|cat|dog|horse|human|person|man|woman|skull|bone|blood|cross|mosque|church)", re.I)
+MAPS = {"albedo": r"(diff|albedo|color|basecolor)", "normal": r"(nor_gl|normal_gl|normal)", "rough": r"rough", "ao": r"(_ao|occlusion)", "disp": r"(disp|height)"}
+IMG = (".jpg", ".jpeg", ".png", ".exr", ".hdr", ".webp")
+
+def unzip_all():
+    if not SRC.exists(): return
+    for z in SRC.rglob("*.zip"):
+        out = DST / z.stem
+        if out.exists(): continue
+        out.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(z) as f: f.extractall(out)
+        print("unzipped", z.name)
+    for d in [p for p in SRC.iterdir() if p.is_dir()]:
+        out = DST / d.name
+        if not out.exists():
+            shutil.copytree(d, out); print("copied", d.name)
+
+def build():
+    man = {"materials": {}, "models": {}, "hdri": {}, "problems": []}
+    dirs = sorted(p for p in DST.iterdir() if p.is_dir()) if DST.exists() else []
+    for d in dirs:
+        if BANNED.search(d.name):
+            man["problems"].append("اسم ممنوع: " + d.name); continue
+        files = [f for f in d.rglob("*") if f.is_file()]
+        rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
+        gl = [f for f in files if f.suffix.lower() in (".glb", ".gltf")]
+        hd = [f for f in files if f.suffix.lower() in (".hdr", ".exr")]
+        if gl:
+            man["models"][d.name] = rel(gl[0])
+        elif hd and not any(re.search(MAPS["albedo"], f.stem, re.I) for f in files):
+            man["hdri"][d.name] = rel(hd[0])
+        else:
+            m = {}
+            for k, pat in MAPS.items():
+                for f in files:
+                    if f.suffix.lower() in IMG and re.search(pat, f.stem, re.I):
+                        m[k] = rel(f); break
+            miss = [k for k in ("albedo", "normal", "rough") if k not in m]
+            if miss: man["problems"].append(f"{d.name}: ينقص {miss}")
+            man["materials"][d.name] = m
+    pathlib.Path("mirage/assets").mkdir(parents=True, exist_ok=True)
+    pathlib.Path("mirage/assets/manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf8")
+    print(f"مواد {len(man['materials'])} | نماذج {len(man['models'])} | HDRI {len(man['hdri'])} | مشاكل {len(man['problems'])}")
+    for p in man["problems"]: print(" ⚠", p)
+    return man
+
+if __name__ == "__main__":
+    if "--check" not in sys.argv: unzip_all()
+    man = build()
+    sys.exit(1 if man["problems"] and "--strict" in sys.argv else 0)
