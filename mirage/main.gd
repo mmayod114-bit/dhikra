@@ -14,6 +14,17 @@ var pitch := -0.2
 var tps := true
 var in_vec := Vector2.ZERO
 var jump_q := false
+var jump_held := false
+var coyote := 0.0
+var jbuf := 0.0
+var pressed := {}
+var btn_touch := {}
+var cam_p := Vector3.ZERO
+var cam_init := false
+var fov_now := 70.0
+var was_air := false
+var land_dip := 0.0
+var look_v := Vector2.ZERO
 var touches := {}
 var joy_id := -1
 var joy_o := Vector2.ZERO
@@ -246,9 +257,17 @@ func _draw_ui() -> void:
 	for k in b:
 		var d: Array = b[k]
 		var main: bool = k == "ctx"
+		var pr: float = float(pressed.get(k, 0.0))
+		if pr > 0.0:
+			pressed[k] = maxf(0.0, pr - 0.016)
+			ui.queue_redraw()
+		d = [d[0], d[1] * (1.0 - 0.1 * clampf(pr / 0.14, 0.0, 1.0)), d[2]]
 		ui.draw_circle(d[0], d[1], Color(1.0, 0.82, 0.25, 0.92) if main else Color(0.05, 0.07, 0.1, 0.38))
 		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95), 2.0, true)
 		ui.draw_string(font, d[0] + Vector2(-d[1], 7), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 19, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
+	if dash_cd > 0.0 and b.has("dash"):
+		var dd: Array = b["dash"]
+		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
 	if joy_id >= 0:
 		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.10))
 		ui.draw_arc(joy_o, 70.0, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
@@ -304,8 +323,13 @@ func _btn_at(p: Vector2) -> String:
 	return ""
 
 func _press(k: String) -> void:
+	pressed[k] = 0.14
+	if not test:
+		Input.vibrate_handheld(18)
 	if k == "jump":
 		jump_q = true
+		jump_held = true
+		jbuf = 0.13
 	elif k == "view":
 		tps = not tps
 	elif k == "dash":
@@ -321,6 +345,7 @@ func _input(ev: InputEvent) -> void:
 		if e.pressed:
 			var k := _btn_at(e.position)
 			if k != "":
+				btn_touch[e.index] = k
 				_press(k)
 			elif e.position.x < ui.size.x * 0.45 and joy_id < 0:
 				joy_id = e.index
@@ -329,6 +354,9 @@ func _input(ev: InputEvent) -> void:
 			elif look_id < 0:
 				look_id = e.index
 		else:
+			if btn_touch.get(e.index, "") == "jump":
+				jump_held = false
+			btn_touch.erase(e.index)
 			if e.index == joy_id:
 				joy_id = -1
 				in_vec = Vector2.ZERO
@@ -342,12 +370,17 @@ func _input(ev: InputEvent) -> void:
 			if v.length() > 70.0:
 				v = v.normalized() * 70.0
 			joy_p = joy_o + v
-			in_vec = Vector2(v.x / 70.0, -v.y / 70.0)
+			var m := v.length() / 70.0
+			m = 0.0 if m < 0.12 else pow((m - 0.12) / 0.88, 1.15)
+			in_vec = Vector2(v.x, -v.y).normalized() * m if v.length() > 0.5 else Vector2.ZERO
 		elif d.index == look_id:
-			yaw -= d.relative.x * 0.006
-			look_acc += absf(d.relative.x) * 0.006
-			pitch = clampf(pitch - d.relative.y * 0.006, -1.2, 0.9)
+			var lv := d.relative * (0.0052 if tps else 0.0044)
+			yaw -= lv.x
+			look_acc += absf(lv.x)
+			pitch = clampf(pitch - lv.y, -1.2, 0.9)
 		ui.queue_redraw()
+	elif ev is InputEventKey and not (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_SPACE:
+		jump_held = false
 	elif ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo:
 		var k := (ev as InputEventKey).keycode
 		if k == KEY_SPACE: _press("jump")
@@ -486,23 +519,42 @@ func _physics_process(dt: float) -> void:
 		pl.velocity.y = 0.0
 	else:
 		var hv := Vector2(pl.velocity.x, pl.velocity.z)
-		hv = hv.lerp(Vector2(dir.x, dir.z) * SPD, minf(1.0, dt * 10.0))
+		var onf := pl.is_on_floor()
+		var tgt := Vector2(dir.x, dir.z) * SPD * clampf(iv.length() * 1.15, 0.0, 1.0)
+		var rate := 0.0
+		if onf:
+			rate = 9.0 if tgt.length() > 0.1 else 14.0
+		else:
+			rate = 3.2 if tgt.length() > 0.1 else 0.8
+		hv = hv.lerp(tgt, minf(1.0, dt * rate))
 		pl.velocity.x = hv.x
 		pl.velocity.z = hv.y
-		if pl.is_on_floor():
+		coyote = 0.12 if onf else maxf(0.0, coyote - dt)
+		jbuf = maxf(0.0, jbuf - dt)
+		if jump_q:
+			jbuf = 0.13
+		if onf:
 			air_jumps = 0
 			pl.velocity.y = -1.0
-			if jump_q:
-				f_jump = true
-				pl.velocity.y = JUMP
-				_play("2_Parkour_Suspension_Jump")
+			if was_air:
+				land_dip = 0.12
 		else:
-			pl.velocity.y -= GRAV * dt
-			if jump_q and air_jumps < 1:
-				f_djump = true
-				air_jumps += 1
-				pl.velocity.y = JUMP * 0.9
-				_play("2_Parkour_Suspension_Jump")
+			pl.velocity.y -= GRAV * dt * (1.5 if pl.velocity.y < 0.0 else 1.0)
+			if pl.velocity.y > 0.0 and not jump_held and not test:
+				pl.velocity.y -= GRAV * dt * 1.2
+		was_air = not onf
+		if jbuf > 0.0 and (onf or coyote > 0.0):
+			f_jump = true
+			pl.velocity.y = JUMP
+			jbuf = 0.0
+			coyote = 0.0
+			_play("2_Parkour_Suspension_Jump")
+		elif jump_q and not onf and air_jumps < 1:
+			f_djump = true
+			air_jumps += 1
+			pl.velocity.y = JUMP * 0.9
+			jbuf = 0.0
+			_play("2_Parkour_Suspension_Jump")
 		if iv.y > 0.2 and not pl.is_on_floor() or iv.y > 0.5:
 			var h := _wall(0.6)
 			if not h.is_empty() and _climbable(h["position"] as Vector3):
@@ -633,11 +685,23 @@ func _process(dt: float) -> void:
 		var pos := want
 		if not h.is_empty():
 			pos = (h["position"] as Vector3) - (want - head).normalized() * 0.25
-		cam.global_position = pos
+		if not cam_init:
+			cam_p = pos
+			cam_init = true
+		cam_p = cam_p.lerp(pos, 1.0 - exp(-dt * 16.0))
+		if not h.is_empty():
+			cam_p = pos
+		cam.global_position = cam_p
 	else:
 		mech.visible = false
 		cam.global_position = pl.global_position + Vector3(0, 0.62, 0) + _face() * 0.25
 	cam.global_basis = b
+	land_dip = maxf(0.0, land_dip - dt)
+	cam.global_position.y -= land_dip * 0.5
+	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
+	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0)
+	fov_now = lerpf(fov_now, tf, 1.0 - exp(-dt * 8.0))
+	cam.fov = fov_now
 	if shake > 0.0:
 		shake = maxf(0.0, shake - dt)
 		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.12
