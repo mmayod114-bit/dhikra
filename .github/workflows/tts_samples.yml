@@ -1,0 +1,35 @@
+name: tts-samples
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/tts_samples.yml"]
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: edge-tts
+        continue-on-error: true
+        run: |
+          pip install edge-tts >/dev/null
+          mkdir -p samples
+          T="مرحبًا بكم في المركز. تحرّكوا بحذر، فالماء يرتفع، واصعدوا قبل أن يغمر الحيّ القديم."
+          for v in ar-SA-HamedNeural ar-SA-ZariyahNeural ar-EG-ShakirNeural ar-LY-OmarNeural ar-LY-ImanNeural ar-AE-HamdanNeural; do
+            edge-tts --voice $v --text "$T" --write-media samples/edge_$v.mp3 || echo "fail $v"
+          done
+      - name: piper
+        continue-on-error: true
+        run: |
+          pip install piper-tts >/dev/null
+          B=https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/medium
+          curl -sfL -o k.onnx $B/ar_JO-kareem-medium.onnx && curl -sfL -o k.onnx.json $B/ar_JO-kareem-medium.onnx.json
+          echo "مرحبًا بكم في المركز. تحرّكوا بحذر، فالماء يرتفع، واصعدوا قبل أن يغمر الحيّ القديم." | piper -m k.onnx -f samples/piper_kareem.wav
+      - name: commit
+        run: |
+          ls -la samples
+          find samples -size 0 -delete
+          git config user.name tts; git config user.email tts@users.noreply.github.com
+          git add samples && git commit -qm "tts samples [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
