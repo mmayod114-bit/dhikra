@@ -38,11 +38,27 @@ def lahajati(text, cfg, dst):
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
+import re
+
+def _wq(w):
+    w = w.replace("\u064B\u0627", "\u064E\u0627")
+    w = re.sub("\u0629[\u064B-\u0650]*$", "\u0647\u0652", w)
+    w = re.sub("[\u064B-\u0650]+$", "", w)
+    if w and "\u0621" <= w[-1] <= "\u064A" and w[-1] not in "\u0627\u0622\u0649\u0648\u064A\u0621":
+        w += "\u0652"
+    return w
+
+def waqf(t):
+    """وقف طبيعي: آخر كل جملة/عبارة ساكن (بلا حركة إعراب) وتاء التأنيث تُنطق هاءً."""
+    t = re.sub(r"^[^:]{1,20}:\s*", "", t)
+    return re.sub(r"([\u0621-\u0652]+)(\s*[\u060C.!\u061F?:\u061B]|\s*$)", lambda m: _wq(m.group(1)) + m.group(2), t)
+
 def gem(ln, d, dst):
     from gemini_tts import gemini_tts
     c = d["cast"][ln["who"]]
-    style = "بالفصحى، " + c["base"] + (("، " + ln["tone"]) if ln.get("tone") else "")
-    return gemini_tts(ln["text"], c["voice"], style, str(dst))
+    style = ("بالفصحى، " + c["base"] + (("، " + ln["tone"]) if ln.get("tone") else "")
+             + ". إلقاء بشري طبيعي فيه نفَس ووقفات قصيرة وتفاوت في السرعة لا آلي ولا منتظم، وعند الوقف في آخر الكلمة قبل الفاصلة والنقطة يكون الحرف الأخير ساكنًا بلا حركة إعراب، والتاء المربوطة تُنطق هاءً ساكنة")
+    return gemini_tts(waqf(ln["text"]), c["voice"], style, str(dst))
 
 async def main():
     for f in sorted(pathlib.Path("mirage/dialog").glob("*.json")):
@@ -58,7 +74,7 @@ async def main():
             raw = out / (ln["id"] + ".mp3")
             if d.get("engine") == "gemini":
                 c = d["cast"][ln["who"]]
-                voice = c["voice"] + ln.get("tone", "") + c["base"]
+                voice = "v2" + c["voice"] + ln.get("tone", "") + c["base"]
                 h = hashlib.md5((ln["text"] + voice).encode()).hexdigest()
                 if dst.exists() and old.get(ln["id"]) == h: continue
                 raw = out / (ln["id"] + ".wav")
