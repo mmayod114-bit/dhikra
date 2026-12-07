@@ -13,6 +13,9 @@ jobs:
       - run: pip install edge-tts && sudo apt-get install -y -qq ffmpeg >/dev/null
       - env:
           LAHAJATI_API_KEY: ${{ secrets.LAHAJATI_API_KEY }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
         run: python3 tools/dub.py
       - name: commit audio
         run: |

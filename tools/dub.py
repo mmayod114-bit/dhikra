@@ -2,7 +2,7 @@
 """دبلجة سيناريوهات اللعبة: mirage/dialog/*.json -> mirage/assets/audio/<ملف>/<id>.ogg
 بدون مفاتيح: edge-tts (خدمة القراءة في Edge، مجانية وغير رسمية). مؤثر راديو اختياري عبر ffmpeg.
 لا موسيقى؛ أصوات راديو فقط. يتخطى ما هو موجود (استئناف آمن). pip install edge-tts"""
-import asyncio, json, os, pathlib, subprocess, hashlib, urllib.request
+import sys, asyncio, json, os, pathlib, subprocess, hashlib, urllib.request
 try:
     import edge_tts
 except Exception:
@@ -36,6 +36,14 @@ def lahajati(text, cfg, dst):
     except Exception as e:
         print("  فشل lahajati", str(e)[:120]); return False
 
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+
+def gem(ln, d, dst):
+    from gemini_tts import gemini_tts
+    c = d["cast"][ln["who"]]
+    style = "بالفصحى، " + c["base"] + (("، " + ln["tone"]) if ln.get("tone") else "")
+    return gemini_tts(ln["text"], c["voice"], style, str(dst))
+
 async def main():
     for f in sorted(pathlib.Path("mirage/dialog").glob("*.json")):
         d = json.loads(f.read_text(encoding="utf8"))
@@ -48,7 +56,14 @@ async def main():
             dst = out / (ln["id"] + ".ogg")
             if dst.exists() and old.get(ln["id"]) == h: continue
             raw = out / (ln["id"] + ".mp3")
-            if d.get("engine") == "lahajati":
+            if d.get("engine") == "gemini":
+                c = d["cast"][ln["who"]]
+                voice = c["voice"] + ln.get("tone", "") + c["base"]
+                h = hashlib.md5((ln["text"] + voice).encode()).hexdigest()
+                if dst.exists() and old.get(ln["id"]) == h: continue
+                raw = out / (ln["id"] + ".wav")
+                used = "gemini:" + c["voice"] if gem(ln, d, raw) else None
+            elif d.get("engine") == "lahajati":
                 cfg = {**d["lahajati"], **ln.get("lahajati", {})}
                 used = "lahajati" if lahajati(ln["text"], cfg, raw) else None
             else:
