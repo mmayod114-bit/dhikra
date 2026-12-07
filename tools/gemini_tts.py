@@ -29,7 +29,12 @@ def gemini_tts(text, voice, style, out):
             r = json.load(urllib.request.urlopen(req, timeout=120))
             b = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
             pcm = pathlib.Path(str(out) + ".pcm"); pcm.write_bytes(b)
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(pcm), str(out)], check=True)
+            try:
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(pcm), str(out)], check=True)
+            except Exception:
+                import wave
+                with wave.open(str(out), "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b)
             pcm.unlink(); return True
         except Exception as e:
             print("  فشل", m, str(e)[:100])
