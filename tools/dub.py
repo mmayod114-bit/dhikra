@@ -2,8 +2,11 @@
 """دبلجة سيناريوهات اللعبة: mirage/dialog/*.json -> mirage/assets/audio/<ملف>/<id>.ogg
 بدون مفاتيح: edge-tts (خدمة القراءة في Edge، مجانية وغير رسمية). مؤثر راديو اختياري عبر ffmpeg.
 لا موسيقى؛ أصوات راديو فقط. يتخطى ما هو موجود (استئناف آمن). pip install edge-tts"""
-import asyncio, json, pathlib, subprocess, hashlib
-import edge_tts
+import asyncio, json, os, pathlib, subprocess, hashlib, urllib.request
+try:
+    import edge_tts
+except Exception:
+    edge_tts = None
 
 OUT = pathlib.Path("mirage/assets/audio")
 RADIO = "highpass=f=400,lowpass=f=3200,acompressor=threshold=-18dB:ratio=6,volume=1.6"
@@ -17,6 +20,22 @@ async def say(text, voice, fallback, dst):
             print("  فشل", v, str(e)[:80])
     return None
 
+def lahajati(text, cfg, dst):
+    k = os.environ.get("LAHAJATI_API_KEY", "").strip()
+    if not k:
+        print("  لا يوجد LAHAJATI_API_KEY"); return False
+    body = {"text": text, "id_voice": str(cfg["voice_id"]), "input_mode": "0",
+            "performance_id": str(cfg.get("performance_id", "")), "dialect_id": str(cfg.get("dialect_id", ""))}
+    if cfg.get("custom_prompt"):
+        body["input_mode"] = "1"; body["custom_prompt_text"] = cfg["custom_prompt"]
+    req = urllib.request.Request("https://lahajati.ai/api/v1/text-to-speech-absolute-control", json.dumps(body).encode(),
+                                 {"Authorization": "Bearer " + k, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            dst.write_bytes(r.read()); return True
+    except Exception as e:
+        print("  فشل lahajati", str(e)[:120]); return False
+
 async def main():
     for f in sorted(pathlib.Path("mirage/dialog").glob("*.json")):
         d = json.loads(f.read_text(encoding="utf8"))
@@ -29,7 +48,11 @@ async def main():
             dst = out / (ln["id"] + ".ogg")
             if dst.exists() and old.get(ln["id"]) == h: continue
             raw = out / (ln["id"] + ".mp3")
-            used = await say(ln["text"], voice, d.get("fallback", "ar-SA-HamedNeural"), raw)
+            if d.get("engine") == "lahajati":
+                cfg = {**d["lahajati"], **ln.get("lahajati", {})}
+                used = "lahajati" if lahajati(ln["text"], cfg, raw) else None
+            else:
+                used = await say(ln["text"], voice, d.get("fallback", "ar-SA-HamedNeural"), raw)
             if not used: print("✗", ln["id"]); continue
             af = ["-af", RADIO] if d.get("radio") else []
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), *af, "-c:a", "libvorbis", "-q:a", "4", str(dst)], check=True)
