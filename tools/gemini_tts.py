@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Gemini TTS: صوت عربي بأداء موجّه بوصف (مثل: بنبرة مركز قيادة عاجلة). المفتاح من GEMINI_KEY فقط.
+استدعاء: gemini_tts(text, voice, style, out_path) -> bool ، والاختبار: python3 tools/gemini_tts.py"""
+import base64, json, os, subprocess, sys, urllib.request, pathlib
+
+MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts", "gemini-3.1-flash-tts-preview")
+
+def _key():
+    for n in ("GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        v = os.environ.get(n, "").strip()
+        if v: return v
+    try:
+        for n, v in json.loads(os.environ.get("ALL_SECRETS", "{}") or "{}").items():
+            if "GEMINI" in n.upper() and v.strip(): return v.strip()
+    except Exception: pass
+    return ""
+
+def gemini_tts(text, voice, style, out):
+    k = _key()
+    if not k: print("  لا مفتاح Gemini"); return False
+    prompt = (style + ": " if style else "") + text
+    body = {"contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    for m in MODELS:
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={k}",
+                                     json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            r = json.load(urllib.request.urlopen(req, timeout=120))
+            b = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+            pcm = pathlib.Path(str(out) + ".pcm"); pcm.write_bytes(b)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(pcm), str(out)], check=True)
+            pcm.unlink(); return True
+        except Exception as e:
+            print("  فشل", m, str(e)[:100])
+    return False
+
+if __name__ == "__main__":
+    T = "مرحبًا بكم في المركز. تحرّكوا بحذر، فالماء يرتفع، واصعدوا قبل أن يغمر الحيّ القديم."
+    os.makedirs("samples", exist_ok=True)
+    for v, st in (("Charon", "بالفصحى، بنبرة قائد مركز عمليات حازمة وعاجلة"), ("Kore", "بالفصحى، بنبرة مذيعة هادئة واثقة"),
+                  ("Orus", "بالفصحى، بصوت راديو متوتر وسريع"), ("Puck", "بالفصحى، بحماس وتشويق")):
+        print(v, gemini_tts(T, v, st, f"samples/gemini_{v}.wav"))

@@ -1,0 +1,22 @@
+name: gemini-tts
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/gemini_tts.yml"]
+permissions:
+  contents: write
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: python3 tools/gemini_tts.py
+      - run: |
+          git config user.name g; git config user.email g@users.noreply.github.com
+          find samples -size 0 -delete
+          git add samples && git commit -qm "gemini tts samples [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
