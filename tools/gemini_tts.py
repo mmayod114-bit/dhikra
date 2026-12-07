@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gemini TTS: صوت عربي بأداء موجّه بوصف (مثل: بنبرة مركز قيادة عاجلة). المفتاح من GEMINI_KEY فقط.
 استدعاء: gemini_tts(text, voice, style, out_path) -> bool ، والاختبار: python3 tools/gemini_tts.py"""
-import base64, json, os, subprocess, sys, urllib.request, pathlib
+import time, base64, json, os, subprocess, sys, urllib.request, pathlib
 
 MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts", "gemini-3.1-flash-tts-preview")
 
@@ -22,7 +22,7 @@ def gemini_tts(text, voice, style, out):
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
-    for m in MODELS:
+    for m, attempt in [(m, a) for a in range(4) for m in MODELS[:1]] + [(m, 0) for m in MODELS[1:]]:
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={k}",
                                      json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
@@ -35,9 +35,12 @@ def gemini_tts(text, voice, style, out):
                 import wave
                 with wave.open(str(out), "wb") as w:
                     w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b)
-            pcm.unlink(); return True
+            pcm.unlink(); time.sleep(7); return True
         except Exception as e:
             print("  فشل", m, str(e)[:100])
+            if "429" in str(e):
+                time.sleep(65)
+    time.sleep(1)
     return False
 
 if __name__ == "__main__":
