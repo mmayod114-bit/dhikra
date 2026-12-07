@@ -51,7 +51,7 @@ async def main():
         stamp = out / "hashes.json"
         old = json.loads(stamp.read_text()) if stamp.exists() else {}
         for ln in d["lines"]:
-            voice = ln.get("voice", d["voice"])
+            voice = ln.get("voice", d.get("voice", ""))
             h = hashlib.md5((ln["text"] + voice).encode()).hexdigest()
             dst = out / (ln["id"] + ".ogg")
             if dst.exists() and old.get(ln["id"]) == h: continue
