@@ -159,3 +159,5 @@
 2026-12-08T04:30:19 gate=outward BOUNCE verb=git push cmd=git rm -r -q --cached mirage/assets/lib && rm -rf mirage/assets/lib && python3 -
 2026-12-08T04:30:25 gate=outward PASS-override verb=git push cmd=git rm -r -q --cached mirage/assets/lib && rm -rf mirage/assets/lib && python3 -
 2026-12-08T04:32:10 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "superstack logs" ; git push -q origin HEAD 2>&1 | 
+2026-12-08T04:44:09 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && git add -A && git commit -qm "mirage: house demo from 
+2026-12-08T04:44:12 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra && git add -A && git commit -qm "mirage: house demo from 

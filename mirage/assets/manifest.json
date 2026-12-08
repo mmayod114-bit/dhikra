@@ -58,7 +58,7 @@
   "rough_wood": {
    "albedo": "res://assets/lib/rough_wood_4k/textures/rough_wood_diff_4k.jpg",
    "normal": "res://assets/lib/rough_wood_4k/textures/rough_wood_nor_gl_4k.exr",
-   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_rough_4k.exr",
+   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_arm_4k.jpg",
    "ao": "res://assets/lib/rough_wood_4k/textures/rough_wood_ao_4k.jpg",
    "disp": "res://assets/lib/rough_wood_4k/textures/rough_wood_disp_4k.png"
   },
@@ -123,9 +123,5 @@
   "weed_plant_02": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf"
  },
  "hdri": {},
- "problems": [
-  "تنبيه (قد يكون حيًّا/نباتًا): grass_ground_4k",
-  "تنبيه (قد يكون حيًّا/نباتًا): moss_01_4k",
-  "تنبيه (قد يكون حيًّا/نباتًا): weed_plant_02_4k"
- ]
+ "problems": []
 }

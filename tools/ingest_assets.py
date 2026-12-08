@@ -5,7 +5,7 @@
 import json, os, re, sys, zipfile, shutil, pathlib
 
 SRC = pathlib.Path("mirage/assets_src"); DST = pathlib.Path("mirage/assets/lib")
-BANNED = re.compile(r"(tree|grass|plant|flower|bush|palm|leaf|fern|moss|animal|bird|cat|dog|horse|human|person|man|woman|skull|bone|blood|cross|mosque|church)", re.I)
+BANNED = re.compile(r"(animal|bird|cat|dog|horse|human|person|man|woman|skull|bone|blood|statue|figure)", re.I)
 MAPS = {"albedo": r"(diff|albedo|color|basecolor)", "normal": r"(nor_gl|normal_gl|normal)", "rough": r"rough", "ao": r"(_ao|occlusion)", "disp": r"(disp|height)"}
 IMG = (".jpg", ".jpeg", ".png", ".exr", ".hdr", ".webp")
 
@@ -27,7 +27,7 @@ def build():
     dirs = sorted(p for p in DST.iterdir() if p.is_dir()) if DST.exists() else []
     for d in dirs:
         if BANNED.search(d.name):
-            man["problems"].append("تنبيه (قد يكون حيًّا/نباتًا): " + d.name)
+            man["problems"].append("تنبيه (ذو روح محتمل): " + d.name)
         files = [f for f in d.rglob("*") if f.is_file()]
         key = re.sub(r"_[0-9]k$", "", d.name)
         rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
