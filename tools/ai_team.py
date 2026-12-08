@@ -54,13 +54,28 @@ def _key_old(*names):
             return v
     return ""
 
-def ask_gemini(system, prompt):
+def _gem_models(k):
+    try:
+        with urllib.request.urlopen(f"https://generativelanguage.googleapis.com/v1beta/models?key={k}&pageSize=200", timeout=60) as r:
+            ms = json.load(r).get("models", [])
+        names = [m["name"].split("/")[-1] for m in ms if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m["name"] and "image" not in m["name"] and "tts" not in m["name"]]
+        return sorted(names, reverse=True)[:5]
+    except Exception:
+        return []
+
+def ask_gemini(system, prompt, images=()):
     k = key("GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not k: return "⚠ لا يوجد مفتاح Gemini (GEMINI_KEY)"
     errs = []
-    for m in ("gemini-3.8-flash", "gemini-2.5-flash"):
+    import base64
+    parts = [{"text": prompt}]
+    for im in images:
+        pth = pathlib.Path(im)
+        if pth.exists():
+            parts.append({"inline_data": {"mime_type": "image/png" if pth.suffix == ".png" else "image/jpeg", "data": base64.b64encode(pth.read_bytes()).decode()}})
+    for m in _gem_models(k) + ["gemini-3.8-flash"]:
         r = post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={k}", {},
-                 {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": [{"text": prompt}]}]})
+                 {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": parts}]})
         try:
             return r["candidates"][0]["content"]["parts"][0]["text"]
         except Exception:
