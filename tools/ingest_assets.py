@@ -29,13 +29,20 @@ def build():
         if BANNED.search(d.name):
             man["problems"].append("تنبيه (قد يكون حيًّا/نباتًا): " + d.name)
         files = [f for f in d.rglob("*") if f.is_file()]
+        key = re.sub(r"_[0-9]k$", "", d.name)
         rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
         gl = [f for f in files if f.suffix.lower() in (".glb", ".gltf")]
         hd = [f for f in files if f.suffix.lower() in (".hdr", ".exr")]
         if gl:
-            man["models"][d.name] = rel(gl[0])
+            man["models"][key] = rel(gl[0])
+            m = {}
+            for k, pat in MAPS.items():
+                for f in files:
+                    if f.suffix.lower() in IMG and re.search(pat, f.stem, re.I):
+                        m[k] = rel(f); break
+            if m: man["materials"][key] = m
         elif hd and not any(re.search(MAPS["albedo"], f.stem, re.I) for f in files):
-            man["hdri"][d.name] = rel(hd[0])
+            man["hdri"][key] = rel(hd[0])
         else:
             m = {}
             for k, pat in MAPS.items():
@@ -44,7 +51,7 @@ def build():
                         m[k] = rel(f); break
             miss = [k for k in ("albedo", "normal", "rough") if k not in m]
             if miss: man["problems"].append(f"{d.name}: ينقص {miss}")
-            man["materials"][d.name] = m
+            man["materials"][key] = m
     pathlib.Path("mirage/assets").mkdir(parents=True, exist_ok=True)
     pathlib.Path("mirage/assets/manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf8")
     print(f"مواد {len(man['materials'])} | نماذج {len(man['models'])} | HDRI {len(man['hdri'])} | مشاكل {len(man['problems'])}")
