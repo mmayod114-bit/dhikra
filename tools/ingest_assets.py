@@ -27,7 +27,7 @@ def build():
     dirs = sorted(p for p in DST.iterdir() if p.is_dir()) if DST.exists() else []
     for d in dirs:
         if BANNED.search(d.name):
-            man["problems"].append("اسم ممنوع: " + d.name); continue
+            man["problems"].append("تنبيه (قد يكون حيًّا/نباتًا): " + d.name)
         files = [f for f in d.rglob("*") if f.is_file()]
         rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
         gl = [f for f in files if f.suffix.lower() in (".glb", ".gltf")]
