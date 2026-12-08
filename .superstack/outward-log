@@ -148,3 +148,5 @@
 2026-12-07T22:18:10 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/dub.py's=open(p,encoding='utf8').read()s=s.replace("de
 2026-12-07T22:35:38 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/gemini_tts.py's=open(p,encoding='utf8').read()s=s.repl
 2026-12-07T22:35:44 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/gemini_tts.py's=open(p,encoding='utf8').read()s=s.repl
+2026-12-08T04:25:03 gate=outward BOUNCE verb=git push cmd=cat > tools/pack_assets.py <<'EOF'#!/usr/bin/env python3"""يحوّل حزم Pol
+2026-12-08T04:25:14 gate=outward PASS-override verb=git push cmd=cat > tools/pack_assets.py <<'EOF'#!/usr/bin/env python3"""يحوّل حزم Pol

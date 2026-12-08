@@ -1,0 +1,27 @@
+name: pack-assets
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag
+        default: assets55
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow >/dev/null
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/zips
+          gh release download "${{ inputs.tag }}" -D /tmp/zips -p '*.zip'
+          python3 tools/pack_assets.py /tmp/zips
+          python3 tools/ingest_assets.py --check
+          du -sh mirage/assets/lib
+      - run: |
+          git config user.name pack; git config user.email pack@users.noreply.github.com
+          git add mirage/assets && git commit -qm "pack assets from release [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
