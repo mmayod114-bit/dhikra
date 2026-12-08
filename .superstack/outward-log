@@ -177,3 +177,6 @@
 2026-12-08T13:52:34 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/ai_team.py's=open(p,encoding='utf8').read()s=s.replace
 2026-12-08T13:52:38 gate=outward BOUNCE verb=git push cmd=git add -A && git commit -qm "ai-team: mirage map roles + task" ; git pull -q --
 2026-12-08T13:52:43 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "ai-team: mirage map roles + task" ; git pull -q --
+2026-12-08T14:04:20 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && git checkout mirage/assets/manifest.json 2>/dev/null; 
+2026-12-08T14:04:26 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && git checkout mirage/assets/manifest.json 2>/dev/null; 
+2026-12-08T14:04:31 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra && git checkout mirage/assets/manifest.json 2>/dev/null; 

@@ -169,6 +169,8 @@ func _map() -> Vector3:
 		hn.rotation.y = deg_to_rad(180.0)
 		root.add_child(hn)
 		HouseBuild.new().build(hn, false, true)
+	MirageLook.retexture(root)
+	Quarter.new().build(root, 90.0)
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
 		sp = (spn as Node3D).global_position
