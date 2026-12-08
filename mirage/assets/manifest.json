@@ -1,10 +1,43 @@
 {
  "materials": {
+  "Carpet002": {
+   "albedo": "res://assets/lib/Carpet002_4K-JPG/Carpet002_4K-JPG_Color.jpg",
+   "normal": "res://assets/lib/Carpet002_4K-JPG/Carpet002_4K-JPG_NormalGL.jpg",
+   "rough": "res://assets/lib/Carpet002_4K-JPG/Carpet002_4K-JPG_Roughness.jpg",
+   "ao": "res://assets/lib/Carpet002_4K-JPG/Carpet002_4K-JPG_AmbientOcclusion.jpg",
+   "disp": "res://assets/lib/Carpet002_4K-JPG/Carpet002_4K-JPG_Displacement.jpg"
+  },
+  "Fabric079": {
+   "albedo": "res://assets/lib/Fabric079_4K-JPG/Fabric079_4K-JPG_Color.jpg",
+   "normal": "res://assets/lib/Fabric079_4K-JPG/Fabric079_4K-JPG_NormalGL.jpg",
+   "rough": "res://assets/lib/Fabric079_4K-JPG/Fabric079_4K-JPG_Roughness.jpg",
+   "disp": "res://assets/lib/Fabric079_4K-JPG/Fabric079_4K-JPG_Displacement.jpg"
+  },
+  "Ground083": {
+   "albedo": "res://assets/lib/Ground083_4K-JPG/Ground083_4K-JPG_Color.jpg",
+   "normal": "res://assets/lib/Ground083_4K-JPG/Ground083_4K-JPG_NormalGL.jpg",
+   "rough": "res://assets/lib/Ground083_4K-JPG/Ground083_4K-JPG_Roughness.jpg",
+   "ao": "res://assets/lib/Ground083_4K-JPG/Ground083_4K-JPG_AmbientOcclusion.jpg",
+   "disp": "res://assets/lib/Ground083_4K-JPG/Ground083_4K-JPG_Displacement.jpg"
+  },
+  "Ice001": {
+   "albedo": "res://assets/lib/Ice001_4K-JPG/Ice001_4K-JPG_Color.jpg",
+   "normal": "res://assets/lib/Ice001_4K-JPG/Ice001_4K-JPG_NormalGL.jpg",
+   "rough": "res://assets/lib/Ice001_4K-JPG/Ice001_4K-JPG_Roughness.jpg",
+   "disp": "res://assets/lib/Ice001_4K-JPG/Ice001_4K-JPG_Displacement.jpg"
+  },
   "brass_vase_01": {
    "albedo": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_diff_4k.jpg",
    "normal": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_nor_gl_4k.exr",
    "rough": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_rough_4k.exr",
    "ao": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_ao_4k.jpg"
+  },
+  "ceramic_roof_01": {
+   "albedo": "res://assets/lib/ceramic_roof_01_4k/textures/ceramic_roof_01_diff_4k.jpg",
+   "normal": "res://assets/lib/ceramic_roof_01_4k/textures/ceramic_roof_01_nor_gl_4k.exr",
+   "rough": "res://assets/lib/ceramic_roof_01_4k/textures/ceramic_roof_01_rough_4k.exr",
+   "ao": "res://assets/lib/ceramic_roof_01_4k/textures/ceramic_roof_01_ao_4k.jpg",
+   "disp": "res://assets/lib/ceramic_roof_01_4k/textures/ceramic_roof_01_disp_4k.png"
   },
   "cobblestone_floor_01": {
    "albedo": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_diff_4k.jpg",
@@ -12,6 +45,13 @@
    "rough": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_rough_4k.exr",
    "ao": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_ao_4k.jpg",
    "disp": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_disp_4k.png"
+  },
+  "curly_teddy_checkered": {
+   "albedo": "res://assets/lib/curly_teddy_checkered_4k/textures/curly_teddy_checkered_diff_4k.jpg",
+   "normal": "res://assets/lib/curly_teddy_checkered_4k/textures/curly_teddy_checkered_nor_gl_4k.exr",
+   "rough": "res://assets/lib/curly_teddy_checkered_4k/textures/curly_teddy_checkered_rough_4k.exr",
+   "ao": "res://assets/lib/curly_teddy_checkered_4k/textures/curly_teddy_checkered_ao_4k.jpg",
+   "disp": "res://assets/lib/curly_teddy_checkered_4k/textures/curly_teddy_checkered_disp_4k.png"
   },
   "damaged_plaster": {
    "albedo": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_diff_4k.jpg",
@@ -48,6 +88,20 @@
    "ao": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_ao_4k.jpg",
    "disp": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_disp_4k.png"
   },
+  "polar_fleece": {
+   "albedo": "res://assets/lib/polar_fleece_4k/textures/polar_fleece_diff_4k.jpg",
+   "normal": "res://assets/lib/polar_fleece_4k/textures/polar_fleece_nor_gl_4k.exr",
+   "rough": "res://assets/lib/polar_fleece_4k/textures/polar_fleece_rough_4k.exr",
+   "ao": "res://assets/lib/polar_fleece_4k/textures/polar_fleece_ao_4k.jpg",
+   "disp": "res://assets/lib/polar_fleece_4k/textures/polar_fleece_disp_4k.png"
+  },
+  "poly_wool_herringbone": {
+   "albedo": "res://assets/lib/poly_wool_herringbone_4k/textures/poly_wool_herringbone_diff_4k.jpg",
+   "normal": "res://assets/lib/poly_wool_herringbone_4k/textures/poly_wool_herringbone_nor_gl_4k.exr",
+   "rough": "res://assets/lib/poly_wool_herringbone_4k/textures/poly_wool_herringbone_rough_4k.exr",
+   "ao": "res://assets/lib/poly_wool_herringbone_4k/textures/poly_wool_herringbone_ao_4k.jpg",
+   "disp": "res://assets/lib/poly_wool_herringbone_4k/textures/poly_wool_herringbone_disp_4k.png"
+  },
   "rock_wall_06": {
    "albedo": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_diff_4k.jpg",
    "normal": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_nor_gl_4k.exr",
@@ -55,10 +109,17 @@
    "ao": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_ao_4k.jpg",
    "disp": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_disp_4k.png"
   },
+  "rocky_gravel": {
+   "albedo": "res://assets/lib/rocky_gravel_4k/textures/rocky_gravel_diff_4k.jpg",
+   "normal": "res://assets/lib/rocky_gravel_4k/textures/rocky_gravel_nor_gl_4k.exr",
+   "rough": "res://assets/lib/rocky_gravel_4k/textures/rocky_gravel_rough_4k.exr",
+   "ao": "res://assets/lib/rocky_gravel_4k/textures/rocky_gravel_ao_4k.jpg",
+   "disp": "res://assets/lib/rocky_gravel_4k/textures/rocky_gravel_disp_4k.png"
+  },
   "rough_wood": {
    "albedo": "res://assets/lib/rough_wood_4k/textures/rough_wood_diff_4k.jpg",
    "normal": "res://assets/lib/rough_wood_4k/textures/rough_wood_nor_gl_4k.exr",
-   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_arm_4k.jpg",
+   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_rough_4k.exr",
    "ao": "res://assets/lib/rough_wood_4k/textures/rough_wood_ao_4k.jpg",
    "disp": "res://assets/lib/rough_wood_4k/textures/rough_wood_disp_4k.png"
   },
@@ -103,25 +164,49 @@
    "rough": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_rough_4k.exr",
    "ao": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_ao_4k.jpg",
    "disp": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_disp_4k.png"
+  },
+  "wooden_crate_01": {
+   "albedo": "res://assets/lib/wooden_crate_01_4k/textures/wooden_crate_01_diff_4k.jpg",
+   "normal": "res://assets/lib/wooden_crate_01_4k/textures/wooden_crate_01_nor_gl_4k.exr",
+   "rough": "res://assets/lib/wooden_crate_01_4k/textures/wooden_crate_01_rough_4k.exr",
+   "ao": "res://assets/lib/wooden_crate_01_4k/textures/wooden_crate_01_ao_4k.jpg"
+  },
+  "wooden_table_02": {
+   "albedo": "res://assets/lib/wooden_table_02_4k/textures/wooden_table_02_diff_4k.jpg",
+   "normal": "res://assets/lib/wooden_table_02_4k/textures/wooden_table_02_nor_gl_4k.exr",
+   "rough": "res://assets/lib/wooden_table_02_4k/textures/wooden_table_02_rough_4k.exr",
+   "ao": "res://assets/lib/wooden_table_02_4k/textures/wooden_table_02_ao_4k.jpg"
   }
  },
  "models": {
   "brass_vase_01": "res://assets/lib/brass_vase_01_4k/brass_vase_01_4k.gltf",
+  "ceramic_roof_01": "res://assets/lib/ceramic_roof_01_4k/ceramic_roof_01_4k.gltf",
   "cobblestone_floor_01": "res://assets/lib/cobblestone_floor_01_4k/cobblestone_floor_01_4k.gltf",
+  "curly_teddy_checkered": "res://assets/lib/curly_teddy_checkered_4k/curly_teddy_checkered_4k.gltf",
   "damaged_plaster": "res://assets/lib/damaged_plaster_4k/damaged_plaster_4k.gltf",
   "dark_wood": "res://assets/lib/dark_wood_4k/dark_wood_4k.gltf",
   "grass_ground": "res://assets/lib/grass_ground_4k/grass_ground_4k.gltf",
   "moss_01": "res://assets/lib/moss_01_4k/moss_01_4k.gltf",
   "old_wood_floor": "res://assets/lib/old_wood_floor_4k/old_wood_floor_4k.gltf",
+  "polar_fleece": "res://assets/lib/polar_fleece_4k/polar_fleece_4k.gltf",
+  "poly_wool_herringbone": "res://assets/lib/poly_wool_herringbone_4k/poly_wool_herringbone_4k.gltf",
   "rock_wall_06": "res://assets/lib/rock_wall_06_4k/rock_wall_06_4k.gltf",
+  "rocky_gravel": "res://assets/lib/rocky_gravel_4k/rocky_gravel_4k.gltf",
   "rough_wood": "res://assets/lib/rough_wood_4k/rough_wood_4k.gltf",
   "rusty_metal_02": "res://assets/lib/rusty_metal_02_4k/rusty_metal_02_4k.gltf",
   "sandstone_cracks": "res://assets/lib/sandstone_cracks_4k/sandstone_cracks_4k.gltf",
   "square_tiles_02": "res://assets/lib/square_tiles_02_4k/square_tiles_02_4k.gltf",
   "stone_tiles_02": "res://assets/lib/stone_tiles_02_4k/stone_tiles_02_4k.gltf",
   "terracotta_floor_tiles": "res://assets/lib/terracotta_floor_tiles_4k/terracotta_floor_tiles_4k.gltf",
-  "weed_plant_02": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf"
+  "weed_plant_02": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf",
+  "wooden_crate_01": "res://assets/lib/wooden_crate_01_4k/wooden_crate_01_4k.gltf",
+  "wooden_table_02": "res://assets/lib/wooden_table_02_4k/wooden_table_02_4k.gltf"
  },
- "hdri": {},
- "problems": []
+ "hdri": {
+  "DayEnvironmentHDRI107": "res://assets/lib/DayEnvironmentHDRI107_4K/DayEnvironmentHDRI107_4K_HDR.exr",
+  "sundowner_overlook": "res://assets/lib/sundowner_overlook/sundowner_overlook_4k.exr"
+ },
+ "problems": [
+  "تنبيه (ذو روح محتمل): poly_wool_herringbone_4k"
+ ]
 }
