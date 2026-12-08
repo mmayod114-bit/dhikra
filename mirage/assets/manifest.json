@@ -1,33 +1,126 @@
 {
- "materials": {},
+ "materials": {
+  "brass_vase_01": {
+   "albedo": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_diff_4k.jpg",
+   "normal": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_nor_gl_4k.exr",
+   "rough": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_rough_4k.exr",
+   "ao": "res://assets/lib/brass_vase_01_4k/textures/brass_vase_01_ao_4k.jpg"
+  },
+  "cobblestone_floor_01": {
+   "albedo": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_diff_4k.jpg",
+   "normal": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_nor_gl_4k.exr",
+   "rough": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_rough_4k.exr",
+   "ao": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_ao_4k.jpg",
+   "disp": "res://assets/lib/cobblestone_floor_01_4k/textures/cobblestone_floor_01_disp_4k.png"
+  },
+  "damaged_plaster": {
+   "albedo": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_diff_4k.jpg",
+   "normal": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_nor_gl_4k.exr",
+   "rough": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_rough_4k.exr",
+   "ao": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_ao_4k.jpg",
+   "disp": "res://assets/lib/damaged_plaster_4k/textures/damaged_plaster_disp_4k.png"
+  },
+  "dark_wood": {
+   "albedo": "res://assets/lib/dark_wood_4k/textures/dark_wood_diff_4k.jpg",
+   "normal": "res://assets/lib/dark_wood_4k/textures/dark_wood_nor_gl_4k.exr",
+   "rough": "res://assets/lib/dark_wood_4k/textures/dark_wood_rough_4k.exr",
+   "ao": "res://assets/lib/dark_wood_4k/textures/dark_wood_ao_4k.jpg",
+   "disp": "res://assets/lib/dark_wood_4k/textures/dark_wood_disp_4k.png"
+  },
+  "grass_ground": {
+   "albedo": "res://assets/lib/grass_ground_4k/textures/grass_ground_diff_4k.jpg",
+   "normal": "res://assets/lib/grass_ground_4k/textures/grass_ground_nor_gl_4k.exr",
+   "rough": "res://assets/lib/grass_ground_4k/textures/grass_ground_rough_4k.exr",
+   "ao": "res://assets/lib/grass_ground_4k/textures/grass_ground_ao_4k.jpg",
+   "disp": "res://assets/lib/grass_ground_4k/textures/grass_ground_disp_4k.png"
+  },
+  "moss_01": {
+   "albedo": "res://assets/lib/moss_01_4k/textures/moss_01_diff_4k.jpg",
+   "normal": "res://assets/lib/moss_01_4k/textures/moss_01_nor_gl_4k.exr",
+   "rough": "res://assets/lib/moss_01_4k/textures/moss_01_rough_4k.exr",
+   "ao": "res://assets/lib/moss_01_4k/textures/moss_01_ao_4k.jpg",
+   "disp": "res://assets/lib/moss_01_4k/textures/moss_01_disp_4k.png"
+  },
+  "old_wood_floor": {
+   "albedo": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_diff_4k.jpg",
+   "normal": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_nor_gl_4k.exr",
+   "rough": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_rough_4k.exr",
+   "ao": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_ao_4k.jpg",
+   "disp": "res://assets/lib/old_wood_floor_4k/textures/old_wood_floor_disp_4k.png"
+  },
+  "rock_wall_06": {
+   "albedo": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_diff_4k.jpg",
+   "normal": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_nor_gl_4k.exr",
+   "rough": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_rough_4k.exr",
+   "ao": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_ao_4k.jpg",
+   "disp": "res://assets/lib/rock_wall_06_4k/textures/rock_wall_06_disp_4k.png"
+  },
+  "rough_wood": {
+   "albedo": "res://assets/lib/rough_wood_4k/textures/rough_wood_diff_4k.jpg",
+   "normal": "res://assets/lib/rough_wood_4k/textures/rough_wood_nor_gl_4k.exr",
+   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_rough_4k.exr",
+   "ao": "res://assets/lib/rough_wood_4k/textures/rough_wood_ao_4k.jpg",
+   "disp": "res://assets/lib/rough_wood_4k/textures/rough_wood_disp_4k.png"
+  },
+  "rusty_metal_02": {
+   "albedo": "res://assets/lib/rusty_metal_02_4k/textures/rusty_metal_02_diff_4k.jpg",
+   "normal": "res://assets/lib/rusty_metal_02_4k/textures/rusty_metal_02_nor_gl_4k.exr",
+   "rough": "res://assets/lib/rusty_metal_02_4k/textures/rusty_metal_02_rough_4k.exr",
+   "ao": "res://assets/lib/rusty_metal_02_4k/textures/rusty_metal_02_ao_4k.jpg",
+   "disp": "res://assets/lib/rusty_metal_02_4k/textures/rusty_metal_02_disp_4k.png"
+  },
+  "sandstone_cracks": {
+   "albedo": "res://assets/lib/sandstone_cracks_4k/textures/sandstone_cracks_diff_4k.jpg",
+   "normal": "res://assets/lib/sandstone_cracks_4k/textures/sandstone_cracks_nor_gl_4k.exr",
+   "rough": "res://assets/lib/sandstone_cracks_4k/textures/sandstone_cracks_rough_4k.exr",
+   "ao": "res://assets/lib/sandstone_cracks_4k/textures/sandstone_cracks_ao_4k.jpg",
+   "disp": "res://assets/lib/sandstone_cracks_4k/textures/sandstone_cracks_disp_4k.png"
+  },
+  "square_tiles_02": {
+   "albedo": "res://assets/lib/square_tiles_02_4k/textures/square_tiles_02_diff_4k.jpg",
+   "normal": "res://assets/lib/square_tiles_02_4k/textures/square_tiles_02_nor_gl_4k.exr",
+   "rough": "res://assets/lib/square_tiles_02_4k/textures/square_tiles_02_rough_4k.exr",
+   "ao": "res://assets/lib/square_tiles_02_4k/textures/square_tiles_02_ao_4k.jpg",
+   "disp": "res://assets/lib/square_tiles_02_4k/textures/square_tiles_02_disp_4k.png"
+  },
+  "stone_tiles_02": {
+   "albedo": "res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_diff_4k.jpg",
+   "normal": "res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_nor_gl_4k.exr",
+   "rough": "res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_rough_4k.exr",
+   "ao": "res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_ao_4k.jpg",
+   "disp": "res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_disp_4k.png"
+  },
+  "terracotta_floor_tiles": {
+   "albedo": "res://assets/lib/terracotta_floor_tiles_4k/textures/terracotta_floor_tiles_diff_4k.jpg",
+   "normal": "res://assets/lib/terracotta_floor_tiles_4k/textures/terracotta_floor_tiles_nor_gl_4k.exr",
+   "rough": "res://assets/lib/terracotta_floor_tiles_4k/textures/terracotta_floor_tiles_rough_4k.exr",
+   "ao": "res://assets/lib/terracotta_floor_tiles_4k/textures/terracotta_floor_tiles_ao_4k.jpg",
+   "disp": "res://assets/lib/terracotta_floor_tiles_4k/textures/terracotta_floor_tiles_disp_4k.png"
+  },
+  "weed_plant_02": {
+   "albedo": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_diff_4k.jpg",
+   "normal": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_nor_gl_4k.exr",
+   "rough": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_rough_4k.exr",
+   "ao": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_ao_4k.jpg",
+   "disp": "res://assets/lib/weed_plant_02_4k/textures/weed_plant_02_disp_4k.png"
+  }
+ },
  "models": {
-  "brass_vase_01": "res://assets/lib/brass_vase_01/brass_vase_01_4k.gltf",
-  "brass_vase_01_4k": "res://assets/lib/brass_vase_01_4k/brass_vase_01_4k.gltf",
-  "cobblestone_floor_01": "res://assets/lib/cobblestone_floor_01/cobblestone_floor_01_4k.gltf",
-  "cobblestone_floor_01_4k": "res://assets/lib/cobblestone_floor_01_4k/cobblestone_floor_01_4k.gltf",
-  "damaged_plaster": "res://assets/lib/damaged_plaster/damaged_plaster_4k.gltf",
-  "damaged_plaster_4k": "res://assets/lib/damaged_plaster_4k/damaged_plaster_4k.gltf",
-  "dark_wood": "res://assets/lib/dark_wood/dark_wood_4k.gltf",
-  "dark_wood_4k": "res://assets/lib/dark_wood_4k/dark_wood_4k.gltf",
-  "grass_ground_4k": "res://assets/lib/grass_ground_4k/grass_ground_4k.gltf",
-  "moss_01_4k": "res://assets/lib/moss_01_4k/moss_01_4k.gltf",
-  "old_wood_floor": "res://assets/lib/old_wood_floor/old_wood_floor_4k.gltf",
-  "old_wood_floor_4k": "res://assets/lib/old_wood_floor_4k/old_wood_floor_4k.gltf",
-  "rock_wall_06": "res://assets/lib/rock_wall_06/rock_wall_06_4k.gltf",
-  "rock_wall_06_4k": "res://assets/lib/rock_wall_06_4k/rock_wall_06_4k.gltf",
-  "rough_wood": "res://assets/lib/rough_wood/rough_wood_4k.gltf",
-  "rough_wood_4k": "res://assets/lib/rough_wood_4k/rough_wood_4k.gltf",
-  "rusty_metal_02": "res://assets/lib/rusty_metal_02/rusty_metal_02_4k.gltf",
-  "rusty_metal_02_4k": "res://assets/lib/rusty_metal_02_4k/rusty_metal_02_4k.gltf",
-  "sandstone_cracks": "res://assets/lib/sandstone_cracks/sandstone_cracks_4k.gltf",
-  "sandstone_cracks_4k": "res://assets/lib/sandstone_cracks_4k/sandstone_cracks_4k.gltf",
-  "square_tiles_02": "res://assets/lib/square_tiles_02/square_tiles_02_4k.gltf",
-  "square_tiles_02_4k": "res://assets/lib/square_tiles_02_4k/square_tiles_02_4k.gltf",
-  "stone_tiles_02": "res://assets/lib/stone_tiles_02/stone_tiles_02_4k.gltf",
-  "stone_tiles_02_4k": "res://assets/lib/stone_tiles_02_4k/stone_tiles_02_4k.gltf",
-  "terracotta_floor_tiles": "res://assets/lib/terracotta_floor_tiles/terracotta_floor_tiles_4k.gltf",
-  "terracotta_floor_tiles_4k": "res://assets/lib/terracotta_floor_tiles_4k/terracotta_floor_tiles_4k.gltf",
-  "weed_plant_02_4k": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf"
+  "brass_vase_01": "res://assets/lib/brass_vase_01_4k/brass_vase_01_4k.gltf",
+  "cobblestone_floor_01": "res://assets/lib/cobblestone_floor_01_4k/cobblestone_floor_01_4k.gltf",
+  "damaged_plaster": "res://assets/lib/damaged_plaster_4k/damaged_plaster_4k.gltf",
+  "dark_wood": "res://assets/lib/dark_wood_4k/dark_wood_4k.gltf",
+  "grass_ground": "res://assets/lib/grass_ground_4k/grass_ground_4k.gltf",
+  "moss_01": "res://assets/lib/moss_01_4k/moss_01_4k.gltf",
+  "old_wood_floor": "res://assets/lib/old_wood_floor_4k/old_wood_floor_4k.gltf",
+  "rock_wall_06": "res://assets/lib/rock_wall_06_4k/rock_wall_06_4k.gltf",
+  "rough_wood": "res://assets/lib/rough_wood_4k/rough_wood_4k.gltf",
+  "rusty_metal_02": "res://assets/lib/rusty_metal_02_4k/rusty_metal_02_4k.gltf",
+  "sandstone_cracks": "res://assets/lib/sandstone_cracks_4k/sandstone_cracks_4k.gltf",
+  "square_tiles_02": "res://assets/lib/square_tiles_02_4k/square_tiles_02_4k.gltf",
+  "stone_tiles_02": "res://assets/lib/stone_tiles_02_4k/stone_tiles_02_4k.gltf",
+  "terracotta_floor_tiles": "res://assets/lib/terracotta_floor_tiles_4k/terracotta_floor_tiles_4k.gltf",
+  "weed_plant_02": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf"
  },
  "hdri": {},
  "problems": [
