@@ -146,6 +146,8 @@ func _map() -> Vector3:
 			top = top.get_parent()
 		var nm := String(top.name)
 		var mi := c as MeshInstance3D
+		if nm == "Static_Mirage_PerimeterSand":
+			mi.material_override = MatLib.mat("Ground083", 0.2)
 		if nm.begins_with("Col_"):
 			mi.create_trimesh_collision()
 			mi.visible = false
@@ -158,6 +160,15 @@ func _map() -> Vector3:
 			n_col += 1
 		elif nm.begins_with("Trigger_") or nm.begins_with("Zone_") or nm.begins_with("Link_") or nm.begins_with("Spawn_") or nm.begins_with("Mission_"):
 			mi.visible = false
+	# بيت Poly Haven في الساحة الجنوبية خارج البوابة الرئيسية، واجهته نحو البوابة (-Z)
+	var dg := _gp(mr, "Door_Citadel_Main_Left")
+	if dg != Vector3.INF:
+		var hn := Node3D.new()
+		hn.name = "House_PH_01"
+		hn.position = Vector3(dg.x - 20.0, 0.0, dg.z + 25.0)
+		hn.rotation.y = deg_to_rad(180.0)
+		root.add_child(hn)
+		HouseBuild.new().build(hn, false, true)
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
 		sp = (spn as Node3D).global_position
