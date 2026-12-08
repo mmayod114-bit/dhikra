@@ -150,3 +150,7 @@
 2026-12-07T22:35:44 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/gemini_tts.py's=open(p,encoding='utf8').read()s=s.repl
 2026-12-08T04:25:03 gate=outward BOUNCE verb=git push cmd=cat > tools/pack_assets.py <<'EOF'#!/usr/bin/env python3"""يحوّل حزم Pol
 2026-12-08T04:25:14 gate=outward PASS-override verb=git push cmd=cat > tools/pack_assets.py <<'EOF'#!/usr/bin/env python3"""يحوّل حزم Pol
+2026-12-08T04:25:20 gate=outward BOUNCE verb=git push cmd=git pull -q --rebase 2>&1|tail -2; git push -q origin HEAD 2>&1|tail -2; sleep 3
+2026-12-08T04:25:25 gate=outward PASS-override verb=git push cmd=git pull -q --rebase 2>&1|tail -2; git push -q origin HEAD 2>&1|tail -2; sleep 3
+2026-12-08T04:25:42 gate=outward BOUNCE verb=git push cmd=git add -A && git commit -qm "superstack logs"; git pull -q --rebase 2>&1|tail -
+2026-12-08T04:25:45 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "superstack logs"; git pull -q --rebase 2>&1|tail -
