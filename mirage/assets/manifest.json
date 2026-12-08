@@ -2,18 +2,37 @@
  "materials": {},
  "models": {
   "brass_vase_01": "res://assets/lib/brass_vase_01/brass_vase_01_4k.gltf",
+  "brass_vase_01_4k": "res://assets/lib/brass_vase_01_4k/brass_vase_01_4k.gltf",
   "cobblestone_floor_01": "res://assets/lib/cobblestone_floor_01/cobblestone_floor_01_4k.gltf",
+  "cobblestone_floor_01_4k": "res://assets/lib/cobblestone_floor_01_4k/cobblestone_floor_01_4k.gltf",
   "damaged_plaster": "res://assets/lib/damaged_plaster/damaged_plaster_4k.gltf",
+  "damaged_plaster_4k": "res://assets/lib/damaged_plaster_4k/damaged_plaster_4k.gltf",
   "dark_wood": "res://assets/lib/dark_wood/dark_wood_4k.gltf",
+  "dark_wood_4k": "res://assets/lib/dark_wood_4k/dark_wood_4k.gltf",
+  "grass_ground_4k": "res://assets/lib/grass_ground_4k/grass_ground_4k.gltf",
+  "moss_01_4k": "res://assets/lib/moss_01_4k/moss_01_4k.gltf",
   "old_wood_floor": "res://assets/lib/old_wood_floor/old_wood_floor_4k.gltf",
+  "old_wood_floor_4k": "res://assets/lib/old_wood_floor_4k/old_wood_floor_4k.gltf",
   "rock_wall_06": "res://assets/lib/rock_wall_06/rock_wall_06_4k.gltf",
+  "rock_wall_06_4k": "res://assets/lib/rock_wall_06_4k/rock_wall_06_4k.gltf",
   "rough_wood": "res://assets/lib/rough_wood/rough_wood_4k.gltf",
+  "rough_wood_4k": "res://assets/lib/rough_wood_4k/rough_wood_4k.gltf",
   "rusty_metal_02": "res://assets/lib/rusty_metal_02/rusty_metal_02_4k.gltf",
+  "rusty_metal_02_4k": "res://assets/lib/rusty_metal_02_4k/rusty_metal_02_4k.gltf",
   "sandstone_cracks": "res://assets/lib/sandstone_cracks/sandstone_cracks_4k.gltf",
+  "sandstone_cracks_4k": "res://assets/lib/sandstone_cracks_4k/sandstone_cracks_4k.gltf",
   "square_tiles_02": "res://assets/lib/square_tiles_02/square_tiles_02_4k.gltf",
+  "square_tiles_02_4k": "res://assets/lib/square_tiles_02_4k/square_tiles_02_4k.gltf",
   "stone_tiles_02": "res://assets/lib/stone_tiles_02/stone_tiles_02_4k.gltf",
-  "terracotta_floor_tiles": "res://assets/lib/terracotta_floor_tiles/terracotta_floor_tiles_4k.gltf"
+  "stone_tiles_02_4k": "res://assets/lib/stone_tiles_02_4k/stone_tiles_02_4k.gltf",
+  "terracotta_floor_tiles": "res://assets/lib/terracotta_floor_tiles/terracotta_floor_tiles_4k.gltf",
+  "terracotta_floor_tiles_4k": "res://assets/lib/terracotta_floor_tiles_4k/terracotta_floor_tiles_4k.gltf",
+  "weed_plant_02_4k": "res://assets/lib/weed_plant_02_4k/weed_plant_02_4k.gltf"
  },
  "hdri": {},
- "problems": []
+ "problems": [
+  "تنبيه (قد يكون حيًّا/نباتًا): grass_ground_4k",
+  "تنبيه (قد يكون حيًّا/نباتًا): moss_01_4k",
+  "تنبيه (قد يكون حيًّا/نباتًا): weed_plant_02_4k"
+ ]
 }
