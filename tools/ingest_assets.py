@@ -6,7 +6,7 @@ import json, os, re, sys, zipfile, shutil, pathlib
 
 SRC = pathlib.Path("mirage/assets_src"); DST = pathlib.Path("mirage/assets/lib")
 BANNED = re.compile(r"(animal|bird|cat|dog|horse|human|person|man|woman|skull|bone|blood|statue|figure)", re.I)
-MAPS = {"albedo": r"(diff|albedo|color|basecolor)", "normal": r"(nor_gl|normal_gl|normal)", "rough": r"rough", "ao": r"(_ao|occlusion)", "disp": r"(disp|height)"}
+MAPS = {"albedo": r"(diff|albedo|color|basecolor)", "normal": r"(nor_gl|normalgl|normal_gl)", "rough": r"rough", "ao": r"(_ao|occlusion)", "disp": r"(disp|height)"}
 IMG = (".jpg", ".jpeg", ".png", ".exr", ".hdr", ".webp")
 
 def unzip_all():
@@ -29,7 +29,7 @@ def build():
         if BANNED.search(d.name):
             man["problems"].append("تنبيه (ذو روح محتمل): " + d.name)
         files = [f for f in d.rglob("*") if f.is_file()]
-        key = re.sub(r"_[0-9]k$", "", d.name)
+        key = re.sub(r"_[0-9]k(-jpg|-png)?$", "", d.name, flags=re.I)
         rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
         gl = [f for f in files if f.suffix.lower() in (".glb", ".gltf")]
         hd = [f for f in files if f.suffix.lower() in (".hdr", ".exr")]
@@ -49,6 +49,10 @@ def build():
                 for f in files:
                     if f.suffix.lower() in IMG and re.search(pat, f.stem, re.I):
                         m[k] = rel(f); break
+            if "normal" not in m:
+                for f in files:
+                    if f.suffix.lower() in IMG and re.search("normal", f.stem, re.I) and not re.search("dx", f.stem, re.I):
+                        m["normal"] = rel(f); break
             miss = [k for k in ("albedo", "normal", "rough") if k not in m]
             if miss: man["problems"].append(f"{d.name}: ينقص {miss}")
             man["materials"][key] = m

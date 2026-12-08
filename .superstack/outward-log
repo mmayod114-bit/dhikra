@@ -162,3 +162,6 @@
 2026-12-08T04:44:09 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && git add -A && git commit -qm "mirage: house demo from 
 2026-12-08T04:44:12 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra && git add -A && git commit -qm "mirage: house demo from 
 2026-12-08T04:44:26 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "superstack logs" ; git push -q origin HEAD 2>&1 | 
+2026-12-08T08:32:05 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/ingest_assets.py's=open(p,encoding='utf8').read()s=s.r
+2026-12-08T08:32:13 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/ingest_assets.py's=open(p,encoding='utf8').read()s=s.r
+2026-12-08T08:32:20 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/ingest_assets.py's=open(p,encoding='utf8').read()s=s.r
