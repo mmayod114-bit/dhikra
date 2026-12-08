@@ -47,12 +47,8 @@ func _ready() -> void:
 	# سماء وإضاءة
 	var env := Environment.new()
 	var sky := Sky.new()
-	var pm := ProceduralSkyMaterial.new()
-	pm.sky_top_color = Color(0.25, 0.46, 0.78)
-	pm.sky_horizon_color = Color(0.72, 0.78, 0.84)
-	pm.ground_horizon_color = Color(0.72, 0.7, 0.64)
-	pm.ground_bottom_color = Color(0.3, 0.27, 0.22)
-	pm.sun_angle_max = 25.0
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = MatLib.hdri("DayEnvironmentHDRI107")
 	sky.sky_material = pm
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
@@ -67,6 +63,7 @@ func _ready() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.85, 0.78, 0.65)
 	env.fog_density = 0.0015
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -98,7 +95,7 @@ func _ready() -> void:
 	# سقف: عوارض خشبية + بلاطة + حاجز
 	for i in range(11):
 		box(Vector3(0.3, 0.4, D + 0.6), Vector3(-W * 0.5 + 0.5 + i * (W - 1.0) / 10.0, H + y0 - 0.05, 0), "dark_wood", 0.6)
-	box(Vector3(W + 0.4, 0.3, D + 0.4), Vector3(0, H + y0 + 0.3, 0), "old_wood_floor", 0.4)
+	box(Vector3(W + 0.4, 0.3, D + 0.4), Vector3(0, H + y0 + 0.3, 0), "ceramic_roof_01", 0.5)
 	box(Vector3(W + 0.6, 0.55, 0.3), Vector3(0, H + y0 + 0.7, D * 0.5 + 0.1), "sandstone_cracks", 0.5)
 	box(Vector3(W + 0.6, 0.55, 0.3), Vector3(0, H + y0 + 0.7, -D * 0.5 - 0.1), "sandstone_cracks", 0.5)
 	box(Vector3(0.3, 0.55, D + 0.2), Vector3(-W * 0.5 - 0.1, H + y0 + 0.7, 0), "sandstone_cracks", 0.5)
@@ -112,20 +109,30 @@ func _ready() -> void:
 		box(Vector3(1.3, 0.08, 0.1), Vector3(xx, 1.0 + y0, D * 0.5 + 0.1), "dark_wood", 0.6)
 		for k in range(5):
 			box(Vector3(0.04, 1.4, 0.04), Vector3(xx - 0.5 + k * 0.25, 1.7 + y0, D * 0.5 + 0.05), "rusty_metal_02", 1.0)
-	# أثاث: طاولة خشب قديم + مزهرية نحاسية
-	box(Vector3(2.2, 0.12, 1.0), Vector3(3.0, 1.15, -2.0), "old_wood_floor", 0.6)
-	for lx in [-0.95, 0.95]:
-		for lz in [-0.4, 0.4]:
-			box(Vector3(0.12, 0.65, 0.12), Vector3(3.0 + lx, 0.83, -2.0 + lz), "dark_wood", 0.6)
+	# أثاث: طاولة خشبية من assets556 + سجادة
+	box(Vector3(3.6, 0.03, 2.6), Vector3(3.0, 0.57, -2.0), "Carpet002", 0.6)
+	var tb := MatLib.model("wooden_table_02")
+	var tbh := 0.0
+	if tb != null:
+		var t := tb.instantiate() as Node3D
+		t.position = Vector3(3.0, 0.55, -2.0)
+		add_child(t)
+		tbh = 0.75
 	var vs := MatLib.model("brass_vase_01")
 	if vs != null:
 		var v := vs.instantiate() as Node3D
-		v.position = Vector3(3.0, 1.21, -2.0)
+		v.position = Vector3(3.0, 0.55 + tbh + 0.02, -2.0)
 		v.scale = Vector3.ONE * 1.6
 		add_child(v)
-	# صناديق معدن صدئ في الزقاق
-	box(Vector3(1.0, 1.0, 1.0), Vector3(7.5, 0.5, 7.0), "rusty_metal_02", 0.7, 0.4)
-	box(Vector3(0.8, 0.8, 0.8), Vector3(7.7, 1.4, 6.9), "rusty_metal_02", 0.7, 0.9)
+	# صناديق خشبية في الزقاق + حصى
+	box(Vector3(9, 0.06, 6), Vector3(9.5, 0.03, 2.0), "rocky_gravel", 0.3)
+	var cr := MatLib.model("wooden_crate_01")
+	if cr != null:
+		for q in [[Vector3(7.8, 0.0, 6.4), 0.4], [Vector3(8.9, 0.0, 6.0), 1.0], [Vector3(8.2, 0.9, 6.3), 0.2]]:
+			var c2 := cr.instantiate() as Node3D
+			c2.position = q[0]
+			c2.rotation.y = q[1]
+			add_child(c2)
 	# مصابيح داخلية
 	for p in [Vector3(-3.5, 3.0, 0), Vector3(3.0, 3.0, -1.5)]:
 		var l := OmniLight3D.new()

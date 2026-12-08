@@ -26,7 +26,7 @@ def build():
     man = {"materials": {}, "models": {}, "hdri": {}, "problems": []}
     dirs = sorted(p for p in DST.iterdir() if p.is_dir()) if DST.exists() else []
     for d in dirs:
-        if BANNED.search(d.name):
+        if any(BANNED.fullmatch(t) for t in re.split(r'[_\-\s]+', d.name)):
             man["problems"].append("تنبيه (ذو روح محتمل): " + d.name)
         files = [f for f in d.rglob("*") if f.is_file()]
         key = re.sub(r"_[0-9]k(-jpg|-png)?$", "", d.name, flags=re.I)
