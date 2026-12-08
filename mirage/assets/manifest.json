@@ -119,7 +119,7 @@
   "rough_wood": {
    "albedo": "res://assets/lib/rough_wood_4k/textures/rough_wood_diff_4k.jpg",
    "normal": "res://assets/lib/rough_wood_4k/textures/rough_wood_nor_gl_4k.exr",
-   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_rough_4k.exr",
+   "rough": "res://assets/lib/rough_wood_4k/textures/rough_wood_arm_4k.jpg",
    "ao": "res://assets/lib/rough_wood_4k/textures/rough_wood_ao_4k.jpg",
    "disp": "res://assets/lib/rough_wood_4k/textures/rough_wood_disp_4k.png"
   },
@@ -206,7 +206,5 @@
   "DayEnvironmentHDRI107": "res://assets/lib/DayEnvironmentHDRI107_4K/DayEnvironmentHDRI107_4K_HDR.exr",
   "sundowner_overlook": "res://assets/lib/sundowner_overlook/sundowner_overlook_4k.exr"
  },
- "problems": [
-  "تنبيه (ذو روح محتمل): poly_wool_herringbone_4k"
- ]
+ "problems": []
 }
