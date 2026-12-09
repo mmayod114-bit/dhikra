@@ -58,6 +58,137 @@ func house(pos: Vector3, rot: float, w: float, d: float, h: float, walls: String
 	hb.detail = detail
 	hb.build(n, false, true)
 
+
+func tint_mat(base: String, uv: float, col: Color) -> StandardMaterial3D:
+	var m := MatLib.mat(base, uv).duplicate() as StandardMaterial3D
+	m.albedo_color = col
+	return m
+
+func sph(r: float, pos: Vector3, mat: Material, sc := Vector3.ONE) -> void:
+	var m := MeshInstance3D.new()
+	var c := SphereMesh.new()
+	c.radius = r
+	c.height = r * 2.0
+	m.mesh = c
+	m.material_override = mat
+	m.position = pos
+	m.scale = sc
+	P.add_child(m)
+
+func hay(pos: Vector3, sc := 1.0) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.82, 0.66, 0.30)
+	m.roughness = 1.0
+	for i in range(6):
+		sph(0.7 * sc, pos + Vector3(rng.randf_range(-0.6, 0.6), 0.25, rng.randf_range(-0.6, 0.6)) * sc, m, Vector3(1.4, 0.55, 1.2))
+
+func barrel(pos: Vector3) -> void:
+	cyl(0.45, 1.0, pos + Vector3(0, 0.5, 0), "fine_grained_wood", 0.8)
+	cyl(0.47, 0.06, pos + Vector3(0, 0.25, 0), "rusty_metal_grid", 0.8)
+	cyl(0.47, 0.06, pos + Vector3(0, 0.75, 0), "rusty_metal_grid", 0.8)
+
+func sack(pos: Vector3) -> void:
+	sph(0.4, pos + Vector3(0, 0.3, 0), tint_mat("Fabric079", 1.0, Color(0.8, 0.72, 0.55)), Vector3(1, 0.9, 0.8))
+
+func cart(pos: Vector3, rot: float) -> void:
+	var n := Node3D.new()
+	n.position = pos
+	n.rotation.y = rot
+	P.add_child(n)
+	var old := P
+	P = n
+	box(Vector3(2.4, 0.15, 1.3), Vector3(0, 0.75, 0), "wood_planks_dirt", 0.7, 0.0, false)
+	for sz in [-0.62, 0.62]:
+		box(Vector3(2.4, 0.5, 0.08), Vector3(0, 1.05, sz), "wood_planks_dirt", 0.7, 0.0, false)
+		var w := cyl(0.55, 0.1, Vector3(0.6, 0.55, sz * 1.15), "dark_wood", 0.6)
+		w.rotation.x = deg_to_rad(90.0)
+	box(Vector3(1.6, 0.1, 0.1), Vector3(-2.0, 0.6, 0), "dark_wood", 0.6, 0.0, false)
+	P = old
+
+func awning(a: Vector3, b: Vector3, width: float, cloth: String, col := Color.WHITE) -> void:
+	# قماش مشدود بين نقطتين (a عالية عند الجدار، b أخفض عند عمود)
+	var d := b - a
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, 0.04, d.length())
+	m.mesh = bm
+	m.material_override = tint_mat(cloth, 0.8, col)
+	m.position = (a + b) * 0.5
+	m.look_at_from_position(m.position, b, Vector3.UP)
+	m.rotate_object_local(Vector3.RIGHT, 0.0)
+	P.add_child(m)
+
+func rug_hang(pos: Vector3, rot: float, w: float, h: float, rug: String) -> void:
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, h, 0.05)
+	m.mesh = bm
+	m.material_override = MatLib.mat(rug, 1.2)
+	m.position = pos
+	m.rotation.y = rot
+	P.add_child(m)
+
+func ivy(pos: Vector3, rot: float, w: float, h: float) -> void:
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, h, 0.08)
+	m.mesh = bm
+	m.material_override = tint_mat("moss_01", 0.9, Color(0.35, 0.6, 0.25))
+	m.position = pos
+	m.rotation.y = rot
+	P.add_child(m)
+
+func mashrabiya(pos: Vector3, w: float, h: float, depth: float) -> void:
+	# شرفة خشبية بارزة بشبك (روشان) — pos عند قاعدة مركز الواجهة، تبرز نحو +Z المحلي
+	box(Vector3(w, h, depth), pos + Vector3(0, h * 0.5, depth * 0.5), "dark_wood", 0.7)
+	for i in range(1, 6):
+		box(Vector3(0.04, h * 0.8, 0.04), pos + Vector3(-w * 0.5 + i * w / 6.0, h * 0.5, depth + 0.02), "fine_grained_wood", 0.8, 0.0, false)
+	for j in range(1, 5):
+		box(Vector3(w * 0.9, 0.04, 0.04), pos + Vector3(0, j * h / 5.0, depth + 0.03), "fine_grained_wood", 0.8, 0.0, false)
+	box(Vector3(w + 0.3, 0.12, depth + 0.3), pos + Vector3(0, h + 0.05, depth * 0.5), "dark_wood", 0.7, 0.0, false)
+
+func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls: String, roof_c: Color) -> void:
+	# واجهة نحو +Z المحلي؛ طابق علوي بارز (jetty) + مشربيات + نوافذ مصاريع + سجاد معلق + عشب متسلق + سطح بحاجز
+	var n := Node3D.new()
+	n.position = pos
+	n.rotation.y = rot
+	P.add_child(n)
+	var old := P
+	P = n
+	var fh := 3.3
+	box(Vector3(w, fh, d), Vector3(0, fh * 0.5, 0), walls, 0.4)
+	box(Vector3(w + 0.9, 0.5, d + 0.2), Vector3(0, 0.25, 0), "sandstone_blocks_05", 0.35, 0.0, false)  # قاعدة
+	box(Vector3(1.5, 2.5, 0.2), Vector3(rng.randf_range(-w * 0.25, w * 0.25), 1.25, d * 0.5 + 0.03), "dark_wood", 0.7, 0.0, false)  # باب
+	for f in range(1, floors):
+		var y0 := f * fh
+		var ov := 0.7
+		box(Vector3(w + 0.4, fh, d + ov), Vector3(0, y0 + fh * 0.5, ov * 0.5), walls if f % 2 == 0 else "damaged_plaster", 0.4)
+		for bx in [-w * 0.35, 0.0, w * 0.35]:
+			box(Vector3(0.22, 0.22, ov + 0.5), Vector3(bx, y0 - 0.1, d * 0.5 + 0.1), "dark_wood", 0.7, 0.0, false)  # كوابيل
+		box(Vector3(w + 0.5, 0.3, d + ov + 0.1), Vector3(0, y0 + 0.05, ov * 0.5), "dark_wood", 0.7, 0.0, false)
+		var fz := d * 0.5 + ov
+		if rng.randf() < 0.65:
+			mashrabiya(Vector3(rng.randf_range(-w * 0.2, w * 0.2), y0 + 0.7, fz), 2.2, 1.9, 0.55)
+		for wx in [-w * 0.32, w * 0.32]:
+			box(Vector3(0.9, 1.3, 0.12), Vector3(wx, y0 + 1.75, fz + 0.04), "dark_wood", 0.7, 0.0, false)
+			box(Vector3(0.45, 1.2, 0.06), Vector3(wx - 0.5, y0 + 1.75, fz + 0.12), "fine_grained_wood", 0.8, 0.0, false)
+	var top := fh * floors
+	box(Vector3(w + 0.7, 0.35, d + 0.7), Vector3(0, top + 0.17, 0.3 if floors > 1 else 0.0), "sandstone_blocks_05", 0.35, 0.0, false)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(0.35, 0.9, d + 0.7), Vector3(sx * (w * 0.5 + 0.2), top + 0.8, 0.3 if floors > 1 else 0.0), walls, 0.4)
+	box(Vector3(w + 0.7, 0.9, 0.35), Vector3(0, top + 0.8, -d * 0.5 - 0.1), walls, 0.4)
+	box(Vector3(w + 0.7, 0.9, 0.35), Vector3(0, top + 0.8, d * 0.5 + (0.9 if floors > 1 else 0.2)), walls, 0.4)
+	# سجاد معلق + عشب متسلق على الواجهة
+	var fz2 := d * 0.5 + (0.75 if floors > 1 else 0.05)
+	var rugs := ["Carpet002", "Fabric079", "poly_wool_herringbone"]
+	if rng.randf() < 0.7:
+		rug_hang(Vector3(rng.randf_range(-w * 0.3, w * 0.3), fh * 0.7 + (fh if floors > 1 else 0.0), fz2 + 0.05), 0.0, 1.0, 1.9, rugs[rng.randi() % 3])
+	if rng.randf() < 0.6:
+		ivy(Vector3(rng.randf_range(-w * 0.4, w * 0.4), 2.2, d * 0.5 + 0.08), 0.0, rng.randf_range(1.2, 2.4), rng.randf_range(2.0, 4.0))
+	# سطح: جرار ونبات
+	prop("brass_pot_01", Vector3(rng.randf_range(-w * 0.3, w * 0.3), top + 0.35, 0.0), rng.randf() * 6.0, 1.5)
+	P = old
+
 func stall(pos: Vector3, rot: float, cloth: String) -> void:
 	var n := Node3D.new()
 	n.position = pos
@@ -67,7 +198,7 @@ func stall(pos: Vector3, rot: float, cloth: String) -> void:
 	P = n
 	for sx in [-1.6, 1.6]:
 		for sz in [-1.1, 1.1]:
-			box(Vector3(0.14, 2.6 if sz < 0 else 2.2, 0.14), Vector3(sx, 1.3 if sz < 0 else 1.1, sz), "fine_grained_wood", 0.8, 0.0, false)
+			box(Vector3(0.14, 2.6 if sz < 0 else 2.2, 0.14), Vector3(sx, 1.3 if sz < 0 else 1.1, sz), "dark_wood", 0.8, 0.0, false)
 	var cv := box(Vector3(3.9, 0.06, 2.8), Vector3(0, 2.5, 0), cloth, 0.7, 0.0, false)
 	cv.rotation.x = deg_to_rad(8.0)
 	box(Vector3(3.0, 0.9, 1.0), Vector3(0, 0.45, 0.3), "wood_planks_dirt", 0.6)
@@ -79,7 +210,15 @@ func stall(pos: Vector3, rot: float, cloth: String) -> void:
 func tower(pos: Vector3, r: float, h: float, mat: String) -> void:
 	cyl(r, h, pos + Vector3(0, h * 0.5, 0), mat, 0.35)
 	cyl(r + 0.35, 0.5, pos + Vector3(0, h + 0.1, 0), mat, 0.35)
-	cyl(r + 0.9, 1.7, pos + Vector3(0, h + 1.1, 0), "roof_tiles", 0.5, 0.0)
+	# مرصد خشبي: أعمدة + سقف هرمي + حاجز
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			box(Vector3(0.18, 2.4, 0.18), pos + Vector3(sx * r * 0.7, h + 1.5, sz * r * 0.7), "dark_wood", 0.7, 0.0, false)
+	box(Vector3(r * 2.0, 0.7, 0.1), pos + Vector3(0, h + 0.7, r * 0.75), "fine_grained_wood", 0.8, 0.0, false)
+	box(Vector3(r * 2.0, 0.7, 0.1), pos + Vector3(0, h + 0.7, -r * 0.75), "fine_grained_wood", 0.8, 0.0, false)
+	var rf := cyl(r + 0.9, 1.9, pos + Vector3(0, h + 3.4, 0), "dark_wood", 0.5, 0.0)
+	rf.rotation.y = deg_to_rad(45.0)
+	(rf.mesh as CylinderMesh).radial_segments = 4
 
 func wall_run(a: Vector3, b: Vector3, h: float, t: float, mat: String) -> void:
 	var dir := b - a
@@ -123,20 +262,38 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	box(Vector3(2.0, 6.5, 1.6), Vector3(8.0, 3.25, ze), "sandstone_blocks_05", 0.35)
 	# بيوت على الجانبين: واجهاتها نحو الشارع
 	var walls := ["sandstone_cracks", "damaged_plaster", "sandstone_blocks_05", "castle_brick_01"]
-	var roofs := ["ceramic_roof_01", "roof_tiles", "roof_slates_02", "concrete_tiles"]
 	var z := z0 + 12.0
 	var i := 0
 	while z < z0 + L - 34.0:
 		var w := rng.randf_range(8.0, 11.0)
 		var d := rng.randf_range(8.0, 11.0)
-		var h := rng.randf_range(3.6, 6.8)
-		house(Vector3(-(X_STREET + 2.4 + d * 0.5), 0.0, z), deg_to_rad(90.0), w, d, h, walls[i % 4], roofs[(i + 1) % 4], i == 1)
+		var fl := 1 + (rng.randi() % 3)
+		var xl := -(X_STREET + 0.4 + d * 0.5)
+		if i == 1:
+			house(Vector3(xl - 2.0, 0.0, z), deg_to_rad(90.0), w, d, 3.8, walls[i % 4], "ceramic_roof_01", true)
+		else:
+			tall_house(Vector3(xl, 0.0, z), deg_to_rad(90.0), w, d, fl, walls[i % 4], Color.WHITE)
 		var w2 := rng.randf_range(8.0, 11.0)
 		var d2 := rng.randf_range(8.0, 11.0)
-		var h2 := rng.randf_range(3.6, 6.8)
-		house(Vector3(X_STREET + 2.4 + d2 * 0.5, 0.0, z + 5.0), deg_to_rad(-90.0), w2, d2, h2, walls[(i + 2) % 4], roofs[(i + 3) % 4], i == 2)
-		z += maxf(w, w2) + rng.randf_range(3.0, 6.0)
+		var fl2 := 1 + (rng.randi() % 3)
+		tall_house(Vector3(X_STREET + 0.4 + d2 * 0.5, 0.0, z + 5.0), deg_to_rad(-90.0), w2, d2, fl2, walls[(i + 2) % 4], Color.WHITE)
+		# قماش مشدود فوق الشارع من الجدار إلى عمود
+		if i % 2 == 0:
+			awning(Vector3(-X_STREET + 0.2, 5.2, z + 1.0), Vector3(-1.5, 3.4, z + 1.0), 3.2, "Fabric079", [Color(0.7, 0.2, 0.2), Color(0.2, 0.35, 0.6), Color(0.85, 0.75, 0.5)][i % 3])
+		z += maxf(w, w2) + rng.randf_range(2.0, 4.0)
 		i += 1
+	# قش وبراميل وأكياس وعربات على جوانب الشارع
+	var qz := z0 + 14.0
+	while qz < z0 + L - 36.0:
+		var sd := -1.0 if rng.randf() < 0.5 else 1.0
+		match rng.randi() % 4:
+			0: hay(Vector3(sd * (X_STREET - 1.4), 0, qz), rng.randf_range(0.8, 1.3))
+			1: barrel(Vector3(sd * (X_STREET - 1.0), 0, qz))
+			2:
+				sack(Vector3(sd * (X_STREET - 1.0), 0, qz))
+				sack(Vector3(sd * (X_STREET - 1.6), 0, qz + 0.5))
+			3: cart(Vector3(sd * (X_STREET - 2.2), 0, qz), deg_to_rad(90.0))
+		qz += rng.randf_range(5.0, 9.0)
 	# أكشاك السوق في وسط الشارع بالتناوب + أقمشة ملونة
 	var cloths := ["Fabric079", "Carpet002", "poly_wool_herringbone", "curly_teddy_checkered"]
 	var k := 0

@@ -17,11 +17,10 @@ func _ready() -> void:
 	cam.fov = 66
 	add_child(cam)
 	shots = [
-		[Vector3(0, 60, 30), Vector3(0, 0, 100), "q_a"],
-		[Vector3(1.5, 3.0, 96), Vector3(0, 3.0, 150), "q_street"],
-		[Vector3(-70, 28, 120), Vector3(0, 3, 175), "q_side"],
-		[Vector3(0, 9, 215), Vector3(0, 4, 150), "q_plaza"],
-		[Vector3(-14, 7, 20), Vector3(5, 3, 70), "q_gate"],
+		[Vector3(-3, 8.5, 100), Vector3(1, 5, 235), "r_a"],
+		[Vector3(2.0, 2.6, 130), Vector3(-6, 3.5, 150), "r_b"],
+		[Vector3(0, 11, 186), Vector3(0, 4, 100), "r_c"],
+		[Vector3(-60, 20, 140), Vector3(0, 5, 170), "r_d"],
 	]
 func _process(_d: float) -> void:
 	fr += 1
@@ -34,6 +33,6 @@ func _process(_d: float) -> void:
 	var cam: Camera3D = get_node("Cam")
 	if fr % 14 == 0:
 		cam.global_position = shots[idx][0]
-		cam.look_at(shots[idx][1], Vector3(0, 0, -1) if idx == 0 else Vector3.UP)
+		cam.look_at(shots[idx][1], Vector3.UP)
 	if fr % 14 == 10:
 		get_viewport().get_texture().get_image().save_png("/tmp/%s.png" % shots[idx][2])

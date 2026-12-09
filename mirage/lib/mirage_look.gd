@@ -44,16 +44,16 @@ static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> v
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.06
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.92, 0.80, 0.62)
-	env.fog_density = 0.0016
+	env.fog_light_color = Color(0.95, 0.78, 0.55)
+	env.fog_density = 0.0042
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	host.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-34, -50, 0)
-	sun.light_color = Color(1.0, 0.88, 0.70)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-24, -52, 0)
+	sun.light_color = Color(1.0, 0.82, 0.58)
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 140.0
 	host.add_child(sun)
