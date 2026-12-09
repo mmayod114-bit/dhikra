@@ -33,6 +33,14 @@ def build():
         rel = lambda f: "res://assets/lib/" + str(f.relative_to(DST)).replace(os.sep, "/")
         gl = [f for f in files if f.suffix.lower() in (".glb", ".gltf")]
         hd = [f for f in files if f.suffix.lower() in (".hdr", ".exr")]
+        if len(gl) > 3 and not any(f.suffix.lower() in IMG for f in files):
+            # حزمة دُفعات نماذج (batch): كل GLB نموذج مستقل مفتاحه اسم الملف
+            for g in gl:
+                st = re.sub(r"^aaaa_(\d+_)?", "", g.stem)
+                if any(BANNED.fullmatch(t) for t in re.split(r'[_\-\s]+', st)):
+                    man["problems"].append("تنبيه (ذو روح محتمل): " + g.name)
+                man["models"][st] = rel(g)
+            continue
         if gl:
             man["models"][key] = rel(gl[0])
             m = {}

@@ -187,6 +187,15 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 		ivy(Vector3(rng.randf_range(-w * 0.4, w * 0.4), 2.2, d * 0.5 + 0.08), 0.0, rng.randf_range(1.2, 2.4), rng.randf_range(2.0, 4.0))
 	# سطح: جرار ونبات
 	prop("brass_pot_01", Vector3(rng.randf_range(-w * 0.3, w * 0.3), top + 0.35, 0.0), rng.randf() * 6.0, 1.5)
+	# نماذج assestsii على الواجهة: مظلة محل، جرار، سلال، فانوس جداري، نسيج معلق
+	var fzg := d * 0.5
+	if rng.randf() < 0.8:
+		prop(["cantilever_street_shop_awning", "scalloped_edge_cafe_terrace_awning", "wall_mounted_bracket_cloth_awning"][rng.randi() % 3], Vector3(rng.randf_range(-w * 0.3, w * 0.3), 0.0, fzg + 0.55), 0.0, 2.0)
+	prop(["terracotta_amphora_cluster", "ceramic_jar_amphora_quartet"][rng.randi() % 2], Vector3(w * 0.38, 0.0, fzg + 0.7), rng.randf() * 3.0, 1.2)
+	prop(["woven_straw_basket_stack", "wicker_tall_hamper_basket", "straw_baskets_nested_four_set"][rng.randi() % 3], Vector3(-w * 0.38, 0.0, fzg + 0.6), rng.randf() * 3.0, 1.3)
+	prop("wrought_iron_wall_lantern_bracket", Vector3(1.4, 1.8, fzg), 0.0, 1.0)
+	if floors > 1 and rng.randf() < 0.6:
+		prop("draped_tapestry_wall_banner", Vector3(-w * 0.2, fh + 1.0, d * 0.5 + 0.8), 0.0, 1.8)
 	P = old
 
 func stall(pos: Vector3, rot: float, cloth: String) -> void:
@@ -202,6 +211,7 @@ func stall(pos: Vector3, rot: float, cloth: String) -> void:
 	var cv := box(Vector3(3.9, 0.06, 2.8), Vector3(0, 2.5, 0), cloth, 0.7, 0.0, false)
 	cv.rotation.x = deg_to_rad(8.0)
 	box(Vector3(3.0, 0.9, 1.0), Vector3(0, 0.45, 0.3), "wood_planks_dirt", 0.6)
+	prop("canvas_market_tent_canopy", Vector3(0, 0.0, 0), 0.0, 2.0)
 	prop("brass_pot_01", Vector3(-0.8, 0.9, 0.3), 0.0, 1.4)
 	prop("brass_pot_01", Vector3(0.6, 0.9, 0.3), 1.0, 1.1)
 	prop("wooden_crate_01", Vector3(1.9, 0.0, 1.5), 0.5)
@@ -233,9 +243,7 @@ func wall_run(a: Vector3, b: Vector3, h: float, t: float, mat: String) -> void:
 		box(Vector3(t + 0.1, 0.8, 1.0), q + Vector3(0, h + 0.4, 0), mat, 0.35, ang, false)
 
 func lamp_post(pos: Vector3) -> void:
-	box(Vector3(0.18, 3.6, 0.18), pos + Vector3(0, 1.8, 0), "dark_wood", 0.6)
-	box(Vector3(0.9, 0.12, 0.12), pos + Vector3(0.4, 3.5, 0), "dark_wood", 0.6, 0.0, false)
-	prop("vintage_oil_lamp", pos + Vector3(0.8, 3.0, 0), 0.0, 1.3)
+	prop("bronze_lantern_column_plaza", pos, 0.0, 1.9)
 
 func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	P = parent
@@ -286,13 +294,12 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	var qz := z0 + 14.0
 	while qz < z0 + L - 36.0:
 		var sd := -1.0 if rng.randf() < 0.5 else 1.0
-		match rng.randi() % 4:
-			0: hay(Vector3(sd * (X_STREET - 1.4), 0, qz), rng.randf_range(0.8, 1.3))
-			1: barrel(Vector3(sd * (X_STREET - 1.0), 0, qz))
-			2:
-				sack(Vector3(sd * (X_STREET - 1.0), 0, qz))
-				sack(Vector3(sd * (X_STREET - 1.6), 0, qz + 0.5))
-			3: cart(Vector3(sd * (X_STREET - 2.2), 0, qz), deg_to_rad(90.0))
+		match rng.randi() % 5:
+			0: prop("hay_bale_stacked_cluster", Vector3(sd * (X_STREET - 1.4), 0, qz), rng.randf() * 3.0, 1.6)
+			1: prop("iron_hoop_cargo_barrel_pair", Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5)
+			2: prop(["burlap_grain_sack_trio", "burlap_salt_sacks_lean_stack"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5)
+			3: prop("canvas_covered_merchant_cart", Vector3(sd * (X_STREET - 2.2), 0, qz), deg_to_rad(90.0), 2.2)
+			4: prop("folded_kilim_carpet_pile", Vector3(sd * (X_STREET - 1.2), 0, qz), rng.randf() * 3.0, 1.6)
 		qz += rng.randf_range(5.0, 9.0)
 	# أكشاك السوق في وسط الشارع بالتناوب + أقمشة ملونة
 	var cloths := ["Fabric079", "Carpet002", "poly_wool_herringbone", "curly_teddy_checkered"]
@@ -312,7 +319,7 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	var pc := Vector3(0, 0, z0 + L - 18)
 	cyl(4.2, 0.9, pc + Vector3(0, 0.45, 0), "medieval_blocks_02", 0.4)
 	cyl(3.5, 0.95, pc + Vector3(0, 0.5, 0), "stone_tiles_02", 0.4)
-	cyl(0.6, 3.0, pc + Vector3(0, 1.5, 0), "sandstone_blocks_05", 0.4)
+	prop("marble_octagonal_fountain", pc + Vector3(0, 0.9, 0), 0.0, 2.2)
 	for a in range(8):
 		var ang := a * TAU / 8.0
 		prop("brass_pot_01", pc + Vector3(cos(ang) * 6.0, 0.0, sin(ang) * 6.0), ang, 2.0)
