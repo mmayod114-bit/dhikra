@@ -357,5 +357,20 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	for pz in range(int(z0) + 10, int(z0 + L) - 30, 9):
 		prop("weed_plant_02", Vector3(-X_STREET + 1.2, 0.0, pz + 3.0), rng.randf() * 6.0, 1.3)
 		prop("weed_plant_02", Vector3(X_STREET - 1.2, 0.0, pz + 7.0), rng.randf() * 6.0, 1.3)
+	# ---- عناصر hero (assets5566) ----
+	it.hero_place(P, 699, Vector3(0, 0, z0 + 6.0), 0.0, 1.9)
+	it.hero_door(P, 675, 677, Vector3(0, 0, z0 + L - 3.0), PI, 1.0)
+	it.hero_place(P, 674, pc + Vector3(0, 0, 0))
+	for sd in [-1, 1]:
+		it.hero_place(P, 739, pc + Vector3(sd * 9.0, 0, 0), deg_to_rad(90.0 * sd), 1.0)
+		it.hero_place(P, 739, Vector3(sd * (X_STREET - 0.9), 0, z0 + 40.0), deg_to_rad(90.0 * -sd), 1.0)
+	for hk in range(6):
+		var ivz := z0 + 14.0 + hk * 20.0
+		var sd2 := -1 if hk % 2 == 0 else 1
+		var iv := it.hero_place(P, [665, 666, 670][hk % 3], Vector3(sd2 * (X_STREET + 0.35), 0, ivz), deg_to_rad(90.0 * -sd2), 1.0)
+		if iv != null:
+			it.sway(iv, 0.02, 1.4, Vector3(0, 0, 1))
+	for hk in range(4):
+		it.hero_place(P, 718, Vector3(0, 6.4, z0 + 20.0 + hk * 30.0), 0.0, 1.0)
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

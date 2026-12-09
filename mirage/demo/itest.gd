@@ -45,9 +45,12 @@ func _process(_d: float) -> void:
 		get_viewport().get_texture().get_image().save_png("/tmp/it_a.png")
 		print("MSGS ", log_msgs)
 	if fr == 95:
-		var p2: Vector3 = ins[0][1]
-		cam.global_position = Vector3(2.0, 3.0, 125.0)
-		cam.look_at(Vector3(-2, 1.0, 140.0))
+		cam.global_position = Vector3(0.0, 3.0, 218.0)
+		cam.look_at(Vector3(0, 2.0, 236.0))
 	if fr == 100:
 		get_viewport().get_texture().get_image().save_png("/tmp/it_b.png")
+		cam.global_position = Vector3(0.0, 4.0, 90.0)
+		cam.look_at(Vector3(0, 3.0, 115.0))
+	if fr == 106:
+		get_viewport().get_texture().get_image().save_png("/tmp/it_c.png")
 		get_tree().quit()

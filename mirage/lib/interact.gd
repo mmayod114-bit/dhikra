@@ -313,3 +313,56 @@ func dust(parent: Node3D, center: Vector3, ext: Vector3, amount := 260) -> void:
 	sm.material = m
 	p.mesh = sm
 	parent.add_child(p)
+
+# ---- نماذج hero (assets5566): تحميل بالرقم ----
+static var _hero: Dictionary = {}
+static func hero(num: int) -> PackedScene:
+	if _hero.is_empty():
+		for d in DirAccess.get_directories_at("res://assets/lib"):
+			if not d.begins_with("mirage_hero"):
+				continue
+			for sub in DirAccess.get_directories_at("res://assets/lib/" + d):
+				var base := "res://assets/lib/%s/%s" % [d, sub]
+				for f in DirAccess.get_files_at(base):
+					if f.ends_with(".glb"):
+						_hero[int(f.split("_")[0])] = base + "/" + f
+	return load(_hero[num]) if _hero.has(num) else null
+
+func hero_place(parent: Node3D, num: int, pos: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
+	var ps := hero(num)
+	if ps == null:
+		return null
+	var n: Node3D = ps.instantiate()
+	n.position = pos
+	n.rotation.y = rot
+	n.scale = Vector3.ONE * sc
+	parent.add_child(n)
+	return n
+
+# باب قصر بحالتين (مغلق/مفتوح) من نماذج hero، يتبدّل بالتفاعل مع مصادمة للمغلق
+func hero_door(parent: Node3D, closed: int, open: int, pos: Vector3, rot: float, sc: float, label_open := "افتح البوابة") -> void:
+	var a := hero_place(parent, closed, pos, rot, sc)
+	var b := hero_place(parent, open, pos, rot, sc)
+	if a == null or b == null:
+		return
+	b.visible = false
+	var bb := _aabb(a)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(bb.size.x, bb.size.y, maxf(bb.size.z, 0.3))
+	cs.shape = bx
+	cs.position = bb.get_center()
+	body.add_child(cs)
+	a.add_child(body)
+	var st := {"o": false}
+	var e: Array = []
+	var cb := func():
+		st["o"] = not st["o"]
+		a.visible = not st["o"]
+		b.visible = st["o"]
+		cs.set_deferred("disabled", st["o"])
+		e[4] = "أغلق البوابة" if st["o"] else label_open
+		say("انفتحت البوابة البرونزية" if st["o"] else "أُغلقت البوابة")
+	e.append_array(_entry(pos + Vector3(0, 1.2, 0), 4.0, "", label_open, cb))
+	inters[inters.size() - 1] = e
