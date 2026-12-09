@@ -366,3 +366,61 @@ func hero_door(parent: Node3D, closed: int, open: int, pos: Vector3, rot: float,
 		say("انفتحت البوابة البرونزية" if st["o"] else "أُغلقت البوابة")
 	e.append_array(_entry(pos + Vector3(0, 1.2, 0), 4.0, "", label_open, cb))
 	inters[inters.size() - 1] = e
+
+# نافذة بمصراعين تُفتح وتُغلق (وخلفها فجوة داكنة)
+func window(parent: Node3D, pos: Vector3, rot: float, w: float, h: float) -> void:
+	var hinge := Node3D.new()
+	hinge.position = pos
+	hinge.rotation.y = rot
+	parent.add_child(hinge)
+	var rec := MeshInstance3D.new()
+	var rb := BoxMesh.new()
+	rb.size = Vector3(w, h, 0.05)
+	rec.mesh = rb
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.04, 0.03, 0.025)
+	rec.material_override = dm
+	rec.position = Vector3(0, 0, 0.02)
+	hinge.add_child(rec)
+	var leaves: Array = []
+	for sd in [-1, 1]:
+		var piv := Node3D.new()
+		piv.position = Vector3(sd * w * 0.5, 0, 0.06)
+		hinge.add_child(piv)
+		var lm := MeshInstance3D.new()
+		var lb := BoxMesh.new()
+		lb.size = Vector3(w * 0.5, h, 0.05)
+		lm.mesh = lb
+		lm.material_override = MatLib.mat("fine_grained_wood", 0.8)
+		lm.position = Vector3(-sd * w * 0.25, 0, 0)
+		piv.add_child(lm)
+		leaves.append([piv, sd])
+	var st := {"o": false}
+	var e: Array = []
+	var cb := func():
+		st["o"] = not st["o"]
+		for l in leaves:
+			var tw := hinge.create_tween()
+			tw.tween_property(l[0], "rotation:y", (deg_to_rad(100.0) * -l[1]) if st["o"] else 0.0, 0.5)
+		e[4] = "أغلق النافذة" if st["o"] else "افتح النافذة"
+		say("فتحت النافذة" if st["o"] else "أغلقت النافذة")
+	e.append_array(_entry(pos + Vector3(0, 0, 0.5), 2.6, "", "افتح النافذة", cb))
+	inters[inters.size() - 1] = e
+
+# سجادة معلّقة تُنفض: اهتزاز ثم سكون
+func rug_shake(n: Node3D) -> void:
+	var st := {"b": false}
+	var e: Array = []
+	var cb := func():
+		if st["b"]:
+			return
+		st["b"] = true
+		var tw := n.create_tween()
+		for i in range(6):
+			tw.tween_property(n, "rotation:x", 0.25 * (1 if i % 2 == 0 else -1), 0.08)
+		tw.tween_property(n, "rotation:x", 0.0, 0.12)
+		tw.tween_callback(func(): st["b"] = false)
+		scrap += 1
+		say("نفضت السجادة، وسقط منها بعض الحطام")
+	e.append_array(_entry(n.global_position, 2.4, "", "انفض السجادة", cb))
+	inters[inters.size() - 1] = e

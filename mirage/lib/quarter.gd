@@ -20,6 +20,8 @@ func box(sz: Vector3, pos: Vector3, mat: String, uv := 0.5, rot := 0.0, col := t
 	P.add_child(m)
 	if col:
 		m.create_trimesh_collision()
+		if sz.y > 2.0 and m.get_child_count() > 0:
+			m.get_child(m.get_child_count() - 1).set_meta("climb", true)
 	return m
 
 func cyl(r: float, h: float, pos: Vector3, mat: String, uv := 0.4, top_r := -1.0) -> MeshInstance3D:
@@ -198,6 +200,8 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 		for wx in [-w * 0.32, w * 0.32]:
 			box(Vector3(0.9, 1.3, 0.12), Vector3(wx, y0 + 1.75, fz + 0.04), "dark_wood", 0.7, 0.0, false)
 			box(Vector3(0.45, 1.2, 0.06), Vector3(wx - 0.5, y0 + 1.75, fz + 0.12), "fine_grained_wood", 0.8, 0.0, false)
+	for wx2 in [-w * 0.32, w * 0.32]:
+		it.window(n, Vector3(wx2, 1.7, d * 0.5 + 0.05), 0.0, 0.9, 1.2)
 	var top := fh * floors
 	box(Vector3(w + 0.7, 0.35, d + 0.7), Vector3(0, top + 0.17, 0.3 if floors > 1 else 0.0), "sandstone_blocks_05", 0.35, 0.0, false)
 	for sx in [-1.0, 1.0]:

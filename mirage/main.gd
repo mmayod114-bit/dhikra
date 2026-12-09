@@ -498,6 +498,9 @@ func _play(nm: String, spd := 1.0) -> void:
 	anim.speed_scale = spd
 
 func _climbable(p: Vector3) -> bool:
+	var hw := _wall(1.0)
+	if not hw.is_empty() and hw.collider != null and hw.collider.has_meta("climb"):
+		return true
 	for c in climb_pts:
 		var cp: Vector3 = c
 		if Vector2(p.x - cp.x, p.z - cp.z).length() < 4.5 and p.y < cp.y + 6.0:
