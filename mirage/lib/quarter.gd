@@ -204,6 +204,24 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 		box(Vector3(0.35, 0.9, d + 0.7), Vector3(sx * (w * 0.5 + 0.2), top + 0.8, 0.3 if floors > 1 else 0.0), walls, 0.4)
 	box(Vector3(w + 0.7, 0.9, 0.35), Vector3(0, top + 0.8, -d * 0.5 - 0.1), walls, 0.4)
 	box(Vector3(w + 0.7, 0.9, 0.35), Vector3(0, top + 0.8, d * 0.5 + (0.9 if floors > 1 else 0.2)), walls, 0.4)
+	# تنويع الأسقف: قبة / سقف مائل بالقرميد / غرفة سطح مع عريشة / سطح عادي
+	var rs := rng.randi() % 4
+	var rc := Vector3(0, top + 0.95, 0.3 if floors > 1 else 0.0)
+	if rs == 1:
+		var dm := it.hero_place(P, [661, 663, 657][rng.randi() % 3], rc, 0.0, minf(w, d) * 0.85 / 6.4)
+		if dm != null:
+			MirageLook.retexture(dm)
+	elif rs == 2:
+		var pm := MeshInstance3D.new()
+		var prm := PrismMesh.new()
+		prm.size = Vector3(w + 0.6, 2.0 + w * 0.12, d + 0.6)
+		pm.mesh = prm
+		pm.material_override = MatLib.mat("roof_tiles", 0.4)
+		pm.position = rc + Vector3(0, prm.size.y * 0.5, 0)
+		P.add_child(pm)
+	elif rs == 3:
+		box(Vector3(w * 0.4, 2.4, d * 0.4), rc + Vector3(-w * 0.2, 1.2, -d * 0.2), walls, 0.4)
+		prop("courtyard_pergola_arbor", rc + Vector3(w * 0.2, 0, d * 0.15), 0.0, 1.2)
 	# سجاد معلق + عشب متسلق على الواجهة
 	var fz2 := d * 0.5 + (0.75 if floors > 1 else 0.05)
 	var rugs := ["Carpet002", "Fabric079", "poly_wool_herringbone"]
@@ -300,17 +318,17 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	var z := z0 + 12.0
 	var i := 0
 	while z < z0 + L - 34.0:
-		var w := rng.randf_range(8.0, 11.0)
-		var d := rng.randf_range(8.0, 11.0)
-		var fl := 1 + (rng.randi() % 3)
+		var w := rng.randf_range(6.0, 15.0)
+		var d := rng.randf_range(7.0, 14.0)
+		var fl := 1 + (rng.randi() % 4)
 		var xl := -(X_STREET + 0.4 + d * 0.5)
 		if i == 1:
 			house(Vector3(xl - 2.0, 0.0, z), deg_to_rad(90.0), w, d, 3.8, walls[i % 4], "ceramic_roof_01", true)
 		else:
 			tall_house(Vector3(xl, 0.0, z), deg_to_rad(90.0), w, d, fl, walls[i % 4], Color.WHITE)
-		var w2 := rng.randf_range(8.0, 11.0)
-		var d2 := rng.randf_range(8.0, 11.0)
-		var fl2 := 1 + (rng.randi() % 3)
+		var w2 := rng.randf_range(6.0, 15.0)
+		var d2 := rng.randf_range(7.0, 14.0)
+		var fl2 := 1 + (rng.randi() % 4)
 		tall_house(Vector3(X_STREET + 0.4 + d2 * 0.5, 0.0, z + 5.0), deg_to_rad(-90.0), w2, d2, fl2, walls[(i + 2) % 4], Color.WHITE)
 		# قماش مشدود فوق الشارع من الجدار إلى عمود
 		if i % 2 == 0:
@@ -372,5 +390,10 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 			it.sway(iv, 0.02, 1.4, Vector3(0, 0, 1))
 	for hk in range(4):
 		it.hero_place(P, 718, Vector3(0, 6.4, z0 + 20.0 + hk * 30.0), 0.0, 1.0)
+	for pa in range(6):
+		var pr := World.palm_node(rng.randf_range(6.0, 8.5))
+		var pang := pa * TAU / 6.0 + 0.3
+		pr.position = pc + Vector3(cos(pang) * 9.5, 0, sin(pang) * 9.5)
+		P.add_child(pr)
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

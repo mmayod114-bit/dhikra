@@ -44,9 +44,11 @@ static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> v
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.06
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.78, 0.55)
+	env.fog_light_color = Color(0.88, 0.80, 0.68)
 	env.fog_density = 0.0042
-	env.fog_sky_affect = 0.0
+	env.fog_sky_affect = 0.25
+	env.fog_height = 12.0
+	env.fog_height_density = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	host.add_child(we)

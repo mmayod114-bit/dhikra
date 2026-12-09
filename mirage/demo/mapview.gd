@@ -11,6 +11,7 @@ func _ready() -> void:
 	MirageLook.retexture(root)
 	var q := Quarter.new()
 	q.build(root, 90.0)
+	World.build(self, World.footprint(root))
 	var cam := Camera3D.new()
 	cam.name = "Cam"
 	cam.far = 700
@@ -21,6 +22,7 @@ func _ready() -> void:
 		[Vector3(2.0, 2.6, 130), Vector3(-6, 3.5, 150), "r_b"],
 		[Vector3(0, 11, 186), Vector3(0, 4, 100), "r_c"],
 		[Vector3(-60, 20, 140), Vector3(0, 5, 170), "r_d"],
+		[Vector3(0, 40, -150), Vector3(0, 5, 150), "r_e"],
 	]
 func _process(_d: float) -> void:
 	fr += 1
