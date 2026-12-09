@@ -4,6 +4,8 @@ class_name Quarter
 # كل شيء من خامات/نماذج Poly Haven عبر MatLib. الأرض ليست أرضًا عائمة: بلاطة كبيرة بتصادم.
 
 var P: Node3D
+var it := Interact.new()
+var host: Node = null
 var rng := RandomNumberGenerator.new()
 const X_STREET := 5.5
 
@@ -34,15 +36,16 @@ func cyl(r: float, h: float, pos: Vector3, mat: String, uv := 0.4, top_r := -1.0
 	m.create_trimesh_collision()
 	return m
 
-func prop(nm: String, pos: Vector3, rot := 0.0, sc := 1.0) -> void:
+func prop(nm: String, pos: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
 	var ps := MatLib.model(nm)
 	if ps == null:
-		return
+		return null
 	var n := ps.instantiate() as Node3D
 	n.position = pos
 	n.rotation.y = rot
 	n.scale = Vector3.ONE * sc
 	P.add_child(n)
+	return n
 
 func house(pos: Vector3, rot: float, w: float, d: float, h: float, walls: String, roof: String, detail: bool) -> void:
 	var n := Node3D.new()
@@ -117,6 +120,7 @@ func awning(a: Vector3, b: Vector3, width: float, cloth: String, col := Color.WH
 	m.look_at_from_position(m.position, b, Vector3.UP)
 	m.rotate_object_local(Vector3.RIGHT, 0.0)
 	P.add_child(m)
+	it.sway(m, 0.03, 1.3, Vector3(1, 0, 0))
 
 func rug_hang(pos: Vector3, rot: float, w: float, h: float, rug: String) -> void:
 	var m := MeshInstance3D.new()
@@ -156,9 +160,31 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 	var old := P
 	P = n
 	var fh := 3.3
-	box(Vector3(w, fh, d), Vector3(0, fh * 0.5, 0), walls, 0.4)
-	box(Vector3(w + 0.9, 0.5, d + 0.2), Vector3(0, 0.25, 0), "sandstone_blocks_05", 0.35, 0.0, false)  # قاعدة
-	box(Vector3(1.5, 2.5, 0.2), Vector3(rng.randf_range(-w * 0.25, w * 0.25), 1.25, d * 0.5 + 0.03), "dark_wood", 0.7, 0.0, false)  # باب
+	var tw := 0.4
+	var dx := rng.randf_range(-w * 0.22, w * 0.22)
+	box(Vector3(w, fh, tw), Vector3(0, fh * 0.5, -d * 0.5 + tw * 0.5), walls, 0.4)
+	box(Vector3(tw, fh, d), Vector3(-w * 0.5 + tw * 0.5, fh * 0.5, 0), walls, 0.4)
+	box(Vector3(tw, fh, d), Vector3(w * 0.5 - tw * 0.5, fh * 0.5, 0), walls, 0.4)
+	var lx := dx - 0.75
+	var rx := dx + 0.75
+	box(Vector3(lx + w * 0.5, fh, tw), Vector3((lx - w * 0.5) * 0.5, fh * 0.5, d * 0.5 - tw * 0.5), walls, 0.4)
+	box(Vector3(w * 0.5 - rx, fh, tw), Vector3((rx + w * 0.5) * 0.5, fh * 0.5, d * 0.5 - tw * 0.5), walls, 0.4)
+	box(Vector3(1.5, fh - 2.5, tw), Vector3(dx, 2.5 + (fh - 2.5) * 0.5, d * 0.5 - tw * 0.5), walls, 0.4)
+	box(Vector3(w - tw * 2.0, 0.3, d - tw), Vector3(0, fh - 0.15, 0), "dark_wood", 0.6)
+	box(Vector3(w - tw * 2.0, 0.1, d - tw), Vector3(0, 0.05, 0), "terracotta_floor_tiles", 0.5, 0.0, false)
+	box(Vector3(w + 0.9, 0.5, d + 0.2), Vector3(0, 0.25, 0), "sandstone_blocks_05", 0.35, 0.0, false)
+	it.door(n, Vector3(lx, 0.0, d * 0.5 - tw * 0.5 + 0.06), 0.0, 1.5, 2.5, "dark_wood")
+	# داخل البيت: صندوق قابل للفتح + جرّة تنكسر + ضوء خافت أحيانًا
+	if rng.randf() < 0.5:
+		it.chest(n, Vector3(-w * 0.28, 0.1, -d * 0.5 + 0.8), 0.0)
+	it.jar(n, "terracotta_amphora_cluster", Vector3(w * 0.3, 0.1, -d * 0.5 + 0.7), rng.randf() * 3.0, 1.3)
+	if rng.randf() < 0.35:
+		var ll := OmniLight3D.new()
+		ll.position = Vector3(0, 2.6, 0)
+		ll.light_color = Color(1.0, 0.8, 0.5)
+		ll.light_energy = 1.3
+		ll.omni_range = 6.0
+		n.add_child(ll)
 	for f in range(1, floors):
 		var y0 := f * fh
 		var ov := 0.7
@@ -243,10 +269,11 @@ func wall_run(a: Vector3, b: Vector3, h: float, t: float, mat: String) -> void:
 		box(Vector3(t + 0.1, 0.8, 1.0), q + Vector3(0, h + 0.4, 0), mat, 0.35, ang, false)
 
 func lamp_post(pos: Vector3) -> void:
-	prop("bronze_lantern_column_plaza", pos, 0.0, 1.9)
+	it.lantern(P, "bronze_lantern_column_plaza", pos, 1.9, 3.6)
 
 func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	P = parent
+	it.host = host
 	rng.seed = seed_v
 	var L := 150.0   # طول الحي (z0 → z0+L)
 	var Wd := 110.0
@@ -294,12 +321,14 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	var qz := z0 + 14.0
 	while qz < z0 + L - 36.0:
 		var sd := -1.0 if rng.randf() < 0.5 else 1.0
-		match rng.randi() % 5:
-			0: prop("hay_bale_stacked_cluster", Vector3(sd * (X_STREET - 1.4), 0, qz), rng.randf() * 3.0, 1.6)
-			1: prop("iron_hoop_cargo_barrel_pair", Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5)
-			2: prop(["burlap_grain_sack_trio", "burlap_salt_sacks_lean_stack"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5)
-			3: prop("canvas_covered_merchant_cart", Vector3(sd * (X_STREET - 2.2), 0, qz), deg_to_rad(90.0), 2.2)
-			4: prop("folded_kilim_carpet_pile", Vector3(sd * (X_STREET - 1.2), 0, qz), rng.randf() * 3.0, 1.6)
+		match rng.randi() % 7:
+			0: it.body_prop(P, "hay_bale_stacked_cluster", Vector3(sd * (X_STREET - 1.4), 0, qz), rng.randf() * 3.0, 1.6, 18.0)
+			1: it.body_prop(P, "iron_hoop_cargo_barrel_pair", Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5, 35.0)
+			2: it.body_prop(P, ["burlap_grain_sack_trio", "burlap_salt_sacks_lean_stack"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.0), 0, qz), rng.randf() * 3.0, 1.5, 15.0)
+			3: it.body_prop(P, "canvas_covered_merchant_cart", Vector3(sd * (X_STREET - 2.2), 0, qz), deg_to_rad(90.0), 2.2, 70.0)
+			4: it.body_prop(P, ["woven_straw_basket_stack", "wicker_tall_hamper_basket"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.2), 0, qz), rng.randf() * 3.0, 1.5, 6.0)
+			5: it.body_prop(P, ["caravan_crate_stack_heavy", "timber_pallet_crate_stack"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.3), 0, qz), rng.randf() * 3.0, 1.4, 40.0)
+			6: it.jar(P, ["terracotta_amphora_cluster", "ceramic_jar_amphora_quartet"][rng.randi() % 2], Vector3(sd * (X_STREET - 1.2), 0, qz), rng.randf() * 3.0, 1.4)
 		qz += rng.randf_range(5.0, 9.0)
 	# أكشاك السوق في وسط الشارع بالتناوب + أقمشة ملونة
 	var cloths := ["Fabric079", "Carpet002", "poly_wool_herringbone", "curly_teddy_checkered"]
@@ -320,6 +349,7 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	cyl(4.2, 0.9, pc + Vector3(0, 0.45, 0), "medieval_blocks_02", 0.4)
 	cyl(3.5, 0.95, pc + Vector3(0, 0.5, 0), "stone_tiles_02", 0.4)
 	prop("marble_octagonal_fountain", pc + Vector3(0, 0.9, 0), 0.0, 2.2)
+	it.spray(P, pc + Vector3(0, 2.0, 0), 2.6)
 	for a in range(8):
 		var ang := a * TAU / 8.0
 		prop("brass_pot_01", pc + Vector3(cos(ang) * 6.0, 0.0, sin(ang) * 6.0), ang, 2.0)
@@ -327,3 +357,5 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	for pz in range(int(z0) + 10, int(z0 + L) - 30, 9):
 		prop("weed_plant_02", Vector3(-X_STREET + 1.2, 0.0, pz + 3.0), rng.randf() * 6.0, 1.3)
 		prop("weed_plant_02", Vector3(X_STREET - 1.2, 0.0, pz + 7.0), rng.randf() * 6.0, 1.3)
+	# غبار جوي على امتداد الشارع
+	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

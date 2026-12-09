@@ -170,7 +170,10 @@ func _map() -> Vector3:
 		root.add_child(hn)
 		HouseBuild.new().build(hn, false, true)
 	MirageLook.retexture(root)
-	Quarter.new().build(root, 90.0)
+	var qt := Quarter.new()
+	qt.host = self
+	qt.build(root, 90.0)
+	inter.append_array(qt.it.inters)
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
 		sp = (spn as Node3D).global_position
@@ -465,6 +468,10 @@ func _interact() -> void:
 	if best < 0:
 		return
 	var it: Array = inter[best]
+	if it.size() > 5:
+		(it[5] as Callable).call()
+		shake = maxf(shake, 0.12)
+		return
 	_dplay(it[0])
 	_say(it[3])
 	if String(it[0]).begins_with("5_"): f_chest = true
@@ -576,6 +583,13 @@ func _physics_process(dt: float) -> void:
 				climb_n = h["normal"] as Vector3
 	jump_q = false
 	pl.move_and_slide()
+	for ci in pl.get_slide_collision_count():
+		var cc := pl.get_slide_collision(ci)
+		var rbp := cc.get_collider() as RigidBody3D
+		if rbp != null:
+			rbp.sleeping = false
+			var pv := Vector3(pl.velocity.x, 0.0, pl.velocity.z)
+			rbp.linear_velocity = rbp.linear_velocity.lerp(pv * (1.0 / (1.0 + rbp.mass * 0.03)), 0.35)
 	if pl.is_on_floor():
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
 	mech.rotation.y = mdl_yaw

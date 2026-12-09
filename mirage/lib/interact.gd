@@ -1,0 +1,315 @@
+extends RefCounted
+class_name Interact
+# عناصر تفاعلية للخريطة: أبواب بمفصل، أجسام فيزيائية تُدفع، جرار تنكسر، صناديق تُفتح، فوانيس تُشعل، نوافير، غبار، تمايل.
+# القائمة inters يستهلكها main: [anim(""), pos, radius, msg, label, Callable]
+
+var inters: Array = []
+var host: Node = null
+static var scrap := 0
+
+func say(t: String) -> void:
+	if host != null and host.has_method("_say"):
+		host.call("_say", t)
+
+func shake(v: float) -> void:
+	if host != null and "shake" in host:
+		host.set("shake", maxf(float(host.get("shake")), v))
+
+func _aabb(n: Node3D) -> AABB:
+	var bb := AABB()
+	var first := true
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var b: AABB = n.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb() if n.is_inside_tree() else mi.get_aabb()
+		bb = b if first else bb.merge(b)
+		first = false
+	return bb
+
+func _entry(pos: Vector3, rad: float, msg: String, label: String, cb: Callable) -> Array:
+	var e: Array = ["", pos, rad, msg, label, cb]
+	inters.append(e)
+	return e
+
+# ---- باب بمفصل: ورقة بتصادم، تُفتح بزاوية وتُلغى مصادمتها وهي مفتوحة ----
+func door(parent: Node3D, pos: Vector3, rot: float, w: float, h: float, mat: String) -> void:
+	var hinge := Node3D.new()
+	hinge.position = pos
+	hinge.rotation.y = rot
+	parent.add_child(hinge)
+	var body := StaticBody3D.new()
+	hinge.add_child(body)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, h, 0.12)
+	mi.mesh = bm
+	mi.material_override = MatLib.mat(mat, 0.6)
+	mi.position = Vector3(w * 0.5, h * 0.5, 0)
+	body.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(w, h, 0.14)
+	cs.shape = bs
+	cs.position = mi.position
+	body.add_child(cs)
+	# مقبض نحاسي
+	var kn := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	kn.mesh = sm
+	kn.material_override = MatLib.mat("rusty_metal_02", 1.0)
+	kn.position = Vector3(w * 0.88, h * 0.45, 0.1)
+	body.add_child(kn)
+	var st := {"open": false}
+	var e: Array = []
+	var cb := func():
+		st["open"] = not st["open"]
+		var tw := hinge.create_tween()
+		tw.tween_property(hinge, "rotation:y", rot + (deg_to_rad(-105.0) if st["open"] else 0.0), 0.55).set_trans(Tween.TRANS_SINE)
+		cs.set_deferred("disabled", st["open"])
+		e[4] = "أغلق الباب" if st["open"] else "افتح الباب"
+		say("فُتح الباب" if st["open"] else "أُغلق الباب")
+	e.append_array(_entry(hinge.global_position + hinge.global_transform.basis * Vector3(w * 0.5, 1.0, 0.0) if hinge.is_inside_tree() else pos + Vector3(0, 1.0, 0), 3.0, "", "افتح الباب", cb))
+	inters[inters.size() - 1] = e
+
+# ---- جسم فيزيائي يُدفع (صندوق/برميل/سلة/عربة) من نموذج GLB ----
+func body_prop(parent: Node3D, model: String, pos: Vector3, rot: float, sc: float, mass: float, mat_fallback := "wood_planks_dirt") -> RigidBody3D:
+	var ps := MatLib.model(model)
+	var rb := RigidBody3D.new()
+	rb.mass = mass
+	rb.linear_damp = 1.6
+	rb.angular_damp = 3.0
+	rb.can_sleep = true
+	rb.position = pos
+	rb.rotation.y = rot
+	parent.add_child(rb)
+	var size := Vector3(0.8, 0.8, 0.8)
+	var off := Vector3(0, 0.4, 0)
+	if ps != null:
+		var n := ps.instantiate() as Node3D
+		n.scale = Vector3.ONE * sc
+		rb.add_child(n)
+		var bb := AABB()
+		var first := true
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var b: AABB = Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO) * mi.get_aabb()
+			bb = b if first else bb.merge(b)
+			first = false
+		size = bb.size.max(Vector3(0.2, 0.2, 0.2))
+		off = bb.get_center()
+	else:
+		var mi2 := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = size
+		mi2.mesh = bx
+		mi2.material_override = MatLib.mat(mat_fallback, 0.6)
+		mi2.position = off
+		rb.add_child(mi2)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size * 0.92
+	cs.shape = bs
+	cs.position = off
+	rb.add_child(cs)
+	rb.sleeping = true
+	return rb
+
+# ---- جرّة تنكسر عند التفاعل: شظايا فخارية تتطاير وتختفي ----
+func jar(parent: Node3D, model: String, pos: Vector3, rot: float, sc: float) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = rot
+	parent.add_child(holder)
+	var ps := MatLib.model(model)
+	var n: Node3D = null
+	var h := 0.8
+	if ps != null:
+		n = ps.instantiate() as Node3D
+		n.scale = Vector3.ONE * sc
+		holder.add_child(n)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.9, h * sc, 0.7)
+	cs.shape = bs
+	cs.position = Vector3(0, h * sc * 0.5, 0)
+	body.add_child(cs)
+	holder.add_child(body)
+	var done := {"v": false}
+	var e: Array = []
+	var cb := func():
+		if done["v"]:
+			return
+		done["v"] = true
+		if n != null:
+			n.visible = false
+		cs.set_deferred("disabled", true)
+		var mat := MatLib.mat("terracotta_floor_tiles", 0.5)
+		for i in range(10):
+			var sh := RigidBody3D.new()
+			var m := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(randf_range(0.08, 0.2), randf_range(0.03, 0.07), randf_range(0.08, 0.2))
+			m.mesh = bm
+			m.material_override = mat
+			sh.add_child(m)
+			var c2 := CollisionShape3D.new()
+			var b2 := BoxShape3D.new()
+			b2.size = bm.size
+			c2.shape = b2
+			sh.add_child(c2)
+			sh.position = holder.global_position + Vector3(randf_range(-0.2, 0.2), 0.5, randf_range(-0.2, 0.2))
+			holder.get_parent().add_child(sh)
+			sh.linear_velocity = Vector3(randf_range(-2, 2), randf_range(1.5, 3.5), randf_range(-2, 2))
+			sh.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+			sh.get_tree().create_timer(5.0).timeout.connect(func(): if is_instance_valid(sh): sh.queue_free())
+		scrap += 1
+		e[3] = ""
+		e[2] = 0.0
+		say("تحطّمت الجرّة، وجدت قطعة غيار (المجموع %d)" % scrap)
+		shake(0.2)
+	e.append_array(_entry(holder.global_position + Vector3(0, 0.6, 0) if holder.is_inside_tree() else pos, 2.6, "", "حطّم الجرّة", cb))
+	inters[inters.size() - 1] = e
+
+# ---- صندوق يُفتح: غطاء يدور وتُسلَّم قطع غيار ----
+func chest(parent: Node3D, pos: Vector3, rot: float) -> void:
+	var g := Node3D.new()
+	g.position = pos
+	g.rotation.y = rot
+	parent.add_child(g)
+	var body := StaticBody3D.new()
+	g.add_child(body)
+	var base := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(1.2, 0.6, 0.7)
+	base.mesh = bb
+	base.material_override = MatLib.mat("dark_wood", 0.6)
+	base.position = Vector3(0, 0.3, 0)
+	body.add_child(base)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = bb.size
+	cs.shape = bs
+	cs.position = base.position
+	body.add_child(cs)
+	var lid_p := Node3D.new()
+	lid_p.position = Vector3(0, 0.6, -0.35)
+	g.add_child(lid_p)
+	var lid := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(1.24, 0.14, 0.74)
+	lid.mesh = lb
+	lid.material_override = MatLib.mat("rusty_metal_02", 0.8)
+	lid.position = Vector3(0, 0.07, 0.37)
+	lid_p.add_child(lid)
+	var st := {"o": false}
+	var e: Array = []
+	var cb := func():
+		if st["o"]:
+			return
+		st["o"] = true
+		var tw := lid_p.create_tween()
+		tw.tween_property(lid_p, "rotation:x", deg_to_rad(-110.0), 0.5).set_trans(Tween.TRANS_BACK)
+		scrap += 3
+		e[2] = 0.0
+		say("فتحت الصندوق: +3 قطع غيار (المجموع %d)" % scrap)
+		shake(0.15)
+	e.append_array(_entry(g.global_position + Vector3(0, 0.6, 0) if g.is_inside_tree() else pos, 2.8, "", "افتح الصندوق", cb))
+	inters[inters.size() - 1] = e
+
+# ---- فانوس: عمود + مصباح يُشعل/يُطفأ بالتفاعل ----
+func lantern(parent: Node3D, model: String, pos: Vector3, sc: float, height: float) -> void:
+	var g := Node3D.new()
+	g.position = pos
+	parent.add_child(g)
+	var ps := MatLib.model(model)
+	if ps != null:
+		var n := ps.instantiate() as Node3D
+		n.scale = Vector3.ONE * sc
+		g.add_child(n)
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, height, 0)
+	l.light_color = Color(1.0, 0.72, 0.4)
+	l.light_energy = 2.2
+	l.omni_range = 9.0
+	l.visible = false
+	g.add_child(l)
+	var glow := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.12
+	sm.height = 0.24
+	glow.mesh = sm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(1.0, 0.78, 0.45)
+	gm.emission_enabled = true
+	gm.emission = Color(1.0, 0.7, 0.3)
+	gm.emission_energy_multiplier = 3.0
+	glow.material_override = gm
+	glow.position = l.position
+	glow.visible = false
+	g.add_child(glow)
+	var e: Array = []
+	var cb := func():
+		l.visible = not l.visible
+		glow.visible = l.visible
+		e[4] = "أطفئ الفانوس" if l.visible else "أشعل الفانوس"
+		say("أُشعل الفانوس" if l.visible else "أُطفئ الفانوس")
+	e.append_array(_entry(g.global_position + Vector3(0, height * 0.6, 0) if g.is_inside_tree() else pos + Vector3(0, height * 0.6, 0), 3.0, "", "أشعل الفانوس", cb))
+	inters[inters.size() - 1] = e
+
+# ---- تمايل ريحي ----
+func sway(n: Node3D, amp := 0.05, spd := 1.2, axis := Vector3(0, 0, 1)) -> void:
+	var s := Sway.new()
+	s.target = n
+	s.amp = amp
+	s.speed = spd
+	s.axis = axis
+	n.add_child(s)
+
+# ---- رذاذ ماء لنافورة ----
+func spray(parent: Node3D, pos: Vector3, h := 2.4) -> void:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = 90
+	p.lifetime = 1.4
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.initial_velocity_min = h * 1.1
+	p.initial_velocity_max = h * 1.5
+	p.gravity = Vector3(0, -9.8, 0)
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.75, 0.9, 1.0, 0.7)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = m
+	p.mesh = sm
+	parent.add_child(p)
+
+# ---- غبار جوي دافئ يتحرك مع الريح فوق منطقة ----
+func dust(parent: Node3D, center: Vector3, ext: Vector3, amount := 260) -> void:
+	var p := CPUParticles3D.new()
+	p.position = center
+	p.amount = amount
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = ext
+	p.direction = Vector3(1, 0.05, 0.2)
+	p.spread = 25.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3.ZERO
+	var sm := SphereMesh.new()
+	sm.radius = 0.025
+	sm.height = 0.05
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.88, 0.62, 0.45)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = m
+	p.mesh = sm
+	parent.add_child(p)
