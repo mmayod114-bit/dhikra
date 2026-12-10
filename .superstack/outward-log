@@ -216,3 +216,7 @@
 2026-12-10T13:24:23 gate=outward BOUNCE verb=git push cmd=sed -i 's/env.fog_density = 0.0042/env.fog_density = 0.0022/; s/env.fog_sky_affe
 2026-12-10T13:24:28 gate=outward PASS-override verb=git push cmd=sed -i 's/env.fog_density = 0.0042/env.fog_density = 0.0022/; s/env.fog_sky_affe
 2026-12-10T13:25:40 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-10T23:30:08 gate=outward BOUNCE verb=git push cmd=sed -i '/print("NPC /d' lib/interact.gd && cd .. && git checkout mirage/assets/m
+2026-12-10T23:30:13 gate=outward BOUNCE verb=git push cmd=echo "assets/machines/" >> mirage/.gitignore && git checkout mirage/assets/manif
+2026-12-10T23:30:17 gate=outward PASS-override verb=git push cmd=echo "assets/machines/" >> mirage/.gitignore && git checkout mirage/assets/manif
+2026-12-10T23:30:43 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
