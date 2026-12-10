@@ -398,5 +398,14 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 		var pang := pa * TAU / 6.0 + 0.3
 		pr.position = pc + Vector3(cos(pang) * 9.5, 0, sin(pang) * 9.5)
 		P.add_child(pr)
+	# صفوف خلفية من بيوت hero متنوعة + آبار + قباب (assetsiii)
+	var hh := [775, 776, 777, 778, 779, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794]
+	for sd3 in [-1, 1]:
+		for q in range(8):
+			var hz := z0 + 14.0 + q * 17.0
+			var hn: int = hh[rng.randi_range(0, hh.size() - 1)]
+			it.hero_place(P, hn, Vector3(sd3 * 40.0, 0, hz), deg_to_rad(-90.0 * sd3), 1.0)
+	for wn in [826, 828, 830]:
+		it.hero_place(P, wn, pc + Vector3(rng.randf_range(-14, 14), 0, rng.randf_range(-14, 14)), rng.randf() * TAU, 1.0)
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

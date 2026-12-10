@@ -319,7 +319,7 @@ static var _hero: Dictionary = {}
 static func hero(num: int) -> PackedScene:
 	if _hero.is_empty():
 		for d in DirAccess.get_directories_at("res://assets/lib"):
-			if not d.begins_with("mirage_hero"):
+			if not (d.begins_with("mirage_hero") or d.begins_with("iii_")):
 				continue
 			for sub in DirAccess.get_directories_at("res://assets/lib/" + d):
 				var base := "res://assets/lib/%s/%s" % [d, sub]

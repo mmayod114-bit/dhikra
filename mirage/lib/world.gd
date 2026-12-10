@@ -135,52 +135,57 @@ static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, rect: Rect2, p: Vector2, 
 	var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 	return Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y))
 
+static func _mmh(host: Node3D, num: int, xf: Array, vis_end := 320.0, shadow := false) -> void:
+	var ps := Interact.hero(num)
+	if ps == null or xf.is_empty():
+		return
+	var parts := _mesh_of(ps)
+	for pt in parts:
+		for k in range(xf.size()):
+			var mi := MeshInstance3D.new()
+			mi.mesh = pt[0]
+			mi.transform = (xf[k] as Transform3D) * (pt[2] as Transform3D)
+			mi.visibility_range_end = vis_end
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			host.add_child(mi)
+
 static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNoiseLite, rng: RandomNumberGenerator) -> void:
-	print('SC start')
-	# صخور حقيقية (Poly Haven): صغيرة قرب الحي وكبيرة تؤطّر الوادي
-	for rm in ["boulder_01", "coast_land_rocks_02", "coast_land_rocks_03", "coast_rocks_01", "coast_rocks_02"]:
+	# صخور: حزم hero (assetsiii) صغيرة قرب الحي وكبيرة تؤطّر الوادي
+	for rn in [767, 768, 769, 770]:
 		var xs: Array = []
-		for k in range(34):
-			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 14.0, 300.0), rng.randf_range(0.8, 2.4), rng, 0.15))
-		for k in range(8):
-			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 140.0, 520.0), rng.randf_range(5.0, 11.0), rng, 0.1))
-		_mm(host, rm, xs, 600.0, true)
-	print('SC rocks done')
-	# نباتات جافّة موزّعة في الصحراء
-	for pn in ["dry_quiver_leaf", "cheiridopsis_succulent", "crystalline_iceplant", "didelta_spinosa", "dry_branches_medium_01", "dead_tree_trunk", "dead_tree_trunk_02", "dead_quiver_branch_01", "dead_quiver_branch_02", "dead_quiver_trunk"]:
+		for k in range(10):
+			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 14.0, 300.0), rng.randf_range(0.8, 2.0), rng, 0.1))
+		for k in range(5):
+			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 140.0, 520.0), rng.randf_range(4.0, 9.0), rng, 0.1))
+		_mmh(host, rn, xs, 600.0, true)
+	# نباتات صحراوية
+	for cn in [761, 762, 765, 765]:
 		var xp: Array = []
-		for k in range(22):
-			xp.append(_xf(nz, fnz, rect, _spot(rng, rect, 8.0, 320.0), rng.randf_range(1.0, 2.2), rng))
-		_mm(host, pn, xp, 260.0)
-	print('SC dry done')
-	# واحات: أشجار وعشب وزهور حول مراكز
+		for k in range(16):
+			xp.append(_xf(nz, fnz, rect, _spot(rng, rect, 8.0, 320.0), rng.randf_range(1.0, 1.8), rng))
+		_mmh(host, cn, xp, 260.0)
+	# واحات: نخيل وزيتون وتين وعشب وقصب
 	var oases: Array = []
 	for k in range(7):
 		oases.append(_spot(rng, rect, 25.0, 230.0))
-	for tm in ["island_tree_01", "island_tree_02", "island_tree_03", "jacaranda_tree", "fir_tree_01"]:
+	for tn in [749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760]:
 		var xt: Array = []
 		for o in oases:
-			for k in range(3):
+			for k in range(2):
 				var p := (o as Vector2) + Vector2(rng.randf_range(-22, 22), rng.randf_range(-22, 22))
-				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(0.9, 1.5), rng))
-		_mm(host, tm, xt, 420.0, true)
-	for gm in ["grass_medium_02", "grass_bermuda_01", "fern_02", "celandine_01", "dandelion_01", "flower_gazania", "flower_heliophila", "flower_ursinia", "flower_empodium", "flower_stinkkruid", "anthurium_botany_01", "calathea_orbifolia_01", "fir_sapling"]:
+				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(0.9, 1.3), rng))
+		_mmh(host, tn, xt, 420.0, true)
+	for gn in [763, 764, 766]:
 		var xg: Array = []
 		for o in oases:
-			for k in range(26):
-				var p2 := (o as Vector2) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30))
-				xg.append(_xf(nz, fnz, rect, p2, rng.randf_range(1.0, 2.6), rng))
-		_mm(host, gm, xg, 200.0)
-	print('SC oases done')
-	# نخيل قرب الحي (بنيناه بالكود؛ سنستبدله بنموذج حقيقي عند توفره)
-	var palm := _palm_template()
-	for k in range(30):
-		var p3 := _spot(rng, rect, 3.0, 40.0)
-		var pn2 := palm.duplicate() as Node3D
-		pn2.position = Vector3(p3.x, _h(nz, fnz, p3.x, p3.y, rect), p3.y)
-		pn2.rotation = Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))
-		pn2.scale = Vector3.ONE * rng.randf_range(1.5, 2.4)
-		host.add_child(pn2)
+			for k in range(10):
+				var p2 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
+				xg.append(_xf(nz, fnz, rect, p2, rng.randf_range(1.0, 1.8), rng))
+		_mmh(host, gn, xg, 220.0)
+	# نخيل قرب الحي: نموذج حقيقي
+	for k in range(26):
+		var p3 := _spot(rng, rect, 3.0, 45.0)
+		_mmh(host, [749, 750, 751, 754][k % 4], [_xf(nz, fnz, rect, p3, rng.randf_range(0.9, 1.25), rng, 0.04)], 450.0, true)
 
 static func _frond_mesh() -> ArrayMesh:
 	var seg := 7
