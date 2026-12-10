@@ -9,7 +9,7 @@ static func _mesh_of(ps: PackedScene) -> Array:
 	var out: Array = []
 	for m in n.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		out.append([mi.mesh, mi.get_surface_override_material(0), mi.global_transform])
+		out.append([mi.mesh, mi.get_surface_override_material(0), mi.transform])
 	n.queue_free()
 	return out
 
@@ -99,7 +99,8 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> void:
 	sb.position = Vector3(x0 + N * cell * 0.5, 0, z0 + N * cell * 0.5)
 	sb.scale = Vector3(cell, 1, cell)
 	host.add_child(sb)
-	_scatter(host, rect, nz, fnz, rng)
+	if not OS.has_environment("WORLD_NONE"):
+		_scatter(host, rect, nz, fnz, rng)
 
 static func _spot(rng: RandomNumberGenerator, rect: Rect2, near: float, far: float) -> Vector2:
 	for _t in range(30):
@@ -111,61 +112,75 @@ static func _spot(rng: RandomNumberGenerator, rect: Rect2, near: float, far: flo
 			return p
 	return Vector2(rect.position.x - near - 5.0, rect.position.y)
 
+static func _mm(host: Node3D, model: String, xf: Array, vis_end := 300.0, shadow := false) -> void:
+	if xf.is_empty():
+		return
+	if OS.has_environment("WORLD_LITE") and not (model in OS.get_environment("WORLD_LITE").split(",")):
+		return
+	var parts := _mesh_of(MatLib.model(model))
+	if parts.is_empty():
+		push_warning("World: نموذج غائب " + model)
+		return
+	for pt in parts:
+		for k in range(xf.size()):
+			var mi := MeshInstance3D.new()
+			mi.mesh = pt[0]
+			mi.transform = (xf[k] as Transform3D) * (pt[2] as Transform3D)
+			mi.visibility_range_end = vis_end
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			host.add_child(mi)
+
+static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, rect: Rect2, p: Vector2, sc: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:
+	var y := _h(nz, fnz, p.x, p.y, rect)
+	var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
+	return Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y))
+
 static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNoiseLite, rng: RandomNumberGenerator) -> void:
-	# نباتات (assets Poly Haven) بكثافة
-	var pl := _mesh_of(MatLib.model("weed_plant_02"))
-	if not pl.is_empty():
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = pl[0][0]
-		var cnt := 900
-		mm.instance_count = cnt
-		for k in range(cnt):
-			var p := _spot(rng, rect, 6.0, 330.0)
-			var y := _h(nz, fnz, p.x, p.y, rect)
-			var sc := rng.randf_range(1.2, 3.2)
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y)))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.name = "WorldPlants"
-		mmi.visibility_range_end = 260.0
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		host.add_child(mmi)
-	# صخور: كتل مشوّهة بخامة صخر
-	var rm := SphereMesh.new()
-	rm.radial_segments = 8
-	rm.rings = 5
-	rm.radius = 1.0
-	rm.height = 1.6
-	rm.material = MatLib.mat("rock_wall_06", 0.35)
-	var rmm := MultiMesh.new()
-	rmm.transform_format = MultiMesh.TRANSFORM_3D
-	rmm.mesh = rm
-	var rc := 320
-	rmm.instance_count = rc
-	for k in range(rc):
-		var big := k < 40
-		var p2 := _spot(rng, rect, 14.0 if not big else 140.0, 520.0 if big else 300.0)
-		var y2 := _h(nz, fnz, p2.x, p2.y, rect)
-		var s := rng.randf_range(0.6, 2.6) if not big else rng.randf_range(7.0, 18.0)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.9, 1.7), s * rng.randf_range(0.6, 1.2), s * rng.randf_range(0.9, 1.5)))
-		rmm.set_instance_transform(k, Transform3D(b, Vector3(p2.x, y2 + s * 0.1, p2.y)))
-	var rmi := MultiMeshInstance3D.new()
-	rmi.multimesh = rmm
-	rmi.name = "WorldRocks"
-	host.add_child(rmi)
-	# نخيل
+	print('SC start')
+	# صخور حقيقية (Poly Haven): صغيرة قرب الحي وكبيرة تؤطّر الوادي
+	for rm in ["boulder_01", "coast_land_rocks_02", "coast_land_rocks_03", "coast_rocks_01", "coast_rocks_02"]:
+		var xs: Array = []
+		for k in range(34):
+			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 14.0, 300.0), rng.randf_range(0.8, 2.4), rng, 0.15))
+		for k in range(8):
+			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 140.0, 520.0), rng.randf_range(5.0, 11.0), rng, 0.1))
+		_mm(host, rm, xs, 600.0, true)
+	print('SC rocks done')
+	# نباتات جافّة موزّعة في الصحراء
+	for pn in ["dry_quiver_leaf", "cheiridopsis_succulent", "crystalline_iceplant", "didelta_spinosa", "dry_branches_medium_01", "dead_tree_trunk", "dead_tree_trunk_02", "dead_quiver_branch_01", "dead_quiver_branch_02", "dead_quiver_trunk"]:
+		var xp: Array = []
+		for k in range(22):
+			xp.append(_xf(nz, fnz, rect, _spot(rng, rect, 8.0, 320.0), rng.randf_range(1.0, 2.2), rng))
+		_mm(host, pn, xp, 260.0)
+	print('SC dry done')
+	# واحات: أشجار وعشب وزهور حول مراكز
+	var oases: Array = []
+	for k in range(7):
+		oases.append(_spot(rng, rect, 25.0, 230.0))
+	for tm in ["island_tree_01", "island_tree_02", "island_tree_03", "jacaranda_tree", "fir_tree_01"]:
+		var xt: Array = []
+		for o in oases:
+			for k in range(3):
+				var p := (o as Vector2) + Vector2(rng.randf_range(-22, 22), rng.randf_range(-22, 22))
+				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(0.9, 1.5), rng))
+		_mm(host, tm, xt, 420.0, true)
+	for gm in ["grass_medium_02", "grass_bermuda_01", "fern_02", "celandine_01", "dandelion_01", "flower_gazania", "flower_heliophila", "flower_ursinia", "flower_empodium", "flower_stinkkruid", "anthurium_botany_01", "calathea_orbifolia_01", "fir_sapling"]:
+		var xg: Array = []
+		for o in oases:
+			for k in range(26):
+				var p2 := (o as Vector2) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30))
+				xg.append(_xf(nz, fnz, rect, p2, rng.randf_range(1.0, 2.6), rng))
+		_mm(host, gm, xg, 200.0)
+	print('SC oases done')
+	# نخيل قرب الحي (بنيناه بالكود؛ سنستبدله بنموذج حقيقي عند توفره)
 	var palm := _palm_template()
-	for k in range(110):
-		var near_ring := k < 30
-		var p3 := _spot(rng, rect, 3.0 if near_ring else 20.0, 40.0 if near_ring else 300.0)
-		var y3 := _h(nz, fnz, p3.x, p3.y, rect)
-		var pn := palm.duplicate() as Node3D
-		pn.position = Vector3(p3.x, y3, p3.y)
-		pn.rotation = Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))
-		var ps := rng.randf_range(1.5, 2.4)
-		pn.scale = Vector3.ONE * ps
-		host.add_child(pn)
+	for k in range(30):
+		var p3 := _spot(rng, rect, 3.0, 40.0)
+		var pn2 := palm.duplicate() as Node3D
+		pn2.position = Vector3(p3.x, _h(nz, fnz, p3.x, p3.y, rect), p3.y)
+		pn2.rotation = Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))
+		pn2.scale = Vector3.ONE * rng.randf_range(1.5, 2.4)
+		host.add_child(pn2)
 
 static func _frond_mesh() -> ArrayMesh:
 	var seg := 7
