@@ -373,27 +373,75 @@ func window(parent: Node3D, pos: Vector3, rot: float, w: float, h: float) -> voi
 	hinge.position = pos
 	hinge.rotation.y = rot
 	parent.add_child(hinge)
+	var wood := MatLib.mat("dark_wood", 0.8)
+	# فجوة داكنة وزجاج شفاف
 	var rec := MeshInstance3D.new()
 	var rb := BoxMesh.new()
-	rb.size = Vector3(w, h, 0.05)
+	rb.size = Vector3(w, h, 0.04)
 	rec.mesh = rb
 	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.04, 0.03, 0.025)
+	dm.albedo_color = Color(0.03, 0.025, 0.02)
 	rec.material_override = dm
-	rec.position = Vector3(0, 0, 0.02)
 	hinge.add_child(rec)
+	var gl := MeshInstance3D.new()
+	var gb := BoxMesh.new()
+	gb.size = Vector3(w * 0.92, h * 0.92, 0.01)
+	gl.mesh = gb
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.55, 0.7, 0.8, 0.28)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.metallic = 0.6
+	gm.roughness = 0.05
+	gl.material_override = gm
+	gl.position = Vector3(0, 0, 0.05)
+	hinge.add_child(gl)
+	# إطار بارز + قضبان تقسيم + عتبة
+	var fr := 0.07
+	for part in [
+		[Vector3(w + fr * 2, fr, 0.14), Vector3(0, h * 0.5 + fr * 0.5, 0.05)],
+		[Vector3(w + fr * 2, fr, 0.14), Vector3(0, -h * 0.5 - fr * 0.5, 0.05)],
+		[Vector3(fr, h, 0.14), Vector3(-w * 0.5 - fr * 0.5, 0, 0.05)],
+		[Vector3(fr, h, 0.14), Vector3(w * 0.5 + fr * 0.5, 0, 0.05)],
+		[Vector3(0.04, h, 0.05), Vector3(0, 0, 0.06)],
+		[Vector3(w, 0.04, 0.05), Vector3(0, 0, 0.06)],
+		[Vector3(w + 0.3, 0.07, 0.28), Vector3(0, -h * 0.5 - fr - 0.03, 0.1)],
+	]:
+		var fm := MeshInstance3D.new()
+		var fb := BoxMesh.new()
+		fb.size = part[0]
+		fm.mesh = fb
+		fm.material_override = wood
+		fm.position = part[1]
+		hinge.add_child(fm)
+	# مصراعان بشرائح خشبية (ليسا لوحًا مصمتًا)
 	var leaves: Array = []
 	for sd in [-1, 1]:
 		var piv := Node3D.new()
-		piv.position = Vector3(sd * w * 0.5, 0, 0.06)
+		piv.position = Vector3(sd * (w * 0.5 + fr), 0, 0.14)
 		hinge.add_child(piv)
-		var lm := MeshInstance3D.new()
-		var lb := BoxMesh.new()
-		lb.size = Vector3(w * 0.5, h, 0.05)
-		lm.mesh = lb
-		lm.material_override = MatLib.mat("fine_grained_wood", 0.8)
-		lm.position = Vector3(-sd * w * 0.25, 0, 0)
-		piv.add_child(lm)
+		var lw := w * 0.5 + fr * 0.5
+		for part2 in [
+			[Vector3(lw, 0.07, 0.05), Vector3(-sd * lw * 0.5, h * 0.5 - 0.035, 0)],
+			[Vector3(lw, 0.07, 0.05), Vector3(-sd * lw * 0.5, -h * 0.5 + 0.035, 0)],
+			[Vector3(0.07, h, 0.05), Vector3(-sd * 0.035, 0, 0)],
+			[Vector3(0.07, h, 0.05), Vector3(-sd * (lw - 0.035), 0, 0)],
+		]:
+			var pm := MeshInstance3D.new()
+			var pb := BoxMesh.new()
+			pb.size = part2[0]
+			pm.mesh = pb
+			pm.material_override = wood
+			pm.position = part2[1]
+			piv.add_child(pm)
+		for k in range(1, 6):
+			var sl := MeshInstance3D.new()
+			var sb := BoxMesh.new()
+			sb.size = Vector3(lw - 0.1, 0.05, 0.03)
+			sl.mesh = sb
+			sl.material_override = wood
+			sl.position = Vector3(-sd * lw * 0.5, -h * 0.5 + k * h / 6.0, 0)
+			sl.rotation.x = deg_to_rad(28.0)
+			piv.add_child(sl)
 		leaves.append([piv, sd])
 	var st := {"o": false}
 	var e: Array = []
@@ -401,7 +449,7 @@ func window(parent: Node3D, pos: Vector3, rot: float, w: float, h: float) -> voi
 		st["o"] = not st["o"]
 		for l in leaves:
 			var tw := hinge.create_tween()
-			tw.tween_property(l[0], "rotation:y", (deg_to_rad(100.0) * -l[1]) if st["o"] else 0.0, 0.5)
+			tw.tween_property(l[0], "rotation:y", (deg_to_rad(105.0) * -l[1]) if st["o"] else 0.0, 0.5)
 		e[4] = "أغلق النافذة" if st["o"] else "افتح النافذة"
 		say("فتحت النافذة" if st["o"] else "أغلقت النافذة")
 	e.append_array(_entry(pos + Vector3(0, 0, 0.5), 2.6, "", "افتح النافذة", cb))

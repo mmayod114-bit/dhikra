@@ -198,8 +198,7 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 		if rng.randf() < 0.65:
 			mashrabiya(Vector3(rng.randf_range(-w * 0.2, w * 0.2), y0 + 0.7, fz), 2.2, 1.9, 0.55)
 		for wx in [-w * 0.32, w * 0.32]:
-			box(Vector3(0.9, 1.3, 0.12), Vector3(wx, y0 + 1.75, fz + 0.04), "dark_wood", 0.7, 0.0, false)
-			box(Vector3(0.45, 1.2, 0.06), Vector3(wx - 0.5, y0 + 1.75, fz + 0.12), "fine_grained_wood", 0.8, 0.0, false)
+			it.window(n, Vector3(wx, y0 + 1.75, fz + 0.03), 0.0, 0.95, 1.3)
 	for wx2 in [-w * 0.32, w * 0.32]:
 		it.window(n, Vector3(wx2, 1.7, d * 0.5 + 0.05), 0.0, 0.9, 1.2)
 	var top := fh * floors
