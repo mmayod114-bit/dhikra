@@ -215,7 +215,7 @@ func _player(sp: Vector3) -> void:
 	cs.position.y = 0.48
 	pl.add_child(cs)
 	pl.floor_snap_length = 0.35
-	var ps = load("res://assets/player_mech.glb")
+	var ps = load("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") if ResourceLoader.exists("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") else load("res://assets/player_mech.glb")
 	mech = ps.instantiate()
 	mech.scale = Vector3.ONE * SC
 	mech.position.y = 0.36 * SC

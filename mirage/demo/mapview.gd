@@ -22,6 +22,8 @@ func _ready() -> void:
 		[Vector3(2.0, 2.6, 130), Vector3(-6, 3.5, 150), "r_b"],
 		[Vector3(0, 11, 186), Vector3(0, 4, 100), "r_c"],
 		[Vector3(-60, 20, 140), Vector3(0, 5, 170), "r_d"],
+		[Vector3(0, 3.0, 105), Vector3(0, 1.2, 135), "r_f"],
+		[Vector3(3, 3.5, 205), Vector3(2, 1.5, 226), "r_g"],
 		[Vector3(0, 40, -150), Vector3(0, 5, 150), "r_e"],
 	]
 func _process(_d: float) -> void:

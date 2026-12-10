@@ -407,5 +407,11 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 			it.hero_place(P, hn, Vector3(sd3 * 40.0, 0, hz), deg_to_rad(-90.0 * sd3), 1.0)
 	for wn in [826, 828, 830]:
 		it.hero_place(P, wn, pc + Vector3(rng.randf_range(-14, 14), 0, rng.randf_range(-14, 14)), rng.randf() * TAU, 1.0)
+	# آلات سكّان المدينة وزعيم جانبي (حزم الآلات)
+	var RES := "res://assets/machines/residents/"
+	it.machine_npc(P, RES + "Resident_01_Recon_Scout.glb", Vector3(-3.0, 0.0, z0 + 25.0), [Vector3(-3.0, 0.0, z0 + 110.0)], 2.2, 0.55, "حيّي الكشّاف", ["كشّاف: الشارع آمن حتى الساحة.", "كشّاف: لا تقترب من بوابة القصر قبل ساعة الصفر."])
+	it.machine_npc(P, RES + "Resident_03_Siege_Loader.glb", Vector3(3.0, 0.0, z0 + 60.0), [Vector3(3.0, 0.0, z0 + 20.0)], 1.5, 0.5, "حدّث الحمّال", ["حمّال: هذه الحمولة لسوق الجنوب.", "حمّال: ابتعد عن الطريق يا غريب."])
+	it.machine_npc(P, RES + "Resident_04_Field_Mechanic.glb", pc + Vector3(7.0, 0.0, 4.0), [], 1.0, 0.55, "كلّم الميكانيكي", ["ميكانيكي: تروسك تحتاج تشحيمًا.", "ميكانيكي: خذ قطع غيار من الجرار."])
+	it.machine_npc(P, "res://assets/machines/bosses_pro/ProBoss_01_Relic_Vault_Enforcer_V1.glb", Vector3(0.0, 0.0, z0 + L - 14.0), [], 1.0, 0.7, "تفحّص زعيم الخزنة", ["حارس الخزنة: لن تعبر دون إذن الساعة الصفر.", "حارس الخزنة: ارجع قبل أن تُفعَّل المدافع."])
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

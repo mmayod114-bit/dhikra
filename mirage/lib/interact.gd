@@ -472,3 +472,47 @@ func rug_shake(n: Node3D) -> void:
 		say("نفضت السجادة، وسقط منها بعض الحطام")
 	e.append_array(_entry(n.global_position, 2.4, "", "انفض السجادة", cb))
 	inters[inters.size() - 1] = e
+
+# آلة غير لاعبة: عجلات تدور، تجول بين نقاط، وتتفاعل بالحوار
+func machine_npc(parent: Node3D, path: String, pos: Vector3, route: Array, spd: float, sc: float, label: String, msgs: Array) -> Node3D:
+	var ps = load(path)
+	print("NPC ", path.get_file(), " ", ps != null, " ", pos)
+	if ps == null:
+		return null
+	var n: Node3D = ps.instantiate()
+	n.scale = Vector3.ONE * sc
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.add_child(n)
+	parent.add_child(holder)
+	for a in n.find_children("*", "AnimationPlayer", true, false):
+		var an: Animation = (a as AnimationPlayer).get_animation("1_Drive_Wheels_Spin")
+		if an != null:
+			an.loop_mode = Animation.LOOP_LINEAR
+			(a as AnimationPlayer).play("1_Drive_Wheels_Spin", -1, 0.0 if route.is_empty() else 1.0)
+	if not route.is_empty():
+		var tw := holder.create_tween().set_loops()
+		var cur := pos
+		for r in route + [pos]:
+			var tgt: Vector3 = r
+			var d := cur.distance_to(tgt)
+			var ang := atan2(tgt.x - cur.x, tgt.z - cur.z)
+			tw.tween_property(holder, "rotation:y", ang, 0.6)
+			tw.tween_property(holder, "position", tgt, maxf(d / spd, 0.1))
+			tw.tween_interval(1.5)
+			cur = tgt
+	var st := {"i": 0}
+	var e: Array = []
+	var cb := func():
+		say(msgs[st["i"] % msgs.size()])
+		st["i"] += 1
+		shake(0.0)
+	e.append_array(_entry(pos, 4.0, "", label, cb))
+	inters[inters.size() - 1] = e
+	# تتبّع موضع الآلة المتحركة لنقطة التفاعل
+	var upd := Timer.new()
+	upd.wait_time = 0.2
+	upd.autostart = true
+	upd.timeout.connect(func(): e[1] = holder.global_position)
+	holder.add_child(upd)
+	return holder
