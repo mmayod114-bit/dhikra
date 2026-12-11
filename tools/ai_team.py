@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """فريق الذكاء الاصطناعي: كل نموذج بدور مطوّر. المفاتيح من متغيرات البيئة فقط."""
 import json, os, sys, urllib.request, urllib.error, datetime, pathlib
+sys.path.insert(0, os.path.dirname(__file__))
+from ai_guard import check as guard
 
 RULES = """قيود اللعبة (mirage «المنقِّب»، عالم مفتوح مثل Assassin's Creed Mirage، محرك Redot/Godot 4.5، GDScript، موبايل):
 - اللاعب والشخصيات آلات (لا بشر ولا حيوانات ولا ذوات أرواح)، بلا دم، بلا موسيقى (مؤثرات فقط)، بلا مخالفات شرعية.
@@ -10,6 +12,7 @@ RULES = """قيود اللعبة (mirage «المنقِّب»، عالم مفت�
 ROLES = {
   "story": ("gemini", "كاتب القصة والحوار", "أنت كاتب حوار وقصة. اكتب حوارات قصيرة لآلات المدينة ونصوص مخطوطات ومهام جانبية (هدف، مكافأة)، بالفصحى الطبيعية، كل سطر ≤120 حرفًا."),
   "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
+  "research": ("brave", "باحث الويب (Brave)", "أنت باحث. أجب بنقاط قصيرة عن أحدث ممارسات Godot 4.5 للأداء على الهاتف وللعالم المفتوح وأمثلة جاهزة على GitHub."),
   "review": ("mistral", "مراجع الكود", "أنت مراجع كود GDScript صارم. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
 }
 
@@ -75,6 +78,22 @@ def ask_gemini(system, prompt, images=()):
             errs.append(m + ": " + r.get("_err", str(r))[:160])
     return "⚠ فشل Gemini: " + " | ".join(errs)
 
+def ask_brave(system, prompt):
+    """Brave Answers API. النموذج الخلفي غير معلن من Brave؛ نمنع أي اسم محظور ونفحص الردّ."""
+    k = key("BRAVE_API_KEY", "BRAVE_KEY", "BRIVE_API_KEY", "BRIVE_KEY", "BRAVE_SEARCH_API_KEY")
+    if not k: return "⚠ لا يوجد مفتاح Brave"
+    url = "https://api.search.brave.com/res/v1/chat/completions"
+    guard(url, "brave", what="brave config")
+    r = post(url, {"x-subscription-token": k},
+             {"model": "brave", "stream": False, "messages": [{"role": "user", "content": (system + "\n\n" + prompt)[:12000]}]})
+    try:
+        guard(r.get("model"), what="brave response model")
+        return r["choices"][0]["message"]["content"]
+    except RuntimeError as e:
+        return "⚠ " + str(e)
+    except Exception:
+        return "⚠ فشل Brave: " + r.get("_err", str(r))[:200]
+
 def ask_mistral(system, prompt):
     k = key("MISTRAL_API_KEY", "MISTRAL_KEY")
     if not k: return "⚠ لا يوجد مفتاح Mistral (MISTRAL_API_KEY)"
@@ -102,6 +121,10 @@ def main():
         if r not in ROLES: continue
         prov, title, role_sys = ROLES[r]
         prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review",) else "")
+        if prov == "brave":
+            ans = ask_brave(role_sys + "\n\n" + RULES, prompt)
+            out.append(f"## {title} ({prov})\n{ans}\n")
+            continue
         ans = ask_gemini(role_sys + "\n\n" + RULES, prompt, sorted(str(x) for x in pathlib.Path("ai").glob("shot_*.jpg"))) if (prov == "gemini" and r == "art") else (ask_gemini if prov == "gemini" else ask_mistral)(role_sys + "\n\n" + RULES, prompt)
         if ans.startswith("⚠") and prov == "mistral":
             why = ans[:400]

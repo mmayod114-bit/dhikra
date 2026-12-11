@@ -1,0 +1,11 @@
+name: ai-guard
+on:
+  push:
+    paths: ["tools/**", ".github/workflows/**", "ai/**"]
+  workflow_dispatch:
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ai_guard.py
