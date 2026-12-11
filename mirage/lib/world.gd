@@ -182,6 +182,29 @@ static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNois
 				var p2 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
 				xg.append(_xf(nz, fnz, rect, p2, rng.randf_range(1.0, 1.8), rng))
 		_mmh(host, gn, xg, 220.0)
+	# assets500: نخيل/أشجار/قصب (نماذج صغيرة مُكبَّرة) + القلعة البعيدة
+	for pn in [2501, 2505, 2506, 2509, 2511, 2515]:
+		var xq: Array = []
+		for o in oases:
+			for k in range(2):
+				var p4 := (o as Vector2) + Vector2(rng.randf_range(-24, 24), rng.randf_range(-24, 24))
+				xq.append(_xf(nz, fnz, rect, p4, rng.randf_range(3.6, 5.2), rng))
+		_mmh(host, pn, xq, 420.0, true)
+	for tn2 in [2601, 2602, 2603, 2605, 2609]:
+		var xr: Array = []
+		for o in oases:
+			var p5 := (o as Vector2) + Vector2(rng.randf_range(-20, 20), rng.randf_range(-20, 20))
+			xr.append(_xf(nz, fnz, rect, p5, rng.randf_range(3.0, 4.4), rng))
+		_mmh(host, tn2, xr, 380.0, true)
+	for rn2 in [2801, 2804, 2807, 2810]:
+		var xe: Array = []
+		for o in oases:
+			for k in range(8):
+				var p6 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
+				xe.append(_xf(nz, fnz, rect, p6, rng.randf_range(1.6, 2.6), rng))
+		_mmh(host, rn2, xe, 200.0)
+	var cp := _spot(rng, rect, 300.0, 460.0)
+	_mmh(host, 9000, [_xf(nz, fnz, rect, cp, 3.2, rng)], 900.0, true)
 	# نخيل قرب الحي: نموذج حقيقي
 	for k in range(26):
 		var p3 := _spot(rng, rect, 3.0, 45.0)

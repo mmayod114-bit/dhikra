@@ -328,6 +328,24 @@ static func hero(num: int) -> PackedScene:
 						_hero[int(f.split("_")[0])] = base + "/" + f
 	return load(_hero[num]) if _hero.has(num) else null
 
+# نموذج hero بمصادمة صندوقية (قابلة للتسلّق إن كانت مرتفعة)
+func solid(parent: Node3D, num: int, pos: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
+	var n := hero_place(parent, num, pos, rot, sc)
+	if n == null:
+		return null
+	var bb := _aabb(n)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(maxf(bb.size.x, 0.3), maxf(bb.size.y, 0.3), maxf(bb.size.z, 0.3))
+	cs.shape = bx
+	cs.position = bb.get_center()
+	body.add_child(cs)
+	if bb.size.y > 2.0:
+		body.set_meta("climb", true)
+	n.add_child(body)
+	return n
+
 func hero_place(parent: Node3D, num: int, pos: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
 	var ps := hero(num)
 	if ps == null:

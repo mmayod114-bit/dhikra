@@ -407,6 +407,20 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 			it.hero_place(P, hn, Vector3(sd3 * 40.0, 0, hz), deg_to_rad(-90.0 * sd3), 1.0)
 	for wn in [826, 828, 830]:
 		it.hero_place(P, wn, pc + Vector3(rng.randf_range(-14, 14), 0, rng.randf_range(-14, 14)), rng.randf() * TAU, 1.0)
+	# assets500: سوق بأقواس (سوق/قوس/قبو) حول الساحة + أحواض نباتات + عرائش + أشجار ظل
+	for q3 in range(8):
+		var sd5 := -1 if q3 % 2 == 0 else 1
+		var pzz := z0 + 18.0 + q3 * 11.0
+		it.solid(P, [2701, 2702, 2704, 2708, 2709, 2710, 2706, 2707][q3], Vector3(sd5 * 5.6, 0, pzz), 0.0, 1.5)
+		it.hero_place(P, [2801, 2802, 2804, 2808][q3 % 4], Vector3(sd5 * 5.6, 0.7, pzz), rng.randf() * TAU, 0.9)
+	for q5 in range(10):
+		var tx := (-1 if q5 % 2 == 0 else 1) * rng.randf_range(24.0, 34.0)
+		it.hero_place(P, 2601 + (q5 * 3) % 10, Vector3(tx, 0, z0 + 12.0 + q5 * 13.0), rng.randf() * TAU, rng.randf_range(2.6, 3.8))
+	for q6 in range(4):
+		it.hero_place(P, [2501, 2505, 2506, 2509][q6], pc + Vector3(-12.0 + q6 * 8.0, 0, 8.0), rng.randf() * TAU, rng.randf_range(3.6, 4.6))
+	# أسوار قلعة خلفية
+	for q7 in range(6):
+		it.solid(P, 1501 + q7 % 4, Vector3(-30.0 + q7 * 12.0, 0, z0 + L + 2.0), PI, 4.0)
 	# آلات سكّان المدينة وزعيم جانبي (حزم الآلات)
 	var RES := "res://assets/machines/residents/"
 	it.machine_npc(P, RES + "Resident_01_Recon_Scout.glb", Vector3(-3.0, 0.0, z0 + 25.0), [Vector3(-3.0, 0.0, z0 + 110.0)], 2.2, 0.55, "حيّي الكشّاف", ["كشّاف: الشارع آمن حتى الساحة.", "كشّاف: لا تقترب من بوابة القصر قبل ساعة الصفر."])
