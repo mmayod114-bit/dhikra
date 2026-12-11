@@ -235,3 +235,4 @@
 2026-12-11T10:55:56 gate=outward PASS-override verb=git push cmd=python3 - <<'E'import rep='tools/ai_team.py's=open(p,encoding='utf8').read()a=s.
 2026-12-11T10:57:56 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra/mirage && python3 - <<'E'p='lib/quarter.gd's=open(p).read
 2026-12-11T10:58:03 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra/mirage && python3 - <<'E'p='lib/quarter.gd's=open(p).read
+2026-12-11T10:58:13 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
