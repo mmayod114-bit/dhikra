@@ -80,7 +80,7 @@ def ask_gemini(system, prompt, images=()):
 
 def ask_brave(system, prompt):
     """Brave Answers API. النموذج الخلفي غير معلن من Brave؛ نمنع أي اسم محظور ونفحص الردّ."""
-    k = key("BRAVE_API_KEY", "BRAVE_KEY", "BRIVE_API_KEY", "BRIVE_KEY", "BRAVE_SEARCH_API_KEY")
+    k = key("BRIVE_AI", "BRAVE_API_KEY", "BRAVE_KEY", "BRIVE_API_KEY", "BRIVE_KEY")
     if not k: return "⚠ لا يوجد مفتاح Brave"
     url = "https://api.search.brave.com/res/v1/chat/completions"
     guard(url, "brave", what="brave config")
