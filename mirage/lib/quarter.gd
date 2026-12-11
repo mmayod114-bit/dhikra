@@ -418,6 +418,22 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 		it.hero_place(P, 2601 + (q5 * 3) % 10, Vector3(tx, 0, z0 + 12.0 + q5 * 13.0), rng.randf() * TAU, rng.randf_range(2.6, 3.8))
 	for q6 in range(4):
 		it.hero_place(P, [2501, 2505, 2506, 2509][q6], pc + Vector3(-12.0 + q6 * 8.0, 0, 8.0), rng.randf() * TAU, rng.randf_range(3.6, 4.6))
+	# assets500 (دفعة 2): مآذن/قباب في الأفق، فخّار بمصادمة، مخطوطات تفاعلية، نافورة ثانوية
+	for q8 in range(6):
+		var sd6 := -1 if q8 % 2 == 0 else 1
+		it.solid(P, [4502, 4504, 4502, 4503, 4501, 4503][q8], Vector3(sd6 * 58.0, 0, z0 + 20.0 + q8 * 22.0), rng.randf() * TAU, [2.6, 2.4, 2.8, 2.0, 3.0, 2.2][q8])
+	for q9 in range(10):
+		var sd7 := -1 if q9 % 2 == 0 else 1
+		it.solid(P, [5176, 5177, 5178, 5176, 5177][q9 % 5], Vector3(sd7 * 4.6, 0, z0 + 22.0 + q9 * 9.5), rng.randf() * TAU, rng.randf_range(0.9, 1.3))
+	var scr := [
+		[5001, "مخطوطة مطويّة: «الساعة الصفر تُفتح بثلاثة مفاتيح: ماء، حجر، ضوء.»"],
+		[5002, "مخطوطة متعرّجة: خريطة قديمة تشير إلى بئر تحت الساحة."],
+		[5003, "مخطوطة: «من حفظ الآلة حفظته؛ ومن أهملها أهملته.»"]]
+	for q10 in range(scr.size()):
+		var sp := pc + Vector3(-7.0 + q10 * 7.0, 0.9, -5.0)
+		it.hero_place(P, scr[q10][0], sp, 0.0, 1.4)
+		it._entry(sp, 2.2, scr[q10][1], "اقرأ المخطوطة", func(): pass)
+	it.hero_place(P, 4702, pc + Vector3(0, 0, -20.0), 0.0, 1.4)
 	# آلات سكّان المدينة وزعيم جانبي (حزم الآلات)
 	var RES := "res://assets/machines/residents/"
 	it.machine_npc(P, RES + "Resident_01_Recon_Scout.glb", Vector3(-3.0, 0.0, z0 + 25.0), [Vector3(-3.0, 0.0, z0 + 110.0)], 2.2, 0.55, "حيّي الكشّاف", ["كشّاف: الشارع آمن حتى الساحة.", "كشّاف: لا تقترب من بوابة القصر قبل ساعة الصفر."])

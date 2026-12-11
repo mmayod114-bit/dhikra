@@ -203,6 +203,12 @@ static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNois
 				var p6 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
 				xe.append(_xf(nz, fnz, rect, p6, rng.randf_range(1.6, 2.6), rng))
 		_mmh(host, rn2, xe, 200.0)
+	# assets500 (دفعة 2): تضاريس منحوتة: كثبان وصخور وجروف تؤطّر الوادي
+	for tn3 in [4001, 4002, 4003, 4005, 4008]:
+		var xk: Array = []
+		for k in range(6):
+			xk.append(_xf(nz, fnz, rect, _spot(rng, rect, 120.0, 520.0), rng.randf_range(4.0, 11.0), rng, 0.05))
+		_mmh(host, tn3, xk, 800.0, true)
 	var cp := _spot(rng, rect, 300.0, 460.0)
 	_mmh(host, 9000, [_xf(nz, fnz, rect, cp, 3.2, rng)], 900.0, true)
 	# نخيل قرب الحي: نموذج حقيقي
