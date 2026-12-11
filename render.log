@@ -1,0 +1,24 @@
+audio 28.9 s
+lines 4
+OK
+Align:   0%|          | 0/28.93 [00:00<?, ?sec/s]Align:  32%|███▏      | 9.34/28.93 [00:24<00:51,  2.64s/sec]Align:  58%|█████▊    | 16.86/28.93 [00:43<00:30,  2.54s/sec]Align:  90%|█████████ | 26.08/28.93 [01:00<00:06,  2.25s/sec]Align: 100%|█████████▉| 28.82/28.93 [01:17<00:00,  2.90s/sec]Align: 100%|██████████| 28.93/28.93 [01:17<00:00,  2.68s/sec]
+Adjustment:   0%|          | 0/28.82 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 28.82/28.82 [00:00<00:00, 13647.94sec/s]
+ai_director: gemini-flash-latest HTTP 503 {   "error": {     "code": 503,     "message": "This model is currently experiencing high demand. Spikes in demand are u
+ai_director: gemini-2.5-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. 
+ai_director: gemini-2.0-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.0-flash is no longer available. Please update
+ai_director: invalid plan from gemini-flash-lite-latest
+AI director: off (deterministic pacing)
+icons lib trans 4 look baz cards 12 dur 28.6
+OK 12 cards, 29s, 4 wipes
+[(0, np.float64(0.06)), (11.45, 11.02), (11.75, 11.24), (13.68, 13.45), (14.65, 13.61), (15.58, np.float64(28.39))]
+6 anchors 0.06 28.39 [(11.02, 11.24), (12.43, 13.25), (13.45, 13.61), (16.2, 16.37), (24.89, 27.6)]
+[0.1, 2.56, 4.26, np.float64(5.88), 7.9, np.float64(9.74), np.float64(11.37), 15.22, np.float64(17.09), np.float64(19.39), np.float64(21.01), 23.06]
+DRY ok: inputs 326 filters 85 chars 11329
+assets lilac ok
+[(0, np.float64(0.06)), (11.45, 11.02), (11.75, 11.24), (13.68, 13.45), (14.65, 13.61), (15.58, np.float64(28.39))]
+6 anchors 0.06 28.39 [(11.02, 11.24), (12.43, 13.25), (13.45, 13.61), (16.2, 16.37), (24.89, 27.6)]
+[0.1, 2.56, 4.26, np.float64(5.88), 7.9, np.float64(9.74), np.float64(11.37), 15.22, np.float64(17.09), np.float64(19.39), np.float64(21.01), 23.06]
+wmxizafcu.mp4 
+assets lilac ok
+loudness: "input_i" : "-13.65", 	"input_tp" : "-0.20", 	"input_lra" : 
+DIAGNOSE peak_mb=3569 reason=unknown (see render.log)
