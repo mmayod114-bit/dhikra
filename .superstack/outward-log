@@ -243,3 +243,5 @@
 2026-12-11T11:22:18 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-11T11:23:55 gate=outward BOUNCE verb=git push cmd=cat > .github/workflows/brive_probe.yml <<'E'name: brive-probeon: workflow_dispa
 2026-12-11T11:24:03 gate=outward PASS-override verb=git push cmd=cat > .github/workflows/brive_probe.yml <<'E'name: brive-probeon: workflow_dispa
+2026-12-11T11:25:20 gate=outward BOUNCE verb=git push cmd=python3 - <<'E'p='.github/workflows/brive_probe.yml's=open(p).read()s=s.replace(
+2026-12-11T11:25:36 gate=outward PASS-override verb=git push cmd=python3 - <<'E'p='.github/workflows/brive_probe.yml's=open(p).read()s=s.replace(

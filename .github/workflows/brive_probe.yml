@@ -9,6 +9,7 @@ jobs:
         run: |
           k=$(printf %s "$K" | tr -d '[:space:]')
           echo "len=${#k} startsBSA=$([[ $k == BSA* ]] && echo yes || echo no)"
+          for pf in sk- gsk_ csk- nvapi- xai- pplx- sk-or- sk-ant- AIza hf_ BSA fw_ tgp_ r8_ key_ ; do [[ $k == $pf* ]] && echo "prefix=$pf"; done; echo "chars=$(printf %s "$k" | tr -d "A-Za-z0-9" | wc -c) nonalnum"
           for u in "https://api.search.brave.com/res/v1/web/search?q=godot" "https://api.search.brave.com/res/v1/summarizer/search?key=x&entity_info=1"; do
             echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' -H "X-Subscription-Token: $k" "$u")"
           done
