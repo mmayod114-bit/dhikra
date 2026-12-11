@@ -2,22 +2,15 @@
 """فريق الذكاء الاصطناعي: كل نموذج بدور مطوّر. المفاتيح من متغيرات البيئة فقط."""
 import json, os, sys, urllib.request, urllib.error, datetime, pathlib
 
-RULES = """قيود اللعبة (squad3d، لعبة مركبات مسلّحة ثلاثية الأبعاد، محرك Redot/Godot 4.5، GDScript، موبايل أفقي 1280x576):
-- بلا دم، بلا موسيقى (مؤثرات صوتية فقط)، بلا جنود أو بشر أو حيوانات أو روبوتات، بلا شخصيات غير محتشمة.
-- المركبات فقط: دبابات، مدرعات، طائرات، مروحيات، أبراج.
-- الزعيم اسمه «الحارس الأكبر». لا محتوى ديني في هذه اللعبة.
-- الأولوية: الواقعية، إحساس القتال مثل Call of Duty وMWT Tank Battles، أداء مقبول على الهاتف.
-أجب بالعربية، باختصار وبنقاط عملية قابلة للتنفيذ، ولا تخترع ميزات غير ممكنة في المحرك."""
+RULES = """قيود اللعبة (mirage «المنقِّب»، عالم مفتوح مثل Assassin's Creed Mirage، محرك Redot/Godot 4.5، GDScript، موبايل):
+- اللاعب والشخصيات آلات (لا بشر ولا حيوانات ولا ذوات أرواح)، بلا دم، بلا موسيقى (مؤثرات فقط)، بلا مخالفات شرعية.
+- القصة الرئيسية «ساعة الصفر»، الخريطة الأولى «نداء المدينة القديمة». الحوار بالعربية الفصحى الطبيعية، صوت ذكوري.
+- المعيار: جودة AAAA كأنها Unreal، وأداء مقبول على الهاتف. أجب بالعربية، باختصار وبنقاط عملية، ولا تخترع ميزات غير ممكنة."""
 
 ROLES = {
-  "mission": ("gemini", "مصمم المهام وأسلوب اللعب",
-     "أنت مصمم مهام وأسلوب لعب محترف. اقترح مهامًا جديدة متنوعة (هدف، شرط فوز/خسارة، مهام جانبية، أحداث أثناء المهمة) وتدرّجًا للصعوبة."),
-  "story": ("gemini", "كاتب القصة والحوار",
-     "أنت كاتب قصة وحوار عسكري خيالي. اكتب نصوص إيجاز المهمة ورسائل الراديو القصيرة (≤150 حرفًا للإيجاز) بلا محتوى ديني وبلا بشر أو دم."),
-  "review": ("mistral", "مراجع الكود",
-     "أنت مراجع كود GDScript صارم. ابحث عن أخطاء فعلية، تسريبات ذاكرة، كلفة أداء على الهاتف، وحالات حدّية. اذكر السطر أو الدالة وسبب الخطأ والإصلاح المقترح."),
-  "realism": ("mistral", "ناقد الواقعية والأسلحة",
-     "أنت خبير إحساس قتالي وواقعية. اقترح تحسينات للأسلحة (ارتداد، مدى، سقوط القذيفة، ضرر، تبريد)، والتفاعل معها، والمؤثرات، بما يناسب لعبة مركبات على الموبايل."),
+  "story": ("gemini", "كاتب القصة والحوار", "أنت كاتب حوار وقصة. اكتب حوارات قصيرة لآلات المدينة ونصوص مخطوطات ومهام جانبية (هدف، مكافأة)، بالفصحى الطبيعية، كل سطر ≤120 حرفًا."),
+  "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
+  "review": ("mistral", "مراجع الكود", "أنت مراجع كود GDScript صارم. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
 }
 
 def post(url, headers, body):
@@ -102,14 +95,14 @@ def main():
     wanted = [x.strip() for x in roles[0].split(",")] if roles else list(ROLES)
     body = "\n".join(l for l in task.splitlines() if not l.lower().startswith("roles:"))
     code = ""
-    if "review" in wanted or "realism" in wanted:
-        code = pathlib.Path("squad3d/main.gd").read_text(encoding="utf8")[:150000]
+    if "review" in wanted:
+        code = "\n".join(pathlib.Path(f).read_text(encoding="utf8") for f in ["mirage/main.gd","mirage/lib/quarter.gd","mirage/lib/interact.gd","mirage/lib/world.gd"])[:85000]
     out = [f"# تقرير فريق الذكاء الاصطناعي — {datetime.datetime.utcnow():%Y-%m-%d %H:%M} UTC\n", f"## المهمة\n{body}\n"]
     for r in wanted:
         if r not in ROLES: continue
         prov, title, role_sys = ROLES[r]
-        prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review", "realism") else "")
-        ans = (ask_gemini if prov == "gemini" else ask_mistral)(role_sys + "\n\n" + RULES, prompt)
+        prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review",) else "")
+        ans = ask_gemini(role_sys + "\n\n" + RULES, prompt, sorted(str(x) for x in pathlib.Path("ai").glob("shot_*.jpg"))) if (prov == "gemini" and r == "art") else (ask_gemini if prov == "gemini" else ask_mistral)(role_sys + "\n\n" + RULES, prompt)
         if ans.startswith("⚠") and prov == "mistral":
             why = ans[:400]
             ans = "(احتياط: Gemini بدل Mistral — سبب فشل Mistral: " + why + ")\n" + ask_gemini(role_sys + "\n\n" + RULES, prompt)
