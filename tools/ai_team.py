@@ -13,7 +13,7 @@ ROLES = {
   "story": ("gemini", "كاتب القصة والحوار", "أنت كاتب حوار وقصة. اكتب حوارات قصيرة لآلات المدينة ونصوص مخطوطات ومهام جانبية (هدف، مكافأة)، بالفصحى الطبيعية، كل سطر ≤120 حرفًا."),
   "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
   "research": ("brave", "باحث الويب (Brave)", "أنت باحث. أجب بنقاط قصيرة عن أحدث ممارسات Godot 4.5 للأداء على الهاتف وللعالم المفتوح وأمثلة جاهزة على GitHub."),
-  "review": ("mistral", "مراجع الكود", "أنت مراجع كود GDScript صارم. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
+  "review": ("zai", "مراجع الكود", "أنت مراجع كود GDScript صارم. راجع الكود المرفق فعليًا واذكر اسم الدالة والسطر. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
 }
 
 def post(url, headers, body):
@@ -94,6 +94,26 @@ def ask_brave(system, prompt):
     except Exception:
         return "⚠ فشل Brave: " + r.get("_err", str(r))[:200]
 
+def ask_zai(system, prompt):
+    """Z.ai (Zhipu GLM-4.7-Flash). مع حارس OpenAI."""
+    k = key("ZAI_KEY", "ZAI_API_KEY", "Z_AI_API_KEY", "ZHIPU_API_KEY", "ZAI")
+    if not k: return "⚠ لا يوجد مفتاح Z.ai"
+    url = "https://api.z.ai/api/paas/v4/chat/completions"
+    last = ""
+    for m in ("glm-4.7-flash", "glm-4.5-flash"):
+        guard(url, m, what="zai config")
+        r = post(url, {"Authorization": "Bearer " + k},
+                 {"model": m, "temperature": 0.3, "stream": False,
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt[:90000]}]})
+        try:
+            guard(r.get("model"), what="zai response model")
+            return r["choices"][0]["message"]["content"]
+        except RuntimeError as e:
+            return "⚠ " + str(e)
+        except Exception:
+            last = m + ": " + r.get("_err", str(r))[:200]
+    return "⚠ فشل Z.ai: " + last
+
 def ask_mistral(system, prompt):
     k = key("MISTRAL_API_KEY", "MISTRAL_KEY")
     if not k: return "⚠ لا يوجد مفتاح Mistral (MISTRAL_API_KEY)"
@@ -121,6 +141,12 @@ def main():
         if r not in ROLES: continue
         prov, title, role_sys = ROLES[r]
         prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review",) else "")
+        if prov == "zai":
+            ans = ask_zai(role_sys + "\n\n" + RULES, prompt)
+            if ans.startswith("⚠"):
+                ans = "(احتياط: Gemini؛ " + ans[:200] + ")\n" + ask_gemini(role_sys + "\n\n" + RULES, prompt)
+            out.append(f"## {title} ({prov})\n{ans}\n")
+            continue
         if prov == "brave":
             ans = ask_brave(role_sys + "\n\n" + RULES, prompt)
             out.append(f"## {title} ({prov})\n{ans}\n")
