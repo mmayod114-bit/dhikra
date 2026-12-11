@@ -1,0 +1,15 @@
+name: brive-probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.BRIVE_AI }}
+        run: |
+          k=$(printf %s "$K" | tr -d '[:space:]')
+          echo "len=${#k} startsBSA=$([[ $k == BSA* ]] && echo yes || echo no)"
+          for u in "https://api.search.brave.com/res/v1/web/search?q=godot" "https://api.search.brave.com/res/v1/summarizer/search?key=x&entity_info=1"; do
+            echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' -H "X-Subscription-Token: $k" "$u")"
+          done
+          echo "answers -> $(curl -s -o /dev/null -w '%{http_code}' -X POST -H "x-subscription-token: $k" -H 'Content-Type: application/json' -d '{"model":"brave","stream":false,"messages":[{"role":"user","content":"hi"}]}' https://api.search.brave.com/res/v1/chat/completions)"
