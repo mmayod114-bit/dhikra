@@ -266,3 +266,5 @@
 2026-12-12T08:21:46 gate=outward BOUNCE verb=git push cmd=git pull -q --rebase --autostash origin main 2>&1 | tail -1; git push -q origin 
 2026-12-12T08:21:48 gate=outward PASS-override verb=git push cmd=git pull -q --rebase --autostash origin main 2>&1 | tail -1; git push -q origin 
 2026-12-12T08:51:14 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-12T09:18:22 gate=outward BOUNCE verb=git push cmd=python3 - <<'E'p='.github/workflows/mirage_render.yml's=open(p).read()s=s.replac
+2026-12-12T09:18:29 gate=outward PASS-override verb=git push cmd=python3 - <<'E'p='.github/workflows/mirage_render.yml's=open(p).read()s=s.replac

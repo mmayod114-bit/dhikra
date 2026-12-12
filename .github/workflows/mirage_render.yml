@@ -6,7 +6,7 @@ on:
         description: release tags
         default: "assets55 assets556 assets5 assestsii assets5566 assetsiii"
 permissions:
-  contents: read
+  contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -51,3 +51,12 @@ jobs:
             /tmp/render.log
             /tmp/imp.log
           if-no-files-found: warn
+      - if: always()
+        run: |
+          mkdir -p ci_out
+          for f in /tmp/r_*.png; do [ -f "$f" ] && convert "$f" -resize 1280x720 -quality 85 ci_out/$(basename "${f%.png}").jpg; done || true
+          tail -40 /tmp/render.log > ci_out/render_tail.log 2>/dev/null || true
+          tail -10 /tmp/imp.log > ci_out/imp_tail.log 2>/dev/null || true
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -f ci_out && git commit -qm "ci render output [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
