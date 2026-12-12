@@ -297,6 +297,112 @@ func wall_run(a: Vector3, b: Vector3, h: float, t: float, mat: String) -> void:
 func lamp_post(pos: Vector3) -> void:
 	it.lantern(P, "bronze_lantern_column_plaza", pos, 1.9, 3.6)
 
+# مظلة السوق العملاقة: أقمشة مرتخية بين الجدران مع حبال وفوانيس (بلا مكعبات)
+func canopy(z0: float, L: float) -> void:
+	var cols := [Color(0.62, 0.12, 0.10), Color(0.80, 0.55, 0.16), Color(0.12, 0.22, 0.42), Color(0.55, 0.40, 0.22)]
+	var rope := StandardMaterial3D.new()
+	rope.albedo_color = Color(0.30, 0.20, 0.12)
+	rope.roughness = 0.95
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.7, 0.3)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.55, 0.15)
+	glow.emission_energy_multiplier = 3.0
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.75, 0.55, 0.18)
+	gold.metallic = 0.8
+	gold.roughness = 0.35
+	var xw := X_STREET - 0.2
+	var zc := z0 + 34.0
+	var bay := 0
+	while zc < z0 + L - 46.0:
+		var y0 := 8.4 + 0.5 * sin(bay * 1.7)
+		var bw := 7.5
+		var col: Color = cols[bay % cols.size()]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var nx := 14
+		var nz := 6
+		for iz in nz:
+			for ix in nx:
+				for q in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]:
+					var u: float = float(ix + q[0]) / nx
+					var v: float = float(iz + q[1]) / nz
+					var x: float = lerp(-xw, xw, u)
+					var sag: float = -2.1 * (1.0 - pow(2.0 * u - 1.0, 2.0)) - 0.25 * sin(v * PI)
+					var wav: float = 0.12 * sin(u * 16.0 + bay) * sin(v * PI)
+					st.set_uv(Vector2(u * 6.0, v * 2.0))
+					st.add_vertex(Vector3(x, y0 + sag + wav, zc + (v - 0.5) * bw))
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var cm := StandardMaterial3D.new()
+		cm.albedo_color = col
+		cm.roughness = 0.92
+		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cm.emission_enabled = true
+		cm.emission = col * 0.08
+		mi.material_override = cm
+		P.add_child(mi)
+		# حبال الشدّ على الحافتين
+		for zs in [-0.5, 0.5]:
+			var prev := Vector3(-xw, y0, zc + zs * bw)
+			for k in range(1, 13):
+				var u2: float = float(k) / 12.0
+				var cur := Vector3(lerp(-xw, xw, u2), y0 - 2.1 * (1.0 - pow(2.0 * u2 - 1.0, 2.0)) - 0.12, zc + zs * bw)
+				var seg := MeshInstance3D.new()
+				var cy := CylinderMesh.new()
+				cy.top_radius = 0.035
+				cy.bottom_radius = 0.035
+				cy.height = prev.distance_to(cur)
+				cy.radial_segments = 5
+				seg.mesh = cy
+				seg.material_override = rope
+				P.add_child(seg)
+				seg.look_at_from_position((prev + cur) * 0.5, cur, Vector3.UP)
+				seg.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+				prev = cur
+		# فوانيس معلّقة بسلاسل ذهبية
+		for lx in [-3.2, 0.0, 3.2]:
+			var u3: float = (lx / xw + 1.0) * 0.5
+			var yt: float = y0 - 2.1 * (1.0 - pow(2.0 * u3 - 1.0, 2.0)) - 0.3
+			var ch := MeshInstance3D.new()
+			var cc := CylinderMesh.new()
+			cc.top_radius = 0.02
+			cc.bottom_radius = 0.02
+			cc.height = 1.1
+			ch.mesh = cc
+			ch.material_override = gold
+			ch.position = Vector3(lx, yt - 0.55, zc)
+			P.add_child(ch)
+			var lm := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.28
+			sp.height = 0.62
+			lm.mesh = sp
+			lm.material_override = glow
+			lm.position = Vector3(lx, yt - 1.35, zc)
+			P.add_child(lm)
+			var cap := MeshInstance3D.new()
+			var cp := CylinderMesh.new()
+			cp.top_radius = 0.04
+			cp.bottom_radius = 0.2
+			cp.height = 0.22
+			cap.mesh = cp
+			cap.material_override = gold
+			cap.position = Vector3(lx, yt - 1.02, zc)
+			P.add_child(cap)
+			if (bay + int(lx)) % 2 == 0:
+				var ol := OmniLight3D.new()
+				ol.light_color = Color(1.0, 0.66, 0.30)
+				ol.light_energy = 1.6
+				ol.omni_range = 9.0
+				ol.shadow_enabled = false
+				ol.position = Vector3(lx, yt - 1.5, zc)
+				P.add_child(ol)
+		bay += 1
+		zc += 9.0 + (7.0 if bay % 4 == 0 else 0.0)
+
 func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	P = parent
 	it.host = host
@@ -459,5 +565,6 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	it.machine_npc(P, RES + "Resident_03_Siege_Loader.glb", Vector3(3.0, 0.0, z0 + 60.0), [Vector3(3.0, 0.0, z0 + 20.0)], 1.5, 0.5, "حدّث الحمّال", ["حمّال: حمولتي أثقل من المعتاد، وطاقة الزيت تكاد تنفد.", "حمّال: الطرق مسدودة بالركام، فابحث عن مسار عبر السطوح."])
 	it.machine_npc(P, RES + "Resident_04_Field_Mechanic.glb", pc + Vector3(7.0, 0.0, 4.0), [], 1.0, 0.55, "كلّم الميكانيكي", ["ميكانيكي: التآكل يلتهم مفاصل السوق، هل جلبت مسامير صلب؟", "ميكانيكي: زيت التشغيل شحيح، فلا تهدر طاقتك بالركض."])
 	it.machine_npc(P, "res://assets/machines/bosses_pro/ProBoss_01_Relic_Vault_Enforcer_V1.glb", Vector3(0.0, 0.0, z0 + L - 14.0), [], 1.0, 0.7, "تفحّص زعيم الخزنة", ["حارس الخزنة: ساعة الصفر تقترب، والأبواب المغلقة لن تبقى كذلك.", "حارس الخزنة: كلمة السر محفورة على جدار الذاكرة المحترقة."])
+	canopy(z0, L)
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)
