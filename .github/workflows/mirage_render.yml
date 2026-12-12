@@ -16,14 +16,20 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/zips /tmp/iii
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+          n=0
           for t in ${{ inputs.tags }}; do
-            gh release download "$t" -D /tmp/zips/$t --clobber -p '*.zip' -p '*.exr' -p '*.hdr' || true
+            rm -rf /tmp/zips; mkdir -p /tmp/zips
+            gh release download "$t" -D /tmp/zips --clobber -p '*.zip' -p '*.exr' -p '*.hdr' || true
+            if [ "$t" = assetsiii ]; then
+              for z in /tmp/zips/*.zip; do n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x; find /tmp/x -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x; done
+            else
+              python3 tools/pack_assets.py /tmp/zips || true
+            fi
+            rm -rf /tmp/zips
+            df -h / | tail -1
           done
-          # الحزم الأساسية عبر الـpack، وحزم iii مباشرة بتسمية iii_<tag>_<n>/p
-          for t in assets55 assets556 assets5 assestsii assets5566; do [ -d /tmp/zips/$t ] && cp /tmp/zips/$t/* /tmp/iii/ 2>/dev/null; done
-          python3 tools/pack_assets.py /tmp/iii || true
-          n=0; for z in /tmp/zips/assetsiii/*.zip; do [ -f "$z" ] || continue; n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x$n; find /tmp/x$n -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x$n; done
           find mirage/assets/lib -name '*.blend' -delete
           du -sh mirage/assets/lib; df -h / | tail -1
       - run: |
