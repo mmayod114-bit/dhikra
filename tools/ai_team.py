@@ -121,7 +121,7 @@ def ask_brave(system, prompt):
         return "⚠ فشل Brave: " + r.get("_err", str(r))[:200]
 
 def ask_zai(system, prompt):
-    """Z.ai (Zhipu GLM-4.7-Flash). مع حارس OpenAI."""
+    """Z.ai (Zhipu GLM-4.7-Flash). مع الحارس."""
     k = key("ZAI_KEY", "ZAI_API_KEY", "Z_AI_API_KEY", "ZHIPU_API_KEY", "ZAI")
     if not k: return "⚠ لا يوجد مفتاح Z.ai"
     url = "https://api.z.ai/api/paas/v4/chat/completions"
