@@ -436,6 +436,25 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	it.hero_place(P, 4702, pc + Vector3(0, 0, -20.0), 0.0, 1.4)
 	# آلات سكّان المدينة وزعيم جانبي (حزم الآلات)
 	var RES := "res://assets/machines/residents/"
+	# سكان إضافيون: آلات الحي تتجوّل في الشارع والساحة (حزمة Residents)
+	var res_names := ["Resident_02", "Resident_05", "Resident_06", "Resident_07", "Resident_09", "Resident_12"]
+	var res_lines := [
+		["مقيم: الغبار يتراكم على مستشعراتي منذ الأمس.", "مقيم: السوق أهدأ من المعتاد قبل ساعة الصفر."],
+		["مقيم: شحنت طاقتي من فانوس الساحة، فاحذر انقطاعه.", "مقيم: من يرتقي الأسطح يرى ما لا نراه."],
+		["مقيم: سمعت أن بابًا قديمًا تحت الساحة بدأ يهتز.", "مقيم: لا تثق بكل فانوس مطفأ."],
+		["مقيم: الحارس عند الخزنة لا ينام ولا يتكلم كثيرًا.", "مقيم: ترسي يصدر صريرًا، فهل عندك زيت؟"]]
+	var res_files := DirAccess.get_files_at("res://assets/machines/residents")
+	for ri in range(res_names.size()):
+		var rf := ""
+		for fn in res_files:
+			if fn.begins_with(res_names[ri]) and fn.ends_with(".glb"):
+				rf = fn
+				break
+		if rf == "":
+			continue
+		var rsd := -1 if ri % 2 == 0 else 1
+		var rz := z0 + 18.0 + ri * 9.5
+		it.machine_npc(P, RES + rf, Vector3(rsd * 2.4, 0.0, rz), [Vector3(rsd * 2.4, 0.0, rz + rng.randf_range(14.0, 26.0))], rng.randf_range(0.9, 1.7), 0.5, "كلّم المقيم", res_lines[ri % res_lines.size()])
 	it.machine_npc(P, RES + "Resident_01_Recon_Scout.glb", Vector3(-3.0, 0.0, z0 + 25.0), [Vector3(-3.0, 0.0, z0 + 110.0)], 2.2, 0.55, "حيّي الكشّاف", ["كشّاف: ضوئي يرصد ترددات غريبة قرب البرج القديم.", "كشّاف: احذر حفر التفريغ، فتروسك قد تعلق هنا طويلًا."])
 	it.machine_npc(P, RES + "Resident_03_Siege_Loader.glb", Vector3(3.0, 0.0, z0 + 60.0), [Vector3(3.0, 0.0, z0 + 20.0)], 1.5, 0.5, "حدّث الحمّال", ["حمّال: حمولتي أثقل من المعتاد، وطاقة الزيت تكاد تنفد.", "حمّال: الطرق مسدودة بالركام، فابحث عن مسار عبر السطوح."])
 	it.machine_npc(P, RES + "Resident_04_Field_Mechanic.glb", pc + Vector3(7.0, 0.0, 4.0), [], 1.0, 0.55, "كلّم الميكانيكي", ["ميكانيكي: التآكل يلتهم مفاصل السوق، هل جلبت مسامير صلب؟", "ميكانيكي: زيت التشغيل شحيح، فلا تهدر طاقتك بالركض."])
