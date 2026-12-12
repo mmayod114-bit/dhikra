@@ -1,0 +1,23 @@
+audio 33.7 s
+lines 4
+OK
+Align:   0%|          | 0/33.68 [00:00<?, ?sec/s]Align:  37%|███▋      | 12.58/33.68 [00:24<00:40,  1.94s/sec]Align:  54%|█████▍    | 18.2/33.68 [00:42<00:37,  2.42s/sec] Align:  87%|████████▋ | 29.22/33.68 [01:00<00:08,  2.01s/sec]Align:  99%|█████████▉| 33.4/33.68 [01:17<00:00,  2.48s/sec] Align: 100%|██████████| 33.68/33.68 [01:17<00:00,  2.30s/sec]
+Adjustment:   0%|          | 0/33.4 [00:00<?, ?sec/s]Adjustment: 100%|██████████| 33.4/33.4 [00:00<00:00, 15153.03sec/s]
+ai_director: gemini-flash-latest HTTP 503 {   "error": {     "code": 503,     "message": "This model is currently experiencing high demand. Spikes in demand are u
+ai_director: gemini-2.5-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. 
+ai_director: gemini-2.0-flash HTTP 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.0-flash is no longer available. Please update
+ai_director: invalid plan from gemini-flash-lite-latest
+AI director: off (deterministic pacing)
+icons lib trans 6 look baz cards 13 dur 33.4
+OK 13 cards, 33s, 6 wipes
+[(0, np.float64(0.07)), (11.45, 11.34), (11.75, 12.18), (15.58, np.float64(32.99))]
+4 anchors 0.07 32.99 [(11.34, 12.18), (12.39, 12.56), (16.24, 16.53), (19.62, 19.96), (28.03, 28.24), (30.31, 32.0)]
+[0.18, 2.4, 4.64, 7.9, 9.4, 10.94, 14.64, np.float64(16.58), 18.78, np.float64(21.88), np.float64(24.08), np.float64(26.38), np.float64(28.45)]
+DRY ok: inputs 358 filters 87 chars 10855
+assets lilac ok
+[(0, np.float64(0.07)), (11.45, 11.34), (11.75, 12.18), (15.58, np.float64(32.99))]
+4 anchors 0.07 32.99 [(11.34, 12.18), (12.39, 12.56), (16.24, 16.53), (19.62, 19.96), (28.03, 28.24), (30.31, 32.0)]
+[0.18, 2.4, 4.64, 7.9, 9.4, 10.94, 14.64, np.float64(16.58), 18.78, np.float64(21.88), np.float64(24.08), np.float64(26.38), np.float64(28.45)]
+wmxklmrnb.mp4 
+assets lilac ok
+loudness: "input_i" : "-14.21", 	"input_tp" : "0.07", 	"input_lra" : "
