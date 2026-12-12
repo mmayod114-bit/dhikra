@@ -59,9 +59,35 @@ def _gem_models(k):
     except Exception:
         return []
 
+_GEM_N = [0]
+
+def _gem_keys():
+    """كل مفاتيح Gemini (GEMINI_API_KEY / _2 / _3 / KEY4 ...) بلا تكرار."""
+    seen, ks = set(), []
+    pool = dict(_all_secrets())
+    for n in ("GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        if os.environ.get(n, "").strip():
+            pool.setdefault(n, os.environ[n].strip())
+    for n in sorted(pool):
+        v = (pool[n] or "").strip()
+        if n.upper().startswith("GEMINI") and v and v not in seen:
+            seen.add(v); ks.append(v)
+    return ks
+
 def ask_gemini(system, prompt, images=()):
-    k = key("GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
-    if not k: return "⚠ لا يوجد مفتاح Gemini (GEMINI_KEY)"
+    """يوزّع الطلبات على مفاتيح Gemini بالتناوب، وينتقل للتالي عند الفشل."""
+    ks = _gem_keys()
+    if not ks: return "⚠ لا يوجد مفتاح Gemini"
+    i = _GEM_N[0] % len(ks); _GEM_N[0] += 1
+    errs = []
+    for k in ks[i:] + ks[:i]:
+        a = _ask_gemini_key(k, system, prompt, images)
+        if not a.startswith("⚠"):
+            return a
+        errs.append(a[:120])
+    return "⚠ فشلت كل مفاتيح Gemini: " + " | ".join(errs)
+
+def _ask_gemini_key(k, system, prompt, images=()):
     errs = []
     import base64
     parts = [{"text": prompt}]

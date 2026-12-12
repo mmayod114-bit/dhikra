@@ -247,3 +247,4 @@
 2026-12-11T11:25:36 gate=outward PASS-override verb=git push cmd=python3 - <<'E'p='.github/workflows/brive_probe.yml's=open(p).read()s=s.replace(
 2026-12-11T11:26:53 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-11T11:28:31 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-11T11:40:51 gate=outward BOUNCE verb=git push cmd=sed -i 's/ مع حارس OpenAI\./ مع الحارس./' tools/ai_team.py && pyth
