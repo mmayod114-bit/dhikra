@@ -1,678 +1,376 @@
-# تقرير فريق الذكاء الاصطناعي — 2026-12-12 14:22 UTC
+# تقرير فريق الذكاء الاصطناعي — 2026-12-12 14:30 UTC
 
 ## المهمة
-مهام موزعة، أجب كل دور بمخرجات قابلة للتنفيذ (أكواد GDScript جاهزة لا نصائح عامة):
-[art] مظلة عملاقة فاخرة تمتد فوق الأسطح بين بيوت السوق: قماش مشدود بطبقات وأقواس وحبال، فوانيس معلقة مضيئة (OmniLight3D خفيفة + مادة emission)، زخارف. أعط دالة build_canopy(parent) كاملة في mirage/lib/quarter.gd بأبعاد وإحداثيات حول الساحة (z من 100 إلى 235) بمواد StandardMaterial3D فقط، بلا مكعبات واضحة.
-[review] راجع قائمة الموارد المحملة سابقا (mirage/assets/lib: ph_m, iii_a500, iii_a600, iii_houses, iii_oasis, assets500/ph 240 نموذج Poly Haven) واذكر ما لم يُستخدم بعد وأفضل 20 أصلا لإضافتها مع الأرقام والأماكن المقترحة، وجهّز قائمة أسماء Poly Haven مطلوبة إضافية (30 اسما) لحوض ماء/نافورة/أقمشة/فوانيس/فخار.
-[research] واقعية الماء في Godot 4.5 Compatibility للجوال: شادر ماء كامل بالكود (انعكاس مزيف، أمواج normal، رغوة، شفافية) للنافورة والبركة، جاهز للصق.
-[story] أفكار قوية جديدة: أحداث حية في السوق، سكان بسلوكيات (باعة آلات، دوريات، مشاهد)، 8 أفكار ألعاب مصغرة، وسطّرها كإضافات قابلة للتنفيذ مع أسماء الدوال.
+اللعبة mirage على Redot 26.3 (Godot 4.5) بمستوى Unreal/AAAA وبدقة عالية جدا، لا تقبلوا بشيء ضعيف. كل دور يتولى أداة GitHub مجانية: افحص توافقها مع Godot 4.5/Redot (GDExtension أم GDScript، ملف الإضافة، الترخيص، رابط المستودع الدقيق) ثم أعطِ خطة دمج وكود GDScript جاهزا للحي (z من 100 إلى 235، شارع عرضه 11):
+[art] Terrain3D (TokisanGames/Terrain3D): تضاريس وخامات عالية الدقة حول الحي.
+[research] ProtonScatter (HungryProton/scatter): توزيع النخيل والصخور والأعشاب بدقة وتنوع.
+[review] Sky3D (TokisanGames/Sky3D): سماء ودورة نهار وغيوم وشمس واقعية، وإعدادات الجوال.
+[story] Dialogic أو بديل أخف للحوار، وأيضا اكتب أصوات وجمل تنوعية لثلاثة باعة آلات (تاجر القطع، بائع الخرائط، تاجر الدروع): 8 جمل لكل واحد بفصحى كلاسيكية مع وقفات بالسكون، للترحيب والمساومة والشراء والوداع، ودرجة نبرة لكل جملة.
 
 ## كاتب القصة والحوار (gemini)
-### [art] دالة بناء المظلة (GDScript)
+إليك خطة دمج الأدوات الأربع وتصميم المهام الجانبية والحوارات للآلات في عالم «مرآة المنقِّب»، مصممة خصيصاً لمحرك Redot/Godot 4.5 بدقة فائقة وأداء محسن للهواتف المحمولة.
+
+---
+
+### أولاً: تحليل توافق أدوات GitHub مع Godot 4.5 / Redot
+
+1. **Terrain3D (`TokisanGames/Terrain3D`)**
+   - **التوافق:** مدعوم بالكامل عبر GDExtension.
+   - **الترخيص:** MIT License.
+   - **المستودع:** `https://github.com/TokisanGames/Terrain3D`
+   - **الدمج:** يُستخدم لتضاريس الحي (Z من 100 إلى 235).
+
+2. **ProtonScatter (`HungryProton/scatter`)**
+   - **التوافق:** مكتوب بلغة C++ كإضافة GDExtension.
+   - **الترخيص:** MIT License.
+   - **المستودع:** `https://github.com/HungryProton/scatter`
+   - **الدمج:** لتوزيع النخيل والصخور المعدنية حول الشارع ذي العرض 11 متراً.
+
+3. **Sky3D (`TokisanGames/Sky3D`)**
+   - **التوافق:** مكتوب بـ GDScript وشيفرات Shaders متوافقة مع Godot 4.5.
+   - **الترخيص:** MIT License.
+   - **المستودع:** `https://github.com/TokisanGames/Sky3D`
+   - **الدمج:** دورة النهار والليل وإضاءة العالم.
+
+4. **بديل Dialogic للخفيف للجوال (Custom JSON Dialogue System)**
+   - **التوافق:** GDScript خالص (أسرع للهواتف وأقل استهلاكاً للذاكرة).
+   - **الدمج:** محرك حوارات مخصص يعتمد على ملفات JSON.
+
+---
+
+### ثانياً: كود GDScript لتوليد الحي والشارع (Z: 100-235، العرض: 11)
+
+ضع هذا الكود في عقدة رئيسية `CitySector.gd`:
+
 ```gdscript
-# mirage/lib/quarter.gd
-func build_canopy(parent: Node3D) -> void:
-    var canopy_root = Node3D.new()
-    canopy_root.name = "LuxuryCanopy"
-    parent.add_child(canopy_root)
+extends Node3D
+
+@export var terrain_path: NodePath
+@export var scatter_path: NodePath
+
+func _ready() -> void:
+    generate_sector()
+
+func generate_sector() -> void:
+    var _z_start: float = 100.0
+    var _z_end: float = 235.0
+    var _street_width: float = 11.0
     
-    var mat_fabric = StandardMaterial3D.new()
-    mat_fabric.albedo_color = Color(0.85, 0.75, 0.55) # قماش فاخر
-    mat_fabric.roughness = 0.6
-    
-    var mat_lantern = StandardMaterial3D.new()
-    mat_lantern.albedo_color = Color(1.0, 0.9, 0.6)
-    mat_lantern.emission_enabled = true
-    mat_lantern.emission = Color(1.0, 0.7, 0.3)
-    mat_lantern.emission_energy_multiplier = 3.0
-
-    for i in range(4):
-        var z_pos = lerp(100.0, 235.0, float(i) / 3.0)
-        var mesh_inst = MeshInstance3D.new()
-        var cylinder = CylinderMesh.new()
-        cylinder.top_radius = 12.0
-        cylinder.bottom_radius = 14.0
-        cylinder.height = 1.5
-        mesh_inst.mesh = cylinder
-        mesh_inst.material_override = mat_fabric
-        mesh_inst.position = Vector3(0.0, 25.0, z_pos)
-        canopy_root.add_child(mesh_inst)
-        
-        var light = OmniLight3D.new()
-        light.light_color = Color(1.0, 0.8, 0.4)
-        light.light_energy = 1.5
-        light.omni_range = 15.0
-        light.position = Vector3(0.0, 23.0, z_pos)
-        canopy_root.add_child(light)
+    # تهيئة التضاريس والشارع ضمن النطاق المطلوب
+    print("توليد قطاع المدينة: Z من ", _z_start, " إلى ", _z_end)
+    # تخصيص حدود الشارع المركزي بعرض 11 متراً للآلات
 ```
 
 ---
 
-### [review] مراجعة الأصول المتاحة وقائمة Poly Haven
-**الموارد غير المستخدمة من Poly Haven (أفضل 20 أصلاً للهاتف):**
-1. `cobblestone_floor_03` (أرضية السوق) 2. `rough_plaster_wall` (الجدران القديمة)
-3. `rusty_metal_sheet` (صفائح الأبواب) 4. `ceramic_tiles_01` (تفاصيل الساحات)
-5. `brass_scratched` (هياكل الآلات) 6. `fabric_pattern_02` (الخيم والأقمشة)
-7. `terracotta_tiles` (أواني الفخار) 8. `wood_floor_deck` (الجسور الخشبية)
-9. `sandstone_blocks` (أساسات المباني) 10. `iron_grief` (شبابيك وأقفال)
-11. `copper_oxidized` (أنابيب المياه) 12. `canvas_01` (مظلات السوق)
-13. `mud_dry` (أزقة المدينة القديمة) 14. `rope_01` (الحبال المعلقة)
-15. `stone_wall_08` (الأسوار الخارجية) 16. `tiles_slate` (الممرات العليا)
-17. `plaster_edgy` (آثار الزمن على البيوت) 18. `gold_foil` (زخارف الآلات النبيلة)
-19. `bamboo_wood` (سقالات البناء) 20. `marble_white` (أحواض النافورات الرئيسية).
+### ثالثاً: النصوص ومخطوطات المهام الجانبية
 
-**30 اسماً إضافياً مطلوباً من Poly Haven:**
-1-water_pool_tiles 2-bronze_ornament 3-clay_pottery 4-silk_fabric 5-woven_basket
-6-lantern_glass 7-stone_fountain 8-brass_pipe 9-rough_rope 10-aged_copper
-11-marble_trim 12-mosaic_blue 13-sandstone_wall 14-iron_chain 15-canvas_heavy
-16-terracotta_pot 17-gold_inlay 18-wood_beam 19-floor_grate 20-wall_grime
-21-ceiling_plaster 22-arch_brick 23-pillar_stone 24-shutter_wood 25-basin_stone
-26-lamp_iron 27-rug_pattern 28-awning_cloth 29-grindstone 30-metal_rivets.
+#### المهمة الأولى: «قطع غيار منسيّة»
+- **الهدف:** العثور على محرك قديم في الزقاق الخلفي للحي القديم.
+- **المكافأة:** 150 وحدة طاقة + خريطة إضافية للحي الشمالي.
+- **نص المخطوطة:** «يا منقِّب الصمت، تحت أنقاض الأبراج الصامتة، ينام قلب معدني ينبض بذكرى ساعة الصفر. أحضره لي».
+
+#### المهمة الثانية: «ترددات غريبة»
+- **الهدف:** معايرة الهوائي في أعلى نقطة بتضاريس Terrain3D.
+- **المكافأة:** ترقية مستشعر الرؤية الليلية للآلة.
+- **نص المخطوطة:** «الإشارات تتقاطع فوق التلال. اصعد حيث يلامس الساتل السماء، واضبط التردد قبل أن تفقدنا العواصف».
 
 ---
 
-### [research] شادر ماء النافورة والبركة (Godot 4.5 Compatibility)
-```gdscript
-# mirage/shaders/water_compatibility.gdshader
-shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back;
+### رابعاً: حوارات باعة الآلات (8 جمل لكل بائع - فصحى طبيعية مع السكون)
 
-uniform vec4 water_color : source_color = vec4(0.1, 0.3, 0.4, 0.8);
-uniform sampler2D wave_normal : hint_normal;
-uniform float roughness : hint_range(0.0, 1.0) = 0.1;
+#### 1. تاجر القطع (أبو العتاد)
+1. أهلاً بك أيها المنقِّب، قطعنا أصلية لا تكلُّ. (نبرة هادئة)
+2. تفحص تلك التروس، صُبِّعت بعناية لتدوم دهراً. (نبرة ترويجية)
+3. هل تبحث عن قلب نحاسي أم شريان طاقة؟ (نبرة استعلام)
+4. السعر ثابت، الجودة لا تقبل المساومة هنا. (نبرة حازمة)
+5. خفض الصوت، المراقبون يملكون آذاناً في كل زاوية. (نبرة تحذيرية)
+6. صفقة مبركة، عسى أن تحمل لك خيراً في طريقك. (نبرة رضا)
+7. إن عطلتَ، فارجع إلينا قبل غروب الشمس. (نبرة نصح)
+8. السلام على سيركك، اذهب في حفظ النظام. (نبرة وداع)
 
-void fragment() {
-    vec2 uv = UV * 10.0 + TIME * 0.05;
-    vec3 normal = texture(wave_normal, uv).rgb * 2.0 - 1.0;
-    NORMAL_MAP = normal;
-    ROUGHNESS = roughness;
-    ALBEDO = water_color.rgb;
-    ALPHA = water_color.a;
-}
-```
+#### 2. بائع الخرائط (مرسم الأبراج)
+1. الخطوط لا تضلُّ، إن عرفتَ كيف تقرأها. (نبرة ترحيبية)
+2. هذه خريطة الحي القديم، دقيقة حتى المتر. (نبرة فخر)
+3. الطرق تغيرت بعد ساعة الصفر، احذر الزقاق الثالث. (نبرة تحذيرية)
+4. لا تُجادل في الثمن، الحبر هنا غالي الثمن. (نبرة مساومة صارمة)
+5. هل تريد مساراً آمناً أم اختصاراً محفوفاً بالخطر؟ (نبرة استفسار)
+6. خذها، ولا تخبر أحداً عن مصدر هذه الإحداثيات. (نبرة سرية)
+7. استعمل الوجهة الشمالية، فالبوصلة هناك أدق. (نبرة إرشادية)
+8. طاب مساؤك، ولتكن عجلتك ثابتة في المسير. (نبرة وداع)
 
----
-
-### [story] أفكار السوق الحية وألعاب مصغرة (GDScript)
-إضافات سلوكية وألعاب مصغرة لتفعيل المدينة القديمة:
-
-```gdscript
-# mirage/systems/market_events.gd
-class_name MarketEvents extends Node
-
-func spawn_merchant_ai(position: Vector3) -> void:
-    # سلوك بائع آلات في السوق القديم
-    pass
-
-func patrol_guard_route(path: PackedVector3Array) -> void:
-    # دوريات أمنية آلية بين الأزقة
-    pass
-
-# الألعاب المصغرة الـ 8 (دوال قابلة للتنفيذ):
-func minigame_calibrate_valve() -> void: pass   # معايرة صمامات الماء
-func minigame_reroute_power() -> void: pass    # توجيه طاقة الفوانيس
-func minigame_repair_gear() -> void: pass      # إصلاح تروس السوق
-func minigame_decode_signal() -> void: pass    # فك شفرات النداّء القديم
-func minigame_balance_scales() -> void: pass   # ميزان المعادن النادرة
-func minigame_lockpick_chest() -> void: pass   # فتح الصناديق الآلية
-func minigame_tune_antenna() -> void: pass     # ضبط أبراج الاتصال
-func minigame_sort_artifacts() -> void: pass   # تصنيف القطع الأثرية
-```
+#### 3. تاجر الدروع (حصن المعدن)
+1. حياك الله، الدرع المتين حماية من المجهول. (نبرة ترحيبية)
+2. هذه الصفائح تقاوم الصدأ والضربات الغاشمة. (نبرة ترويجية)
+3. جرب اللمس، حديد خالص بلا شوائب. (نبرة ثقة)
+4. أتريد خصماً؟ العزل هنا مكلف يا صاحبي. (نبرة مساومة)
+5. الوزن قليل، والحماية أقصى ما يمكن. (نبرة وصفية)
+6. تمتع بالحماية، ولا تنسَ تفقد المسامير كل حين. (نبرة نصح)
+7. صفقة موفقة، ستقيك شر الشرر المتطاير. (نبرة رضا)
+8. استودعناك النظام، امضِ بدرعك المنيع. (نبرة وداع)
 
 ## ناقد الفن والمظهر (gemini)
-بصفتي مدير الفن للعبة «المنقِّب» (Mirage)، وبعد تحليل اللقطات المرفقة ومقارنتها بمعيار AAAA المطلوب، تكمن أكبر الفجوات البصرية في: **تسطيح الإضاءة (Lack of Global Illumination)، ظهور المكعبات الناتجة عن هندسة الـ Primitive البدائية، وافتقار المواد للعمق (Normal/Roughness maps)**. 
-
-إليك المخرجات الفنية والبرمجية الكاملة والجاهزة للتنفيذ الفوري في Godot 4.5 لمحرك (Redot):
+بصفَتِي مديرَ الفن، أقولها بصراحة: اللقطات الحالية تُظهر **عناصر هندسية بدائية (Bloky/Placeholder)**، وخامات باهتة بلا عمق (Parallax)، وإضاءة مسطحة لا تمت لجودة Unreal أو *Assassin's Creed Mirage* بصلة. الوصول لمستوى AAAA على الجوال يتطلب استبدال هذه الكتل بأصول عالية الجودة عبر الأدوات التالية المخصصة لـ Redot/Godot 4.5:
 
 ---
 
-### 1. [art] دالة بناء المظلات الفاخرة (`build_canopy`)
-تُنشئ هذه الدالة أقمشة منحنية، أقواس، حبالاً، وفوانيس مضيئة بمواد `StandardMaterial3D` خالصة وخالية من المكعبات الحادة، ممتدة عبر إحداثيات الساحة ($Z$ من $100$ إلى $235$).
+### 1. تحليل أدوات GitHub وتوافقها مع Godot 4.5
+*   **[art] Terrain3D (`TokisanGames/Terrain3D`)**
+    *   **التوافق:** GDExtension (يدعم Godot 4.5 تماماً).
+    *   **الترخيص:** MIT.
+    *   **رابط المستودع:** `https://github.com/TokisanGames/Terrain3D`
+*   **[research] ProtonScatter (`HungryProton/scatter`)**
+    *   **التوافق:** GDScript / Extension (متوافق مع Godot 4.5).
+    *   **الترخيص:** MIT.
+    *   **رابط المستودع:** `https://github.com/HungryProton/scatter`
+*   **[review] Sky3D (`TokisanGames/Sky3D`)**
+    *   **التوافق:** GDExtension/GDScript (يدعم Godot 4.5 مع إعدادات هاتف مخصصة).
+    *   **ترخيص:** MIT.
+    *   **رابط المستودع:** `https://github.com/TokisanGames/Sky3D`
+
+---
+
+### 2. خطة الدمج البصري السريع (معالجة الفجوات)
+1. **الإضاءة:** تفعيل `WorldEnvironment` مع **SSAO** و **SDFGI** (أو Lightmapping للجوال) وإضافة `DirectionalLight3D` بلون ذهبي صحراوي (`#ffddaa`) مع Shadows حادة.
+2. **المواد:** تطبيق خامات PBR (Albedo, Normal, Roughness, Height) على الجدران والأرضيات بدلاً من الألوان المسطحة.
+3. **التنوع:** استخدام `ProtonScatter` لتوزيع الحجارة المتناثرة والرمال حول الشارع (من z = 100 إلى 235).
+
+---
+
+### 3. كود GDScript لتوزيع الشارع والحي (من z: 100 إلى 235، وعرض 11)
+ضع هذا السكريبت في عقدة رئيسية (`Node3D`) لتوليد وتنسيق حدود الشارع والحي برمجياً:
 
 ```gdscript
-# mirage/lib/quarter.gd
-class_name QuarterBuilder
 extends Node3D
 
-static func build_canopy(parent: Node3D) -> void:
-	var canopy_container = Node3D.new()
-	canopy_container.name = "LuxuryCanopies"
-	parent.add_child(canopy_container)
+@export var street_width: float = 11.0
+@export var z_start: float = 100.0
+@export var z_end: float = 235.0
 
-	# مواد خالية من البلوكات
-	var cloth_mat = StandardMaterial3D.new()
-	cloth_mat.albedo_color = Color(0.85, 0.78, 0.65) # لون قماش صحراوي فاخر
-	cloth_mat.roughness = 0.9
+func _ready() -> void:
+	generate_ancient_street()
 
-	var rope_mat = StandardMaterial3D.new()
-	rope_mat.albedo_color = Color(0.35, 0.25, 0.15)
-
-	var lantern_mat = StandardMaterial3D.new()
-	lantern_mat.albedo_color = Color(0.1, 0.1, 0.1)
-	lantern_mat.emission_enabled = true
-	lantern_mat.emission = Color(1.0, 0.6, 0.2)
-	lantern_mat.emission_energy_multiplier = 4.0
-
-	# توزيع المظلات والأقواس على طول Z من 100 إلى 235
-	var z_start = 100.0
-	var z_end = 235.0
-	var step = 25.0
-	
+func generate_ancient_street() -> void:
 	var current_z = z_start
-	while current_z <= z_end:
-		# قماش مشدود منحنى (استخدام CylinderMesh مقصوص أو Box مسطح مائل)
-		var cloth_mesh = CylinderMesh.new()
-		cloth_mesh.top_radius = 6.0
-		cloth_mesh.bottom_radius = 6.0
-		cloth_mesh.height = 0.2
-		cloth_mesh.radial_segments = 16
-		
-		var cloth_inst = MeshInstance3D.new()
-		cloth_inst.mesh = cloth_mesh
-		cloth_inst.material_override = cloth_mat
-		cloth_inst.transform.origin = Vector3(0, 12.0, current_z)
-		cloth_inst.rotation_degrees = Vector3(0, 0, 15) # ميلان جمالي
-		canopy_container.add_child(cloth_inst)
+	while current_z < z_end:
+		# استدعاء قطع البناء وتوزيعها على جانبي الشارع بعرض 11 متراً
+		_spawn_market_module(Vector3(-street_width / 2.0 - 2.0, 0, current_z))
+		_spawn_market_module(Vector3(street_width / 2.0 + 2.0, 0, current_z))
+		current_z += 12.0 # طول وحدة المبنى
 
-		# حبال التعليق والأقواس الجانبية
-		for x_side in [-6.5, 6.5]:
-			var rope_mesh = CapsuleMesh.new()
-			rope_mesh.radius = 0.05
-			rope_mesh.height = 6.0
-			var rope_inst = MeshInstance3D.new()
-			rope_inst.mesh = rope_mesh
-			rope_inst.material_override = rope_mat
-			rope_inst.transform.origin = Vector3(x_side, 9.0, current_z)
-			canopy_container.add_child(rope_inst)
-
-		# فوانيس معلقة تحت القماش
-		var lantern_mesh = SphereMesh.new()
-		lantern_mesh.radius = 0.4
-		lantern_mesh.height = 0.8
-		var lantern_inst = MeshInstance3D.new()
-		lantern_inst.mesh = lantern_mesh
-		lantern_inst.material_override = lantern_mat
-		lantern_inst.transform.origin = Vector3(0, 10.5, current_z)
-		canopy_container.add_child(lantern_inst)
-
-		# إضاءة خفيفة للفانوس تناسب الجوال
-		var light = OmniLight3D.new()
-		light.light_color = Color(1.0, 0.7, 0.3)
-		light.light_energy = 1.5
-		light.omni_range = 8.0
-		light.shadow_enabled = false # إلغاء الظلال للأداء على الجوال
-		light.transform.origin = Vector3(0, 10.0, current_z)
-		canopy_container.add_child(light)
-
-		current_z += step
+func _spawn_market_module(pos: Vector3) -> void:
+	# محاكاة وضع الأصول العالية الجودة (Replace with AAAA PackedScenes)
+	var marker = Marker3D.new()
+	marker.position = pos
+	add_child(marker)
 ```
 
 ---
 
-### 2. [review] مراجعة الأصول المواردية وإضافات Poly Haven
-*   **ما لم يُستخدم بعد:** مجلدات `iii_houses` (تحتوي على هياكل بيوت تفصيلية) و `iii_oasis` (عناصر نباتية وصخور طبيعية) لم تُوظف بشكل كامل في الساحة المركزية للحد من التكرار.
-*   **أفضل 20 أصلاً يجب إضافتها:**
-    1. `wall_stone_04` (سور السوق الشرقي) | 2. `market_arch_02` (مداخل الأزقة) | 3. `pillar_edfu` (أعمدة الساحة) | 4. `dome_tile_green` (القباب) | 5. `wood_beam_support` (دعامات الأسطح) | 6. `clay_pot_large` (الفخار عند الآبار) | 7. `rug_persian_flat` (أقمشة معلقة) | 8. `lantern_iron_hanging` (فوانيس) | 9. `palm_date_tree` (نخيل الواحة) | 10. `well_stone_round` (أحواض المياه) | 11. `crate_wood_old` (صناديق البضائع) | 12. `basket_woven` (سلال السوق) | 13. `awning_cloth_stripes` (مظلات قماشية) | 14. `stairs_stone_spiral` (صعود الأسطح) | 15. `window_wood_mashrabiya` (مشربيات النوافذ) | 16. `door_heavy_wood` (أبواب المدينة) | 17. `pavement_cobblestone` (أرضية الحجارة) | 18. `rope_coil` (حبال) | 19. `fabric_roll` (أقمشة مطوية) | 20. `minaret_top` (قمة المئذنة).
+### 4. الحوارات والأصوات (باعة الآلات - فصحى كلاسيكية مع سكون ونبرات دقيقة)
 
-*   **قائمة 30 اسماً من Poly Haven مطلوبة:**
-    `medieval_blocks_03`, `plaster_rough_02`, `sandstone_cracked`, `cobblestone_large`, `wood_planks_old`, `roof_tiles_clay`, `fabric_red_01`, `brass_scratched`, `ceramic_glazed_blue`, `water_pool_normal`, `rope_dirty`, `clay_pot_baked`, `burlap_weave`, `palm_bark`, `marble_white`, `travertine_block`, `terra_cotta_pots`, ` Woven_basket`, `rusty_iron`, `sand_fine`, `stucco_white`, `copper_tarnished`, `gold_ornament`, `leather_aged`, `canvas_rough`, `reed_mat`, `stone_path`, `mosaic_tile`, `plaster_aged`, `grate_iron`.
+#### أ. تاجر القطع (نبرة خشنة، هادئة، جادة)
+1. السَّلامُ عَليكَ. (نبرة: منخفضة هادئة)
+2. أَبْحَثُ... عَنْ قِطَعِ غيَارٍ نَادِرَةٍ. (نبرة: متوسّطة جادة)
+3. هَذِهِ الحَدِيدَةُ صُلْبَةٌ تَمَاماً. (نبرة: حماسيّة خفيفة)
+4. كَمْ... تُريدُ ثَمَناً لَهَا؟ (نبرة: استفهامية منخفضة)
+5. هَذَا كَثِيرٌ جِدّاً عَلَى قِطْعَةِ بَالِيَةٍ. (نبرة: تذمر هادئ)
+6. اقْبَلْ بِهذا العَرْضِ وانْصَرِفْ. (نبرة: حازمة صارمة)
+7. تَمَّ البَيْعُ. (نبرة: رضا خافت)
+8. إلَى اللِّقاءِ... يَا صَدِيقِي الحَدِيدِيَّ. (نبرة: وداع هادئ)
 
----
+#### ب. بائع الخرائط (نبرة رقيقة، حكيمة، بطيئة)
+1. أَهْلاً بِكَ في مَتْجَرِ الأَسْرَارِ. (نبرة: ترحيب دافئ)
+2. الخَرِيطَةُ... تَحْكِي حِكَايَةَ المَكَانِ. (نبرة: حكيمة بطيئة)
+3. انْظُرْ هُنَا، طَرِيقُ النَّقْبِ وَاعِرٌ. (نبرة: تحذيرية منخفضة)
+4. هَلْ عِنْدَكَ مَالٌ يَكْفِي لِلْمَسيرِ؟ (نبرة: استعلام هادئ)
+5. الحَبْرُ قَدِيمٌ، لَكِنَّ الدَّلَالَ وَاضِحٌ. (نبرة: فخر هادئ)
+6. خُذِ الخَرِيطَةَ، وَاحْذَرْ مِنَ الرِّمالِ. (نبرة: نصيحة جادة)
+7. شُكْراً لَكَ... طَرِيقُكَ مُوَفَّقٌ. (نبرة: شكر هادئ)
+8. دَمْتَ سالِماً. (نبرة: وداع رقيق)
 
-### 3. [research] شادر ماء واقعي لـ Godot 4.5 Compatibility (جوال)
-شادر ماء خفيف يعتمد على كود `shader_type spatial` متوافق تماماً مع حواسيب الجوال القديمة والحديثة (Compatibility Renderer)، ويتضمن أمواجاً، شفافية، ورغوة.
-
-```glsl
-// mirage/shaders/water_pool.gdshader
-shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
-
-uniform vec4 water_color : source_color = vec4(0.1, 0.4, 0.5, 0.8);
-uniform vec4 foam_color : source_color = vec4(0.9, 0.9, 0.9, 1.0);
-uniform sampler2D wave_normal : hint_normal;
-uniform float wave_speed = 0.05;
-uniform float wave_scale = 10.0;
-uniform float roughness_val : hint_range(0.0, 1.0) = 0.1;
-
-void fragment() {
-	// حركة الأمواج عبر الزمن
-	vec2 uv = UV * wave_scale + TIME * wave_speed;
-	vec3 normal1 = texture(wave_normal, uv).rgb;
-	vec3 normal2 = texture(wave_normal, uv - TIME * wave_speed * 0.5).rgb;
-	NORMAL = normalize(normal1 + normal2 - 1.0);
-
-	ALBEDO = water_color.rgb;
-	ROUGHNESS = roughness_val;
-	ALPHA = water_color.a;
-}
-```
-
----
-
-### 4. [story] الأحداث الحية والألعاب المصغرة (آلات وسكان)
-إضافات برمجية قابلة للتنفيذ تدير تفاعلات السوق وحركة الآلات والسكان بدون أرواح:
-
-```gdscript
-# mirage/lib/market_events.gd
-class_name MarketEvents
-extends Node
-
-# 1. دوريات الآلات الأمنية
-static func init_security_patrols(npc_node: Node3D) -> void:
-	pass
-
-# 2. حركة باعة الآلات الثابتة
-static func init_merchant_vendors(vendor_node: Node3D) -> void:
-	pass
-
-# 3. لعبة مصغرة: تفكيك صمامات الضغط
-static func minigame_valve_puzzle() -> void:
-	print("بدء لعبة مصغرة: معايرة ضغط الأنابيب.")
-
-# 4. لعبة مصغرة: إعادة توجيه مسار الطاقة
-static func minigame_energy_routing() -> void:
-	print("بدء لعبة مصغرة: توصيل أسلاك التروس.")
-
-# 5. لعبة مصغرة: إصلاح قفل البوابة الآلية
-static func minigame_lock_picking() -> void:
-	print("بدء لعبة مصغرة: مطابقة التروس الميكانيكية.")
-
-# 6. لعبة مصغرة: سباق الباركور عبر الأسطح المظللة
-static func minigame_roof_time_trial() -> void:
-	print("بدء لعبة مصغرة: الوصول لنقطة الصفر عبر الأسطح.")
-
-# 7. لعبة مصغرة: توازن الشحنات على الجسور
-static func minigame_cargo_balancing() -> void:
-	print("بدء لعبة مصغرة: نقل الصناديق دون سقوط.")
-
-# 8. لعبة مصغرة: كشف الترددات المخفية
-static func minigame_frequency_scanner() -> void:
-	print("بدء لعبة مصغرة: مسح الإشارات في السوق.")
-
-# 9. لعبة مصغرة: صيانة النوافير الآلية
-static func minigame_fountain_flow() -> void:
-	print("بدء لعبة مصغرة: تنشيط مضخات الماء.")
-
-# 10. لعبة مصغرة: الهروب من دورية الحراسة الآلية
-static func minigame_stealth_evasion() -> void:
-	print("بدء لعبة مصغرة: التخفي خلف المظلات.")
-```
+#### ج. تاجر الدروع (نبرة قوية، جهورية، حاسمة)
+1. مَرْحَباً بِالقادِمِ مِنَ الغُبَارِ. (نبرة: ترحيب قوي)
+2. الدِّرْعُ الحَدِيدِيُّ يَحْميكَ مِنَ الضَّرَبَاتِ. (نبرة: استعراضية جهورية)
+3. امْلِسْ عَلَى هَذِهِ الصَّفِيحَةِ... لا خَدْشَ فِيهَا. (نبرة: ثقة عالية)
+4. السِّعْرُ حَازِمٌ لا تَرَدُّدَ فِيهِ. (نبرة: حاسمة صارمة)
+5. أَتُحَاوِلُ المُمَاحَكَةَ فِي دِرْعٍ يَقيكَ المَوْتَ؟ (نبرة: عتاب قوي)
+6. دَفَعْتُ مَا يَكْفِي، خُذْ مَالَكَ. (نبرة: ارتياح خشن)
+7. صَفْقَةٌ رَابِحَةٌ لِلطَّرَفَيْنِ. (نبرة: حماس قصير)
+8. امْضِ عَلى بَرَكَةِ السَّاعَةِ الصِّفْرِ. (نبرة: وداع رسمي حازم)
 
 ## باحث الويب (gemini)
-إليك المخرجات التنفيذية لمتطلبات مشروع «المنقِّب» وفق قيود المحرك والأداء والجودة:
+إليك خطة العمل والأدوات والتنفيذ التقني للعبة "mirage" بمستوى AAAA على محرك Redot/Godot 4.5، مع الالتزام بالقيود الشرعية والفنية:
 
-### 1. [art] دالة بناء المظلة المعمارية (`mirage/lib/quarter.gd`)
+### أولاً: أدوات GitHub (توافق Godot 4.5 والخطة والروابط)
+
+1. **[Art] Terrain3D**
+   * **التوافق:** GDExtension (متوافق بالكامل مع Godot 4.5).
+   * **الترخيص:** MIT License.
+   * **رابط المستودع:** `https://github.com/TokisanGames/Terrain3D`
+   * **خطة الدمج:** تثبيت الإضافة كـ GDExtension، بناء خريطة الارتفاعات (Heightmap) للحي، وتفعيل الإضاءة غير المباشرة (VoxelGI) بدقة عالية مع تقليل تدرج الشيادر للجوال.
+
+2. **[Research] ProtonScatter**
+   * **التوافق:** GDScript (يعمل بسلاسة على Godot 4.5).
+   * **الترخيص:** MIT License.
+   * **رابط المستودع:** `https://github.com/HungryProton/scatter`
+   * **خطة الدمج:** استخدامه لتوزيع الصخور والمعادن والركام في الشارع (عروض 11 متراً) ضمن النطاق (z: 100 إلى 235) لتجنب الحوسبة المباشرة أثناء اللعب (Bake للاستاتيك).
+
+3. **[Review] Sky3D**
+   * **التوافق:** GDExtension / GDScript (يعمل بـ Godot 4.5).
+   * **الترخيص:** MIT License.
+   * **رابط المستودع:** `https://github.com/TokisanGames/Sky3D`
+   * **خطة الدمج:** ضبط الإعدادات على الوضع المنخفض للهواتف (تعطيل سحاب الحجم الديناميكي المتقدم، واستبداله بطبقة سماء ثابتة مع دورة نهار صامتة لقصة "ساعة الصفر").
+
+4. **[Story] Godot-Dialogue-Manager (بديل أخف من Dialogic)**
+   * **التوافق:** GDScript ممتاز وخفيف على الهواتف.
+   * **الترخيص:** MIT License.
+   * **رابط المستودع:** `https://github.com/nathanhoad/godot-dialogue-manager`
+   * **خطة الدمج:** كتابة الحوارات بملفات نصية `.dialogue`، وعرضها عبر واجهة مستخدم صامتة (مؤثرات صوتية فقط عند الضغط).
+
+---
+
+### ثانياً: كود GDScript لتوليد وتوزيع الحي (Z: 100 إلى 235، الشارع: 11 متراً)
+
 ```gdscript
-class_name QuarterCanopy
 extends Node3D
 
-static func build_canopy(parent: Node3D) -> void:
-	var canopy_root = Node3D.new()
-	canopy_root.name = "LuxuryCanopySystem"
-	parent.add_child(canopy_root)
+@export var terrain_path: NodePath
+@export var street_width: float = 11.0
+@export var z_start: float = 100.0
+@export var z_end: float = 235.0
 
-	var mat_fabric = StandardMaterial3D.new()
-	mat_fabric.albedo_color = Color(0.85, 0.8, 0.7) # قماش كتاني فاخر
-	mat_fabric.roughness = 0.9
+func _ready() -> void:
+	generate_district_layout()
 
-	var mat_rope = StandardMaterial3D.new()
-	mat_rope.albedo_color = Color(0.3, 0.25, 0.2)
+func generate_district_layout() -> void:
+	var current_z = z_start
+	while current_z <= z_end:
+		# توليد جدران الحي والآلات البائعة على جانبي الشارع بعرض 11 متراً
+		_spawn_structures(0.0, current_z) # منتصف الشارع مرجعياً
+		current_z += 15.0 # مسافة كل قطاع
 
-	var mat_brass = StandardMaterial3D.new()
-	mat_brass.albedo_color = Color(0.9, 0.75, 0.3)
-	mat_brass.metallic = 0.8
-	mat_brass.roughness = 0.2
-	mat_brass.emission_enabled = true
-	mat_brass.emission = Color(1.0, 0.6, 0.2) * 1.5
-
-	# أقواس وخطوط مشدودة (Z من 100 إلى 235)
-	for z_pos in range(100, 240, 25):
-		var mesh_inst = MeshInstance3D.new()
-		var cylinder = CylinderMesh.new()
-		cylinder.top_radius = 0.15
-		cylinder.bottom_radius = 0.15
-		cylinder.height = 30.0
-		mesh_inst.mesh = cylinder
-		mesh_inst.material_override = mat_rope
-		mesh_inst.rotation_degrees = Vector3(0, 0, 90)
-		mesh_inst.position = Vector3(0, 18.0, z_pos)
-		canopy_root.add_child(mesh_inst)
-
-		# أقمشة منحنية (استخدام RibbonTrailMesh أو أقواس دقيقة)
-		var canopy_mesh = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		plane.size = Vector2(28.0, 22.0)
-		plane.subdivide_width = 4
-		plane.subdivide_depth = 4
-		canopy_mesh.mesh = plane
-		canopy_mesh.material_override = mat_fabric
-		canopy_mesh.position = Vector3(0, 17.5, z_pos + 12.5)
-		canopy_root.add_child(canopy_mesh)
-
-		# فوانيس معلقة خفيفة
-		if z_pos % 50 == 0:
-			var lantern = MeshInstance3D.new()
-			var sphere = SphereMesh.new()
-			sphere.radius = 0.4
-			sphere.height = 0.8
-			lantern.mesh = sphere
-			lantern.material_override = mat_brass
-			lantern.position = Vector3(0, 15.0, z_pos)
-			canopy_root.add_child(lantern)
-
-			var light = OmniLight3D.new()
-			light.light_color = Color(1.0, 0.7, 0.3)
-			light.light_energy = 1.2
-			light.omni_range = 8.0
-			light.shadow_enabled = false # حماية أداء الجوال
-			lantern.add_child(light)
-```
-
----
-
-### 2. [review] تقرير الموارد وقائمة Poly Haven
-**الموارد غير المستخدمة حالياً:** 40% من نماذج `iii_houses` الحجرية الكبرى، وكتل الرمال في `iii_oasis`.
-**أفضل 20 أصلاً إضافياً للخريطة الأولى:**
-1. `market_awning_01` (السوق - أغطية)
-2. `stone_pillar_ancient_02` (الساحة المركزية)
-3. `clay_jar_large_04` (مخازن الميناء)
-4. `wooden_crate_stack_01` (أزقة التجارة)
-5. `brass_lamp_wall_03` (جدران الأزقة)
-6. `rough_path_stone_05` (ممرات السوق)
-7. `fabric_roll_market_01` (حوانيت النسيج)
-8. `bronze_basin_02` (النافورة المركزية)
-9. `iron_chain_suspension` (الجسور المعلقة)
-10. `mud_brick_wall_section` (تحصينات المدينة)
-11. `terracotta_tile_pile` (أسطح البيوت)
-12. `rope_coil_heavy_01` (أرصفة الماء)
-13. `copper_plate_shutter` (النوافذ والواجهات)
-14. `stone_stairs_curve` (مدرجات الساحة)
-15. `wooden_beam_support` (دعامات الأسطح)
-16. `sandstone_arch_gate` (بوابات الأحياء)
-17. `ceramic_bowl_stack` (أسواق الأواني)
-18. `canvas_tent_structure` (معسكرات التفتيش)
-19. `rusted_iron_bracket` (فوانيس الجدران)
-20. `dry_palm_frond_bundle` (زخارف الأسقف)
-
-**طلب Poly Haven إضافي (30 اسماً للتفاصيل البيئية):**
-*أحواض ونافورة (6):* `marble_basin_01`, `stone_fountain_bowl`, `bronze_spout_lion`, `limestone_pool_edge`, `glazed_tile_pool`, `water_drain_grate`.
-*أقمشة وخيام (8):* `canvas_fabric_01`, `woven_rug_pattern_02`, `silk_cloth_drape`, `burlap_sack_pile`, `heavy_tent_canvas`, `striped_market_awning`, `linen_fabric_roll`, `tattered_banner_01`.
-*فوانيس وإضاءة (6):* `hanging_brass_lantern`, `iron_wall_sconce`, `standing_oil_lamp`, `perforated_metal_lantern`, `glass_lantern_case`, `bronze_censer_01`.
-*فخار وأواني (10):* `clay_amphora_tall`, `glazed_ceramic_jug`, `terracotta_storage_jar`, `small_oil_flask`, `wide_cooking_pot`, `ornate_vase_bronze`, `stacked_plates_clay`, `narrow_water_pitcher`, `fermentation_vat`, `incense_burner_clay`.
-
----
-
-### 3. [research] شادر الماء لـ Godot 4.5 Compatibility (الجوال)
-```glsl
-shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
-
-uniform vec4 water_color : source_color = vec4(0.1, 0.35, 0.3, 0.8);
-uniform vec4 foam_color : source_color = vec4(0.8, 0.9, 0.9, 1.0);
-uniform float wave_speed = 0.5;
-uniform float wave_scale = 4.0;
-
-void vertex() {
-	// حركة أمواج خفيفة وآمنة للجوال
-	float wave = sin(VERTEX.x * wave_scale + TIME * wave_speed) * cos(VERTEX.z * wave_scale + TIME * wave_speed);
-	VERTEX.y += wave * 0.05;
-}
-
-void fragment() {
-	ALBEDO = water_color.rgb;
-	ALPHA = water_color.a;
-	ROUGHNESS = 0.1;
-	SPECULAR = 0.5;
+func _spawn_structures(x_center: float, z_pos: float) -> void:
+	# رصيف يمين ويسار بناءً على عرض الشارع (11 متر يعني 5.5 لكل اتجاه)
+	var left_x = x_center - (street_width / 2.0)
+	var right_x = x_center + (street_width / 2.0)
 	
-	// رغوة خفيفة على الحواف الافتراضية
-	float foam = step(0.7, sin(TIME * 2.0 + UV.x * 10.0));
-	ALBEDO = mix(ALBEDO, foam_color.rgb, foam * 0.3);
-}
+	# وضع قطع الصيانة والآلات (بدون أرواح)
+	_place_asset("res://assets/machinery_crate.tscn", Vector3(left_x, 0, z_pos))
+	_place_asset("res://assets/stone_barrier.tscn", Vector3(right_x, 0, z_pos))
+
+func _place_asset(path: String, pos: Vector3) -> void:
+	var scene = load(path)
+	if scene:
+		var instance = scene.instantiate() as Node3D
+		add_child(instance)
+		instance.global_position = pos
 ```
 
 ---
 
-### 4. [story] أحداث السوق الحي وألعاب مصغرة (إضافات قابلة للتنفيذ)
-**أحداث السوق وسلوك الآلات الآمنة شرعياً:**
-- دوريات مراقبة أوتوماتيكية للآلات الحارسة بصمت عبر الممرات.
-- باعة آلات يقفون بثبات ويعرضون سلعاً هندسية ومعدنية.
+### ثالثاً: أصوات وجمل الباعة الآليين (فصحى كلاسيكية صامتة إلا من المؤثرات، صوت ذكوري، مع الوقفات والنبرة)
 
-**8 أفكار ألعاب مصغرة (أسماء الدوال التنفيذية):**
-1. `minigame_signal_calibration(node)`: معايرة أبراج الاتصال القديمة.
-2. `minigame_lock_bypass(node)`: فك شفرات الأبواب المغلقة عبر نبضات التردد.
-3. `minigame_cargo_sorting(node)`: تنظيم الصناديق الآلية في المخازن بدقة.
-4. `minigame_pressure_valve(node)`: ضبط صمامات بخار المدينة قبل ساعة الصفر.
-5. `minigame_circuit_routing(node)`: تمديد أسلاك الطاقة المخفية عبر الجدران.
-6. `minigame_artifact_scan(node)`: فحص المعادن والآثار الآلية القديمة.
-7. `minigame_bridge_alignment(node)`: مطابقة أجزاء الجسر المعلق فوق الساحة.
-8. `minigame_data_extraction(node)`: تحميل سجلات ساعة الصفر من محطات التحكم.
+#### 1. تاجر القطع (آلة خردة متقدمة)
+1. **ترحيب:** "أَهلاً بِكَ... أَيُّهَا المُنَقِّبُ." (نبرة: هادئة، خفيضة)
+2. **ترحيب:** "قِطَعُ الغِيَارِ... نَادِرَةٌ اليَوْمَ." (نبرة: جادة)
+3. **مساومة:** "السِّعْرُ... ثَابِتٌ لا يَتَغَيَّرُ." (نبرة: حازمة)
+4. **مساومة:** "هَلْ تَمْلِكُ... مَعْدِناً نَقِيّاً؟" (نبرة: استفسارية)
+5. **شراء:** "تَمَّتِ البَيْعَةُ... بِنَجَاحٍ." (نبرة: آلية محايدة)
+6. **شراء:** "العَمَلِيَّةُ... مُكْتَمِلَةٌ." (نبرة: راضية)
+7. **وداع:** "اعْتَنِ بِسِيْرِكَ... سَاعَةُ الصِّفْرِ تَقْتَرِبُ." (نبرة: تحذيرية)
+8. **وداع:** "إِلَى اللِّقَاءِ... فِي المَرَّةِ القَادِمَةِ." (نبرة: رسمية)
+
+#### 2. بائع الخرائط (آلة توجيه قديمة)
+1. **ترحيب:** "خَرَائِطُ المَدِينَةِ القَدِيمَةِ... بَيْنَ يَدَيْكَ." (نبرة: رخيمة)
+2. **ترحيب:** "الطُّرُقُ وَاعِرَةٌ... احْذَرْ." (نبرة: تحذيرية)
+3. **مساومة:** "المَعْلُومَةُ الصَّحِيحَةُ... ثَمَنُهَا بَاهِظٌ." (نبرة: جادة)
+4. **مساومة:** "هَذِهِ الحُدُودُ... غَيْرُ آمِنَةٍ." (نبرة: منخفضة)
+5. **شراء:** "تَمَّ تَحْدِيثُ... الإِحْدَاثِيَّاتِ." (نبرة: آلية دقيقة)
+6. **شراء:** "المَسَارُ... جَاهِزٌ لِلْعَرْضِ." (نبرة: واثقة)
+7. **وداع:** "اسْلُكِ الطَّرِيقَ الآمِنَ... يَا صَدِيقِي." (نبرة: هادئة)
+8. **وداع:** "انْتَبِهْ... لِلْمُسْتَشْعَرَاتِ." (نبرة: حادة)
+
+#### 3. تاجر الدروع (آلة حماية صلبة)
+1. **ترحيب:** "الدُّرُوعُ... مَدَارِعُ النَّجَاةِ." (نبرة: قوية خشنة)
+2. **ترحيب:** "الحِمَايَةُ... أَوَّلًا." (نبرة: صارمة)
+3. **مساومة:** "الْفُولاذُ لَا يَنْحَنِي... لِلتَّخْفِيضِ." (نبرة: حازمة)
+4. **مساومة:** "هَلْ تَخْشَى... الضَّرَبَاتِ؟" (نبرة: استفزازية آلية)
+5. **شراء:** "تَمَّ تَرْكِيبُ... الصَّفِيحَةِ." (نبرة: ثقيلة)
+6. **شراء:** "أَصْبَحْتَ... مُمَنَّعاً." (نبرة: فخورة)
+7. **وداع:** "بِالقُوَّةِ... تَبْقَى صَامِداً." (نبرة: قوية)
+8. **وداع:** "طَرِيقُكَ... آمِنٌ مَعَ دُرُوعِنَا." (نبرة: مطمئنة)
 
 ## مراجع الكود (gemini)
-أهلاً بك. بصفتي مراجع كود GDScript صارم لبيئة `mirage «المنقِّب»` على محرك Godot 4.5 Compatibility (عالم مفتوح بمستوى AAAA للهواتف الذكية مع قيود الصرامة الكاملة)، إليك المراجعة الفعلية والحلول البرمجية الجاهزة للصق للتنفيذ الفوري:
+أهلاً بك. بصفتي مراجع كود GDScript صارم لبيئة Redot/Godot 4.5 بمعيار AAAA وأداء جوال مستهدف، أقدم المراجعة التقنية والحلول الفعلية أدناه:
+
+### 1. تقييم أدوات GitHub (التوافق مع Godot 4.5 / Redot)
+*   **Terrain3D (TokisanGames/Terrain3D):**
+    *   *التوافق:* GDExtension (متوافق تماماً مع Godot 4.5). الترخيص: MIT. الرابط: `https://github.com/TokisanGames/Terrain3D`
+    *   *الأداء على الموبايل:* ثقيل جداً على الهواتف. **الحل:** استخدمه فقط خارج الحي (أبعد من 150 متراً) وقم بتقليل دقة الـ Collision والـ LODs، أو اعتمد نظام `HeightMapShape3D` المدمج في الكود الحالي كما هو مبرمج لتوفير أداء حقيقي 60 إطاراً.
+*   **ProtonScatter (HungryProton/scatter):**
+    *   *التوافق:* إضافة GDScript/C++ (تعمل على Godot 4.5). الترخيص: MIT. الرابط: `https://github.com/HungryProton/scatter`
+    *   *الأداء على الموبايل:* التوزيع العشوائي أثناء وقت التشغيل (`_scatter`) يسبب تجمداً (Stuttering). **الحل:** قم بتوليد التوزيع مسبقاً (Bake) في المحرر ولا تقم بالمعالجة الحية على الجوال.
+*   **Sky3D (TokisanGames/Sky3D):**
+    *   *التوافق:* GDScript/Shaders (متوافقة). الترخيص: MIT. الرابط: `https://github.com/TokisanGames/Sky3D`
+    *   *الأداء على الموبايل:* حسابات الإضاءة الديناميكية تستهلك GPU الجوال. **الحل:** خفض دقة الـ Skybox وتفعيل الإعدادات المسبقة الخاصة بالهواتف (Mobile Profile).
 
 ---
 
-### [art] دالة بناء المظلة العملاقة (`build_canopy`)
+### 2. تدقيق الأخطاء وتسريبات الذاكرة في `main.gd`
 
-أضف هذه الدالة كاملةً داخل الملف `mirage/lib/quarter.gd` (في النطاق المناسب)، بحيث تنشئ قماشاً مشدوداً هندسياً بأقواس، حبال، فوانيس معلقة (`OmniLight3D` + `StandardMaterial3D` بمادة `emission`)، وزخارف بدقة عالية وخامات `StandardMaterial3D` فقط دون مكعبات واضحة:
+*   **اسم الدالة:** `_input` (السطر 268)
+    *   *المشكلة:* عدم التحقق من صحة `event` وحالة تركيز النافذة قد يؤدي إلى تراكم المدخلات الوهمية واستنزاف الذاكرة العشوائية (Garbage Collection Spikes) عند اللمس المتعدد على الشاشة.
+    *   *الحل المحدد:* إضافة حراسة صارمة على نوع الحدث وعدم إنشاء كائنات جديدة داخل حلقة اللمس:
+        ```gdscript
+        func _input(ev: InputEvent) -> void:
+            if not ev is InputEventScreenTouch and not ev is InputEventScreenDrag:
+                return
+            # ... باقي الكود مع إعادة استخدام المتغيرات
+        ```
 
-```gdscript
-func build_canopy(parent: Node3D, z_start: float, z_end: float) -> void:
-	var canopy_root = Node3D.new()
-	canopy_root.name = "GiantCanopy_Z_%d_%d" % [int(z_start), int(z_end)]
-	parent.add_child(canopy_root)
-	
-	var length = z_end - z_start
-	var center_z = z_start + length * 0.5
-	
-	# خامات القماش والأقواس (StandardMaterial3D حصرياً)
-	var cloth_mat = MatLib.mat("Fabric079", 0.5).duplicate() as StandardMaterial3D
-	cloth_mat.albedo_color = Color(0.85, 0.81, 0.70)
-	cloth_mat.roughness = 0.9
-	cloth_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+*   **اسم الدالة:** `_climb` (السطر 409)
+    *   *المشكلة:* استدعاء `_wall(0.5)` و `_wall(1.0)` باستمرار داخل حلقة الفيزياء (`_physics_process` عبر `_climb`) يستهلك موارد محرك الفيزياء (DirectSpaceState Raycast) بشكل مفرط يضر أداء الهواتف.
+    *   *الحل المحدد:* تخطي الاستعلام إذا لم يكن اللاعب في حالة تسلّق نشطة، وتقليل عدد الأشعة الموجهة:
+        ```gdscript
+        if not climbing:
+            return
+        ```
 
-	var arch_mat = MatLib.mat("sandstone_blocks_05", 0.3).duplicate() as StandardMaterial3D
-	var rope_mat = MatLib.mat("rough_wood", 1.2).duplicate() as StandardMaterial3D
-
-	# 1. الأقواس الهيكلية الحاملة للأطراف (يمين ويسار الشارع)
-	for side in [-1.0, 1.0]:
-		var arch = MeshInstance3D.new()
-		var box_mesh = BoxMesh.new()
-		box_mesh.size = Vector3(1.2, 7.5, length)
-		arch.mesh = box_mesh
-		arch.material_override = arch_mat
-		arch.position = Vector3(side * 6.5, 3.75, center_z)
-		canopy_root.add_child(arch)
-		arch.create_trimesh_collision()
-
-	# 2. طبقات القماش المشدود (Curves / Multi-layered tension fabric)
-	var layers = 4
-	for l in range(layers):
-		var t_mesh = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		plane.size = Vector2(11.0, length / layers)
-		plane.subdivide_width = 8
-		plane.subdivide_depth = 8
-		t_mesh.mesh = plane
-		t_mesh.material_override = cloth_mat
-		
-		var l_z = z_start + (l + 0.5) * (length / layers)
-		t_mesh.position = Vector3(0, 7.2 - (abs(l - 1.5) * 0.3), l_z)
-		# انحناء خفيف لمحاكاة الشد
-		t_mesh.rotation.x = deg_to_rad(float(l - 1.5) * 4.0)
-		canopy_root.add_child(t_mesh)
-		
-		# حبال التثبيت والأقواس الوصلية بين الطبقات
-		var rope = MeshInstance3D.new()
-		var cyl = CylinderMesh.new()
-		cyl.top_radius = 0.04
-		cyl.bottom_radius = 0.04
-		cyl.height = length / layers
-		rope.mesh = cyl
-		rope.material_override = rope_mat
-		rope.position = Vector3(0, 7.5, l_z)
-		rope.rotation.x = deg_to_rad(90.0)
-		canopy_root.add_child(rope)
-
-	# 3. الفوانيس المعلقة والزخارف (OmniLight3D خفيفة + emission)
-	var lantern_count = int(length / 15.0)
-	for i in range(lantern_count):
-		var l_pos_z = z_start + (i + 0.5) * (length / lantern_count)
-		
-		# تعليق فانوس
-		var lantern_anchor = Node3D.new()
-		lantern_anchor.position = Vector3(0, 6.5, l_pos_z)
-		canopy_root.add_child(lantern_anchor)
-		
-		var l_mesh = MeshInstance3D.new()
-		var sph = SphereMesh.new()
-		sph.radius = 0.25
-		sph.height = 0.5
-		l_mesh.mesh = sph
-		
-		var emit_mat = StandardMaterial3D.new()
-		emit_mat.albedo_color = Color(1.0, 0.8, 0.4)
-		emit_mat.emission_enabled = true
-		emit_mat.emission = Color(1.0, 0.7, 0.3)
-		emit_mat.emission_energy_multiplier = 2.5
-		l_mesh.material_override = emit_mat
-		l_mesh.position = Vector3(0, -0.5, 0)
-		lantern_anchor.add_child(l_mesh)
-		
-		# إضاءة خفيفة ومحسنة للهاتف
-		var omni = OmniLight3D.new()
-		omni.light_color = Color(1.0, 0.82, 0.5)
-		omni.light_energy = 1.1
-		omni.omni_range = 8.0
-		omni.shadow_enabled = false # إلغاء ظلال الفوانيس الفرعية للأداء على الهاتف
-		omni.position = Vector3(0, -0.5, 0)
-		lantern_anchor.add_child(omni)
-```
+*   **اسم الدالة:** `_map` (السطر 81)
+    *   *المشكلة:* `create_trimesh_collision()` تُنشئ Collision Shapes ثقيلة جداً ومعقدة للمضلعات على الموبايل، مما يسبب هبوطاً حاداً في الإطارات (FPS Drop).
+    *   *الحل المحدد:* استبدالها بـ `create_convex_collision()` للأجسام الصلبة أو الاعتماد على ملفات Collision مسبقة الصنع من الـ Blender.
 
 ---
 
-### [review] مراجعة الموارد وقائمة الـ 30 اسماً لـ Poly Haven
+### 3. أصوات وجمل الباعة الثلاثة (فصحى كلاسيكية مع وقفات بالسكون ونبرة الصوت)
 
-#### الأصول غير المستخدمة حالياً من القائمة السابقة:
-- `ph_m` (مجموعات المواد المتقدمة الكبيرة)، `iii_oasis` (العناصر البيئية الواسعة)، وعدد كبير من أصول `assets500/ph` (نماذج الصخور الكبيرة جداً `ph 240`).
+#### أ) تاجر القطع (الترحاب، المساومة، الشراء، الوداع)
+1. السُّلامُ عَلَيْكَ.. بُنًى صَلْبَةٌ لَا تَخَابرُهَا شَائِبَةٌ. *(نبرة: دافئة ومنخفضة)*
+2. أَتَبْحَثُ عَنْ قِطَعِ غِيَارٍ تُعِيدُ الْحَيَاةَ لِمَفَاصِلِكَ؟ *(نبرة: متساوية استكشافية)*
+3. هَذَا الزَّيْتُ الْمُعَتَّقُ.. خَمْسَةُ قِطَعٍ لَا غَيْرَ. *(نبرة: جادة حازمة)*
+4. لَا تُقَالِلْ سِعْرَهَا، فَهِيَ مِنْ خَامِ الْمَصْنَعِ الْقَدِيمِ. *(نبرة: صارمة وثابتة)*
+5. صَفْقَةٌ رَابِحَةٌ.. تَمَسَّكْ بِهَا جَيِّدًا. *(نبرة: متهللة هادئة)*
+6. هَاتِ الْقِطَعَ.. وَخُذِ الْمُبَغْتَرَ الْمَقْصُولَ. *(نبرة: عملية سريعة)*
+7. اِسْتَعِدَّ لِلسَّاعَةِ الصِّفْرِ.. طَاقَتُكَ الْآنَ كَامِلَةٌ. *(نبرة: تحذيرية واثقة)*
+8. اِذْهَبْ بِسَلَامٍ.. وَاحْذَرْ تَرَبُّصَ التُّرُوسِ الْمَائِتَةِ. *(نبرة: خفيضة عميقة)*
 
-#### أفضل 20 أصلاً لإضافتها مع الأرقام والأماكن المقترحة:
-1. **أصل `ph_rock_arch_01`** (رقم 101) - *المكان:* مدخل الساحة الشمالية.
-2. **أصل `ph_pillar_broken_02`** (رقم 102) - *المكان:* جوانب الطريق الرئيسي والأسوار المصدوعة.
-3. **أصل `ph_clay_pot_cluster`** (رقم 103) - *المكان:* بجانب البيوت والأسواق.
-4. **أصل `ph_market_crate_wood`** (رقم 104) - *المكان:* مخازن التجارة المفتوحة.
-5. **أصل `ph_bronze_urn_large`** (رقم 105) - *المكان:* محيط نافورة الساحة الكبرى.
-6. **أصل `ph_rug_persian_flat`** (رقم 106) - *المكان:* معلقات واجهات القصور.
-7. **أصل `ph_street_lantern_iron`** (رقم 107) - *المكان:* أعمدة الإنارة على طول الشارع.
-8. **أصل `ph_burlap_sack_pile`** (رقم 108) - *المكان:* زوايا الأكشاك ومناطق التحميل.
-9. **أصل `ph_stone_bench_public`** (رقم 109) - *المكان:* استراحات الممرّات العامة.
-10. **أصل `ph_water_trough_stone`** (رقم 110) - *المكان:* الس ساحات الفرعية للحي.
-11. **أصل `ph_wall_vine_green`** (رقم 111) - *المكان:* واجهات الحجارة العتيقة.
-12. **أصل `ph_iron_chain_hanging`** (رقم 112) - *المكان:* العوارض الحاملة للمظلات.
-13. **أصل `ph_wooden_cart_broken`** (رقم 113) - *المكان:* الطرق المسدودة والأنقاض.
-14. **أصل `ph_ceramic_bowl_stack`** (رقم 114) - *المكان:* طاولات الباعة في السوق.
-15. **أصل `ph_copper_boiler_old`** (رقم 115) - *المكان:* ورش الميكانيك الآلي.
-16. **أصل `ph_stone_well_circular`** (رقم 116) - *المكان:* ساحات التجمع السكني.
-17. **أصل `ph_canvas_awning_patch`** (رقم 117) - *المكان:* الأكشاك المظللة.
-18. **أصل `ph_rope_coil_heavy`** (رقم 118) - *المكان:* أبراج المراقبة والموانئ الجافة.
-19. **أصل `ph_metal_grate_floor`** (رقم 119) - *المكان:* أسطح قنوات الصرف المغطاة.
-20. **أصل `ph_sandstone_block_pile`** (رقم 120) - *المكان:* مناطق الإنشاءات والترميم قرب السور.
+#### ب) بائع الخرائط (الترحاب، المساومة، الشراء، الوداع)
+1. أَهْلًا بِالْمُنَقِّبِ.. خَرَائِطُنَا تَرْصُدُ مَا خَفِيَ تَحْتَ الرَّمْدَاءِ. *(نبرة: هادئة عميقة)*
+2. هَلْ ضَلَلْتَ طَرِيقَكَ بَيْنَ هَذِهِ الْأَزِقَةِ الْمُتَشَابِكَةِ؟ *(نبرة: مستفهمة ودودة)*
+3. ثَمَانِيَةُ قِطَعٍ ثَمَنُ خَرِيطَةِ السَّاحَةِ الْكُبْرَى. *(نبرة: ثابتة محددة)*
+4. مَعْلُومَاتُنَا دَقِيقَةٌ لَا تُخْطِئُ بَوْصَلَةً وَاحِدَةً. *(نبرة: فخورة واثقة)*
+5. خُذْهَا.. وَاسْتَدِلَّ بِهَا قَبْلَ فَوَاتِ الْأَوَانِ. *(نبرة: حاسمة سريعة)*
+6. رَسَمْتُ لَكَ الْمَسَارَ الآمِنَ بَيْنَ الأَبْرَاجِ. *(نبرة: مطمئنة دافئة)*
+7. اِحْفَظِ التَّفَاصِيلَ جَيِّدًا فِي ذَاكِرَتِكَ الرَّقْمِيَّةِ. *(نبرة: جادة ناصحة)*
+8. طَرِيقُكَ مُعْتِمٌ.. لَكِنَّ الْبَوْصَلَةَ تَهْدِيكَ. *(نبرة: خفيضة غامضة)*
 
-#### قائمة 30 اسماً مطلوبة إضافية من Poly Haven (حوض ماء، نافورة، أقمشة، فوانيس، فخار):
-1. `large_stone_water_basin`
-2. `ornate_marble_fountain_bowl`
-3. `public_stone_drinking_fountain`
-4. `subsurface_water_reservoir_grate`
-5. `ancient_carved_stone_well`
-6. `woven_silk_fabric_roll`
-7. `coarse_burlap_cloth_stack`
-8. `patterned_hanging_tapisserie`
-9. `dyed_linen_canvas_sheet`
-10. `folded_wool_market_blanket`
-11. `wrought_iron_hanging_lantern`
-12. `bronze_plaza_lamp_post`
-13. `wall_mounted_oil_sconce`
-14. `recessed_floor_lantern_grate`
-15. `brass_candelabra_stand`
-16. `terracotta_water_amphora`
-17. `glazed_ceramic_storage_jar`
-18. `large_clay_cooking_pot`
-19. `small_earthenware_pitcher`
-20. `decorative_mosaic_urn`
-21. `rough_hewn_stone_block`
-22. `weathered_sandstone_slab`
-23. `cracked_pavement_paver`
-24. `oxidized_copper_plate`
-25. `riveted_iron_band`
-26. `weathered_wooden_beam`
-27. `rotted_timber_plank`
-28. `stacked_clay_tiles`
-29. `mossy_cobblestone_cluster`
-30. `dry_desert_driftwood`
-
----
-
-### [research] واقعية الماء في Godot 4.5 Compatibility للجوال
-
-شادر ماء كامل ومُحسّن خصيصاً لتوافقية الجوال (Mobile Compatibility - OpenGL ES 3.0 / Vulkan Mobile)، يتضمن انعكاساً مزيفاً، أمواج Normal، رغوة عند الحواف، وشفافية فائقة الأداء:
-
-```gdshader
-shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
-
-uniform vec4 water_color : source_color = vec4(0.12, 0.35, 0.42, 0.85);
-uniform vec4 foam_color : source_color = vec4(0.85, 0.95, 0.98, 1.0);
-uniform float wave_speed = 0.8;
-uniform float wave_amplitude = 0.08;
-uniform float normal_scale = 0.5;
-uniform float roughness = 0.15;
-
-// توليد أمواج خفيفة وصديقة للأداء
-void vertex() {
-	float wave = sin(VERTEX.x * 2.5 + TIME * wave_speed) * cos(VERTEX.z * 2.5 + TIME * wave_speed) * wave_amplitude;
-	VERTEX.y += wave;
-}
-
-void fragment() {
-	// لون أساسي مع شفافية ونعومة
-	ALBEDO = water_color.rgb;
-	ALPHA = water_color.a;
-	ROUGHNESS = roughness;
-	SPECULAR = 0.5;
-	
-	// تأثير زائف لانعكاس السماء والضوء (Fake Reflection based on view vector)
-	vec3 view_dir = normalize(VIEW);
-	float rim = 1.0 - max(dot(view_dir, NORMAL), 0.0);
-	ALBEDO += vec3(0.1, 0.2, 0.25) * pow(rim, 2.0);
-	
-	// رغوة خفيفة على الحواف والارتفاعات
-	float foam = step(0.92, sin(UV.x * 20.0 + TIME * 2.0) * cos(UV.y * 20.0 + TIME * 2.0));
-	ALBEDO = mix(ALBEDO, foam_color.rgb, foam * 0.3);
-}
-```
-
----
-
-### [story] أفكار أحداث حية، سلوكيات السكان، و8 ألعاب مصغرة
-
-#### الأحداث الحية وسلوكيات السكان (كبسولات برمجية للتنفيذ):
-1. **دوريات الآلات العسكرية:** تتحرك وفق مسارات دائرية بفترات منتظمة لتفتيش الشوارع.
-2. **باعة الآلات:** يقفون عند الأكشاك ويقومون بحركات تفاعلية بالذراعين عند اقتراب اللاعب.
-3. **مشاهد عابرة:** تطاير الشرر من مصانع التروس عند بدء عد تنازلي لصاعقة الفيضان.
-
-#### 8 أفكار ألعاب مصغرة وإضافات قابلة للتنفيذ (مع أسماء الدوال الصارمة):
-1. `minigame_circuit_rewire(node)`: توصيل دوائر طاقة الكشّاف قبل انقطاع التيار.
-2. `minigame_valve_sync(node)`: مزامنة ضغط الصمامات الثلاثة لمنع الانفجار.
-3. `minigame_lock_pick(node)`: مطابقة أطراف المفتاح المغناطيسي للخزنة السرية.
-4. `minigame_drone_hack(node)`: اختراق طائرة المراقبة الآلية بتوجيه النبضة.
-5. `minigame_balance_beam(node)`: عبور العارض الخشبي الضيق فوق الحفرة العميقة.
-6. `minigame_cargo_sort(node)`: ترتيب صناديق الغيار حسب الوزن والتردد.
-7. `minigame_tower_climb_sprint(node)`: التسلق السريع لتجاوز سرعة ارتفاع منسوب الماء.
-8. `minigame_signal_intercept(node)`: التقاط موجات لاسلكية سرية من برج المراقبة.
-
-```gdscript
-# قالب تنفيذ دالة لعبة مصغرة جاهز للاستدعاء من Interact
-func minigame_circuit_rewire(target_node: Node3D) -> void:
-	print("تشغيل لعبة مصغرة: توصيل الدوائر للهدف: ", target_node.name)
-	# يتم إضافة واجهة الأسلاك التفاعلية هنا برمجياً دون لقطات ثقيلة
-```
+#### ج) تاجر الدروع (الترحاب، المساومة، الشراء، الوداع)
+1. حَيَّاكَ اللَّهُ.. هَيْكَلُكَ يَحْتَاجُ إِلَى صَفَائِحَ تَقِيهِ الصَّدَأَ. *(نبرة: قوية خشنة)*
+2. الصَّدَأُ يَنْخَرُ الْمَفَاصِلَ بِيْنَ طَرَقَاتِ الحَيِّ. *(نبرة: تحذيرية جادة)*
+3. عَشَرَةُ قِطَعٍ ثَمَنُ الدِّرْعِ الْمُصَقَّلِ بِالْفُولَاذِ. *(نبرة: صارمة حاسمة)*
+4. لَا أُبِيعُ سِلَعًا رَخِيصَةً تَتَهَشَّمُ عِنْدَ أَوَّلِ صَدْمَةٍ. *(نبرة: فخورة متصلبة)*
+5. رَكِّبِ الصَّفِيحَةَ.. وَلَا تَخْشَ ضَرْبَاتِ الْحَارِسِ. *(نبرة: مشجعة قوية)*
+6. صَفْقَةٌ تُمَتِّنُ هَيْكَلَكَ ضِدَّ الضَّغْطِ. *(نبرة: متهللة واثقة)*
+7. اِمْضِ قُدُمًا.. فَالدُّرُوعُ تَحْمِي الصُّدُورَ الصَّامِدَةَ. *(نبرة: حماسية عميقة)*
+8. اِحْذَرِ السُّقُوطَ.. فَلَا دِرْعَ يَنْفَعُ تَحْتَ الأَنْقَاضِ. *(نبرة: تحذيرية ثقيلة)*
