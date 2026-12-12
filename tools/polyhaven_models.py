@@ -13,10 +13,11 @@ for k, v in allm.items():
     if any(w in txt for w in KEEP): sel.append(k)
 print("selected", len(sel), file=sys.stderr)
 cap = int(sys.argv[1]) if len(sys.argv) > 1 else 120
+skip = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 def dl(u, fp):
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     open(fp, "wb").write(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=120).read())
-for k in sel[:cap]:
+for k in sel[skip:skip + cap]:
     try:
         f = get(f"https://api.polyhaven.com/files/{k}")["gltf"]
         res = "4k" if "4k" in f else sorted(f)[-1]

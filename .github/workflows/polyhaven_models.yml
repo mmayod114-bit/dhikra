@@ -5,6 +5,9 @@ on:
       cap:
         description: max models
         default: "120"
+      skip:
+        description: skip first N
+        default: "0"
 permissions:
   contents: write
 jobs:
@@ -15,7 +18,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/polyhaven_models.py ${{ inputs.cap }}
+          python3 tools/polyhaven_models.py ${{ inputs.cap }} ${{ inputs.skip }}
           ls /tmp/ph/*.zip | wc -l
           gh release view assetsph >/dev/null 2>&1 || gh release create assetsph -t assetsph -n "Poly Haven models (CC0)"
           for z in /tmp/ph/*.zip; do gh release upload assetsph "$z" --clobber; done
