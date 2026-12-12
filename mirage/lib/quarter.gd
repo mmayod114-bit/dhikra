@@ -482,6 +482,20 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	cyl(3.5, 0.95, pc + Vector3(0, 0.5, 0), "stone_tiles_02", 0.4)
 	prop("marble_octagonal_fountain", pc + Vector3(0, 0.9, 0), 0.0, 2.2)
 	it.spray(P, pc + Vector3(0, 2.0, 0), 2.6)
+	var wmesh := MeshInstance3D.new()
+	var wd := CylinderMesh.new()
+	wd.top_radius = 3.45
+	wd.bottom_radius = 3.45
+	wd.height = 0.02
+	wd.radial_segments = 48
+	wmesh.mesh = wd
+	var wsh := load("res://shaders/water.gdshader")
+	if wsh != null:
+		var wm := ShaderMaterial.new()
+		wm.shader = wsh
+		wmesh.material_override = wm
+	wmesh.position = pc + Vector3(0, 0.99, 0)
+	P.add_child(wmesh)
 	for a in range(8):
 		var ang := a * TAU / 8.0
 		prop("brass_pot_01", pc + Vector3(cos(ang) * 6.0, 0.0, sin(ang) * 6.0), ang, 2.0)
@@ -568,8 +582,8 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	canopy(z0, L)
 	# باعة السوق: يبيعون بقطع الغيار (الميزات تُسجَّل في Interact.perks)
 	var VR := "res://assets/machines/residents/"
-	it.vendor(P, VR + "Resident_04_Field_Mechanic.glb", Vector3(-4.2, 0.0, z0 + 33.0), deg_to_rad(90.0), 0.55, "تاجر القطع", "تاجر: قطع غيار نادرة، بأسعار عادلة.", [["زيت طاقة معتّق", 2, "oil", "تدفقت الطاقة في مفاصلك."], ["مصباح فوّاح", 4, "lamp", "أضاء دربك في الأزقة المظلمة."], ["حبل تسلّق", 6, "rope", "صار السطح في متناولك."]])
-	it.vendor(P, VR + "Resident_01_Recon_Scout.glb", Vector3(4.2, 0.0, z0 + 66.0), deg_to_rad(-90.0), 0.55, "بائع الخرائط", "بائع الخرائط: أرسم لك الحي بلا خطأ.", [["خريطة الحي", 3, "map", "ظهرت معالم الحي في ذاكرتك."], ["بوصلة الكنز", 5, "compass", "تشير نحو أقرب صندوق."]])
-	it.vendor(P, VR + "Resident_03_Siege_Loader.glb", Vector3(-4.2, 0.0, z0 + 99.0), deg_to_rad(90.0), 0.5, "تاجر الدروع", "تاجر الدروع: صفائح مصقولة تصمد أمام الصدأ.", [["صفيحة درع", 5, "armor", "تصلّب هيكلك."], ["مفتاح الخزنة", 8, "vaultkey", "قد يفتح باب الحارس."]])
+	it.vendor(P, VR + "Resident_04_Field_Mechanic.glb", Vector3(-4.2, 0.0, z0 + 33.0), deg_to_rad(90.0), 0.55, "تاجر القطع", "تاجر: قطع غيار نادرة، بأسعار عادلة.", [["زيت طاقة معتّق", 2, "oil", "تدفقت الطاقة في مفاصلك."], ["مصباح فوّاح", 4, "lamp", "أضاء دربك في الأزقة المظلمة."], ["حبل تسلّق", 6, "rope", "صار السطح في متناولك."]], "parts")
+	it.vendor(P, VR + "Resident_01_Recon_Scout.glb", Vector3(4.2, 0.0, z0 + 66.0), deg_to_rad(-90.0), 0.55, "بائع الخرائط", "بائع الخرائط: أرسم لك الحي بلا خطأ.", [["خريطة الحي", 3, "map", "ظهرت معالم الحي في ذاكرتك."], ["بوصلة الكنز", 5, "compass", "تشير نحو أقرب صندوق."]], "maps")
+	it.vendor(P, VR + "Resident_03_Siege_Loader.glb", Vector3(-4.2, 0.0, z0 + 99.0), deg_to_rad(90.0), 0.5, "تاجر الدروع", "تاجر الدروع: صفائح مصقولة تصمد أمام الصدأ.", [["صفيحة درع", 5, "armor", "تصلّب هيكلك."], ["مفتاح الخزنة", 8, "vaultkey", "قد يفتح باب الحارس."]], "armor")
 	# غبار جوي على امتداد الشارع
 	it.dust(P, Vector3(0, 3.5, z0 + L * 0.5), Vector3(9, 3.5, L * 0.5), 300)

@@ -1,0 +1,21 @@
+name: vendor-voices
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: python3 tools/vendor_voices.py
+      - run: |
+          git config user.name g; git config user.email g@users.noreply.github.com
+          find mirage/audio/vendors -size 0 -delete
+          git add -f mirage/audio/vendors && git commit -qm "vendor voices [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main

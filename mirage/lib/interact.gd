@@ -547,7 +547,7 @@ func machine_npc(parent: Node3D, path: String, pos: Vector3, route: Array, spd: 
 
 # بائع ثابت: يبيع سلعًا بقطع الغيار، كل ضغطة تعرض/تشتري السلعة التالية
 # goods: [[اسم, سعر, مفتاح_الميزة, رسالة_الشراء], ...]
-func vendor(parent: Node3D, path: String, pos: Vector3, rot_y: float, sc: float, label: String, intro: String, goods: Array) -> void:
+func vendor(parent: Node3D, path: String, pos: Vector3, rot_y: float, sc: float, label: String, intro: String, goods: Array, vkey := "") -> void:
 	var ps = load(path)
 	if ps == null:
 		return
@@ -560,8 +560,18 @@ func vendor(parent: Node3D, path: String, pos: Vector3, rot_y: float, sc: float,
 	parent.add_child(holder)
 	for a in n.find_children("*", "AnimationPlayer", true, false):
 		(a as AnimationPlayer).play("1_Drive_Wheels_Spin", -1, 0.0)
-	var st := {"i": 0}
+	var st := {"i": 0, "v": 0}
+	var ap := AudioStreamPlayer3D.new()
+	ap.unit_size = 8.0
+	ap.max_distance = 30.0
+	holder.add_child(ap)
 	var cb := func():
+		if vkey != "":
+			st["v"] = (int(st["v"]) % 8) + 1
+			var vp := "res://audio/vendors/%s_%d.wav" % [vkey, int(st["v"])]
+			if ResourceLoader.exists(vp):
+				ap.stream = load(vp)
+				ap.play()
 		var i: int = st["i"]
 		if i >= goods.size():
 			say("البائع: لم يبقَ عندي ما أبيعه لك. عد حين أجدّد المخزون.")
