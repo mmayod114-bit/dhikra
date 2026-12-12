@@ -250,3 +250,4 @@
 2026-12-11T11:40:51 gate=outward BOUNCE verb=git push cmd=sed -i 's/ مع حارس OpenAI\./ مع الحارس./' tools/ai_team.py && pyth
 2026-12-12T03:28:26 gate=outward BOUNCE verb=git push cmd=sed -i 's/ مع حارس OpenAI\./ مع الحارس./' tools/ai_team.py && pyth
 2026-12-12T03:28:29 gate=outward PASS-override verb=git push cmd=sed -i 's/ مع حارس OpenAI\./ مع الحارس./' tools/ai_team.py && pyth
+2026-12-12T03:33:34 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
