@@ -284,3 +284,5 @@
 2026-12-12T16:37:44 gate=outward BOUNCE verb=git push cmd=python3 - <<'E'import re,jsonL=open('ai/report.md').read().split('\n')[81:111]ou
 2026-12-12T16:37:52 gate=outward PASS-override verb=git push cmd=python3 - <<'E'import re,jsonL=open('ai/report.md').read().split('\n')[81:111]ou
 2026-12-12T16:40:27 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-12T19:34:22 gate=outward BOUNCE verb=git push cmd=sed -i 's/git pull -q --rebase origin main \&\& git push -q origin HEAD:main/git
+2026-12-12T19:34:24 gate=outward PASS-override verb=git push cmd=sed -i 's/git pull -q --rebase origin main \&\& git push -q origin HEAD:main/git
