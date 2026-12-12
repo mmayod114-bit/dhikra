@@ -65,7 +65,7 @@ jobs:
         run: |
           mkdir -p ci_out
           ls -la /tmp/r_*.png > ci_out/shots_list.txt 2>&1 || true
-          for f in /tmp/r_*.png; do [ -f "$f" ] && ffmpeg -loglevel error -y -i "$f" -q:v 3 ci_out/$(basename "${f%.png}").jpg; done || true
+          cp /tmp/r_*.png ci_out/ 2>/dev/null || true
           tail -40 /tmp/render.log > ci_out/render_tail.log 2>/dev/null || true
           tail -10 /tmp/imp.log > ci_out/imp_tail.log 2>/dev/null || true
           git config user.name ci; git config user.email ci@users.noreply.github.com
