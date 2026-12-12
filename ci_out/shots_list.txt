@@ -1,0 +1,7 @@
+-rw-r--r-- 1 runner runner 2161601 Dec 12 12:37 /tmp/r_a.png
+-rw-r--r-- 1 runner runner 2244198 Dec 12 12:38 /tmp/r_b.png
+-rw-r--r-- 1 runner runner 2016385 Dec 12 12:38 /tmp/r_c.png
+-rw-r--r-- 1 runner runner 1896177 Dec 12 12:38 /tmp/r_d.png
+-rw-r--r-- 1 runner runner 1642282 Dec 12 12:39 /tmp/r_e.png
+-rw-r--r-- 1 runner runner 2154367 Dec 12 12:38 /tmp/r_f.png
+-rw-r--r-- 1 runner runner 2047979 Dec 12 12:38 /tmp/r_g.png
