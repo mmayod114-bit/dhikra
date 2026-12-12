@@ -1,10 +1,10 @@
-WARNING: 2 RIDs of type "Canvas" were leaked.
-     at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2698)
-WARNING: 29 RIDs of type "CanvasItem" were leaked.
-     at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2698)
-ERROR: 2 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
-ERROR: 14 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
-ERROR: 100 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
-ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2568)
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  84% ] [90m[1mreimport[22m | 5078_P51U078_Accordion_Leaf_Open_Ash_Grey_Cedar_Wood_open.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
