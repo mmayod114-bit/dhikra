@@ -1,7 +1,7 @@
--rw-r--r-- 1 runner runner 2161630 Dec 12 13:52 /tmp/r_a.png
--rw-r--r-- 1 runner runner 2246081 Dec 12 13:52 /tmp/r_b.png
--rw-r--r-- 1 runner runner 2016409 Dec 12 13:52 /tmp/r_c.png
--rw-r--r-- 1 runner runner 1896196 Dec 12 13:52 /tmp/r_d.png
--rw-r--r-- 1 runner runner 1642279 Dec 12 13:53 /tmp/r_e.png
--rw-r--r-- 1 runner runner 2154397 Dec 12 13:53 /tmp/r_f.png
--rw-r--r-- 1 runner runner 2047715 Dec 12 13:53 /tmp/r_g.png
+-rw-r--r-- 1 runner runner 2150334 Dec 12 14:55 /tmp/r_a.png
+-rw-r--r-- 1 runner runner 2235637 Dec 12 14:55 /tmp/r_b.png
+-rw-r--r-- 1 runner runner 1607835 Dec 12 14:55 /tmp/r_c.png
+-rw-r--r-- 1 runner runner 1880097 Dec 12 14:55 /tmp/r_d.png
+-rw-r--r-- 1 runner runner 1642186 Dec 12 14:55 /tmp/r_e.png
+-rw-r--r-- 1 runner runner 2154732 Dec 12 14:55 /tmp/r_f.png
+-rw-r--r-- 1 runner runner 2047888 Dec 12 14:55 /tmp/r_g.png
