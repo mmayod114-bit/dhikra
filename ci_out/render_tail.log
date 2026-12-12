@@ -1,39 +1,39 @@
-         [1] _mmh (res://lib/world.gd:139)
-         [2] _scatter (res://lib/world.gd:217)
-         [3] build (res://lib/world.gd:103)
-         [4] _ready (res://demo/mapview.gd:14)
-WARNING: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m.glb': In external resource #2, invalid UID: 'uid://dpmmqlvinxp6m' - using text path instead: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m_1.png'.
-     at: open (core/io/resource_format_binary.cpp:1148)
-     GDScript backtrace (most recent call first):
-         [0] hero (res://lib/interact.gd:337)
-         [1] _mmh (res://lib/world.gd:139)
-         [2] _scatter (res://lib/world.gd:217)
-         [3] build (res://lib/world.gd:103)
-         [4] _ready (res://demo/mapview.gd:14)
-WARNING: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m.glb': In external resource #3, invalid UID: 'uid://bty7yiwy0lwwk' - using text path instead: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m_6.png'.
-     at: open (core/io/resource_format_binary.cpp:1148)
-     GDScript backtrace (most recent call first):
-         [0] hero (res://lib/interact.gd:337)
-         [1] _mmh (res://lib/world.gd:139)
-         [2] _scatter (res://lib/world.gd:217)
-         [3] build (res://lib/world.gd:103)
-         [4] _ready (res://demo/mapview.gd:14)
-WARNING: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m.glb': In external resource #4, invalid UID: 'uid://c5ust7b5qigel' - using text path instead: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m_8.png'.
-     at: open (core/io/resource_format_binary.cpp:1148)
-     GDScript backtrace (most recent call first):
-         [0] hero (res://lib/interact.gd:337)
-         [1] _mmh (res://lib/world.gd:139)
-         [2] _scatter (res://lib/world.gd:217)
-         [3] build (res://lib/world.gd:103)
-         [4] _ready (res://demo/mapview.gd:14)
-WARNING: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m.glb': In external resource #5, invalid UID: 'uid://d4ji7dn2ivsr8' - using text path instead: 'res://assets/lib/iii_c20/p/750_hero_date_palm_curved_8_4m_7.png'.
-     at: open (core/io/resource_format_binary.cpp:1148)
-     GDScript backtrace (most recent call first):
-         [0] hero (res://lib/interact.gd:337)
-         [1] _mmh (res://lib/world.gd:139)
-         [2] _scatter (res://lib/world.gd:217)
-         [3] build (res://lib/world.gd:103)
-         [4] _ready (res://demo/mapview.gd:14)
+       [1] cyl (res://lib/quarter.gd:35)
+       [2] build (res://lib/quarter.gd:375)
+       [3] _ready (res://demo/mapview.gd:13)
+ERROR: Failed loading resource: res://assets/lib/stone_tiles_02_4k/textures/stone_tiles_02_nor_gl_4k.exr.
+   at: _load (core/io/resource_loader.cpp:354)
+   GDScript backtrace (most recent call first):
+       [0] mat (res://lib/matlib.gd:31)
+       [1] cyl (res://lib/quarter.gd:35)
+       [2] build (res://lib/quarter.gd:376)
+       [3] _ready (res://demo/mapview.gd:13)
+ERROR: Failed loading resource: res://assets/lib/rough_wood_4k/textures/rough_wood_nor_gl_4k.exr.
+   at: _load (core/io/resource_loader.cpp:354)
+   GDScript backtrace (most recent call first):
+       [0] mat (res://lib/matlib.gd:31)
+       [1] _palm_template (res://lib/world.gd:263)
+       [2] palm_node (res://lib/world.gd:250)
+       [3] build (res://lib/quarter.gd:402)
+       [4] _ready (res://demo/mapview.gd:13)
+ERROR: Failed loading resource: res://assets/lib/grass_medium_01_4k/textures/grass_medium_01_nor_gl_4k.exr.
+   at: _load (core/io/resource_loader.cpp:354)
+   GDScript backtrace (most recent call first):
+       [0] mat (res://lib/matlib.gd:31)
+       [1] _palm_template (res://lib/world.gd:266)
+       [2] palm_node (res://lib/world.gd:250)
+       [3] build (res://lib/quarter.gd:402)
+       [4] _ready (res://demo/mapview.gd:13)
+NPC Resident_02_Mag_Climber.glb true (-2.4, 0.0, 108.0)
+NPC Resident_05_Cargo_Hauler.glb true (2.4, 0.0, 117.5)
+NPC Resident_06_Mini_Courier.glb true (-2.4, 0.0, 127.0)
+NPC Resident_07_Comms_Beacon.glb true (2.4, 0.0, 136.5)
+NPC Resident_09_Breach_Striker.glb true (-2.4, 0.0, 146.0)
+NPC Resident_12_Dune_Patrol.glb true (2.4, 0.0, 155.5)
+NPC Resident_01_Recon_Scout.glb true (-3.0, 0.0, 115.0)
+NPC Resident_03_Siege_Loader.glb true (3.0, 0.0, 150.0)
+NPC Resident_04_Field_Mechanic.glb true (7.0, 0.0, 226.0)
+NPC ProBoss_01_Relic_Vault_Enforcer_V1.glb true (0.0, 0.0, 226.0)
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2568)
 ERROR: 2 resources still in use at exit (run with --verbose for details).
