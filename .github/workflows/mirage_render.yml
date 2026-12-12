@@ -1,0 +1,42 @@
+name: mirage-render
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: release tags
+        default: "assets55 assets556 assets5 assestsii assets5566 assetsiii"
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/zips /tmp/iii
+          for t in ${{ inputs.tags }}; do
+            gh release download "$t" -D /tmp/zips/$t --clobber -p '*.zip' -p '*.exr' -p '*.hdr' || true
+          done
+          # الحزم الأساسية عبر الـpack، وحزم iii مباشرة بتسمية iii_<tag>_<n>/p
+          for t in assets55 assets556 assets5 assestsii assets5566; do [ -d /tmp/zips/$t ] && cp /tmp/zips/$t/* /tmp/iii/ 2>/dev/null; done
+          python3 tools/pack_assets.py /tmp/iii || true
+          n=0; for z in /tmp/zips/assetsiii/*.zip; do [ -f "$z" ] || continue; n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x$n; find /tmp/x$n -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x$n; done
+          find mirage/assets/lib -name '*.blend' -delete
+          du -sh mirage/assets/lib; df -h / | tail -1
+      - run: |
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          cd mirage
+          timeout 1500 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true
+          tail -3 /tmp/imp.log
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ../redot.linuxbsd.editor.x86_64 --path . --rendering-driver opengl3 --resolution 1280x720 res://demo/mapview.tscn > /tmp/render.log 2>&1 || true
+          tail -15 /tmp/render.log
+          ls -la /tmp/r_*.png || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: /tmp/r_*.png
