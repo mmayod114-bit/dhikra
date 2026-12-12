@@ -6,6 +6,7 @@ class_name Interact
 var inters: Array = []
 var host: Node = null
 static var scrap := 0
+static var perks := {}
 
 func say(t: String) -> void:
 	if host != null and host.has_method("_say"):
@@ -542,3 +543,36 @@ func machine_npc(parent: Node3D, path: String, pos: Vector3, route: Array, spd: 
 	upd.timeout.connect(func(): e[1] = holder.global_position)
 	holder.add_child(upd)
 	return holder
+
+
+# بائع ثابت: يبيع سلعًا بقطع الغيار، كل ضغطة تعرض/تشتري السلعة التالية
+# goods: [[اسم, سعر, مفتاح_الميزة, رسالة_الشراء], ...]
+func vendor(parent: Node3D, path: String, pos: Vector3, rot_y: float, sc: float, label: String, intro: String, goods: Array) -> void:
+	var ps = load(path)
+	if ps == null:
+		return
+	var n: Node3D = ps.instantiate()
+	n.scale = Vector3.ONE * sc
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = rot_y
+	holder.add_child(n)
+	parent.add_child(holder)
+	for a in n.find_children("*", "AnimationPlayer", true, false):
+		(a as AnimationPlayer).play("1_Drive_Wheels_Spin", -1, 0.0)
+	var st := {"i": 0}
+	var cb := func():
+		var i: int = st["i"]
+		if i >= goods.size():
+			say("البائع: لم يبقَ عندي ما أبيعه لك. عد حين أجدّد المخزون.")
+			return
+		var g: Array = goods[i]
+		if scrap < int(g[1]):
+			say("البائع: «%s» بـ %d قطع غيار، ومعك %d فقط. ابحث في الجرار والصناديق." % [g[0], g[1], scrap])
+			return
+		scrap -= int(g[1])
+		perks[g[2]] = true
+		st["i"] = i + 1
+		say("اشتريت «%s» (-%d). %s  (المتبقي %d)" % [g[0], g[1], g[3], scrap])
+		shake(0.0)
+	_entry(pos, 3.2, intro, label, cb)
