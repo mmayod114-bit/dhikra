@@ -30,6 +30,11 @@ jobs:
             rm -rf /tmp/zips
             df -h / | tail -1
           done
+          git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
+          cat /tmp/core/district.glb.part* > mirage/assets/district.glb
+          cat /tmp/core/iii_a.tgz.part* | tar -xz -C /tmp/core && cp -r /tmp/core/iii_a500 /tmp/core/iii_a600 mirage/assets/lib/
+          tar -xzf /tmp/core/machines.tgz -C mirage
+          ls mirage/assets/machines | head -3
           find mirage/assets/lib -name '*.blend' -delete
           du -sh mirage/assets/lib; df -h / | tail -1
       - run: |

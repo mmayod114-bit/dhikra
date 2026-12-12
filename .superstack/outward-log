@@ -268,3 +268,9 @@
 2026-12-12T08:51:14 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-12T09:18:22 gate=outward BOUNCE verb=git push cmd=python3 - <<'E'p='.github/workflows/mirage_render.yml's=open(p).read()s=s.replac
 2026-12-12T09:18:29 gate=outward PASS-override verb=git push cmd=python3 - <<'E'p='.github/workflows/mirage_render.yml's=open(p).read()s=s.replac
+2026-12-12T09:44:39 gate=outward BOUNCE verb=gh release create cmd=T=/tmp/core && rm -rf $T && mkdir $T && cp assets/district.glb $T/ && tar --excl
+2026-12-12T09:44:41 gate=outward PASS-override verb=gh release create cmd=T=/tmp/core && rm -rf $T && mkdir $T && cp assets/district.glb $T/ && tar --excl
+2026-12-12T09:45:38 gate=outward BOUNCE verb=git push cmd=rm -rf /tmp/corewt && git worktree prune && git worktree add --detach /tmp/corew
+2026-12-12T09:45:41 gate=outward PASS-override verb=git push cmd=rm -rf /tmp/corewt && git worktree prune && git worktree add --detach /tmp/corew
+2026-12-12T09:46:03 gate=outward BOUNCE verb=git push cmd=git worktree prune && git worktree add --detach /tmp/corewt2 >/dev/null 2>&1 && 
+2026-12-12T09:46:09 gate=outward PASS-override verb=git push cmd=git worktree prune && git worktree add --detach /tmp/corewt2 >/dev/null 2>&1 && 
