@@ -14,7 +14,7 @@ ERROR: Failed loading resource: res://assets/lib/rough_wood_4k/textures/rough_wo
        [0] mat (res://lib/matlib.gd:31)
        [1] _palm_template (res://lib/world.gd:263)
        [2] palm_node (res://lib/world.gd:250)
-       [3] build (res://lib/quarter.gd:508)
+       [3] build (res://lib/quarter.gd:522)
        [4] _ready (res://demo/mapview.gd:13)
 ERROR: Failed loading resource: res://assets/lib/grass_medium_01_4k/textures/grass_medium_01_nor_gl_4k.exr.
    at: _load (core/io/resource_loader.cpp:354)
@@ -22,7 +22,7 @@ ERROR: Failed loading resource: res://assets/lib/grass_medium_01_4k/textures/gra
        [0] mat (res://lib/matlib.gd:31)
        [1] _palm_template (res://lib/world.gd:266)
        [2] palm_node (res://lib/world.gd:250)
-       [3] build (res://lib/quarter.gd:508)
+       [3] build (res://lib/quarter.gd:522)
        [4] _ready (res://demo/mapview.gd:13)
 NPC Resident_02_Mag_Climber.glb true (-2.4, 0.0, 108.0)
 NPC Resident_05_Cargo_Hauler.glb true (2.4, 0.0, 117.5)
