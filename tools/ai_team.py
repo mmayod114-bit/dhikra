@@ -4,7 +4,8 @@ import json, os, sys, urllib.request, urllib.error, datetime, pathlib
 sys.path.insert(0, os.path.dirname(__file__))
 from ai_guard import check as guard
 
-RULES = """قيود اللعبة (mirage «المنقِّب»، عالم مفتوح مثل Assassin's Creed Mirage، محرك Redot/Godot 4.5، GDScript، موبايل):
+RULES = """فكّر بعمق قبل كل إجابة، وبدقة عالية بمستوى Unreal وAAAA، ولا تقبل بحل ضعيف أو عام.
+قيود اللعبة (mirage «المنقِّب»، عالم مفتوح مثل Assassin's Creed Mirage، محرك Redot/Godot 4.5، GDScript، موبايل):
 - اللاعب والشخصيات آلات (لا بشر ولا حيوانات ولا ذوات أرواح)، بلا دم، بلا موسيقى (مؤثرات فقط)، بلا مخالفات شرعية.
 - القصة الرئيسية «ساعة الصفر»، الخريطة الأولى «نداء المدينة القديمة». الحوار بالعربية الفصحى الطبيعية، صوت ذكوري.
 - المعيار: جودة AAAA كأنها Unreal، وأداء مقبول على الهاتف. أجب بالعربية، باختصار وبنقاط عملية، ولا تخترع ميزات غير ممكنة."""
