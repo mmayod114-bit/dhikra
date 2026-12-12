@@ -5,6 +5,10 @@
   python3 tools/mctl.py wait [workflow]      ينتظر آخر تشغيل (حتى 4.5 دقيقة) ثم ينزّل الصور إن وُجدت
   python3 tools/mctl.py ai "المهمة" [roles]  يكتب ai/task.md ويرفع ويشغّل فريق Gemini وينتظر ويطبع عناوين التقرير
   python3 tools/mctl.py models CAP SKIP      تنزيل نماذج Poly Haven مباشرة على GitHub
+  python3 tools/mctl.py check                فحص ما قبل الرسم بلا حصة (صياغة، مسارات، دروس سابقة)
+  python3 tools/mctl.py go "رسالة"           check ← sync ← render بضغطة واحدة، ويتوقف عند أي خطأ
+  python3 tools/mctl.py learn                يستخرج دروسًا من سجلات الرسم الأخيرة ليمنع تكرار الأخطاء
+  python3 tools/mctl.py voices               يولّد أصوات الباعة على GitHub
   python3 tools/mctl.py status               آخر تشغيل لكل workflow مهم
 يطبع أسطرًا قصيرة فقط لتوفير الحصة."""
 import subprocess, sys, time, json, os, pathlib
@@ -74,6 +78,16 @@ def main():
         j = wait("ai", 280)
         sh("git", "pull", "-q", "--rebase", "--autostash", "origin", "main")
         print(sh("grep", "-n", "^## \\|⚠", "ai/report.md"))
+    elif c == "check":
+        sys.exit(subprocess.run([sys.executable, "tools/preflight.py"]).returncode)
+    elif c == "go":
+        # ضغطة زر: فحص → رفع → رسم (يتوقف عند أي خطأ). ثم: wait render
+        if subprocess.run([sys.executable, "tools/preflight.py"]).returncode:
+            print("توقّف: أصلح الأخطاء أعلاه أولًا"); sys.exit(1)
+        sync(a[1] if len(a) > 1 else "update"); dispatch("render")
+    elif c == "learn":
+        subprocess.run([sys.executable, "tools/lessons.py"])
+    elif c == "voices": dispatch("voices")
     elif c == "models": dispatch("models", cap=a[1], skip=a[2])
     elif c == "status":
         for k in ("render", "ai", "models"):

@@ -1,24 +1,51 @@
 #!/usr/bin/env python3
-"""Check a web job folder before rendering: python tools/preflight.py web_jobs/<id>"""
-import sys,os,json,subprocess
-d=sys.argv[1];bad=[]
-a=os.path.join(d,'audio.mp3');t=os.path.join(d,'text.txt')
-if not os.path.exists(a):bad.append('no audio.mp3')
-elif os.path.getsize(a)>8e6:bad.append('audio > 8MB')
+"""فحص ما قبل الرسم: بلا حصة ولا GitHub. يمنع الأخطاء قبل أن تكلّف وقتًا.
+1) ai_guard  2) فحص صياغة كل سكربتات GDScript بمحرك Redot (--check-only)
+3) وجود الملفات المشار إليها res:// 4) أنماط أخطاء معروفة في tools/lessons.json
+الاستدعاء: python3 tools/preflight.py [--fast]   الخروج 1 عند أي خطأ."""
+import json, os, re, subprocess, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+M = os.path.join(ROOT, "mirage")
+R = "/home/claude/gd/redot.linuxbsd.editor.x86_64"
+bad = []
+
+def step(n): print("▸", n, flush=True)
+
+step("حارس الذكاء")
+r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/ai_guard.py")], capture_output=True, text=True)
+if r.returncode: bad.append("ai_guard: " + r.stdout.strip()[:200])
+
+gd = []
+for d, _, fs in os.walk(M):
+    if "/.godot" in d or "/assets" in d: continue
+    gd += [os.path.join(d, f) for f in fs if f.endswith(".gd")]
+
+step(f"صياغة {len(gd)} سكربت")
+if os.path.exists(R):
+    for f in sorted(gd):
+        rel = "res://" + os.path.relpath(f, M)
+        o = subprocess.run([R, "--headless", "--path", M, "--check-only", "--script", rel], capture_output=True, text=True, timeout=120)
+        errs = [l for l in (o.stdout + o.stderr).splitlines() if "SCRIPT ERROR" in l or "Parse Error" in l or "Compile Error" in l]
+        if errs: bad.append(f"{rel}: {errs[0][:160]}")
 else:
-    r=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',a],capture_output=True,text=True)
-    try:
-        du=float(r.stdout);print('audio',round(du,1),'s')
-        if du>180:bad.append('audio > 180s (too long for the runner)')
-    except:bad.append('audio unreadable')
-if not os.path.exists(t):bad.append('no text.txt')
-else:
-    L=[l for l in open(t,encoding='utf8').read().splitlines() if l.strip()];print('lines',len(L))
-    if not L:bad.append('empty text')
-    for w in ('ﷺ',):
-        if any(w in l for l in L):print('warn: glyph',w,'may break in fonts')
-o=os.path.join(d,'opts.json')
-if os.path.exists(o):
-    try:json.load(open(o))
-    except:bad.append('opts.json invalid')
-print('FAIL: '+'; '.join(bad) if bad else 'OK');sys.exit(1 if bad else 0)
+    print("  (Redot غير موجود محليًا: تخطّي)")
+
+step("المسارات res://")
+ok_ext = (".gd", ".json", ".gdshader", ".tscn", ".wav", ".glb", ".png", ".hdr", ".exr", ".jpg")
+for f in gd:
+    for m in re.finditer(r'"res://([^"%$]+?)"', open(f, encoding="utf-8").read()):
+        p = m.group(1)
+        if not p.endswith(ok_ext) or "assets/" in p or "audio/vendors" in p: continue
+        if not os.path.exists(os.path.join(M, p)):
+            bad.append(f"مسار مفقود {p} في {os.path.relpath(f, M)}")
+
+step("دروس سابقة")
+L = os.path.join(ROOT, "tools/lessons.json")
+for ls in json.load(open(L)) if os.path.exists(L) else []:
+    for f in gd:
+        t = open(f, encoding="utf-8").read()
+        if re.search(ls["pattern"], t): bad.append(f"درس: {ls['why']} ({os.path.relpath(f, M)})")
+
+if bad:
+    print("✗ أخطاء:"); [print("  -", b) for b in dict.fromkeys(bad)]; sys.exit(1)
+print("✓ نظيف، آمن للرسم")
