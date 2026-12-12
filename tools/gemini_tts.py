@@ -15,9 +15,21 @@ def _key():
     except Exception: pass
     return ""
 
+def _keys():
+    ks = []
+    try:
+        for n, v in sorted(json.loads(os.environ.get("ALL_SECRETS", "{}") or "{}").items()):
+            if "GEMINI" in n.upper() and v.strip() and v.strip() not in ks: ks.append(v.strip())
+    except Exception: pass
+    k0 = _key()
+    if k0 and k0 not in ks: ks.insert(0, k0)
+    return ks
+_KI = [0]
+
 def gemini_tts(text, voice, style, out):
-    k = _key()
-    if not k: print("  لا مفتاح Gemini"); return False
+    ks = _keys()
+    if not ks: print("  لا مفتاح Gemini"); return False
+    k = ks[_KI[0] % len(ks)]
     prompt = (style + ": " if style else "") + text
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
@@ -39,7 +51,8 @@ def gemini_tts(text, voice, style, out):
         except Exception as e:
             print("  فشل", m, str(e)[:100])
             if "429" in str(e):
-                time.sleep(65)
+                _KI[0] += 1; k = ks[_KI[0] % len(ks)]
+                time.sleep(8)
     time.sleep(1)
     return False
 

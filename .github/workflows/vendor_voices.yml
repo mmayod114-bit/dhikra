@@ -6,7 +6,7 @@ permissions:
 jobs:
   g:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - env:
