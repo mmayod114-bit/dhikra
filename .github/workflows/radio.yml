@@ -19,6 +19,7 @@ jobs:
           git config user.name g; git config user.email g@users.noreply.github.com
           if [ "${{ inputs.step }}" = "lines" ]; then python3 tools/radio_lines.py; else python3 tools/radio_voices.py; fi
       - run: |
-          git add -f mirage/data/radio_lines.json mirage/audio/radio 2>/dev/null || true
+          git add -f mirage/data/radio_lines.json || true
+          [ -d mirage/audio/radio ] && git add -f mirage/audio/radio || true
           git commit -qm "radio ${{ inputs.step }} [skip ci]" || exit 0
           git pull -q --rebase -X theirs origin main && git push -q origin HEAD:main
