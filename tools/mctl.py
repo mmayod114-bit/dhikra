@@ -71,6 +71,8 @@ def main():
         key = a[1] if len(a) > 1 else "render"
         j = wait(key)
         if j and key == "render": shots(j["databaseId"])
+        if j and j.get("conclusion") == "failure":
+            subprocess.run([sys.executable, "tools/lessons.py", "run", WF.get(key, key)])
     elif c == "ai":
         task = a[1]; roles = a[2] if len(a) > 2 else "story, art, research, review"
         pathlib.Path("ai/task.md").write_text(f"roles: {roles}\n{task}\n", encoding="utf8")

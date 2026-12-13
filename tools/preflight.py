@@ -46,12 +46,22 @@ for f in gd:
         if not os.path.exists(os.path.join(M, p)):
             bad.append(f"مسار مفقود {p} في {os.path.relpath(f, M)}")
 
+step("فحص مسارات العمل (actionlint)")
+MINE = ("mirage_render", "radio", "vendor_voices", "ai_team", "polyhaven_models", "ai_guard")
+wf = sorted(os.path.join(ROOT, ".github/workflows", f) for f in os.listdir(os.path.join(ROOT, ".github/workflows")) if f.endswith(".yml") and f[:-4] in MINE)
+try:
+    o = subprocess.run(["actionlint", "-shellcheck=", "-pyflakes="] + wf, capture_output=True, text=True, timeout=120)
+    for l in o.stdout.splitlines()[:8]: bad.append("workflow: " + l[:200])
+except FileNotFoundError:
+    print("  (actionlint غير مثبّت: pip install actionlint-py)")
+
 step("دروس سابقة")
 L = os.path.join(ROOT, "tools/lessons.json")
 for ls in json.load(open(L)) if os.path.exists(L) else []:
-    for f in gd:
+    targets = wf if ls.get("scope") == "workflow" else gd
+    for f in targets:
         t = open(f, encoding="utf-8").read()
-        if re.search(ls["pattern"], t): bad.append(f"درس: {ls['why']} ({os.path.relpath(f, M)})")
+        if re.search(ls["pattern"], t): bad.append(f"درس: {ls['why']} ({os.path.basename(f)})")
 
 if bad:
     print("✗ أخطاء:"); [print("  -", b) for b in dict.fromkeys(bad)]; sys.exit(1)

@@ -1,1 +1,27 @@
-[]
+[
+ {
+  "scope": "workflow",
+  "pattern": "git pull -q --rebase (?!--autostash)",
+  "why": "pull --rebase بلا --autostash يفشل مع تعديلات غير مُرحَّلة"
+ },
+ {
+  "scope": "workflow",
+  "pattern": "git add -f [^\\n|;&]* [^\\n|;&]*2>/dev/null \\|\\| true",
+  "why": "git add بعدة مسارات يفشل كله إن غاب أحدها: اضف كل مسار على حدة"
+ },
+ {
+  "scope": "workflow",
+  "pattern": "\\bconvert \\\"?\\$",
+  "why": "convert (ImageMagick) غير مضمون على المشغّل: انسخ الملف كما هو"
+ },
+ {
+  "scope": "workflow",
+  "pattern": "git pull -q --rebase[^\\n]*\\n[^\\n]*git push",
+  "why": "رفع نتائج المشغّل: استخدم fetch+checkout -f -B ثم انسخ ثم push (تعارض ملفات غير متعقبة)"
+ },
+ {
+  "scope": "gd",
+  "pattern": "\\.get_animation\\([^)]*\\)\\.loop_mode(?![^\\n]*if)",
+  "why": "قد يكون get_animation فارغًا: افحص null قبل loop_mode"
+ }
+]

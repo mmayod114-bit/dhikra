@@ -331,7 +331,9 @@ func canopy(z0: float, L: float) -> void:
 					var ap := a as AnimationPlayer
 					var al := ap.get_animation_list()
 					if al.size() > 0:
-						ap.get_animation(al[0]).loop_mode = Animation.LOOP_LINEAR
+						var an0 := ap.get_animation(al[0])
+						if an0 != null:
+							an0.loop_mode = Animation.LOOP_LINEAR
 						ap.play(al[0])
 			zz += float(dp[id]) * sc * 0.96
 			k += 1
