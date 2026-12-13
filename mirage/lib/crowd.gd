@@ -10,7 +10,9 @@ const MAX_ALIVE := 26
 
 static var _names: Array = []
 static var _cache: Dictionary = {}
-var entries: Array = []   # [{pos, tgt, spd, f, sc, node}]
+var place := "city"
+var entries: Array = []
+var _talk := 0.0   # [{pos, tgt, spd, f, sc, node}]
 var _t := 0.0
 
 static func names() -> Array:
@@ -23,8 +25,9 @@ static func names() -> Array:
 	return _names
 
 # يضيف حشدًا: center, نصف القطر، العدد، سلالة عشوائية، وحد أدنى لمركز الإبعاد (ساحة/بئر)
-static func add(parent: Node3D, center: Vector3, radius: float, count: int, sd: int, spread_z := -1.0) -> Crowd:
+static func add(parent: Node3D, center: Vector3, radius: float, count: int, sd: int, spread_z := -1.0, place_key := "city") -> Crowd:
 	var c := Crowd.new()
+	c.place = place_key
 	c.name = "Crowd_%d" % sd
 	parent.add_child(c)
 	var rng := RandomNumberGenerator.new()
@@ -68,6 +71,20 @@ func _process(d: float) -> void:
 				(e["node"] as Node).queue_free()
 				e["node"] = null
 				alive -= 1
+	_talk += 0.45
+	if _talk > 2.0 and Time.get_ticks_msec() / 1000.0 - Radio.last_t > 6.0:
+		_talk = 0.0
+		var best = null
+		var bd := 26.0
+		for e in entries:
+			if e["node"] != null and is_instance_valid(e["node"]):
+				var dd: float = cp.distance_to(e["pos"])
+				if dd < bd and randf() < 0.6:
+					bd = dd
+					best = e
+		if best != null:
+			Radio.last_t = Time.get_ticks_msec() / 1000.0
+			Radio.speak(best["node"], place)
 	for e in entries:
 		if alive >= MAX_ALIVE:
 			break

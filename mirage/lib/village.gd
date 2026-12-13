@@ -3,10 +3,10 @@ class_name Village
 # عالم مفتوح: قرى ومساكن خارج الحي، تربطها طرق ترابية. كل قرية: أرض بتصادم، بيوت بحلقة، بئر، أكشاك، أشجار، سكان آلات، ولافتة باسم القرية.
 
 const SITES := [
-	["قرية الواحة", Vector3(70, 0, 335), 11, 21, 28],
-	["قرية الحجّارين", Vector3(-115, 0, 410), 9, 33, 26],
-	["مخفر الكثبان", Vector3(115, 0, 505), 7, 47, 25],
-	["بلدة الأحجار", Vector3(-40, 0, 640), 18, 59, 56],
+	["قرية الواحة", Vector3(70, 0, 335), 11, 21, 28, "oasis"],
+	["قرية الحجّارين", Vector3(-115, 0, 410), 9, 33, 26, "quarry"],
+	["مخفر الكثبان", Vector3(115, 0, 505), 7, 47, 25, "outpost"],
+	["بلدة الأحجار", Vector3(-40, 0, 640), 18, 59, 56, "town"],
 ]
 
 static func build_all(root: Node3D, host: Node, inter: Array) -> void:
@@ -17,7 +17,7 @@ static func build_all(root: Node3D, host: Node, inter: Array) -> void:
 		q.host = host
 		var c: Vector3 = s[1]
 		_road(q, prev, c)
-		_village(q, s[0], c, int(s[2]), int(s[3]), int(s[4]))
+		_village(q, s[0], c, int(s[2]), int(s[3]), int(s[4]), String(s[5]))
 		inter.append_array(q.it.inters)
 		prev = c
 
@@ -30,7 +30,7 @@ static func _road(q: Quarter, a: Vector3, b: Vector3) -> void:
 		var p := a.lerp(b, t)
 		q.box(Vector3(5.0, 0.1, d.length() / n + 1.0), Vector3(p.x, 0.03, p.z), "rocky_gravel", 0.3, yaw, false)
 
-static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: int) -> void:
+static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: int, place: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
 	var roofs := ["ceramic_roof_01", "roof_tiles", "roof_slates_02"]
@@ -105,4 +105,4 @@ static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: 
 		var p0 := c + Vector3(cos(ang2) * 4.0, 0.0, sin(ang2) * 4.0)
 		q.it.machine_npc(q.P, RES + f, p0, [c + Vector3(cos(ang2 + 1.2) * 12.0, 0.0, sin(ang2 + 1.2) * 12.0)], rng.randf_range(0.9, 1.5), 0.5, "كلّم المقيم", lines)
 	# باقي السكان حشد خفيف (يُنشأ قرب اللاعب فقط)
-	Crowd.add(q.P, c, R + 6.0, maxi(pop - 3, 0), sd)
+	Crowd.add(q.P, c, R + 6.0, maxi(pop - 3, 0), sd, -1.0, place)

@@ -20,6 +20,13 @@ for d, _, fs in os.walk(M):
     if "/.godot" in d or "/assets" in d: continue
     gd += [os.path.join(d, f) for f in fs if f.endswith(".gd")]
 
+# سجل الأصناف العامة: لو أضيف class_name جديد نحدّث الكاش (دقيقتان، بلا حصة)
+cache = os.path.join(M, ".godot/global_script_class_cache.cfg")
+known = open(cache, encoding="utf-8").read() if os.path.exists(cache) else ""
+newc = [m.group(1) for f in gd for m in re.finditer(r"^class_name (\w+)", open(f, encoding="utf-8").read(), re.M) if m.group(1) not in known]
+if newc and os.path.exists(R):
+    step("تحديث سجل الأصناف: " + ", ".join(newc))
+    subprocess.run([R, "--headless", "--editor", "--quit", "--path", M], capture_output=True, timeout=400)
 step(f"صياغة {len(gd)} سكربت")
 if os.path.exists(R):
     for f in sorted(gd):
@@ -35,7 +42,7 @@ ok_ext = (".gd", ".json", ".gdshader", ".tscn", ".wav", ".glb", ".png", ".hdr", 
 for f in gd:
     for m in re.finditer(r'"res://([^"%$]+?)"', open(f, encoding="utf-8").read()):
         p = m.group(1)
-        if not p.endswith(ok_ext) or "assets/" in p or "audio/vendors" in p: continue
+        if not p.endswith(ok_ext) or "assets/" in p or "audio/" in p or p in ("data/radio_lines.json",): continue
         if not os.path.exists(os.path.join(M, p)):
             bad.append(f"مسار مفقود {p} في {os.path.relpath(f, M)}")
 

@@ -1,0 +1,24 @@
+name: radio
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: lines أو voices
+        default: lines
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          git config user.name g; git config user.email g@users.noreply.github.com
+          if [ "${{ inputs.step }}" = "lines" ]; then python3 tools/radio_lines.py; else python3 tools/radio_voices.py; fi
+      - run: |
+          git add -f mirage/data/radio_lines.json mirage/audio/radio 2>/dev/null || true
+          git commit -qm "radio ${{ inputs.step }} [skip ci]" || exit 0
+          git pull -q --rebase -X theirs origin main && git push -q origin HEAD:main

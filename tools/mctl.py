@@ -16,7 +16,7 @@ R = "mmayod114-bit/dhikra"
 os.chdir(pathlib.Path(__file__).resolve().parent.parent)
 TRAILER = ["-m", "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
            "-m", "Claude-Session: https://claude.ai/code/session_01BGmLsSjBwGNqs1CsaeoxYi"]
-WF = {"render": "mirage_render", "ai": "ai_team", "models": "polyhaven_models", "guard": "ai_guard", "voices": "vendor_voices"}
+WF = {"render": "mirage_render", "ai": "ai_team", "models": "polyhaven_models", "guard": "ai_guard", "voices": "vendor_voices", "radio": "radio"}
 
 def sh(*a, check=False):
     r = subprocess.run(a, capture_output=True, text=True)
@@ -88,6 +88,7 @@ def main():
     elif c == "learn":
         subprocess.run([sys.executable, "tools/lessons.py"])
     elif c == "voices": dispatch("voices")
+    elif c == "radio": dispatch("radio", step=(a[1] if len(a) > 1 else "lines"))
     elif c == "models": dispatch("models", cap=a[1], skip=a[2])
     elif c == "status":
         for k in ("render", "ai", "models"):
