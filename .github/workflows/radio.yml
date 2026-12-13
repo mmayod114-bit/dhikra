@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: lines أو voices
+        description: lines أو voices أو full
         default: lines
 permissions:
   contents: write
@@ -18,9 +18,13 @@ jobs:
         run: |
           git config user.name g; git config user.email g@users.noreply.github.com
           pip install -q edge-tts
-          if [ "${{ inputs.step }}" = "lines" ]; then python3 tools/radio_lines.py; else python3 tools/radio_voices.py; fi
+          case "${{ inputs.step }}" in
+            lines) python3 tools/radio_lines.py ;;
+            full) python3 tools/radio_tashkeel.py && python3 tools/radio_voices.py ;;
+            *) python3 tools/radio_voices.py ;;
+          esac
       - run: |
-          git add -f mirage/data/radio_lines.json || true
+          git add -A mirage/data/radio_lines.json mirage/audio/radio || true
           [ -d mirage/audio/radio ] && git add -f mirage/audio/radio || true
           git commit -qm "radio ${{ inputs.step }} [skip ci]" || exit 0
           git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main

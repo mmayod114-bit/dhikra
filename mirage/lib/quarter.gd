@@ -315,6 +315,27 @@ func canopy(z0: float, L: float) -> void:
 	var xw := X_STREET - 0.2
 	var zc := z0 + 34.0
 	var bay := 0
+	if Interact.hero(5691) != null:
+		# مظلات المستخدم الاحترافية (مقعّرة قليلًا ومتحركة): تغطي الشارع بتناوب النماذج
+		var ids := [5691, 5692, 5694, 5693, 5697, 5695, 5692, 5694]
+		var wd := {5691: 10.72, 5692: 9.02, 5693: 12.62, 5694: 9.4, 5695: 10.2, 5696: 14.0, 5697: 11.0}
+		var dp := {5691: 13.94, 5692: 12.47, 5693: 15.96, 5694: 12.5, 5695: 13.2, 5696: 16.0, 5697: 14.0}
+		var zz := z0 + 40.0
+		var k := 0
+		while zz < z0 + L - 52.0:
+			var id: int = ids[k % ids.size()]
+			var sc := minf(1.0, (2.0 * xw - 0.2) / float(wd[id]))
+			var n: Node3D = it.hero_place(P, id, Vector3(0.0, 6.9, zz), 0.0, sc)
+			if n != null:
+				for a in n.find_children("*", "AnimationPlayer", true, false):
+					var ap := a as AnimationPlayer
+					var al := ap.get_animation_list()
+					if al.size() > 0:
+						ap.get_animation(al[0]).loop_mode = Animation.LOOP_LINEAR
+						ap.play(al[0])
+			zz += float(dp[id]) * sc * 0.96
+			k += 1
+		return
 	while zc < z0 + L - 46.0:
 		var y0 := 8.4 + 0.5 * sin(bay * 1.7)
 		var bw := 7.5

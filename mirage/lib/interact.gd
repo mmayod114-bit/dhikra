@@ -327,6 +327,11 @@ static func hero(num: int) -> PackedScene:
 				for f in DirAccess.get_files_at(base):
 					if f.ends_with(".glb"):
 						_hero[int(f.split("_")[0])] = base + "/" + f
+		if DirAccess.dir_exists_absolute("res://models/canopy") or DirAccess.get_files_at("res://models/canopy").size() > 0:
+			for f3 in DirAccess.get_files_at("res://models/canopy"):
+				var ff := f3.replace(".remap", "").replace(".import", "")
+				if ff.ends_with(".glb"):
+					_hero[int(ff.split("_")[0])] = "res://models/canopy/" + ff
 		var ph := ["namaqualand_boulder_03", "namaqualand_boulder_05", "namaqualand_cliff_01", "namaqualand_rocks_01", "painted_wooden_bench", "painted_wooden_table", "painted_wooden_stool", "painted_wooden_cabinet", "planter_pot_clay", "planter_box_01", "othonna_cerarioides", "periwinkle_plant", "nettle_plant", "oil_tin"]
 		for d2 in DirAccess.get_directories_at("res://assets/lib"):
 			if not d2.begins_with("ph_"):
