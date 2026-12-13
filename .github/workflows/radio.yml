@@ -17,6 +17,7 @@ jobs:
           ALL_SECRETS: ${{ toJSON(secrets) }}
         run: |
           git config user.name g; git config user.email g@users.noreply.github.com
+          pip install -q edge-tts
           if [ "${{ inputs.step }}" = "lines" ]; then python3 tools/radio_lines.py; else python3 tools/radio_voices.py; fi
       - run: |
           git add -f mirage/data/radio_lines.json || true
