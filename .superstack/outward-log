@@ -291,3 +291,4 @@
 2026-12-13T04:42:40 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && sed -i 's/env.tonemap_exposure = 0.8/env.tonemap_expos
 2026-12-13T04:42:56 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && sed -i 's/env.tonemap_exposure = 0.8/env.tonemap_expos
 2026-12-13T04:43:11 gate=outward PASS-override verb=git push cmd=cd /home/claude/dhikra && sed -i 's/env.tonemap_exposure = 0.8/env.tonemap_expos
+2026-12-13T05:03:53 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
