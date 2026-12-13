@@ -1,39 +1,26 @@
 #!/usr/bin/env python3
-"""أصوات الراديو: محرّك edge-tts (أصوات عصبية عربية ذكورية، مجاني بلا مفتاح، ثوانٍ لكل جملة) افتراضيًا،
-وGemini TTS للجمل التي يُطلب فيها `--gemini`. المخرجات mirage/audio/radio/<مكان>_<n>.mp3
-يتخطى الموجود ويحفظ كل 40 ملفًا. الاستدعاء: python3 tools/radio_voices.py [--gemini]"""
-import asyncio, json, os, subprocess, sys
+"""أصوات الراديو بفصحى كلاسيكية موحّدة (Gemini TTS فقط، ذكورية، بلا لهجات): mirage/audio/radio/<مكان>_<n>.wav
+يتخطى الموجود، يحفظ كل 8 ملفات، ويُستأنف عند انقطاع الحصة."""
+import json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from gemini_tts import gemini_tts
+cap = int(sys.argv[1]) if len(sys.argv) > 1 else 10**6
 D = json.load(open("mirage/data/radio_lines.json", encoding="utf-8"))
-VOICES = ["ar-LY-OmarNeural", "ar-SA-HamedNeural", "ar-EG-ShakirNeural", "ar-AE-HamdanNeural", "ar-JO-TaimNeural",
-          "ar-KW-FahedNeural", "ar-QA-MoazNeural", "ar-OM-AbdullahNeural", "ar-TN-HediNeural", "ar-SY-LaithNeural", "ar-YE-SalehNeural"]
-TONE = {"تحذير": ("+10%", "-3Hz"), "إشاع": ("-4%", "-1Hz"), "فكاه": ("+4%", "+4Hz"), "أخبار": ("+0%", "+0Hz"), "سر": ("-10%", "-4Hz"), "مساعدة": ("+8%", "+2Hz")}
+V = ["Charon", "Orus", "Fenrir", "Alnilam", "Enceladus", "Iapetus", "Algieba", "Rasalgethi", "Umbriel", "Puck"]
+STYLE = ("اقرأ بصوت رجل بالغ عربي فصيح من العهد القديم، بفصحى كلاسيكية صافية بلا أي لهجة عامية ولا لكنة إقليمية، كأنه مذيع راديو وقور. "
+         "انطق كل حركات الإعراب داخل الجملة نطقًا واضحًا كاملًا، واجعل الوقف عند آخر كلمة بالسكون دون إتباع حركة. "
+         "أداء بشري طبيعي غير آلي، بنبرة تناسب الموضوع: ")
 os.makedirs("mirage/audio/radio", exist_ok=True)
-
-def tone(tp):
-    for k, v in TONE.items():
-        if k in tp: return v
-    return ("+0%", "+0Hz")
-
-async def one(text, voice, rate, pitch, out):
-    import edge_tts
-    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out)
-
-async def main():
-    made = 0
-    for pl, topics in D.items():
-        i = 0
-        for tp, lines in topics.items():
-            r, p = tone(tp)
-            for ln in lines:
-                i += 1
-                out = f"mirage/audio/radio/{pl}_{i}.mp3"
-                if os.path.exists(out) and os.path.getsize(out) > 1000: continue
-                try:
-                    await one(ln, VOICES[(i * 3 + len(tp)) % len(VOICES)], r, p, out)
-                    made += 1
-                except Exception as e:
-                    print("  فشل", out, str(e)[:100], flush=True)
-                if made and made % 40 == 0:
-                    subprocess.run("git add -f mirage/audio/radio && git commit -qm 'radio voices [skip ci]' && git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main", shell=True)
-    print("تم", made)
-asyncio.run(main())
+made = 0
+for pl, topics in D.items():
+    i = 0
+    for tp, lines in topics.items():
+        for ln in lines:
+            i += 1
+            out = f"mirage/audio/radio/{pl}_{i}.wav"
+            if os.path.exists(out) and os.path.getsize(out) > 1000: continue
+            if made >= cap: sys.exit(0)
+            if gemini_tts(ln, V[(i * 3 + len(tp)) % len(V)], STYLE + tp, out): made += 1
+            if made and made % 8 == 0:
+                subprocess.run("git add -f mirage/audio/radio && git commit -qm 'radio voices [skip ci]' && git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main", shell=True)
+print("تم", made)
