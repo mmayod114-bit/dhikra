@@ -18,4 +18,4 @@ jobs:
           git config user.name g; git config user.email g@users.noreply.github.com
           find mirage/audio/vendors -size 0 -delete
           git add -f mirage/audio/vendors && git commit -qm "vendor voices [skip ci]" || exit 0
-          git pull -q --rebase -X theirs origin main && git push -q origin HEAD:main
+          git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main

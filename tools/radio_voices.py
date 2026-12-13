@@ -20,4 +20,4 @@ for pl, topics in D.items():
             st = "ذكوري، فصحى كلاسيكية، صوت عبر جهاز راديو لاسلكي، بشري طبيعي بلا نبرة آلية، وقف بالسكون عند نهاية الجمل، نبرة تناسب الموضوع: " + tp
             if gemini_tts(ln, V[(i + len(tp)) % len(V)], st, out): made += 1
             if made and made % 8 == 0:
-                subprocess.run("git add -f mirage/audio/radio && git commit -qm 'radio voices [skip ci]' && git pull -q --rebase -X theirs origin main && git push -q origin HEAD:main", shell=True)
+                subprocess.run("git add -f mirage/audio/radio && git commit -qm 'radio voices [skip ci]' && git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main", shell=True)
