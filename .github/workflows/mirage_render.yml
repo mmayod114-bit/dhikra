@@ -63,11 +63,13 @@ jobs:
           if-no-files-found: warn
       - if: always()
         run: |
-          mkdir -p ci_out
-          ls -la /tmp/r_*.png > ci_out/shots_list.txt 2>&1 || true
-          cp /tmp/r_*.png ci_out/ 2>/dev/null || true
-          tail -40 /tmp/render.log > ci_out/render_tail.log 2>/dev/null || true
-          tail -10 /tmp/imp.log > ci_out/imp_tail.log 2>/dev/null || true
+          mkdir -p /tmp/out
+          ls -la /tmp/r_*.png > /tmp/out/shots_list.txt 2>&1 || true
+          cp /tmp/r_*.png /tmp/out/ 2>/dev/null || true
+          tail -40 /tmp/render.log > /tmp/out/render_tail.log 2>/dev/null || true
+          tail -10 /tmp/imp.log > /tmp/out/imp_tail.log 2>/dev/null || true
           git config user.name ci; git config user.email ci@users.noreply.github.com
+          git fetch -q origin main && git checkout -q -f -B main origin/main
+          mkdir -p ci_out && cp /tmp/out/* ci_out/
           git add -f ci_out && git commit -qm "ci render output [skip ci]" || exit 0
-          git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main
+          git push -q origin HEAD:main
