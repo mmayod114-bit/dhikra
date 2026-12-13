@@ -1,9 +1,3 @@
-       [0] mat (res://lib/matlib.gd:31)
-       [1] box (res://lib/quarter.gd:17)
-       [2] cart (res://lib/quarter.gd:105)
-       [3] _village (res://lib/village.gd:68)
-       [4] build_all (res://lib/village.gd:20)
-       [5] _ready (res://demo/mapview.gd:14)
 ERROR: Failed loading resource: res://assets/lib/rusty_metal_grid_4k/textures/rusty_metal_grid_nor_gl_4k.exr.
    at: _load (core/io/resource_loader.cpp:354)
    GDScript backtrace (most recent call first):
@@ -34,6 +28,12 @@ NPC Resident_54_Cargo_Hauler.glb true (113.039, 0.0, 501.5137)
 NPC Resident_60_Mini_Courier.glb true (-36.0, 0.0, 640.0)
 NPC Resident_63_Breach_Striker.glb true (-42.01939, 0.0, 643.4528)
 NPC Resident_66_Dune_Patrol.glb true (-41.96104, 0.0, 636.5137)
+SCRIPT ERROR: Invalid assignment of property or key 'visibility_fade_mode' with value of type 'int' on a base object of type 'MeshInstance3D'.
+          at: apply (res://lib/perf.gd:28)
+          GDScript backtrace (most recent call first):
+              [0] apply (res://lib/perf.gd:28)
+              [1] _ready (res://demo/mapview.gd:15)
+PERF {  }
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2568)
 ERROR: 2 resources still in use at exit (run with --verbose for details).
