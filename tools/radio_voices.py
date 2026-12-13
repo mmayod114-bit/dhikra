@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """أصوات الراديو: محرّك edge-tts (أصوات عصبية عربية ذكورية، مجاني بلا مفتاح، ثوانٍ لكل جملة) افتراضيًا،
-وGemini TTS للجمل التي يُطلب فيها `--gemini`. المخرجات mirage/audio/radio/<مكان>_<n>.wav
+وGemini TTS للجمل التي يُطلب فيها `--gemini`. المخرجات mirage/audio/radio/<مكان>_<n>.mp3
 يتخطى الموجود ويحفظ كل 40 ملفًا. الاستدعاء: python3 tools/radio_voices.py [--gemini]"""
 import asyncio, json, os, subprocess, sys
 D = json.load(open("mirage/data/radio_lines.json", encoding="utf-8"))
@@ -16,10 +16,7 @@ def tone(tp):
 
 async def one(text, voice, rate, pitch, out):
     import edge_tts
-    tmp = out + ".mp3"
-    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(tmp)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-ar", "24000", "-ac", "1", out], check=True)
-    os.remove(tmp)
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out)
 
 async def main():
     made = 0
@@ -29,7 +26,7 @@ async def main():
             r, p = tone(tp)
             for ln in lines:
                 i += 1
-                out = f"mirage/audio/radio/{pl}_{i}.wav"
+                out = f"mirage/audio/radio/{pl}_{i}.mp3"
                 if os.path.exists(out) and os.path.getsize(out) > 1000: continue
                 try:
                     await one(ln, VOICES[(i * 3 + len(tp)) % len(VOICES)], r, p, out)

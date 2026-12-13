@@ -53,7 +53,7 @@ static func pick(place: String) -> Array:
 	for tp in topics:
 		for ln in topics[tp]:
 			idx += 1
-			flat.append([ln, "res://audio/radio/%s_%d.wav" % [place, idx], tp])
+			flat.append([ln, "res://audio/radio/%s_%d.mp3" % [place, idx], tp])
 	var bag: Array = _bags.get(place, [])
 	if bag.is_empty():
 		bag = range(flat.size())
@@ -91,6 +91,8 @@ static func speak(holder: Node3D, place: String) -> float:
 	holder.add_child(lb)
 	var dur := clampf(float(String(p[0]).length()) * 0.085 + 1.5, 3.0, 9.0)
 	var path: String = p[1]
+	if not ResourceLoader.exists(path):
+		path = path.replace(".mp3", ".wav")
 	if ResourceLoader.exists(path):
 		var ap := AudioStreamPlayer3D.new()
 		ap.bus = "Radio"
