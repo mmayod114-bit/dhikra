@@ -12,6 +12,7 @@ func _ready() -> void:
 	var q := Quarter.new()
 	q.build(root, 90.0)
 	Village.build_all(root, self, [])
+	print("PERF ", Perf.apply(root))
 	World.build(self, World.footprint(root))
 	var cam := Camera3D.new()
 	cam.name = "Cam"

@@ -175,6 +175,7 @@ func _map() -> Vector3:
 	qt.build(root, 90.0)
 	inter.append_array(qt.it.inters)
 	Village.build_all(root, self, inter)
+	print("PERF ", Perf.apply(root))
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
 		sp = (spn as Node3D).global_position
