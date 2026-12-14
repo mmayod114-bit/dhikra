@@ -1,5 +1,5 @@
        [1] box (res://lib/quarter.gd:17)
-       [2] cart (res://lib/quarter.gd:105)
+       [2] cart (res://lib/quarter.gd:107)
        [3] _village (res://lib/village.gd:68)
        [4] build_all (res://lib/village.gd:20)
        [5] _ready (res://demo/mapview.gd:14)
@@ -8,7 +8,7 @@ ERROR: Failed loading resource: res://assets/lib/rusty_metal_grid_4k/textures/ru
    GDScript backtrace (most recent call first):
        [0] mat (res://lib/matlib.gd:31)
        [1] cyl (res://lib/quarter.gd:35)
-       [2] barrel (res://lib/quarter.gd:92)
+       [2] barrel (res://lib/quarter.gd:94)
        [3] _village (res://lib/village.gd:69)
        [4] build_all (res://lib/village.gd:20)
        [5] _ready (res://demo/mapview.gd:14)
@@ -17,7 +17,7 @@ ERROR: Failed loading resource: res://assets/lib/rusty_metal_grid_4k/textures/ru
    GDScript backtrace (most recent call first):
        [0] mat (res://lib/matlib.gd:33)
        [1] cyl (res://lib/quarter.gd:35)
-       [2] barrel (res://lib/quarter.gd:92)
+       [2] barrel (res://lib/quarter.gd:94)
        [3] _village (res://lib/village.gd:69)
        [4] build_all (res://lib/village.gd:20)
        [5] _ready (res://demo/mapview.gd:14)
@@ -33,7 +33,7 @@ NPC Resident_54_Cargo_Hauler.glb true (113.039, 0.0, 501.5137)
 NPC Resident_60_Mini_Courier.glb true (-36.0, 0.0, 640.0)
 NPC Resident_63_Breach_Striker.glb true (-42.01939, 0.0, 643.4528)
 NPC Resident_66_Dune_Patrol.glb true (-41.96104, 0.0, 636.5137)
-PERF { "meshes": 10252, "ranged": 9722, "noshadow": 5913, "lights": 44 }
+PERF { "meshes": 10066, "ranged": 9525, "noshadow": 5893, "lights": 40 }
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2568)
 ERROR: 2 resources still in use at exit (run with --verbose for details).
