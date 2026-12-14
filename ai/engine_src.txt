@@ -1,0 +1,235 @@
+
+##### exr/dwa
+
+thirdparty/tinyexr/tinyexr.h:3682:                             const std::vector<size_t> &channel_offset_list) {
+  if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {  // PIZ
+#if TINYEXR_USE_PIZ
+    if ((width == 0) || (num_lines == 0) || (pixel_data_size == 0)) {
+thirdparty/tinyexr/tinyexr.h:3825: 
+  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS ||
+             compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
+    // Allocate original data size.
+thirdparty/tinyexr/tinyexr.h:3826:   } else if (compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS ||
+             compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
+    // Allocate original data size.
+    std::vector<unsigned char> outBuf(static_cast<size_t>(width) *
+thirdparty/tinyexr/tinyexr.h:4589:         if (err) {
+          (*err) = "Unknown compression type.";
+        }
+        return TINYEXR_ERROR_UNSUPPORTED_FORMAT;
+thirdparty/tinyexr/tinyexr.h:5146:   int num_scanline_blocks = 1;
+  if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
+    num_scanline_blocks = 16;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+thirdparty/tinyexr/tinyexr.h:5148:     num_scanline_blocks = 16;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+    num_scanline_blocks = 32;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
+thirdparty/tinyexr/tinyexr.h:5985:   int num_scanline_blocks = 1;
+  if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
+    num_scanline_blocks = 16;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+thirdparty/tinyexr/tinyexr.h:5987:     num_scanline_blocks = 16;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+    num_scanline_blocks = 32;
+  } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
+thirdparty/tinyexr/tinyexr.h:7198: 
+  } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
+    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
+#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
+thirdparty/tinyexr/tinyexr.h:7199:   } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
+    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
+#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
+    std::vector<unsigned char> block(mz_compressBound(
+thirdparty/tinyexr/tinyexr.h:7253: 
+  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+#if TINYEXR_USE_PIZ
+    unsigned int bufLen =
+thirdparty/tinyexr/tinyexr.h:7443:   int num_scanlines = 1;
+  if (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
+    num_scanlines = 16;
+  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+thirdparty/tinyexr/tinyexr.h:7445:     num_scanlines = 16;
+  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+    num_scanlines = 32;
+  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
+thirdparty/tinyexr/tinyexr.h:7705: #if !TINYEXR_USE_PIZ
+      if (exr_headers[i]->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
+        SetErrorMessage("PIZ compression is not supported in this build",
+                        err);
+
+##### image_loader_tinyexr
+
+thirdparty/tinyexr/tinyexr.h:81: //   #define TINYEXR_IMPLEMENTATION
+//   #include "tinyexr.h"
+//
+//
+thirdparty/tinyexr/tinyexr.h:704: //  Issue #46. Please include your own zlib-compatible API header before
+//  including `tinyexr.h`
+//#include "zlib.h"
+#endif
+thirdparty/tinyexr/tinyexr.h:760: 
+namespace tinyexr {
+
+#if __cplusplus > 199711L
+thirdparty/tinyexr/tinyexr.h:764: // C++11
+typedef uint64_t tinyexr_uint64;
+typedef int64_t tinyexr_int64;
+#else
+thirdparty/tinyexr/tinyexr.h:765: typedef uint64_t tinyexr_uint64;
+typedef int64_t tinyexr_int64;
+#else
+// Although `long long` is not a standard type pre C++11, assume it is defined
+thirdparty/tinyexr/tinyexr.h:773: #endif
+typedef unsigned long long tinyexr_uint64;
+typedef long long tinyexr_int64;
+#ifdef __clang__
+thirdparty/tinyexr/tinyexr.h:774: typedef unsigned long long tinyexr_uint64;
+typedef long long tinyexr_int64;
+#ifdef __clang__
+#pragma clang diagnostic pop
+thirdparty/tinyexr/tinyexr.h:926: #if 0
+static void inline cpy8(tinyexr::tinyexr_uint64 *dst_val, const tinyexr::tinyexr_uint64 *src_val) {
+  unsigned char *dst = reinterpret_cast<unsigned char *>(dst_val);
+  const unsigned char *src = reinterpret_cast<const unsigned char *>(src_val);
+thirdparty/tinyexr/tinyexr.h:941: 
+static void inline swap8(tinyexr::tinyexr_uint64 *val) {
+#if TINYEXR_LITTLE_ENDIAN
+  (void)val;
+thirdparty/tinyexr/tinyexr.h:945: #else
+  tinyexr::tinyexr_uint64 tmp = (*val);
+  unsigned char *dst = reinterpret_cast<unsigned char *>(val);
+  unsigned char *src = reinterpret_cast<unsigned char *>(&tmp);
+thirdparty/tinyexr/tinyexr.h:1165:   memcpy(&data_len, marker, sizeof(uint32_t));
+  tinyexr::swap4(reinterpret_cast<unsigned int *>(&data_len));
+
+  if (data_len == 0) {
+thirdparty/tinyexr/tinyexr.h:1206:   int outLen = len;
+  tinyexr::swap4(&outLen);
+  out->insert(out->end(), reinterpret_cast<unsigned char *>(&outLen),
+              reinterpret_cast<unsigned char *>(&outLen) + sizeof(int));
+thirdparty/tinyexr/tinyexr.h:1230: struct HeaderInfo {
+  std::vector<tinyexr::ChannelInfo> channels;
+  std::vector<EXRAttribute> attributes;
+
+thirdparty/tinyexr/tinyexr.h:1304: 
+    tinyexr_int64 data_len = static_cast<tinyexr_int64>(data.size()) -
+                             (p - reinterpret_cast<const char *>(data.data()));
+    if (data_len < 0) {
+
+##### headless exit on script error
+
+scene/main/scene_tree.h:371: 
+	void quit(int p_exit_code = EXIT_SUCCESS);
+
+	_FORCE_INLINE_ double get_physics_process_time() const { return physics_process_time; }
+scene/main/scene_tree.cpp:877: 
+void SceneTree::quit(int p_exit_code) {
+	_THREAD_SAFE_METHOD_
+
+scene/main/scene_tree.cpp:880: 
+	OS::get_singleton()->set_exit_code(p_exit_code);
+	_quit = true;
+}
+scene/main/scene_tree.cpp:1894: 	ClassDB::bind_method(D_METHOD("get_frame"), &SceneTree::get_frame);
+	ClassDB::bind_method(D_METHOD("quit", "exit_code"), &SceneTree::quit, DEFVAL(EXIT_SUCCESS));
+
+	ClassDB::bind_method(D_METHOD("set_physics_interpolation_enabled", "enabled"), &SceneTree::set_physics_interpolation_enabled);
+editor/editor_shell.h:641: 	/// Shuts the editor down with the given exit code.
+	virtual void _exit_editor(int p_exit_code);
+
+	/// Opens the export template management dialog.
+editor/editor_shell.cpp:1426: 
+void EditorShell::_exit_editor(int p_exit_code) {
+	exiting = true;
+	waiting_for_first_scan = false;
+editor/editor_shell.cpp:1438: 
+	get_tree()->quit(p_exit_code);
+}
+
+editor/export/editor_export_platform.cpp:2383: 	String out;
+	int exit_code = -1;
+
+	if (OS::get_singleton()->is_stdout_verbose()) {
+editor/export/editor_export_platform.cpp:2393: 
+	Error err = OS::get_singleton()->execute(ssh_path, args, &out, &exit_code, true);
+	if (out.is_empty()) {
+		print_verbose(vformat("Exit code: %d", exit_code));
+editor/export/editor_export_platform.cpp:2395: 	if (out.is_empty()) {
+		print_verbose(vformat("Exit code: %d", exit_code));
+	} else {
+		print_verbose(vformat("Exit code: %d, Output: %s", exit_code, out.replace("\r\n", "\n")));
+editor/export/editor_export_platform.cpp:2397: 	} else {
+		print_verbose(vformat("Exit code: %d, Output: %s", exit_code, out.replace("\r\n", "\n")));
+	}
+	if (r_out) {
+editor/export/editor_export_platform.cpp:2404: 		return err;
+	} else if (exit_code != 0) {
+		if (!out.is_empty()) {
+			print_line(out);
+editor/export/editor_export_platform.cpp:2473: 	String out;
+	int exit_code = -1;
+
+	if (OS::get_singleton()->is_stdout_verbose()) {
+editor/export/editor_export_platform.cpp:2483: 
+	Error err = OS::get_singleton()->execute(scp_path, args, &out, &exit_code, true);
+	if (err != OK) {
+		return err;
+
+##### android export
+
+editor/editor_shell.cpp:1093: 						Ref<EditorExportPreset> export_preset = EditorExport::get_singleton()->get_export_preset(i);
+						if (export_preset->get_platform()->get_class_name() == "EditorExportPlatformAndroid" && (bool)export_preset->get("gradle_build/use_gradle_build")) {
+							choose_android_export_profile->add_item(export_preset->get_name(), i);
+							String gradle_build_directory = export_preset->get("gradle_bu
+editor/export/project_export.cpp:1261: 	const Dictionary &fd_option = export_pck_zip->get_selected_options();
+	bool export_debug = fd_option.get(TTR("Export With Debug"), true);
+	bool export_as_patch = fd_option.get(TTR("Export As Patch"), true);
+
+editor/export/project_export.cpp:1264: 
+	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
+	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_as_patch", export_as_patch);
+
+editor/export/project_export.cpp:1269: 		if (export_as_patch) {
+			platform->export_zip_patch(current, export_debug, p_path);
+		} else {
+			platform->export_zip(current, export_debug, p_path);
+editor/export/project_export.cpp:1271: 		} else {
+			platform->export_zip(current, export_debug, p_path);
+		}
+	} else if (p_path.ends_with(".pck")) {
+editor/export/project_export.cpp:1275: 		if (export_as_patch) {
+			platform->export_pack_patch(current, export_debug, p_path);
+		} else {
+			platform->export_pack(current, export_debug, p_path);
+editor/export/project_export.cpp:1277: 		} else {
+			platform->export_pack(current, export_debug, p_path);
+		}
+	} else {
+editor/export/project_export.cpp:1364: 	Dictionary fd_option = export_project->get_selected_options();
+	bool export_debug = fd_option.get(TTR("Export With Debug"), true);
+
+	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
+editor/export/project_export.cpp:1366: 
+	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
+
+	Error err = platform->export_project(current, export_debug, current->get_export_path(), 0);
+editor/export/project_export.cpp:1368: 
+	Error err = platform->export_project(current, export_debug, current->get_export_path(), 0);
+	result_dialog_log->clear();
+	if (err != ERR_SKIP) {
+editor/export/project_export.cpp:1858: 
+	export_project->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
+	export_pck_zip->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
+	export_pck_zip->add_option(TTR("Export As Patch"), Vector<Stri
+editor/export/project_export.cpp:1859: 	export_project->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
+	export_pck_zip->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
+	export_pck_zip->add_option(TTR("Export As Patch"), Vector<Strin
+main/main.cpp:4006: 	Vector<String> patches;
+	bool export_debug = false;
+	bool export_pack_only = false;
+	bool install_android_build_template = false;
+main/main.cpp:4103: 				_export_preset = E->next()->get();
+				export_debug = true;
+			} else if (E->get() == "--export-pack") {
+				ERR_FAIL_COND_V_MSG(!editor && !found_project, EXIT_FAILURE, "Please provide a valid project path when exporting, aborting.");
