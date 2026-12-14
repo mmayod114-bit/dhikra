@@ -41,6 +41,7 @@ jobs:
           rsync -a --exclude assets --exclude .godot --exclude demo mirage/ /tmp/lite/
           mkdir -p /tmp/lite/assets
           cp -r mirage/assets/machines /tmp/lite/assets/ || true
+          cp mirage/assets/manifest.json /tmp/lite/assets/
           cp mirage/assets/*.glb mirage/assets/*.png mirage/assets/*.hdr mirage/assets/*.exr /tmp/lite/assets/ 2>/dev/null || true
           cd mirage
           while read f; do [ -f "$f" ] && cp --parents "$f" /tmp/lite/ || true; done < ../tools/apk_used.txt
@@ -49,6 +50,8 @@ jobs:
           sudo apt-get install -y -qq imagemagick >/dev/null
           cd /tmp/lite
           find assets -type f \( -iname '*.png' -o -iname '*.jpg' \) -size +300k -print0 | xargs -0 -P4 -I{} mogrify -resize '1024x1024>' {}
+          pip install -q OpenEXR numpy pillow
+          python3 $GITHUB_WORKSPACE/tools/exr_to_png.py /tmp/lite
           cp $GITHUB_WORKSPACE/tools/export_presets_android.cfg export_presets.cfg
           du -sh /tmp/lite; df -h / | tail -1
       - name: engine, templates, android sdk
