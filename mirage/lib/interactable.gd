@@ -14,7 +14,6 @@ signal message(text: String)
 
 var current_state: State = State.CLOSED
 var is_busy: bool = false
-static var scrap: int = 0
 
 func _ready() -> void:
 	collision_layer = Phys.LAYER_INTERACTIVE

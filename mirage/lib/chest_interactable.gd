@@ -37,7 +37,7 @@ func interact(by: Node3D) -> bool:
 		tw.tween_property(lid_node, "rotation:x", target_rad, transition_duration)
 		await tw.finished
 	
-	Interactable.scrap += scrap_reward
+	Interact.scrap += scrap_reward
 	emit_signal("message", "تم العثور على خردة معدنية")
 	
 	change_state(State.COMPLETED)

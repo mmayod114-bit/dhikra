@@ -95,6 +95,9 @@ func _ready() -> void:
 	_player(sp)
 	_ui()
 
+var _we: WorldEnvironment = null
+var _sun: DirectionalLight3D = null
+
 func _env() -> void:
 	var we := WorldEnvironment.new()
 	var en := Environment.new()
@@ -113,6 +116,7 @@ func _env() -> void:
 	en.fog_density = 0.0025
 	we.environment = en
 	add_child(we)
+	_we = we
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-35), 0)
 	sun.light_energy = 1.25
@@ -120,6 +124,7 @@ func _env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
+	_sun = sun
 
 func _gp(mr: Node, nm: String) -> Vector3:
 	var n: Node = mr.find_child(nm, true, false)
@@ -175,6 +180,11 @@ func _map() -> Vector3:
 	qt.build(root, 90.0)
 	inter.append_array(qt.it.inters)
 	Village.build_all(root, self, inter)
+	Live.setup(self, _we, _sun)
+	for cp in [Vector3(-4.2, 0, 140), Vector3(4.2, 0, 172), Vector3(-4.2, 0, 206), Vector3(73.5, 0, 338), Vector3(-111.5, 0, 413), Vector3(118.5, 0, 508), Vector3(-36.5, 0, 643)]:
+		Live.chest(root, cp, randf() * TAU, self, inter, 15 + randi() % 20)
+	if Live.quests != null:
+		Live.quests.start("clock")
 	print("PERF ", Perf.apply(root))
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
