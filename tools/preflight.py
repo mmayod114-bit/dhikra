@@ -37,6 +37,15 @@ if os.path.exists(R):
 else:
     print("  (Redot غير موجود محليًا: تخطّي)")
 
+step("تشغيل تجريبي للمشهد (يكشف أخطاء وقت التشغيل: خصائص خاطئة، null...)")
+if os.path.exists(R):
+    try:
+        o = subprocess.run([R, "--headless", "--path", M, "--quit-after", "90"], capture_output=True, text=True, timeout=240)
+        rt = [l for l in (o.stdout + o.stderr).splitlines() if "SCRIPT ERROR" in l]
+        for l in rt[:3]: bad.append("تشغيل: " + l[:180])
+    except subprocess.TimeoutExpired:
+        bad.append("تشغيل: انتهت المهلة")
+
 step("المسارات res://")
 ok_ext = (".gd", ".json", ".gdshader", ".tscn", ".wav", ".glb", ".png", ".hdr", ".exr", ".jpg")
 for f in gd:
