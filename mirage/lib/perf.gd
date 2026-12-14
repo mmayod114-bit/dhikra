@@ -25,7 +25,7 @@ static func apply(root: Node) -> Dictionary:
 		if r > 0.0:
 			g.visibility_range_end = r
 			g.visibility_range_end_margin = r * 0.12
-			g.visibility_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			st["ranged"] += 1
 		if sz < 1.2 and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
