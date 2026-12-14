@@ -16,7 +16,7 @@ R = "mmayod114-bit/dhikra"
 os.chdir(pathlib.Path(__file__).resolve().parent.parent)
 TRAILER = ["-m", "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
            "-m", "Claude-Session: https://claude.ai/code/session_01BGmLsSjBwGNqs1CsaeoxYi"]
-WF = {"render": "mirage_render", "ai": "ai_team", "models": "polyhaven_models", "guard": "ai_guard", "voices": "vendor_voices", "radio": "radio"}
+WF = {"render": "mirage_render", "ai": "ai_team", "models": "polyhaven_models", "guard": "ai_guard", "voices": "vendor_voices", "radio": "radio", "apk": "mirage_apk"}
 
 def sh(*a, check=False):
     r = subprocess.run(a, capture_output=True, text=True)

@@ -1,0 +1,104 @@
+name: mirage-apk
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: release tags
+        default: "assets55 assets556 assets5 assestsii assets5566 assetsiii"
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - name: restore assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo rm -rf /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL || true
+          n=0
+          for t in ${{ inputs.tags }}; do
+            rm -rf /tmp/zips; mkdir -p /tmp/zips
+            gh release download "$t" -D /tmp/zips --clobber -p '*.zip' -p '*.exr' -p '*.hdr' || true
+            if [ "$t" = assetsiii ]; then
+              for z in /tmp/zips/*.zip; do n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x; find /tmp/x -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x; done
+            else
+              python3 tools/pack_assets.py /tmp/zips || true
+            fi
+            rm -rf /tmp/zips
+          done
+          git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
+          cat /tmp/core/district.glb.part* > mirage/assets/district.glb
+          cat /tmp/core/iii_a.tgz.part* | tar -xz -C /tmp/core && cp -r /tmp/core/iii_a500 /tmp/core/iii_a600 mirage/assets/lib/
+          tar -xzf /tmp/core/machines.tgz -C mirage
+          find mirage/assets/lib -name '*.blend' -delete
+          df -h / | tail -1
+      - name: build lite tree
+        run: |
+          mkdir -p /tmp/lite
+          rsync -a --exclude assets --exclude .godot --exclude demo mirage/ /tmp/lite/
+          mkdir -p /tmp/lite/assets
+          cp -r mirage/assets/machines /tmp/lite/assets/ || true
+          cp mirage/assets/*.glb mirage/assets/*.png mirage/assets/*.hdr mirage/assets/*.exr /tmp/lite/assets/ 2>/dev/null || true
+          cd mirage
+          while read f; do [ -f "$f" ] && cp --parents "$f" /tmp/lite/ || true; done < ../tools/apk_used.txt
+          cd ..
+          rm -rf mirage/assets
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          cd /tmp/lite
+          find assets -type f \( -iname '*.png' -o -iname '*.jpg' \) -size +300k -print0 | xargs -0 -P4 -I{} mogrify -resize '1024x1024>' {}
+          cp $GITHUB_WORKSPACE/tools/export_presets_android.cfg export_presets.cfg
+          du -sh /tmp/lite; df -h / | tail -1
+      - name: engine, templates, android sdk
+        run: |
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+          curl -sL -o t.tpz https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_export_templates.tpz
+          unzip -q t.tpz -d /tmp/tpl; V=$(cat /tmp/tpl/templates/version.txt); echo "templates $V"
+          mkdir -p ~/.local/share/redot/export_templates/$V; cp -r /tmp/tpl/templates/* ~/.local/share/redot/export_templates/$V/
+          ls ~/.local/share/redot/export_templates/$V | head -30
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;35.0.1" "platforms;android-35" "cmdline-tools;latest" "platform-tools" >/dev/null 2>&1 || true
+          keytool -genkeypair -keystore /tmp/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/redot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/redot/editor_settings-26.3.tres
+      - name: import, smoke, export
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          cd /tmp/lite
+          timeout 3000 $GITHUB_WORKSPACE/redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true
+          tail -3 /tmp/imp.log
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          timeout 600 xvfb-run -a $GITHUB_WORKSPACE/redot.linuxbsd.editor.x86_64 --path . --rendering-driver opengl3 --quit-after 240 > /tmp/smoke.log 2>&1 || true
+          grep -a "SCRIPT ERROR\|Failed loading\|PERF" /tmp/smoke.log | head -10 || true
+          timeout 3000 $GITHUB_WORKSPACE/redot.linuxbsd.editor.x86_64 --headless --path . --export-debug Android /tmp/mirage_test.apk > /tmp/export.log 2>&1 || true
+          tail -15 /tmp/export.log
+          ls -la /tmp/mirage_test.apk
+      - name: verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          ls -la /tmp/mirage_test.apk | tee /tmp/apk_report.txt
+          $BT/apksigner verify --print-certs /tmp/mirage_test.apk 2>&1 | head -3 | tee -a /tmp/apk_report.txt
+          $BT/aapt dump badging /tmp/mirage_test.apk 2>&1 | grep -a "package:\|native-code\|sdkVersion" | tee -a /tmp/apk_report.txt
+          S=$(stat -c%s /tmp/mirage_test.apk)
+          if [ "$S" -lt 2000000000 ]; then
+            gh release delete mirage-apk-test -y --cleanup-tag 2>/dev/null || true
+            gh release create mirage-apk-test /tmp/mirage_test.apk --title "المنقب تجريبي" --notes "APK تجريبي" && echo released | tee -a /tmp/apk_report.txt
+          else echo "APK أكبر من 2GB" | tee -a /tmp/apk_report.txt; fi
+      - if: always()
+        run: |
+          mkdir -p /tmp/out
+          cp /tmp/apk_report.txt /tmp/out/ 2>/dev/null || true
+          tail -40 /tmp/export.log > /tmp/out/apk_export_tail.log 2>/dev/null || true
+          grep -a "SCRIPT ERROR\|Failed loading\|PERF" /tmp/smoke.log | head -20 > /tmp/out/apk_smoke.log 2>/dev/null || true
+          tail -5 /tmp/imp.log > /tmp/out/apk_imp_tail.log 2>/dev/null || true
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git fetch -q origin main && git checkout -q -f -B main origin/main
+          mkdir -p ci_out && cp /tmp/out/* ci_out/
+          git add -f ci_out && git commit -qm "apk build report [skip ci]" || exit 0
+          git push -q origin HEAD:main

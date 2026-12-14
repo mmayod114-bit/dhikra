@@ -56,7 +56,7 @@ for f in gd:
             bad.append(f"مسار مفقود {p} في {os.path.relpath(f, M)}")
 
 step("فحص مسارات العمل (actionlint)")
-MINE = ("mirage_render", "radio", "vendor_voices", "ai_team", "polyhaven_models", "ai_guard")
+MINE = ("mirage_render", "mirage_apk", "radio", "vendor_voices", "ai_team", "polyhaven_models", "ai_guard")
 wf = sorted(os.path.join(ROOT, ".github/workflows", f) for f in os.listdir(os.path.join(ROOT, ".github/workflows")) if f.endswith(".yml") and f[:-4] in MINE)
 try:
     o = subprocess.run(["actionlint", "-shellcheck=", "-pyflakes="] + wf, capture_output=True, text=True, timeout=120)
