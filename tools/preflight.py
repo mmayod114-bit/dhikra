@@ -14,6 +14,8 @@ def step(n): print("▸", n, flush=True)
 step("حارس الذكاء")
 r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/ai_guard.py")], capture_output=True, text=True)
 if r.returncode: bad.append("ai_guard: " + r.stdout.strip()[:200])
+r2 = subprocess.run([sys.executable, os.path.join(ROOT, "tools/shariah_ban.py")], capture_output=True, text=True, cwd=ROOT)
+if r2.returncode: bad.append("شرعي: " + r2.stdout.strip()[:300])
 
 gd = []
 for d, _, fs in os.walk(M):
