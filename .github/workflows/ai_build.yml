@@ -1,0 +1,31 @@
+name: ai-build
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: spec name in tools/ai_specs
+        default: phys_interactables
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: engine
+        run: |
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+      - name: write module
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: python3 tools/ai_build.py "${{ inputs.spec }}" 2>&1 | tee /tmp/build.log
+      - if: always()
+        run: |
+          git config user.name ai-build; git config user.email ai-build@users.noreply.github.com
+          mkdir -p ci_out; cp /tmp/build.log ci_out/ai_build_${{ inputs.spec }}.log || true
+          git add -f ci_out || true
+          git add -f mirage/lib || true
+          git commit -qm "ai-build ${{ inputs.spec }} [skip ci]" || exit 0
+          git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main

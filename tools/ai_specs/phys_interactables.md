@@ -1,0 +1,9 @@
+وحدة: نظام فيزياء وتفاعل بمعيار Unreal للمدينة (آلات فقط، بلا بشر).
+أنشئ الملفات التالية في mirage/lib/:
+1) phys.gd (class_name Phys): ثوابت طبقات التصادم (WORLD=1, PLAYER=2, INTERACTIVE=4, PUSHABLE=8, BREAKABLE=16, PROBE=32, AGENT=64) وماسكات جاهزة، ودوال ثابتة: make_static_box(parent,size,pos)->StaticBody3D، make_pushable(parent,mesh_or_node,mass,size)->RigidBody3D بخصائص (damping, continuous_cd, can_sleep, physics material بالاحتكاك/الارتداد)، وclamp_velocity لمنع التنفق.
+2) interactable.gd (class_name Interactable extends Node3D): حالات enum State {LOCKED, CLOSED, OPENING, OPEN, CLOSING, BROKEN, ACTIVE, COMPLETED}، إشارات interaction_started(by) وinteraction_completed(by) وstate_changed(old,new)، دوال can_interact(by)->bool وget_interaction_prompt()->String (عربي) وinteract(by)->bool، قفل أفعال بحيث لا يمكن التفاعل أثناء الانتقال (Tween) ولا تكرار سريع، وقيمة export لمدة الانتقال والوزن.
+3) door_interactable.gd (class_name DoorInteractable extends Interactable): باب بمفصل يدور بـ Tween بتسارع ثقيل، مصادمة مغلقة تُعطَّل عند الفتح، مفتاح اختياري (required_key:String) وقفل، يرسل الإشارات.
+4) chest_interactable.gd (class_name ChestInteractable): صندوق يُفتح بغطاء يدور ويعطي خردة scrap (يزيد Interact.scrap الساكن) مرة واحدة ثم COMPLETED.
+5) breakable_interactable.gd (class_name BreakableInteractable): جرّة/صندوق يتكسّر عند ضربة قوية (impulse عتبة) أو تفاعل: يستبدل المجسم بقطع صغيرة RigidBody3D ببقاء محدود ثم تُحرَّر، بلا دم، مع صوت اختياري عبر مسار AudioStream export.
+6) pushable_interactable.gd (class_name PushableInteractable): جسم يُدفع بحالة ACTIVE وقفل ثقل، يوقف الاهتزاز عند السكون.
+قيود التكامل: لا تعتمد على أي صنف آخر في المشروع إلا Interact.scrap (متغير ساكن int موجود)؛ أرسل الرسائل عبر إشارة message(text) في Interactable (المضيف يربطها). لا get_node بمسارات مخترعة. لا تخصيصات داخل _process؛ استعمل Tween وإشارات.

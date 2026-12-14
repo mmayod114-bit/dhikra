@@ -192,4 +192,5 @@ def main():
     p.write_text("\n".join(out), encoding="utf8")
     print(p.read_text(encoding="utf8")[:3000])
 
-main()
+if __name__ == "__main__":
+    main()
