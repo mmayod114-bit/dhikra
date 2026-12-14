@@ -1,8 +1,8 @@
--rw-r--r-- 1 runner runner 2408316829 Dec 14 10:04 /tmp/mirage_test.apk
+-rw-r--r-- 1 runner runner 549963769 Dec 14 10:18 /tmp/mirage_test.apk
 WARNING: A restricted method in java.lang.System has been called
 WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 package: name='com.mirage.miner' versionCode='1' versionName='0.1-test' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 sdkVersion:'24'
 native-code: 'arm64-v8a'
-APK أكبر من 2GB
+released
