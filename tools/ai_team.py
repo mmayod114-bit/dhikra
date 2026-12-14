@@ -15,6 +15,7 @@ ROLES = {
   "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
   "research": ("gemini", "باحث الويب", "أنت باحث. أجب بنقاط قصيرة عن أحدث ممارسات Godot 4.5 للأداء على الهاتف وللعالم المفتوح وأمثلة جاهزة على GitHub."),
   "engine": ("gemini", "مهندس المحرك", "أنت مهندس محرك Redot/Godot 4.5 مفتوح المصدر (C++). اقرأ احتياجاتنا ومقتطفات المصدر المرفقة، وقدّم لكل حاجة: السبب الجذري، وأصغر تعديل آمن كـ diff جاهز (الملف/الدالة)، أو بديلًا بلا بناء محرك إن كان أرخص، مع الخطر والاختبار. لا تخترع رموزًا غير موجودة في المقتطفات؛ إن نقصك ملف فاذكره بالاسم."),
+  "audit": ("gemini", "المدقق الشامل", "أنت مدقق كود أول وكبير مهندسي ألعاب Redot/Godot 4.5. افحص كل الكود المرفق فعلًا سطرًا سطرًا. اكتب تقريرًا طويلًا مفصّلًا بالعربية داخل الرسالة نفسها: (1) أخطاء حقيقية مؤكدة (ملف ودالة وسطر وسبب وإصلاح بكود)، (2) خطر الأداء على الهاتف، (3) مشاكل فيزياء وتصادم وتنفق، (4) فجوات الواقعية والتفاعل، (5) ميزات ناقصة قوية مرتبة بالأثر مع كود جاهز لأهمها. لا تخترع رموزًا غير موجودة؛ استشهد بالأسطر."),
   "review": ("gemini", "مراجع الكود", "أنت مراجع كود GDScript صارم. راجع الكود المرفق فعليًا واذكر اسم الدالة والسطر. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
 }
 
@@ -56,8 +57,8 @@ def _gem_models(k):
     try:
         with urllib.request.urlopen(f"https://generativelanguage.googleapis.com/v1beta/models?key={k}&pageSize=200", timeout=60) as r:
             ms = json.load(r).get("models", [])
-        names = [m["name"].split("/")[-1] for m in ms if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m["name"] and "image" not in m["name"] and "tts" not in m["name"]]
-        return sorted(names, reverse=True)[:5]
+        names = [m["name"].split("/")[-1] for m in ms if "generateContent" in m.get("supportedGenerationMethods", []) and ("flash" in m["name"] or ("pro" in m["name"] and os.environ.get("GEM_PRO"))) and "image" not in m["name"] and "tts" not in m["name"]]
+        return sorted(names, key=lambda n: ("pro" not in n, n), reverse=False)[:6] if os.environ.get("GEM_PRO") else sorted(names, reverse=True)[:5]
     except Exception:
         return []
 
@@ -99,7 +100,7 @@ def _ask_gemini_key(k, system, prompt, images=()):
             parts.append({"inline_data": {"mime_type": "image/png" if pth.suffix == ".png" else "image/jpeg", "data": base64.b64encode(pth.read_bytes()).decode()}})
     for m in _gem_models(k) + ["gemini-3.8-flash"]:
         r = post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={k}", {},
-                 {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": parts}]})
+                 {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": parts}], "generationConfig": {"maxOutputTokens": 60000}})
         try:
             return r["candidates"][0]["content"]["parts"][0]["text"]
         except Exception:
@@ -169,6 +170,12 @@ def main():
         if r not in ROLES: continue
         prov, title, role_sys = ROLES[r]
         prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review",) else "")
+        if r == "audit":
+            allc = ""
+            for f in sorted(pathlib.Path("mirage").rglob("*.gd")):
+                if "assets" in f.parts: continue
+                allc += f"\n\n===== {f} =====\n" + f.read_text(encoding="utf8")
+            prompt += "\n\n--- كود اللعبة كاملًا ---\n" + allc[:600000]
         if r == "engine":
             ex = "".join(pathlib.Path(f).read_text(encoding="utf8") + "\n" for f in ("tools/engine_needs.md", "ai/MANDATE.md") if pathlib.Path(f).exists())
             ex += pathlib.Path("ai/engine_src.txt").read_text(encoding="utf8") if pathlib.Path("ai/engine_src.txt").exists() else ""
