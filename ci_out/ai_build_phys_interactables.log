@@ -1,0 +1,3 @@
+جولة 1: 6 ملف، أخطاء: 3
+جولة 2: 6 ملف، أخطاء: 0
+نجح: mirage/lib/phys.gd, mirage/lib/interactable.gd, mirage/lib/door_interactable.gd, mirage/lib/chest_interactable.gd, mirage/lib/breakable_interactable.gd, mirage/lib/pushable_interactable.gd
