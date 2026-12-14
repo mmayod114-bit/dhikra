@@ -1,0 +1,8 @@
+MON 16:23:29 mem_used=896 free=4605 load=0.52 top=Runner.Worker:136484
+MON 16:23:59 mem_used=3456 free=1838 load=1.72 top=ffmpeg:2139632
+MON 16:24:30 mem_used=3849 free=1444 load=2.86 top=ffmpeg:2540964
+MON 16:25:00 mem_used=3915 free=1376 load=3.52 top=ffmpeg:2618968
+MON 16:25:30 mem_used=4071 free=1219 load=4.43 top=ffmpeg:2781428
+MON 16:26:00 mem_used=4225 free=1064 load=4.50 top=ffmpeg:2933856
+MON 16:26:30 mem_used=4403 free=885 load=4.68 top=ffmpeg:3107396
+MON 16:27:00 mem_used=4429 free=858 load=4.39 top=ffmpeg:3122856
