@@ -14,6 +14,7 @@ ROLES = {
   "story": ("gemini", "كاتب القصة والحوار", "أنت كاتب حوار وقصة. اكتب حوارات قصيرة لآلات المدينة ونصوص مخطوطات ومهام جانبية (هدف، مكافأة)، بالفصحى الطبيعية، كل سطر ≤120 حرفًا."),
   "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
   "research": ("gemini", "باحث الويب", "أنت باحث. أجب بنقاط قصيرة عن أحدث ممارسات Godot 4.5 للأداء على الهاتف وللعالم المفتوح وأمثلة جاهزة على GitHub."),
+  "engine": ("gemini", "مهندس المحرك", "أنت مهندس محرك Redot/Godot 4.5 مفتوح المصدر (C++). اقرأ احتياجاتنا ومقتطفات المصدر المرفقة، وقدّم لكل حاجة: السبب الجذري، وأصغر تعديل آمن كـ diff جاهز (الملف/الدالة)، أو بديلًا بلا بناء محرك إن كان أرخص، مع الخطر والاختبار. لا تخترع رموزًا غير موجودة في المقتطفات؛ إن نقصك ملف فاذكره بالاسم."),
   "review": ("gemini", "مراجع الكود", "أنت مراجع كود GDScript صارم. راجع الكود المرفق فعليًا واذكر اسم الدالة والسطر. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
 }
 
@@ -168,6 +169,10 @@ def main():
         if r not in ROLES: continue
         prov, title, role_sys = ROLES[r]
         prompt = body + ("\n\n--- main.gd (مقتطع) ---\n" + code if r in ("review",) else "")
+        if r == "engine":
+            ex = "".join(pathlib.Path(f).read_text(encoding="utf8") + "\n" for f in ("tools/engine_needs.md", "ai/MANDATE.md") if pathlib.Path(f).exists())
+            ex += pathlib.Path("ai/engine_src.txt").read_text(encoding="utf8") if pathlib.Path("ai/engine_src.txt").exists() else ""
+            prompt += "\n\n--- احتياجاتنا + الميثاق + مقتطفات مصدر المحرك ---\n" + ex[:85000]
         if prov == "zai":
             ans = ask_zai(role_sys + "\n\n" + RULES, prompt)
             if ans.startswith("⚠"):

@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: engine source excerpts
+        run: |
+          git clone -q --depth 1 https://github.com/Redot-Engine/redot-engine /tmp/re || true
+          python3 tools/engine_extract.py || true
       - name: run roles
         env:
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
@@ -21,5 +25,5 @@ jobs:
       - name: commit report
         run: |
           git config user.name "ai-team"; git config user.email "ai-team@users.noreply.github.com"
-          git add ai/report.md && git commit -qm "ai-team report [skip ci]" || exit 0
+          git add ai/report.md ai/engine_src.txt && git commit -qm "ai-team report [skip ci]" || exit 0
           git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main
