@@ -339,6 +339,25 @@ func canopy(z0: float, L: float) -> void:
 						ap.play(al[0])
 			zz += float(dp[id]) * sc * 0.96
 			k += 1
+		# تناسق مع المباني: عارضتان جانبيتان تربطان المظلات بالواجهات + حبال عرضية بفوانيس وأعلام ملوّنة
+		var zs := z0 + 40.0
+		var ze := zz
+		for sd in [-1.0, 1.0]:
+			box(Vector3(0.28, 0.32, ze - zs), Vector3(sd * (xw - 0.1), 7.0, (zs + ze) * 0.5), "dark_wood", 0.6, 0.0, false)
+		var tz := zs + 2.0
+		var ci := 0
+		while tz < ze - 1.0:
+			box(Vector3(2.0 * xw - 0.3, 0.05, 0.05), Vector3(0.0, 6.55, tz), "dark_wood", 0.6, 0.0, false)
+			for lx in [-0.55, 0.0, 0.55]:
+				var lp := Vector3(lx * xw, 5.95, tz)
+				box(Vector3(0.02, 0.6, 0.02), lp + Vector3(0, 0.3, 0), "dark_wood", 0.6, 0.0, false)
+				sph(0.17, lp, glow, Vector3(1, 1.35, 1))
+			var fm := tint_mat("Fabric079", 1.0, cols[ci % cols.size()])
+			for fx in [-0.8, -0.3, 0.3, 0.8]:
+				var fl := box(Vector3(0.3, 0.5, 0.02), Vector3(fx * xw, 6.2, tz + 2.0), "Fabric079", 0.5, 0.0, false)
+				fl.material_override = fm
+			ci += 1
+			tz += 4.0
 		return
 	while zc < z0 + L - 46.0:
 		var y0 := 8.4 + 0.5 * sin(bay * 1.7)
