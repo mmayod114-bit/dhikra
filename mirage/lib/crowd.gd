@@ -118,3 +118,34 @@ func _spawn(e: Dictionary) -> void:
 	tw.tween_property(h, "rotation:y", atan2(p0.x - p1.x, p0.z - p1.z), 0.5)
 	tw.tween_property(h, "position", p0, maxf(dd / float(e["spd"]), 0.2))
 	tw.tween_interval(randf_range(0.8, 2.5))
+
+
+# حركات حيّة للمقيم: يلتفت، يميل للأمام كمن يفحص، ينحني تحية، يقفز قفزة صغيرة، يدور بمسح المكان
+func _gestures(n: Node3D) -> void:
+	var tw := n.create_tween().set_loops()
+	tw.tween_interval(randf_range(0.5, 4.0))
+	var k := randi() % 5
+	match k:
+		0:
+			tw.tween_property(n, "rotation:y", deg_to_rad(randf_range(25, 55)), 0.5).set_trans(Tween.TRANS_SINE)
+			tw.tween_interval(0.6)
+			tw.tween_property(n, "rotation:y", deg_to_rad(-randf_range(25, 55)), 0.9).set_trans(Tween.TRANS_SINE)
+			tw.tween_interval(0.5)
+			tw.tween_property(n, "rotation:y", 0.0, 0.5)
+		1:
+			tw.tween_property(n, "rotation:x", deg_to_rad(14), 0.5).set_trans(Tween.TRANS_SINE)
+			tw.tween_interval(1.1)
+			tw.tween_property(n, "rotation:x", 0.0, 0.5)
+		2:
+			tw.tween_property(n, "rotation:x", deg_to_rad(22), 0.35)
+			tw.tween_interval(0.5)
+			tw.tween_property(n, "rotation:x", 0.0, 0.45)
+		3:
+			tw.tween_property(n, "position:y", 0.35, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(n, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(n, "position:y", 0.2, 0.14)
+			tw.tween_property(n, "position:y", 0.0, 0.16)
+		_:
+			tw.tween_property(n, "rotation:y", TAU, 2.4).set_trans(Tween.TRANS_SINE)
+			tw.tween_callback(func(): n.rotation.y = 0.0)
+	tw.tween_interval(randf_range(1.0, 5.0))

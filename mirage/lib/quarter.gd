@@ -62,6 +62,8 @@ func house(pos: Vector3, rot: float, w: float, d: float, h: float, walls: String
 	hb.roof_mat = roof
 	hb.detail = detail
 	hb.build(n, false, true)
+	if detail and w >= 5.0 and d >= 5.0:
+		Furnish.fill(n, w, d, ["majlis", "library", "workshop", "dining"][rng.randi() % 4], rng)
 
 
 func tint_mat(base: String, uv: float, col: Color) -> StandardMaterial3D:
