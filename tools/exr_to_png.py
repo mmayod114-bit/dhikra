@@ -5,6 +5,7 @@ import json, os, sys
 import numpy as np, OpenEXR
 from PIL import Image
 root = sys.argv[1]
+MAXS = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
 mp = os.path.join(root, "assets/manifest.json")
 man = json.load(open(mp))
 skip = {v.replace("res://", "") for v in man.get("hdri", {}).values()}
@@ -21,7 +22,7 @@ for dp, dn, fn in os.walk(os.path.join(root, "assets")):
             print("SKIP", rel, str(e)[:80]); continue
         if a.ndim == 2: a = np.stack([a] * 3, -1)
         a = a[..., :3]
-        k = max(1, max(a.shape[:2]) // 1024)
+        k = max(1, max(a.shape[:2]) // MAXS)
         if k > 1:
             h, w = (a.shape[0] // k) * k, (a.shape[1] // k) * k
             a = a[:h, :w].reshape(h // k, k, w // k, k, 3).mean((1, 3))

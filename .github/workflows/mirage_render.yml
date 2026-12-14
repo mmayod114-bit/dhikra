@@ -37,6 +37,10 @@ jobs:
           ls mirage/assets/machines | head -3
           find mirage/assets/lib -name '*.blend' -delete
           du -sh mirage/assets/lib; df -h / | tail -1
+      - name: exr to png (خرائط EXR المضغوطة بـDWA لا يقرؤها المحرك)
+        run: |
+          pip install -q OpenEXR numpy pillow
+          python3 tools/exr_to_png.py mirage 2048
       - uses: actions/cache@v4
         with:
           path: mirage/.godot
