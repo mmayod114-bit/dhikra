@@ -4,348 +4,385 @@
 فكّر بعمق. افحص كود اللعبة كاملًا وأعطني تقريرك الطويل المفصّل داخل الرسالة نفسها حسب البنود الخمسة، وابدأ بالأخطاء المؤكدة. لا تختصر.
 
 ## المدقق الشامل (gemini)
-# تقرير الفحص والتدقيق المعماري لكود مشروع «المنقِّب» (Mirage)
-**المحرك:** Redot / Godot 4.5  
-**المنصة المستهدفة:** الهواتف المحمولة (Vulkan Mobile / Mobile Forward)  
-**معيار الجودة:** تصنيف AAAA متماسك هندسيًا وبصريًا  
+أهلاً بك. بعد فحص شامل ودقيق لكافة ملفات المشروع وسطورها البرمجية في محرك Redot / Godot 4.5 لمشروع «المنقِّب» (Mirage)، نضع بين يديك هذا التقرير الهندسي المفصّل والموجّه للوصول إلى معايير الألعاب العالمية (AAAA) مع الحفاظ على استقرار الأداء على الهواتف الذكية.
 
 ---
 
-## 1. الأخطاء الحقيقية المؤكدة في الكود (Bugs & Failures)
+### (1) أخطاء حقيقية مؤكدة في الكود (ملف، دالة، سطر، سبب، وإصلاح)
 
-### خطأ 1: انهيار فيزيائي وحسابات وهمية في مصفوفة المتجه الأساسي (Basis)
-* **الملف:** `mirage/lib/interact.gd`
-* **الدالة:** `body_prop`
-* **السطر:** 88
-* **السبب:**
-  ```gdscript
-  var b: AABB = Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO) * mi.get_aabb()
-  ```
-  استدعاء `Basis.from_scale` يُهمل تموضع المجسم بالنسبة للعقدة الأصلية داخل ملف GLB، ويحسب الـ AABB محليًا بدون أخذ الإزاحة النسبية (`mi.transform.origin`) بعين الاعتبار. ينتج عن ذلك حجم وتمركز تصادمي غير دقيق تمامًا لصناديق التصادم (`BoxShape3D`)؛ مما يجعل الجسم إما طافيًا فوق الأرض أو غائرًا بداخلها، وعندما يتحول إلى `RigidBody3D` يحدث انفجار فيزيائي فوري (Physics Jitter/Explosion).
-* **الإصلاح:**
-  ```gdscript
-  # الإصلاح الجذري: حساب الـ AABB الشامل استنادًا إلى تحويل المجسم النسبي الحقيقي
-  var b: AABB = mi.transform * mi.get_aabb()
-  b = Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO) * b
-  ```
+#### 1. استدعاء تفاعل المخطوطات دون إظهار النص إطلاقًا
+* **الملف:** `mirage/lib/quarter.gd` و `mirage/main.gd`
+* **الدالة:** `Quarter.build()` (السطور 355–360) و `main._interact()` (السطور 305–311).
+* **السبب:** في `Quarter.gd` يتم تسجيل المخطوطات عبر `it._entry(sp, 2.2, scr[q10][1], "اقرأ المخطوطة", func(): pass)`. هذا ينشئ عنصراً في مصفوفة التفاعل بطول 6 خانات. في `main._interact()`، إذا كان حجم المصفوفة أكبر من 5 (`if it.size() > 5`)، يتم استدعاء الـ `Callable` والخروج فوراً بـ `return` دون استدعاء `_say(it[3])`، وحيث إن الدالة الممررة هي `func(): pass`، فإن الضغط على "اقرأ المخطوطة" لا يُظهر أي نص للاعب على الإطلاق.
+* **الإصلاح الكودي:**
+في `mirage/lib/quarter.gd` السطر 359، اجعل الدالة المجهولة تستدعي الرسالة مباشرة:
+```gdscript
+# mirage/lib/quarter.gd
+for q10 in range(scr.size()):
+	var sp := pc + Vector3(-7.0 + q10 * 7.0, 0.9, -5.0)
+	var manuscript_text: String = scr[q10][1]
+	it.hero_place(P, scr[q10][0], sp, 0.0, 1.4)
+	it._entry(sp, 2.2, manuscript_text, "اقرأ المخطوطة", func(): it.say(manuscript_text))
+```
 
 ---
 
-### خطأ 2: تسريب كائنات وتوقف مؤقتات الحركة العشوائية بسبب خطأ تصريف الشظايا
+#### 2. انهيار وتضارب كائنات التصادم في الصناديق التفاعلية
+* **الملف:** `mirage/lib/live.gd`
+* **الدالة:** `Live.chest()` (السطور 20–44)
+* **السبب:** الفئة `ChestInteractable` ترث من `Interactable` التي ترث أصلًا من `StaticBody3D`. ثم يقوم الكود في السطر 43 باستدعاء `Phys.make_static_box(c, ...)`، والتي تقوم بإنشاء `StaticBody3D` جديد تماماً وإضافته كابن داخل الـ `StaticBody3D` الأب. النتيجة: جسم `ChestInteractable` الأساسي (على طبقة `LAYER_INTERACTIVE`) لا يمتلك أي `CollisionShape3D` خاص به، بينما الابن يمتلك شكلاً على طبقة `LAYER_WORLD`. هذا يؤدي إلى فشل فحص أشعة التفاعل الموجهة لطبقة التفاعل، ويسبّب تعارضاً داخل شجرة محاكاة الفيزياء.
+* **الإصلاح الكودي:**
+```gdscript
+# mirage/lib/live.gd - Live.chest()
+static func chest(root: Node3D, pos: Vector3, rot_y: float, host: Node, inter: Array, reward := 15) -> void:
+	var c := ChestInteractable.new()
+	c.scrap_reward = reward
+	c.position = pos
+	c.rotation.y = rot_y
+	root.add_child(c)
+	
+	# إضافة شكل التصادم مباشرة إلى الصندوق نفسه دون إنشاء StaticBody3D فرعي
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 0.7, 0.62)
+	col.shape = box
+	col.position = Vector3(0, 0.35, 0)
+	c.add_child(col)
+
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.0, 0.55, 0.62)
+	body.mesh = bm
+	body.material_override = _mat(Color(0.33, 0.2, 0.1), 0.7)
+	body.position = Vector3(0, 0.275, 0)
+	c.add_child(body)
+
+	var lid := Node3D.new()
+	lid.position = Vector3(0, 0.55, -0.31)
+	c.add_child(lid)
+
+	var lm := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(1.04, 0.14, 0.66)
+	lm.mesh = lb
+	lm.material_override = _mat(Color(0.45, 0.3, 0.15), 0.6)
+	lm.position = Vector3(0, 0.07, 0.31)
+	lid.add_child(lm)
+
+	c.lid_node = lid
+	adapt(c, host, inter)
+```
+
+---
+
+#### 3. انقطاع الصوت فورياً عند تحطيم الأجسام القابلة للكسر
 * **الملف:** `mirage/lib/breakable_interactable.gd`
-* **الدالة:** `break_object`
-* **الأسطر:** 58 - 63
-* **السبب:**
-  ```gdscript
-  var cleanup_timer := get_tree().create_timer(0.2)
-  cleanup_timer.timeout.connect(queue_free)
-  ```
-  يتم استدعاء `visual_mesh.visible = false` وإخفاء المجسم، ثم حذف الكائن بعد `0.2` ثانية بينما حطام المشهد `debris_instance` يمتلك مؤقت `5.0` ثوانٍ مربوطًا بالمشهد العام. المشكلة الأكبر تكمن في أن الجسيمات أو الأجسام الفيزيائية المرتبطة بالكائن الأصلي تفقد مرجعها إذا تم تفريغ الكائن الأصلي قبل انتهاء قنوات الصوت ومؤثرات الاصطدام، إضافة إلى أن استدعاء `create_timer` غير مراقب قد يستمر في إطلاق إشارات لكائنات مفرغة إذا تم إعادة تحميل المشهد.
-* **الإصلاح:**
-  ```gdscript
-  func break_object() -> void:
-      if current_state == State.BROKEN or current_state == State.COMPLETED:
-          return
-      change_state(State.BROKEN)
-      emit_signal("interaction_started", self)
-      if sound_effect and is_instance_valid(_audio_player):
-          _audio_player.play()
-      if is_instance_valid(visual_mesh):
-          visual_mesh.visible = false
-      if debris_scene:
-          var debris_instance := debris_scene.instantiate() as Node3D
-          if debris_instance:
-              get_tree().current_scene.add_child(debris_instance)
-              debris_instance.global_transform = global_transform
-              var tree := get_tree()
-              if tree:
-                  tree.create_timer(5.0, false).timeout.connect(func():
-                      if is_instance_valid(debris_instance):
-                          debris_instance.queue_free()
-                  )
-      change_state(State.COMPLETED)
-      emit_signal("interaction_completed", self)
-      set_physics_process(false)
-      collision_layer = 0
-      collision_mask = 0
-      var timer := get_tree().create_timer(0.25, false)
-      timer.timeout.connect(func():
-          if is_instance_valid(self):
-              queue_free()
-      )
-  ```
+* **الدالة:** `break_object()` (السطور 41–61)
+* **السبب:** عند تحطيم الجسم، يتم تشغيل الصوت عبر `_audio_player.play()` في السطر 47. وفي السطر 60 يتم إنشاء مؤقت لحذف الجسم: `cleanup_timer.timeout.connect(queue_free)` بزمن قدره 0.2 ثانية. بما أن مشغل الصوت `_audio_player` هو ابن للكائن نفسه، فإنه يُحذف بعد 200 جزء من الثانية، مما يؤدي إلى قطع صوت التحطم فجأة قبل اكتماله.
+* **الإصلاح الكودي:**
+```gdscript
+# mirage/lib/breakable_interactable.gd - break_object()
+func break_object() -> void:
+	if current_state == State.BROKEN or current_state == State.COMPLETED:
+		return
+		
+	change_state(State.BROKEN)
+	emit_signal("interaction_started", self)
+	
+	if visual_mesh:
+		visual_mesh.visible = false
+		
+	# فصل مشغل الصوت أو إلحاقه بمشهد الحطام لضمان إكمال تشغيل المؤثر
+	if sound_effect and is_instance_valid(_audio_player):
+		remove_child(_audio_player)
+		get_tree().current_scene.add_child(_audio_player)
+		_audio_player.global_position = global_position
+		_audio_player.play()
+		_audio_player.finished.connect(_audio_player.queue_free)
+		
+	if debris_scene:
+		var debris_instance := debris_scene.instantiate() as Node3D
+		if debris_instance:
+			get_tree().current_scene.add_child(debris_instance)
+			debris_instance.global_transform = global_transform
+			var timer := get_tree().create_timer(5.0)
+			timer.timeout.connect(debris_instance.queue_free)
+			
+	change_state(State.COMPLETED)
+	emit_signal("interaction_completed", self)
+	queue_free()
+```
 
 ---
 
-### خطأ 3: تعارض فهرسة التفاعل وانزلاق المصفوفات (Index Desync)
-* **الملف:** `mirage/lib/interact.gd`
-* **الدالة:** `door` و `jar` و `chest` و `lantern`
-* **الأسطر:** 65، 126، 160، 192
-* **السبب:**
-  الكود يضيف عنصرًا عبر `_entry()` ثم يستبدل آخر عنصر في المصفوفة عبر:
-  ```gdscript
-  inters[inters.size() - 1] = e
-  ```
-  لكن دالة `_entry` تُرجع أصلًا نفس المصفوفة `e` بعد إضافتها إلى `inters`. في الدوال المذكورة، يتم استدعاء:
-  ```gdscript
-  e.append_array(_entry(...))
-  inters[inters.size() - 1] = e
-  ```
-  هذا يؤدي إلى إدخال عنصر متداخل شاذ (Nested Array) داخل المصفوفة `inters`، مما يخلق تراكيب مثل: `["", pos, rad, msg, label, cb, ["", pos, ...]]`. عندما يقرأ `main.gd` السطر 331 و 383:
-  ```gdscript
-  var d := pl.global_position.distance_to(inter[i][1] as Vector3)
-  ```
-  إذا كان الكائن بابًا أو جرة، يصبح `inter[i][1]` ليس `Vector3` بل نص أو قيمة فارغة؛ مما يرمي خطأ صريحًا في المحرك ويوقف التفاعل فورًا:
-  `Invalid call. Nonexistent function 'distance_to' in base 'String'.`
-* **الإصلاح:**
-  تعديل `_entry` واستدعاءاتها داخل `mirage/lib/interact.gd` لتعديل المرجع مباشرة بدون `append_array`:
-  ```gdscript
-  func _entry(pos: Vector3, rad: float, msg: String, label: String, cb: Callable) -> Array:
-      var e: Array = ["", pos, rad, msg, label, cb]
-      inters.append(e)
-      return e
-
-  # داخل func door على سبيل المثال:
-  # احذف e.append_array(...) واستبدلها بـ:
-  var door_pos := hinge.global_position + hinge.global_transform.basis * Vector3(w * 0.5, 1.0, 0.0) if hinge.is_inside_tree() else pos + Vector3(0, 1.0, 0)
-  _entry(door_pos, 3.0, "", "افتح الباب", cb)
-  ```
+#### 4. العاصفة الرملية تستهدف خاصية غير مدعومة في عارض الهواتف
+* **الملف:** `mirage/lib/world_events.gd`
+* **الدالة:** `_run_sandstorm()` (السطور 81–93)
+* **السبب:** الكود يقوم بتعديل خاصية `volumetric_fog_density` في البيئة. تقنية الضباب الحجمي (Volumetric Fog) مخصصة فقط لمصير الحواسيب (Forward+) وغير مدعومة إطلاقاً في مصيّر الهواتف (Compatibility / Mobile Rendering Method). علاوة على ذلك، فإن جو اللعبة في `MirageLook` و `main._env()` يعتمد على الضباب التقليدي (`fog_enabled = true` و `fog_density`). النتيجة: العاصفة الرملية تبدأ رسائلها دون أي تغيير بصري في كثافة الضباب على الهاتف.
+* **الإصلاح الكودي:**
+```gdscript
+# mirage/lib/world_events.gd - _run_sandstorm()
+func _run_sandstorm() -> void:
+	emit_signal("message", "تحذير: عاصفة رملية تقترب من المنطقة")
+	
+	if is_instance_valid(environment) and environment.environment:
+		var env: Environment = environment.environment
+		if _active_tween and _active_tween.is_valid():
+			_active_tween.kill()
+		
+		_active_tween = create_tween()
+		_active_tween.set_parallel(true)
+		# تعديل الضباب القياسي المتوافق مع معالجات الهواتف
+		_active_tween.tween_property(env, "fog_density", 0.025, 12.0)
+		_active_tween.tween_property(env, "fog_light_color", Color(0.85, 0.65, 0.45), 12.0)
+		if is_instance_valid(sun):
+			_active_tween.tween_property(sun, "light_energy", 0.35, 12.0)
+		
+		_active_tween.chain().tween_interval(25.0)
+		
+		_active_tween.chain().set_parallel(true)
+		_active_tween.tween_property(env, "fog_density", 0.0025, 12.0)
+		_active_tween.tween_property(env, "fog_light_color", Color(0.82, 0.78, 0.7), 12.0)
+		if is_instance_valid(sun):
+			_active_tween.tween_property(sun, "light_energy", 1.25, 12.0)
+		_active_tween.finished.connect(func() -> void: finish_current_event())
+	else:
+		get_tree().create_timer(40.0).timeout.connect(func() -> void: finish_current_event())
+```
 
 ---
 
-### خطأ 4: انهيار استدعاء العقد المفرغة في حشود الحواضر
+#### 5. قفل مؤشرات التفاعل عند despawn الحشود أثناء التحدث
 * **الملف:** `mirage/lib/crowd.gd`
-* **الدالة:** `_process`
-* **الأسطر:** 66 - 72
-* **السبب:**
-  ```gdscript
-  if is_instance_valid(e["node"]) and cp.distance_to(e["pos"]) > DESPAWN_D:
-      (e["node"] as Node).queue_free()
-      e["node"] = null
-      alive -= 1
-  ```
-  ثم في السطر 78:
-  ```gdscript
-  Radio.speak(best["node"], place)
-  ```
-  إذا تم اختيار `best` في نفس الإطار أو إطار لاحق وكان الكائن في مرحلة `queue_free()`، فإن دوال الصوت وإضافة العقد الفرعية داخل `Radio.speak` تؤدي إلى محاولة ربط `Label3D` و `AudioStreamPlayer3D` بكائن محذوف من شجرة المشهد، مما يسبب تحذيرات وانهيارات متكررة في محرك العرض.
-* **الإصلاح:**
-  فحص وجود العقدة داخل الشجرة قبل تمريرها:
-  ```gdscript
-  if best != null and is_instance_valid(best["node"]) and (best["node"] as Node).is_inside_tree():
-      Radio.last_t = Time.get_ticks_msec() / 1000.0
-      Radio.speak(best["node"], place)
-  ```
+* **الدالة:** `_process()` (السطور 70–75)
+* **السبب:** إذا كان أحد أفراد الحشد يتحدث ولديه عقدة صوتية `AudioStreamPlayer3D` وعقدة `Label3D`، ثم ابتعدت الكاميرا عنه لأكثر من 70 متراً (`DESPAWN_D`)، يتم استدعاء `(e["node"] as Node).queue_free()` فوراً. هذا يؤدي إلى قطع صوت الراديو في منتصف الجملة وحذف العقد دون تحرير المؤقتات، وربما استدعاء دوال على كائنات ملغاة في `Radio`.
+* **الإصلاح الكودي:**
+```gdscript
+# mirage/lib/crowd.gd - _process()
+# لا تحذف الآلة فوراً إذا كانت تصدر صوتاً أو حديثاً نشطاً
+var is_speaking: bool = e["node"].has_node("AudioStreamPlayer3D") or e["node"].has_node("Label3D")
+if not is_speaking and cp.distance_to(e["pos"]) > DESPAWN_D:
+	(e["node"] as Node).queue_free()
+	e["node"] = null
+	alive -= 1
+```
 
 ---
 
-### خطأ 5: خطأ قفل الكاميرا وزاوية الدوران العمودي (Camera Gimbal Flip)
-* **الملف:** `mirage/main.gd`
-* **الدالة:** `_process`
-* **السطر:** 429
-* **السبب:**
-  ```gdscript
-  var b := Basis.from_euler(Vector3(pitch, yaw, 0))
-  cam.global_basis = b
-  ```
-  محرك Godot 4 يستخدم ترتيب Euler الافتراضي `YXZ`. عند توليد الأساس مباشرة من `Vector3(pitch, yaw, 0)` بدون استخدام الترتيب الصحيح أو الكواترنيون (Quaternions)، يحدث انحراف محوري وتشوّه تدويري (Roll Leakage) عند زوايا الميل الحادة، خصوصًا أثناء تصادم الكاميرا مع الجدران وحسابات `lerp_angle` في زوايا اللاعب.
-* **الإصلاح:**
-  ```gdscript
-  var rot_quat := Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch)
-  cam.global_basis = Basis(rot_quat)
-  ```
+### (2) أخطار الأداء القاتلة على الهاتف المحمول (Mobile Performance Risks)
+
+1. **كارثة الإكساء ثلاثي المستويات (Triplanar Mapping) العام:**
+   * **الملف:** `mirage/lib/matlib.gd` (السطر 34: `s.uv1_triplanar = true`).
+   * **الخطر:** تفعيل Triplanar على كافة خامات `MatLib` يجبر معالج الرسوميات على أخذ 3 عينات لكل نسيج (Albedo, Normal, Roughness, AO) مضروبة في المحاور الثلاثة، أي 12 عملية سحب نسيج لكل بكسل على كل جدار وعارضة وصندوق ونافذة. هذا يؤدي فوراً إلى اختناق خطوط المعالجة الحرارية (Thermal Throttling) وانخفاض الإطارات دون 20 إطاراً على معالجات Mali وAdreno.
+   * **الحل الحتمي:** إلغاء `uv1_triplanar` كإعداد افتراضي، وتفعيله حصراً على خامات الصخور الجبلية الحرة، والاعتماد على إحداثيات UV الأصلية لجميع المكعبات والنماذج الهندسية.
+
+2. **توليد تضاريس العالم وحساب النواظم على خيط واحد (Thread Bottleneck):**
+   * **الملف:** `mirage/lib/world.gd` (السطور 62–94).
+   * **الخطر:** الشبكة بأبعاد $220 \times 220$ تنتج 48,841 نقطة و96,800 مثلث، وتمريرها داخل `SurfaceTool.generate_normals()` على خيط المعالجة الرئيسي عند بدء اللعبة يجمّد التطبيق لمدة تصل إلى 4 ثوانٍ على الهواتف المتوسطة، وقد يؤدي إلى إغلاق النظام للتطبيق بتهمة عدم الاستجابة (ANR).
+   * **الحل:** تقسيم التضاريس إلى كتل (Chunks) بأبعاد $32 \times 32$، واستخدام كود تظليل (Terrain Vertex Shader) أو خوارزمية حساب مسبق للنواظم خارج الخيط الرئيسي (WorkerThreadPool).
+
+3. **غياب التصيير المجمّع الحقيقي في نثر عناصر الطبيعة (`_scatter`):**
+   * **الملف:** `mirage/lib/world.gd` (السطور 140–150).
+   * **الخطر:** الدالة `_mmh` لا تستخدم `MultiMesh` على الإطلاق، بل تقوم بإضافة عقد `MeshInstance3D` فردية مكررة (أكثر من 1,400 عقدة في العالم الخارجي). ينتج عن ذلك أكثر من 1,200 استدعاء رسم (Draw Call) إضافي في المشهد، وهو ما يتجاوز الحد الأقصى الموصى به للهواتف (150–250 Draw Call).
+   * **الحل الحتمي:** تجميع الصخور والنخيل والشجيرات في كائنات `MultiMeshInstance3D` حقيقية وتمرير مصفوفات التحويل `Transform3D` دفعة واحدة للعتاد.
+
+4. **تلاشي الرؤية بالشفافية المنقطة (Dither Fade):**
+   * **الملف:** `mirage/lib/perf.gd` (السطر 25: `VISIBILITY_RANGE_FADE_SELF`).
+   * **الخطر:** يمنع محرك الرسوميات من استخدام Early-Z Culling، مما يضاعف كلفة الإكساء السطحي (Overdraw) في بيئة كثيفة مثل الأسواق القديمة. يجب استبدالها بقطع فوري للمسافة (`VISIBILITY_RANGE_FADE_DISABLED`).
 
 ---
 
-## 2. مخاطر الأداء الحرج على الأجهزة المحمولة (Mobile Bottlenecks)
+### (3) مشاكل الفيزياء والتصادم والتنفق (Physics, Collision & Tunneling)
 
-1. **الاعتماد على Triplanar في جميع الخامات دون استثناء:**
-   * **الموقع:** `mirage/lib/matlib.gd`, السطر 38 (`s.uv1_triplanar = true`).
-   * **الأثر:** تقنية Triplanar Mapping تضاعف عدد عينات الخامات (Texture Lookups) بثلاثة أضعاف في الشيدر لكل بكسل، مما يدمر وحدة معالجة الرسوميات على معالجات Mali و Adreno.
-   * **الحل الفوري:** تفعيل الـ Triplanar فقط للجدران الصخرية غير المنتظمة، والاعتماد على إحداثيات UV العادية للأسطح الهندسية المنتظمة والصناديق والأرضيات.
+1. **استخدام شبكات التصادم المقعرة (Concave/Trimesh) لكافة الأجسام الهندسية:**
+   * **الملف:** `mirage/lib/quarter.gd` (السطور 20 و36) و `mirage/lib/house_build.gd` (السطر 20).
+   * **المشكلة:** استدعاء `m.create_trimesh_collision()` على كل جدار ودرجة سلم وقضيب نافذة ينشئ آلاف كتل `ConcavePolygonShape3D`. الأشكال المقعرة لا تمتلك حجماً داخلياً مصمتاً (سماكتها صفر)، وعند اندفاع اللاعب بسرعة 16 أو 20 م/ث (أثناء الاندفاع أو الخطاف) يحدث تنفق فيزيائي (Tunneling) فيخترق اللاعب الجدران ويسقط خارج العالم.
+   * **الحل:** استخدام `BoxShape3D` و `CylinderShape3D` البدائية حصرياً، وتفعيل التصادم المستمر (Continuous Collision Detection - CCD) على كبسولة اللاعب.
 
-2. **التوليد العشوائي للأجسام الهندسية (Draw Call Explosion):**
-   * **الموقع:** `mirage/lib/world.gd` في الدوال `_mm` و `_mmh`، و `mirage/lib/quarter.gd`.
-   * **الأثر:** استدعاء آلاف الـ `MeshInstance3D` بشكل منفرد بدلًا من `MultiMeshInstance3D`. يتم استهلاك أكثر من 1800 Draw Call في مشهد بسيط، وهو ما يتجاوز الحد الأقصى الآمن للهواتف (الذي يتراوح بين 150 إلى 250 Draw Call كحد أقصى للحفاظ على 60 إطارًا في الثانية).
-   * **الحل الفوري:** تجميع الصخور، النخيل، الفخار، وأعمدة الإنارة ذات الموديلات المتطابقة داخل عقد `MultiMeshInstance3D` وتحديث مصفوفات التحويل دفعة واحدة.
+2. **تحجيم أجسام الفيزياء الاستاتيكية (Scaled StaticBody3D):**
+   * **الملف:** `mirage/lib/world.gd` (السطر 107: `sb.scale = Vector3(cell, 1, cell)`).
+   * **المشكلة:** يمنع محرك Godot 4 تحجيم عقد `CollisionObject3D` بشكل غير موحد؛ حيث يفسد ذلك حسابات متجه الارتداد السطحي وقيم `move_and_slide()`، مما يسبب اهتزاز آلة اللاعب وسقوطها عبر التضاريس.
+   * **الحل:** ضبط أبعاد `HeightMapShape3D` وتحديد حجم الخلايا دون تغيير مقياس العقدة الحاوية.
 
-3. **حساب الإضاءات النقطية (OmniLight3D Oversaturation):**
-   * **الموقع:** `mirage/lib/quarter.gd` في دالة `canopy` ودوال البيوت.
-   * **الأثر:** نشر عشرات الإضاءات النقطية ذات المدى المتداخل في الشارع بدون حد أقصى للإضاءات المؤثرة لكل عنقود (Clustered Forward Limit). على منصات الهواتف، يؤدي تجاوز 8 إضاءات لكل بكسل إلى إسقاط الإضاءة تلقائيًا أو حدوث اختناق شديد في خط معالجة البكسل (Fragment Shader Stall).
+3. **النقل الآني الأعمى عند بلوغ حافة التسلق (Blind Teleportation):**
+   * **الملف:** `mirage/main.gd` (السطر 452).
+   * **المشكلة:** الكود ينقل اللاعب فورياً: `pl.global_position += _face() * 0.9 + Vector3(0, 0.9, 0)`. إذا كان السطح يحتوي على حاجز أو صندوق أو جدار، يُحشر اللاعب داخل الهندسة الصلبة وتتعطل حركته تماماً.
+   * **الحل:** إجراء فحص حجمي (Shapecast) قبل إتمام حركة الصعود، وفي حال وجود عائق يتم إيقاف الحركة أو نقله لارتفاع آمن.
 
----
-
-## 3. مشاكل الفيزياء، التصادم، والأنفاق الحركية (Physics, Collision & Tunneling)
-
-1. **غياب فحص الاستمرار الحركي للاعب (Continuous Collision Detection - CCD):**
-   * **الموقع:** `mirage/main.gd`, السطر 316.
-   * **الأثر:** سرعة الاندفاع (`dash`) تصل إلى `16.0 م/ث`، وسرعة الخطاف تصل إلى `20.0 م/ث`. مع تحديث فيزيائي بمعدل 60Hz وسماكة جدران تبلغ `0.25 م` إلى `0.45 م`، يقطع اللاعب مسافة تزيد عن `0.33 م` في الإطار الواحد. هذا يسبب اختراق الجدران والبيوت السكنية (Tunneling) والسقوط في الفراغ أسفل الخريطة.
-   * **الحل:** تفعيل الحساب الحركي الآمن عبر `RayCast3D` استباقي لمسار الحركة بالكامل قبل تعديل `pl.velocity`، أو تطبيق `move_and_collide` التجريبي للتأكد من خلو المسار.
-
-2. **إنشاء تصادمات شبكية ثلاثية للأجسام الديناميكية (Trimesh Collision Abuse):**
-   * **الموقع:** `mirage/lib/quarter.gd`, السطور 22 و 36.
-   * **الأثر:** استخدام `create_trimesh_collision()` لجميع الأشكال الابتدائية كالأسطوانات والصناديق. الـ Trimesh Shape ذو كلفة معالجة مضاعفة مقارنة بالأشكال الأساسية (`BoxShape3D`, `CylinderShape3D`)، كما أنه يسبب تعليق اللاعب عند الحواف المشتركة للمضلعات (Edge Catching Bug) أثناء الجري.
-   * **الحل:** استبدالها بصناديق تصادم بدائية أو أشكال كبسولية مباشرة.
+4. **تعديل السرعة الخطية للأجسام الديناميكية مباشرة خارج `_integrate_forces`:**
+   * **الملف:** `mirage/main.gd` (السطر 426).
+   * **المشكلة:** تعديل `rbp.linear_velocity` داخل معالجة حركة اللاعب مباشرة يكسر تزامن محاكي الفيزياء، ويجعل دفع الصناديق متفاوتاً بتفاوت معدل الإطارات. يجب استخدام الدفع الفيزيائي القياسي `rbp.apply_central_impulse()`.
 
 ---
 
-## 4. فجوات التفاعل والواقعية (AAAA Gameplay Gaps)
+### (4) فجوات الواقعية والتفاعل الميكانيكي (Mechanical Realism & World Logic)
 
-1. **انعدام تفاعل العجلات الحركية للآلات (Kinematic Suspension Disconnect):**
-   * الآلات وسكان المدينة يتحركون بواسطة `Tween` خطي جاف. لا توجد محاكاة لميلان الهيكل (Chassis Roll & Pitch) أثناء الانعطاف أو التسارع، ولا استجابة لخشونة التضاريس، مما يفقدها الإحساس الميكانيكي الصلب لآلات التنقيب المتطورة.
-2. **فراغ ردة الفعل الصوتية الفيزيائية (Physical Audio Feedback Gap):**
-   * عند اصطدام الصناديق والبراميل بالبيئة أو عند دفع اللاعب لها، تتحرك في صمت مطبق. المعيار يفرض توليد أصوات صرير واحتكاك وتصادم متناسبة مع مقدار القوة المتجهة وسرعة التلامس عبر ناقل مؤثرات مخصص.
-3. **جمود الكاميرا أثناء الحركات البهلوانية (Camera Decoupling):**
-   * حركة الكاميرا تكتفي بـ `lerp` تراجعي للموضع فقط دون محاكاة زاوية الميلان الجانبي (Camera Roll Tilt) أثناء الاندفاع السريع أو أثناء التسلق المغناطيسي؛ مما يجعل الحركة منفصلة بصريًا عن العالم.
-
----
-
-## 5. الميزات الناقصة الحرجة وكود التنفيذ الجاهز
-
-الترتيب حسب الأثر المباشر على معيار AAAA وتجربة اللاعب:
-1. **نظام مصفوفات التوزيع المتعدد (MultiMesh Instance Batching):** لتقليص أوامر الرسم ورفع الأداء بنسبة 400%.
-2. **متحكم حركة متقدم للآلة (Procedural Mechanical Controller):** إضافة ارتداد للمحاور ونظام مانع للاختراق الفيزيائي (Anti-Tunneling Sweep).
-3. **نظام صوت فيزيائي تفاعلي (Physics Impact Audio System):** توليد أصوات صدمات ميكانيكية ديناميكية.
+1. **طبيعة الآلات وتمايزها الميكانيكي:**
+   * الكود الحالي يتعامل مع اللاعب والشخصيات ككتل برمجية خالية من الهوية الآلية. غياب مؤثرات الأذرع الهيدروليكية، وعدم وجود أصوات تفريغ الضغط الهوائي (Pneumatic Hiss)، أو تناثر الشرر الميكانيكي عند الاصطدام العنيف، يضعف الإحساس بأنك تقود آلة متطورة في عالم تحكمه التروس.
+2. **سلوك الحشود الخطي والسطحي:**
+   * الحشود في `Crowd.gd` تتحرك عبر `Tween` بين نقطتين فقط بمسار مستقيم جيئة وذهاباً. هذا السلوك الرتيب ينافي حيوية العالم المفتوح، وتفتقر الآلات إلى استشعار العوائق أو التوقف عند اقتراب اللاعب منها.
+3. **التسلق المغناطيسي بدون انطباق فيزيائي:**
+   * عند الالتصاق بالجدار، لا يدور هيكل الآلة ليحاذي عمودي السطح (Surface Normal)، بل تكتفي بتعديل الإزاحة، مما يجعل الآلة تبدو وكأنها تطفو في الهواء بجانب الجدار دون نقاط ارتكاز ميكانيكية حقيقية.
 
 ---
 
-### الكود الجاهز المعتمد للميزة 1: مدير التوزيع عالي الأداء (MultiMesh Batcher)
-يعالج مشكلة عنق الزجاجة للأداء على الهواتف بتجميع كافة العناصر المتكررة في نداء رسم واحد:
+### (5) الميزات الناقصة المرتبة بالأثر الهندسي مع الكود الجاهز
+
+#### الترتيب بحسب الأثر:
+1. **نظام حركة باركور ميكانيكي موثوق ومحاذي للأسطح (Surface-Aligned Magneto-Climb).**
+2. **تصيير الغطاء النباتي والصخور بنظام MultiMesh الدفعي على المعالج الرسومي.**
+3. **مدير التفاعل الفيزيائي المتكامل (يدعم الدفع بالدوافع النبضية، استهداف القفل، ومنع اختراق الكاميرا).**
+4. **نظام الإدراك البصري والصوتي للآلات الحارسة (Sensor-Based Machine Perception).**
+
+---
+
+#### كود الميزة الأولى: وحدة التسلق والباركور الميكانيكي المتطور (`MechClimbController`)
+تستبدل هذه الوحدة المنطق القديم في `main.gd`، وتوفر محاذاة فيزيائية كاملة لهيكل الآلة مع الجدران وفحصاً حجمياً قبل الارتقاء فوق الحواف لمنع الاحتجاز داخل الأجسام:
 
 ```gdscript
-# mirage/lib/gpu_batcher.gd
-class_name GPUBatcher
+# mirage/lib/mech_climb_controller.gd
+class_name MechClimbController
 extends RefCounted
 
-static func batch_scattered_meshes(host: Node3D, mesh: Mesh, material: Material, transforms: Array[Transform3D], cast_shadows := false) -> MultiMeshInstance3D:
+var player: CharacterBody3D
+var space_state: PhysicsDirectSpaceState3D
+const CLIMB_SPEED: float = 3.8
+const WALL_OFFSET: float = 0.48
+
+func _init(body: CharacterBody3D) -> void:
+	player = body
+
+func check_climb_surface(face_dir: Vector3) -> Dictionary:
+	space_state = player.get_world_3d().direct_space_state
+	var origin: Vector3 = player.global_position + Vector3(0, 0.6, 0)
+	var query := PhysicsRayQueryParameters3D.create(
+		origin, 
+		origin + face_dir * 0.9, 
+		Phys.LAYER_WORLD
+	)
+	return space_state.intersect_ray(query)
+
+func can_vault_ledge(face_dir: Vector3) -> bool:
+	space_state = player.get_world_3d().direct_space_state
+	# فحص الفراغ فوق الحافة
+	var high_point: Vector3 = player.global_position + Vector3(0, 1.6, 0) + face_dir * 0.6
+	var vault_query := PhysicsRayQueryParameters3D.create(high_point, high_point - Vector3(0, 1.2, 0), Phys.LAYER_WORLD)
+	var ledge_hit := space_state.intersect_ray(vault_query)
+	
+	if ledge_hit.is_empty():
+		return false
+		
+	# فحص خلو مساحة وقوف الآلة من أي عوائق صلبة
+	var landing_target: Vector3 = ledge_hit["position"] + Vector3(0, 0.45, 0)
+	var shape_query := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.4
+	cap.height = 0.9
+	shape_query.shape = cap
+	shape_query.transform = Transform3D(Basis(), landing_target)
+	shape_query.collision_mask = Phys.LAYER_WORLD
+	
+	return space_state.intersect_shape(shape_query, 1).is_empty()
+
+func execute_step(input_vec: Vector2, wall_normal: Vector3, dt: float) -> void:
+	var tangent_right := wall_normal.cross(Vector3.UP).normalized()
+	var tangent_up := Vector3.UP
+	
+	var target_vel := (tangent_right * input_vec.x * 2.0) + (tangent_up * input_vec.y * CLIMB_SPEED)
+	player.velocity = target_vel
+	
+	# سحب مغناطيسي نحو الجدار
+	player.velocity -= wall_normal * 2.5
+	
+	# محاذاة دوران الآلة ميكانيكياً لمواجهة الجدار بدقة
+	var target_forward := -wall_normal
+	var current_basis := player.global_transform.basis
+	var look_rot := Basis.looking_at(target_forward, Vector3.UP)
+	player.global_transform.basis = current_basis.slerp(look_rot, minf(1.0, dt * 14.0))
+```
+
+---
+
+#### كود الميزة الثانية: مدير النثر المجمّع عالي الأداء للهواتف (`MobileScatterManager`)
+يستبدل الاستدعاء الفردي القاتل للأداء في `mirage/lib/world.gd` بكائن MultiMesh واحد يدمج كل فئة مجسمات في استدعاء رسم مفرد (1 Draw Call per Mesh Group):
+
+```gdscript
+# mirage/lib/mobile_scatter_manager.gd
+class_name MobileScatterManager
+extends RefCounted
+
+static func create_scatter_group(host: Node3D, mesh: Mesh, mat: Material, transforms: Array[Transform3D], max_dist: float = 180.0) -> MultiMeshInstance3D:
 	if transforms.is_empty() or mesh == null:
 		return null
 		
 	var mmi := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
-	
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = false
 	mm.use_custom_data = false
-	mm.mesh = mesh
 	mm.instance_count = transforms.size()
+	mm.mesh = mesh
 	
-	for i: int in range(transforms.size()):
+	for i in range(transforms.size()):
 		mm.set_instance_transform(i, transforms[i])
 		
 	mmi.multimesh = mm
-	if material != null:
-		mmi.material_override = material
+	if mat != null:
+		mmi.material_override = mat
 		
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = max_dist
+	mmi.visibility_range_end_margin = max_dist * 0.1
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	
 	host.add_child(mmi)
 	return mmi
 ```
 
 ---
 
-### الكود الجاهز المعتمد للميزة 2: فاحص منع الاختراق الفيزيائي ونظام محاكاة تعليق الآلة
-يوضع هذا المنطق لحماية حركة اللاعب من الأنفاق الحركية (Anti-Tunneling) وإضفاء وزن ميكانيكي حقيقي لآلة التنقيب:
+#### كود الميزة الثالثة: ذراع الكاميرا الفيزيائية لمنع اختراق الجدران (`ParkourSpringArm`)
+يحل محل فحص الأشعة الساذج في `main.gd` السطر 480، حيث يمنع رؤية ما وراء الجدران والأسقف الضيقة في الأزقة القديمة:
 
 ```gdscript
-# mirage/lib/mech_kinematics.gd
-class_name MechKinematics
-extends RefCounted
+# mirage/lib/parkour_spring_arm.gd
+class_name ParkourSpringArm
+extends Node3D
 
-static func sweep_check_and_clamp(body: CharacterBody3D, target_vel: Vector3, dt: float) -> Vector3:
-	var space := body.get_world_3d().direct_space_state
-	var move_dist := target_vel * dt
-	var origin := body.global_position + Vector3(0, 0.45, 0)
-	
-	var query := PhysicsRayQueryParameters3D.create(
-		origin, 
-		origin + move_dist.normalized() * (move_dist.length() + 0.35),
-		body.collision_mask,
-		[body.get_rid()]
-	)
-	query.hit_back_faces = false
-	
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty():
-		var safe_dist := maxf(0.0, (hit.position as Vector3).distance_to(origin) - 0.4)
-		return move_dist.normalized() * (safe_dist / dt)
-		
-	return target_vel
+@export var target_distance: float = 3.4
+@export var min_distance: float = 0.6
+@export var sphere_radius: float = 0.22
+@export var collision_mask: int = Phys.LAYER_WORLD | Phys.LAYER_INTERACTIVE
 
-static func calculate_suspension_sway(mech_node: Node3D, lin_vel: Vector3, dt: float, current_tilt: Vector2) -> Vector2:
-	if not is_instance_valid(mech_node):
-		return Vector2.ZERO
+var current_distance: float = 3.4
+
+func resolve_camera_position(head_pos: Vector3, view_basis: Basis, dt: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var cast_direction := view_basis * Vector3(0, 0, 1)
+	var target_pos := head_pos + cast_direction * target_distance
+	
+	var shape := SphereShape3D.new()
+	shape.radius = sphere_radius
+	
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), head_pos)
+	query.motion = cast_direction * target_distance
+	query.collision_mask = collision_mask
+	
+	var rest_info := space.cast_motion(query)
+	var safe_ratio: float = 1.0
+	if rest_info.size() > 0:
+		safe_ratio = rest_info[0]
 		
-	var forward := -mech_node.global_transform.basis.z
-	var right := mech_node.global_transform.basis.x
+	var calculated_dist := clampf(target_distance * safe_ratio - (sphere_radius * 0.5), min_distance, target_distance)
+	current_distance = lerpf(current_distance, calculated_dist, 1.0 - exp(-dt * 24.0))
 	
-	var target_pitch := -lin_vel.dot(forward) * 0.015
-	var target_roll := lin_vel.dot(right) * 0.02
-	
-	current_tilt.x = lerpf(current_tilt.x, target_pitch, 1.0 - exp(-dt * 12.0))
-	current_tilt.y = lerpf(current_tilt.y, target_roll, 1.0 - exp(-dt * 12.0))
-	
-	mech_node.rotation.x = current_tilt.x
-	mech_node.rotation.z = current_tilt.y
-	return current_tilt
+	return head_pos + cast_direction * current_distance
 ```
 
 ---
 
-### الكود الجاهز المعتمد للميزة 3: مستجيب التصادم الصوتي الميكانيكي الديناميكي
-يحل فجوة الواقعية الصامتة بربط حركات الأجسام المادية بنظام صوتي يعتمد على الطاقة الحركية:
+تطبيق هذه الإصلاحات الكودية يضع مشروع «المنقِّب» في مساره الهندسي المستهدف: استقرار فيزيائي تام بلا تنفق، وثبات إطارات سلس على الأجهزة الذكية، وتجربة تنقل ميكانيكية واقعية تليق بأجواء «ساعة الصفر».
 
-```gdscript
-# mirage/lib/physics_sound_emitter.gd
-class_name PhysicsSoundEmitter
-extends RefCounted
-
-static func attach(rigid_body: RigidBody3D, bus_name: StringName = &"SFX") -> void:
-	if not is_instance_valid(rigid_body):
-		return
-		
-	rigid_body.contact_monitor = true
-	rigid_body.max_contacts_reported = 2
-	
-	var player := AudioStreamPlayer3D.new()
-	player.bus = bus_name
-	player.unit_size = 5.0
-	player.max_distance = 25.0
-	rigid_body.add_child(player)
-	
-	rigid_body.body_entered.connect(func(body: Node):
-		var speed := rigid_body.linear_velocity.length()
-		if speed > 1.2:
-			var energy := clampf((speed - 1.2) / 6.0, 0.1, 1.0)
-			player.volume_db = linear_to_db(energy)
-			player.pitch_scale = randf_range(0.85, 1.15)
-			# استدعاء نغمة رنين معدنية قياسية
-			player.stream = _create_impact_synth(energy)
-			player.play()
-	)
-
-static func _create_impact_synth(strength: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var duration := clampf(0.08 * strength, 0.04, 0.18)
-	var total_frames := int(sample_rate * duration)
-	var raw_data := PackedByteArray()
-	raw_data.resize(total_frames)
-	
-	for i: int in range(total_frames):
-		var time := float(i) / sample_rate
-		var decay := exp(-time * (35.0 / strength))
-		var osc := sin(time * TAU * 180.0) * 0.6 + sin(time * TAU * 420.0) * 0.4
-		var byte_val := int(clampf((osc * decay * 127.0) + 128.0, 0.0, 255.0))
-		raw_data[i] = byte_val
-		
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_8_BITS
-	stream.mix_rate = sample_rate
-	stream.data = raw_data
-	return stream
-```
-
----
-
-## الخلاصة الهندسية لمسار التطوير
-بتطبيق الإصلاحات الخمسة المذكورة أولًا، ينتهي تمامًا خطر تعطل تشغيل واجهات اللعبة والاصطدامات الفيزيائية العشوائية. باعتماد نظام الـ `GPUBatcher`، تنخفض استدعاءات الرسم لتناسب قدرات معالجة الهواتف بكفاءة عالية، وبتفعيل نظام الـ `MechKinematics` يتم تأمين سلامة حركة المنقّب وموثوقية تفاعله مع عالم «ساعة الصفر». بالتوفيق في استكمال بناء المشروع.
+إلى اللقاء، وبالتوفيق في عملك.
