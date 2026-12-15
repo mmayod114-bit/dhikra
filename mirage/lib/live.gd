@@ -49,7 +49,12 @@ static func chest(root: Node3D, pos: Vector3, rot_y: float, host: Node, inter: A
 	band.position = Vector3(0, 0.15, 0.31)
 	lid.add_child(band)
 	c.lid_node = lid
-	Phys.make_static_box(c, Vector3(1.0, 0.7, 0.62), Vector3(0, 0.35, 0))
+	var col := CollisionShape3D.new()
+	var shp := BoxShape3D.new()
+	shp.size = Vector3(1.0, 0.7, 0.62)
+	col.shape = shp
+	col.position = Vector3(0, 0.35, 0)
+	c.add_child(col)
 	adapt(c, host, inter)
 
 static func setup(host: Node, env_node: WorldEnvironment, sun: DirectionalLight3D) -> void:

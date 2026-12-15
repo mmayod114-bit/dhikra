@@ -596,7 +596,7 @@ func build(parent: Node3D, z0: float, seed_v := 7) -> void:
 	for q10 in range(scr.size()):
 		var sp := pc + Vector3(-7.0 + q10 * 7.0, 0.9, -5.0)
 		it.hero_place(P, scr[q10][0], sp, 0.0, 1.4)
-		it._entry(sp, 2.2, scr[q10][1], "اقرأ المخطوطة", func(): pass)
+		it._entry(sp, 2.2, scr[q10][1], "اقرأ المخطوطة", func(): it.say(scr[q10][1]))
 	it.hero_place(P, 4702, pc + Vector3(0, 0, -20.0), 0.0, 1.4)
 	# آلات سكّان المدينة وزعيم جانبي (حزم الآلات)
 	var RES := "res://assets/machines/residents/"

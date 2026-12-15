@@ -82,7 +82,8 @@ func _run_sandstorm() -> void:
 		
 		_active_tween = create_tween()
 		_active_tween.set_parallel(true)
-		_active_tween.tween_property(env, "volumetric_fog_density", 0.08, 15.0)
+		_active_tween.tween_property(env, "fog_density", 0.025, 15.0)
+		_active_tween.tween_property(env, "fog_light_color", Color(0.85, 0.65, 0.45), 15.0)
 		if is_instance_valid(sun):
 			_active_tween.tween_property(sun, "light_energy", 0.2, 15.0)
 		
@@ -90,7 +91,8 @@ func _run_sandstorm() -> void:
 		
 		var restore_tween: Tween = create_tween()
 		restore_tween.set_parallel(true)
-		restore_tween.tween_property(env, "volumetric_fog_density", 0.01, 15.0)
+		restore_tween.tween_property(env, "fog_density", 0.0025, 15.0)
+		restore_tween.tween_property(env, "fog_light_color", Color(0.82, 0.78, 0.7), 15.0)
 		if is_instance_valid(sun):
 			restore_tween.tween_property(sun, "light_energy", 1.0, 15.0)
 		restore_tween.finished.connect(func() -> void: finish_current_event())

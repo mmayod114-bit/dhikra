@@ -38,8 +38,14 @@ func break_object() -> void:
 	change_state(State.BROKEN)
 	emit_signal("interaction_started", self)
 	
-	if sound_effect:
-		_audio_player.play()
+	if sound_effect and is_instance_valid(_audio_player):
+		var ap := _audio_player
+		var gp := global_position
+		remove_child(ap)
+		get_tree().current_scene.add_child(ap)
+		ap.global_position = gp
+		ap.play()
+		ap.finished.connect(ap.queue_free)
 		
 	if visual_mesh:
 		visual_mesh.visible = false
