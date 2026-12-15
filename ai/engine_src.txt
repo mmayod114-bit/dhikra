@@ -1,6 +1,29 @@
 
 ##### exr/dwa
 
+core/io/stream_peer_gzip.cpp:45: void StreamPeerGZIP::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("start_compression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_compression, DEFVAL(false), DEFVAL(65535));
+	ClassDB::bind_method(D_METHOD("start_decompression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_decompression, DEFVAL(false), DEFVAL(65535));
+	ClassDB::bind_method(D_METHOD("finish"), &StreamPeerGZIP
+core/io/stream_peer_gzip.cpp:46: 	ClassDB::bind_method(D_METHOD("start_compression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_compression, DEFVAL(false), DEFVAL(65535));
+	ClassDB::bind_method(D_METHOD("start_decompression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_decompression, DEFVAL(false), DEFVAL(65535));
+	ClassDB::bind_method(D_METHOD("finish"), &StreamPeerGZIP::finish);
+	ClassDB::bind_method(D_METH
+modules/tinyexr/image_saver_tinyexr.cpp:279: 	header.requested_pixel_types = requested_pixel_types;
+	header.compression_type = TINYEXR_COMPRESSIONTYPE_PIZ;
+
+	unsigned char *mem = nullptr;
+modules/zip/zip_packer.cpp:127: 	ClassDB::bind_method(D_METHOD("open", "path", "append"), &ZIPPacker::open, DEFVAL(Variant(APPEND_CREATE)));
+	ClassDB::bind_method(D_METHOD("set_compression_level", "compression_level"), &ZIPPacker::set_compression_level);
+	ClassDB::bind_method(D_METHOD("get_compression_level"), &ZIPPacker::get_compression_level);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "compression_level"), "set_compression_leve
+modules/zip/zip_packer.cpp:128: 	ClassDB::bind_method(D_METHOD("set_compression_level", "compression_level"), &ZIPPacker::set_compression_level);
+	ClassDB::bind_method(D_METHOD("get_compression_level"), &ZIPPacker::get_compression_level);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "compression_level"), "set_compression_level", "get_compression_level");
+	ClassDB::bind_method(D_METHOD("start_file", "path"), &ZIPPacker::start_file);
+modules/zip/zip_reader.cpp:184: 	ClassDB::bind_method(D_METHOD("file_exists", "path", "case_sensitive"), &ZIPReader::file_exists, DEFVAL(Variant(true)));
+	ClassDB::bind_method(D_METHOD("get_compression_level", "path", "case_sensitive"), &ZIPReader::get_compression_level, DEFVAL(Variant(true)));
+}
 thirdparty/tinyexr/tinyexr.h:3682:                             const std::vector<size_t> &channel_offset_list) {
   if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {  // PIZ
 #if TINYEXR_USE_PIZ
@@ -33,203 +56,177 @@ thirdparty/tinyexr/tinyexr.h:5987:     num_scanline_blocks = 16;
   } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
     num_scanline_blocks = 32;
   } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
-thirdparty/tinyexr/tinyexr.h:7198: 
-  } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
-    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
-#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
-thirdparty/tinyexr/tinyexr.h:7199:   } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
-    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
-#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
-    std::vector<unsigned char> block(mz_compressBound(
-thirdparty/tinyexr/tinyexr.h:7253: 
-  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
-#if TINYEXR_USE_PIZ
-    unsigned int bufLen =
-thirdparty/tinyexr/tinyexr.h:7443:   int num_scanlines = 1;
-  if (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP) {
-    num_scanlines = 16;
-  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
-thirdparty/tinyexr/tinyexr.h:7445:     num_scanlines = 16;
-  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
-    num_scanlines = 32;
-  } else if (compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
-thirdparty/tinyexr/tinyexr.h:7705: #if !TINYEXR_USE_PIZ
-      if (exr_headers[i]->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
-        SetErrorMessage("PIZ compression is not supported in this build",
-                        err);
 
 ##### image_loader_tinyexr
 
-thirdparty/tinyexr/tinyexr.h:81: //   #define TINYEXR_IMPLEMENTATION
-//   #include "tinyexr.h"
-//
-//
-thirdparty/tinyexr/tinyexr.h:704: //  Issue #46. Please include your own zlib-compatible API header before
-//  including `tinyexr.h`
-//#include "zlib.h"
-#endif
-thirdparty/tinyexr/tinyexr.h:760: 
-namespace tinyexr {
+modules/tinyexr/image_saver_tinyexr.cpp:2: /**************************************************************************/
+/*  image_saver_tinyexr.cpp                                               */
+/**************************************************************************/
+/*                         This file is part of:                          */
+modules/tinyexr/image_saver_tinyexr.cpp:34: /**
+ * @file image_saver_tinyexr.cpp
+ *
+ * [Add any documentation that applies to the entire file here!]
+modules/tinyexr/image_saver_tinyexr.cpp:39: 
+#include "image_saver_tinyexr.h"
 
-#if __cplusplus > 199711L
-thirdparty/tinyexr/tinyexr.h:764: // C++11
-typedef uint64_t tinyexr_uint64;
-typedef int64_t tinyexr_int64;
-#else
-thirdparty/tinyexr/tinyexr.h:765: typedef uint64_t tinyexr_uint64;
-typedef int64_t tinyexr_int64;
-#else
-// Although `long long` is not a standard type pre C++11, assume it is defined
-thirdparty/tinyexr/tinyexr.h:773: #endif
-typedef unsigned long long tinyexr_uint64;
-typedef long long tinyexr_int64;
-#ifdef __clang__
-thirdparty/tinyexr/tinyexr.h:774: typedef unsigned long long tinyexr_uint64;
-typedef long long tinyexr_int64;
-#ifdef __clang__
-#pragma clang diagnostic pop
-thirdparty/tinyexr/tinyexr.h:926: #if 0
-static void inline cpy8(tinyexr::tinyexr_uint64 *dst_val, const tinyexr::tinyexr_uint64 *src_val) {
-  unsigned char *dst = reinterpret_cast<unsigned char *>(dst_val);
-  const unsigned char *src = reinterpret_cast<const unsigned char *>(src_val);
-thirdparty/tinyexr/tinyexr.h:941: 
-static void inline swap8(tinyexr::tinyexr_uint64 *val) {
-#if TINYEXR_LITTLE_ENDIAN
-  (void)val;
-thirdparty/tinyexr/tinyexr.h:945: #else
-  tinyexr::tinyexr_uint64 tmp = (*val);
-  unsigned char *dst = reinterpret_cast<unsigned char *>(val);
-  unsigned char *src = reinterpret_cast<unsigned char *>(&tmp);
-thirdparty/tinyexr/tinyexr.h:1165:   memcpy(&data_len, marker, sizeof(uint32_t));
-  tinyexr::swap4(reinterpret_cast<unsigned int *>(&data_len));
+#include "core/io/file_access.h"
+modules/tinyexr/image_saver_tinyexr.cpp:44: 
+#include <zlib.h> // Should come before including tinyexr.
+#include <cstdlib>
 
-  if (data_len == 0) {
-thirdparty/tinyexr/tinyexr.h:1206:   int outLen = len;
-  tinyexr::swap4(&outLen);
-  out->insert(out->end(), reinterpret_cast<unsigned char *>(&outLen),
-              reinterpret_cast<unsigned char *>(&outLen) + sizeof(int));
-thirdparty/tinyexr/tinyexr.h:1230: struct HeaderInfo {
-  std::vector<tinyexr::ChannelInfo> channels;
-  std::vector<EXRAttribute> attributes;
+modules/tinyexr/image_saver_tinyexr.cpp:47: 
+#include "thirdparty/tinyexr/tinyexr.h"
 
-thirdparty/tinyexr/tinyexr.h:1304: 
-    tinyexr_int64 data_len = static_cast<tinyexr_int64>(data.size()) -
-                             (p - reinterpret_cast<const char *>(data.data()));
-    if (data_len < 0) {
+static bool is_supported_format(Image::Format p_format) {
+modules/tinyexr/register_types.h:43: 
+void initialize_tinyexr_module(ModuleInitializationLevel p_level);
+void uninitialize_tinyexr_module(ModuleInitializationLevel p_level);
+modules/tinyexr/register_types.h:44: void initialize_tinyexr_module(ModuleInitializationLevel p_level);
+void uninitialize_tinyexr_module(ModuleInitializationLevel p_level);
+modules/tinyexr/image_loader_tinyexr.h:2: /**************************************************************************/
+/*  image_loader_tinyexr.h                                                */
+/**************************************************************************/
+/*                         This file is part of:                          */
+modules/tinyexr/image_loader_tinyexr.h:36: /**
+ * @file image_loader_tinyexr.h
+ *
+ * [Add any documentation that applies to the entire file here!]
+modules/tinyexr/register_types.cpp:41: 
+#include "image_loader_tinyexr.h"
+#include "image_saver_tinyexr.h"
+
+modules/tinyexr/register_types.cpp:42: #include "image_loader_tinyexr.h"
+#include "image_saver_tinyexr.h"
+
+static Ref<ImageLoaderTinyEXR> image_loader_tinyexr;
+modules/tinyexr/register_types.cpp:44: 
+static Ref<ImageLoaderTinyEXR> image_loader_tinyexr;
+
+void initialize_tinyexr_module(ModuleInitializationLevel p_level) {
+modules/tinyexr/register_types.cpp:46: 
+void initialize_tinyexr_module(ModuleInitializationLevel p_level) {
+	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+		return;
+modules/tinyexr/register_types.cpp:51: 
+	image_loader_tinyexr.instantiate();
+	ImageLoader::add_image_format_loader(image_loader_tinyexr);
+
 
 ##### headless exit on script error
 
-scene/main/scene_tree.h:371: 
-	void quit(int p_exit_code = EXIT_SUCCESS);
-
-	_FORCE_INLINE_ double get_physics_process_time() const { return physics_process_time; }
-scene/main/scene_tree.cpp:877: 
-void SceneTree::quit(int p_exit_code) {
-	_THREAD_SAFE_METHOD_
-
-scene/main/scene_tree.cpp:880: 
-	OS::get_singleton()->set_exit_code(p_exit_code);
-	_quit = true;
+core/core_bind.cpp:473: 
+int OS::get_process_exit_code(int p_pid) const {
+	return ::OS::get_singleton()->get_process_exit_code(p_pid);
 }
-scene/main/scene_tree.cpp:1894: 	ClassDB::bind_method(D_METHOD("get_frame"), &SceneTree::get_frame);
-	ClassDB::bind_method(D_METHOD("quit", "exit_code"), &SceneTree::quit, DEFVAL(EXIT_SUCCESS));
-
-	ClassDB::bind_method(D_METHOD("set_physics_interpolation_enabled", "enabled"), &SceneTree::set_physics_interpolation_enabled);
-editor/editor_shell.h:641: 	/// Shuts the editor down with the given exit code.
-	virtual void _exit_editor(int p_exit_code);
-
-	/// Opens the export template management dialog.
-editor/editor_shell.cpp:1426: 
-void EditorShell::_exit_editor(int p_exit_code) {
-	exiting = true;
-	waiting_for_first_scan = false;
-editor/editor_shell.cpp:1438: 
-	get_tree()->quit(p_exit_code);
+core/core_bind.cpp:474: int OS::get_process_exit_code(int p_pid) const {
+	return ::OS::get_singleton()->get_process_exit_code(p_pid);
 }
 
-editor/export/editor_export_platform.cpp:2383: 	String out;
-	int exit_code = -1;
+core/core_bind.cpp:791: 	ClassDB::bind_method(D_METHOD("is_process_running", "pid"), &OS::is_process_running);
+	ClassDB::bind_method(D_METHOD("get_process_exit_code", "pid"), &OS::get_process_exit_code);
+	ClassDB::bind_method(D_METHOD("get_process_id"), &OS::get_process_id);
 
-	if (OS::get_singleton()->is_stdout_verbose()) {
-editor/export/editor_export_platform.cpp:2393: 
-	Error err = OS::get_singleton()->execute(ssh_path, args, &out, &exit_code, true);
-	if (out.is_empty()) {
-		print_verbose(vformat("Exit code: %d", exit_code));
-editor/export/editor_export_platform.cpp:2395: 	if (out.is_empty()) {
-		print_verbose(vformat("Exit code: %d", exit_code));
-	} else {
-		print_verbose(vformat("Exit code: %d, Output: %s", exit_code, out.replace("\r\n", "\n")));
-editor/export/editor_export_platform.cpp:2397: 	} else {
-		print_verbose(vformat("Exit code: %d, Output: %s", exit_code, out.replace("\r\n", "\n")));
-	}
-	if (r_out) {
-editor/export/editor_export_platform.cpp:2404: 		return err;
-	} else if (exit_code != 0) {
-		if (!out.is_empty()) {
-			print_line(out);
-editor/export/editor_export_platform.cpp:2473: 	String out;
-	int exit_code = -1;
+core/core_bind.h:237: 	bool is_process_running(int p_pid) const;
+	int get_process_exit_code(int p_pid) const;
+	int get_process_id() const;
 
-	if (OS::get_singleton()->is_stdout_verbose()) {
-editor/export/editor_export_platform.cpp:2483: 
-	Error err = OS::get_singleton()->execute(scp_path, args, &out, &exit_code, true);
-	if (err != OK) {
-		return err;
+core/extension/gdextension_interface.h:1013: /**
+ * @name print_script_error
+ * @since 4.1
+ *
+core/extension/gdextension_interface.h:1027: /**
+ * @name print_script_error_with_message
+ * @since 4.1
+ *
+core/extension/gdextension_interface.cpp:310: }
+static void gdextension_print_script_error(const char *p_description, const char *p_function, const char *p_file, int32_t p_line, GDExtensionBool p_editor_notify) {
+	_err_print_error(p_function, p_file, p_line, p_description, p_editor_notify, ERR_HANDLER_SCRIPT);
+}
+core/extension/gdextension_interface.cpp:313: }
+static void gdextension_print_script_error_with_message(const char *p_description, const char *p_message, const char *p_function, const char *p_file, int32_t p_line, GDExtensionBool p_editor_notify) {
+	_err_print_error(p_function, p_file, p_line, p_description, p_message, p_editor_notify, ERR_HANDLER_SCRIPT);
+}
+core/extension/gdextension_interface.cpp:1722: 	REGISTER_INTERFACE_FUNC(print_warning_with_message);
+	REGISTER_INTERFACE_FUNC(print_script_error);
+	REGISTER_INTERFACE_FUNC(print_script_error_with_message);
+	REGISTER_INTERFACE_FUNC(get_native_struct_size);
+core/extension/gdextension_interface.cpp:1723: 	REGISTER_INTERFACE_FUNC(print_script_error);
+	REGISTER_INTERFACE_FUNC(print_script_error_with_message);
+	REGISTER_INTERFACE_FUNC(get_native_struct_size);
+	REGISTER_INTERFACE_FUNC(variant_new_copy);
+core/os/os.cpp:222: 
+int OS::get_exit_code() const {
+	return _exit_code;
+}
+core/os/os.cpp:223: int OS::get_exit_code() const {
+	return _exit_code;
+}
+
+core/os/os.cpp:226: 
+void OS::set_exit_code(int p_code) {
+	_exit_code = p_code;
+}
+core/os/os.cpp:227: void OS::set_exit_code(int p_code) {
+	_exit_code = p_code;
+}
+
 
 ##### android export
 
-editor/editor_shell.cpp:1093: 						Ref<EditorExportPreset> export_preset = EditorExport::get_singleton()->get_export_preset(i);
-						if (export_preset->get_platform()->get_class_name() == "EditorExportPlatformAndroid" && (bool)export_preset->get("gradle_build/use_gradle_build")) {
-							choose_android_export_profile->add_item(export_preset->get_name(), i);
-							String gradle_build_directory = export_preset->get("gradle_bu
-editor/export/project_export.cpp:1261: 	const Dictionary &fd_option = export_pck_zip->get_selected_options();
-	bool export_debug = fd_option.get(TTR("Export With Debug"), true);
-	bool export_as_patch = fd_option.get(TTR("Export As Patch"), true);
+platform/linuxbsd/export/export_plugin.h:72: 
+	Error _export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path);
+	String _get_exe_arch(const String &p_path) const;
 
-editor/export/project_export.cpp:1264: 
-	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
-	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_as_patch", export_as_patch);
+platform/linuxbsd/export/export_plugin.cpp:47: 
+Error EditorExportPlatformLinuxBSD::_export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path) {
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
+	if (f.is_null()) {
+platform/linuxbsd/export/export_plugin.cpp:123: 		String scr_path = path.get_basename() + ".sh";
+		err = _export_debug_script(p_preset, pkg_name, path.get_file(), scr_path);
+		FileAccess::set_unix_permissions(scr_path, 0755);
+		if (err != OK) {
+platform/macos/export/export_plugin.h:104: 	Error _create_pkg(const Ref<EditorExportPreset> &p_preset, const String &p_pkg_path, const String &p_app_path_name);
+	Error _export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path);
 
-editor/export/project_export.cpp:1269: 		if (export_as_patch) {
-			platform->export_zip_patch(current, export_debug, p_path);
-		} else {
-			platform->export_zip(current, export_debug, p_path);
-editor/export/project_export.cpp:1271: 		} else {
-			platform->export_zip(current, export_debug, p_path);
-		}
-	} else if (p_path.ends_with(".pck")) {
-editor/export/project_export.cpp:1275: 		if (export_as_patch) {
-			platform->export_pack_patch(current, export_debug, p_path);
-		} else {
-			platform->export_pack(current, export_debug, p_path);
-editor/export/project_export.cpp:1277: 		} else {
-			platform->export_pack(current, export_debug, p_path);
-		}
-	} else {
-editor/export/project_export.cpp:1364: 	Dictionary fd_option = export_project->get_selected_options();
-	bool export_debug = fd_option.get(TTR("Export With Debug"), true);
+	bool use_codesign() const { return true; }
+platform/macos/export/export_plugin.cpp:1512: 
+Error EditorExportPlatformMacOS::_export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path) {
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
+	if (f.is_null()) {
+platform/macos/export/export_plugin.cpp:1958: 		if ((con_scr == 1 && p_debug) || (con_scr == 2)) {
+			err = _export_debug_script(p_preset, pkg_name, tmp_app_path_name.get_file() + "/Contents/MacOS/" + pkg_name, scr_path);
+			FileAccess::set_unix_permissions(scr_path, 0755);
+#ifndef UNIX_ENABLED
+platform/android/export/export_plugin.h:241: 
+	static String get_apksigner_path(int p_target_sdk = -1, bool p_check_executes = false);
 
-	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
-editor/export/project_export.cpp:1366: 
-	EditorSettings::get_singleton()->set_project_metadata("export_options", "export_debug", export_debug);
-
-	Error err = platform->export_project(current, export_debug, current->get_export_path(), 0);
-editor/export/project_export.cpp:1368: 
-	Error err = platform->export_project(current, export_debug, current->get_export_path(), 0);
-	result_dialog_log->clear();
-	if (err != ERR_SKIP) {
-editor/export/project_export.cpp:1858: 
-	export_project->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTR("Export As Patch"), Vector<Stri
-editor/export/project_export.cpp:1859: 	export_project->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTR("Export With Debug"), Vector<String>(), EditorSettings::get_singleton()->get_project_metadata("export_options", "export_debug", true));
-	export_pck_zip->add_option(TTR("Export As Patch"), Vector<Strin
-main/main.cpp:4006: 	Vector<String> patches;
-	bool export_debug = false;
-	bool export_pack_only = false;
-	bool install_android_build_template = false;
-main/main.cpp:4103: 				_export_preset = E->next()->get();
-				export_debug = true;
-			} else if (E->get() == "--export-pack") {
-				ERR_FAIL_COND_V_MSG(!editor && !found_project, EXIT_FAILURE, "Please provide a valid project path when exporting, aborting.");
+	static String get_java_path();
+platform/android/export/export_plugin.cpp:2027: 		} else if (p_name == "gesture/swipe_to_dismiss") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (bool(p_preset->get("gesture/swipe_to_dismiss")) && !gradle_build_enabled) {
+				return TTR("\"Use Gradle Build\" is required to enable \"Swipe to dismiss\".");
+platform/android/export/export_plugin.cpp:2031: 			}
+		} else if (p_name == "gradle_build/use_gradle_build") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			String enabled_deprecated_plugins_names = _get_deprecated_plugins_names(Ref<EditorExportPreset>(p_preset));
+platform/android/export/export_plugin.cpp:2032: 		} else if (p_name == "gradle_build/use_gradle_build") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			String enabled_deprecated_plugins_names = _get_deprecated_plugins_names(Ref<EditorExportPreset>(p_preset));
+			if (!enabled_deprecated_plugins_names.is_empty() && !gradle_build_enabled) {
+platform/android/export/export_plugin.cpp:2038: 		} else if (p_name == "gradle_build/compress_native_libraries") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (bool(p_preset->get("gradle_build/compress_native_libraries")) && !gradle_build_enabled) {
+				return TTR("\"Compress Native Libraries\" is only valid when \"Use Gradle Build\" is enabled.");
+platform/android/export/export_plugin.cpp:2043: 		} else if (p_name == "gradle_build/export_format") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (int(p_preset->get("gradle_build/export_format")) == EXPORT_FORMAT_AAB && !gradle_build_enabled) {
+				return TTR("\"Export AAB\" is only valid when \"Use Gradle Build\" is enabled.");
+platform/android/export/export_plugin.cpp:2049: 			String min_sdk_str = p_preset->get("gradle_build/min_sdk");
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (!min_sdk_str.is_empty()) { // Empty means no override, nothing to do.
+				if (!gradle_build_enabled) {
+platform/android/export/export_plugin.cpp:2072: 			}
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (!target_sdk_str.is_empty()) { // Empty means no override, nothing to do.
+				if (!gradle_build_enabled) {
