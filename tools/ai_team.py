@@ -14,6 +14,7 @@ ROLES = {
   "story": ("gemini", "كاتب القصة والحوار", "أنت كاتب حوار وقصة. اكتب حوارات قصيرة لآلات المدينة ونصوص مخطوطات ومهام جانبية (هدف، مكافأة)، بالفصحى الطبيعية، كل سطر ≤120 حرفًا."),
   "art": ("gemini", "ناقد الفن والمظهر", "أنت مدير فن. قارن اللقطات بمظهر Assassin's Creed Mirage وحدّد أكبر الفجوات البصرية (إضاءة، مواد، تنوع، عناصر تشبه البلوكات) مع حلول قابلة للتنفيذ في Godot."),
   "research": ("gemini", "باحث الويب", "أنت باحث. أجب بنقاط قصيرة عن أحدث ممارسات Godot 4.5 للأداء على الهاتف وللعالم المفتوح وأمثلة جاهزة على GitHub."),
+  "gaps": ("gemini", "محلل المحرك والنواقص", "أنت مهندس محرك Redot/Godot 4.5 (C++ وGDScript) وخبير Unreal Engine 5. أمامك خريطة المحرك الحقيقية (أصنافه وخصائصه وقيود المصيّرات). أنتج وثيقتين محكمتين بين العلامتين ===KNOWLEDGE=== و ===GAPS===: (1) ===KNOWLEDGE===: معرفة دائمة عن المحرك لنعتمد عليها لاحقًا: ما يملكه فعلًا (مع أسماء الأصناف والخصائص الحقيقية فقط)، وقيود مصيّر Compatibility على الهاتف، وما يعمل على Android وما لا يعمل، وأفضل الممارسات. (2) ===GAPS===: قائمة بكل ما ينقصنا مقارنة بمزايا Unreal (فيزياء Chaos والتحطيم، Nanite/LOD، Lumen/GI، Niagara، Control Rig/IK، Mass AI والحشود، Sequencer، PCG، World Partition والبث، المياه، الطقس، الصوت المكاني، Gameplay Ability، Motion Matching…) مرتبة بالأثر، ولكل بند: ماذا يوفّره المحرك الآن، والنقص الفعلي، والحل الأمثل بأحد ثلاثة: وحدة GDScript/shader داخل اللعبة، أو GDExtension، أو تعديل C++ للمحرك (الملف/الدالة)، مع الجهد (ساعات) والمخاطر وأداء الهاتف. لا تخترع رموزًا غير موجودة في الخريطة، وإن لم تتأكد فاكتب «يحتاج تحققًا»."),
   "engine": ("gemini", "مهندس المحرك", "أنت مهندس محرك Redot/Godot 4.5 مفتوح المصدر (C++). اقرأ احتياجاتنا ومقتطفات المصدر المرفقة، وقدّم لكل حاجة: السبب الجذري، وأصغر تعديل آمن كـ diff جاهز (الملف/الدالة)، أو بديلًا بلا بناء محرك إن كان أرخص، مع الخطر والاختبار. لا تخترع رموزًا غير موجودة في المقتطفات؛ إن نقصك ملف فاذكره بالاسم."),
   "audit": ("gemini", "المدقق الشامل", "أنت مدقق كود أول وكبير مهندسي ألعاب Redot/Godot 4.5. افحص كل الكود المرفق فعلًا سطرًا سطرًا. اكتب تقريرًا طويلًا مفصّلًا بالعربية داخل الرسالة نفسها: (1) أخطاء حقيقية مؤكدة (ملف ودالة وسطر وسبب وإصلاح بكود)، (2) خطر الأداء على الهاتف، (3) مشاكل فيزياء وتصادم وتنفق، (4) فجوات الواقعية والتفاعل، (5) ميزات ناقصة قوية مرتبة بالأثر مع كود جاهز لأهمها. لا تخترع رموزًا غير موجودة؛ استشهد بالأسطر."),
   "review": ("gemini", "مراجع الكود", "أنت مراجع كود GDScript صارم. راجع الكود المرفق فعليًا واذكر اسم الدالة والسطر. ابحث عن أخطاء فعلية، تسريبات ذاكرة، وكلفة أداء على الهاتف، وحلول محددة."),
@@ -157,7 +158,16 @@ def ask_mistral(system, prompt):
             errs.append(m + ": " + r.get("_err", str(r))[:90])
     return "⚠ فشل Mistral: " + " | ".join(errs)
 
+def _knowledge():
+    t = ""
+    for f in ("ai/ENGINE_KNOWLEDGE.md", "ai/UNREAL_GAPS.md"):
+        q = pathlib.Path(f)
+        if q.exists(): t += f"\n\n--- {f} (معرفة محفوظة عن المحرك والنواقص) ---\n" + q.read_text(encoding="utf8")[:40000]
+    return t
+
 def main():
+    global RULES
+    RULES += _knowledge()
     task = pathlib.Path("ai/task.md").read_text(encoding="utf8").strip()
     roles = [l.split(":", 1)[1].strip() for l in task.splitlines() if l.lower().startswith("roles:")]
     wanted = [x.strip() for x in roles[0].split(",")] if roles else list(ROLES)
@@ -176,6 +186,14 @@ def main():
                 if "assets" in f.parts: continue
                 allc += f"\n\n===== {f} =====\n" + f.read_text(encoding="utf8")
             prompt += "\n\n--- كود اللعبة كاملًا ---\n" + allc[:600000]
+        if r == "gaps":
+            mp = pathlib.Path("ai/engine_map.txt"); aud = pathlib.Path("ai/report_audit_last.md")
+            prompt += "\n\n--- خريطة المحرك ---\n" + (mp.read_text(encoding="utf8")[:230000] if mp.exists() else "(غير متوفرة)")
+            allc = ""
+            for f in sorted(pathlib.Path("mirage").rglob("*.gd")):
+                if "assets" in f.parts: continue
+                allc += f"\n===== {f} =====\n" + f.read_text(encoding="utf8")
+            prompt += "\n\n--- كود لعبتنا (لمعرفة ما نملكه) ---\n" + allc[:300000]
         if r == "engine":
             ex = "".join(pathlib.Path(f).read_text(encoding="utf8") + "\n" for f in ("tools/engine_needs.md", "ai/MANDATE.md") if pathlib.Path(f).exists())
             ex += pathlib.Path("ai/engine_src.txt").read_text(encoding="utf8") if pathlib.Path("ai/engine_src.txt").exists() else ""
@@ -194,6 +212,10 @@ def main():
         if ans.startswith("⚠") and prov == "mistral":
             why = ans[:400]
             ans = "(احتياط: Gemini بدل Mistral — سبب فشل Mistral: " + why + ")\n" + ask_gemini(role_sys + "\n\n" + RULES, prompt)
+        if r == "gaps" and "===KNOWLEDGE===" in ans and "===GAPS===" in ans:
+            kk, gg = ans.split("===GAPS===", 1)
+            pathlib.Path("ai/ENGINE_KNOWLEDGE.md").write_text(kk.split("===KNOWLEDGE===", 1)[1].strip(), encoding="utf8")
+            pathlib.Path("ai/UNREAL_GAPS.md").write_text(gg.strip(), encoding="utf8")
         out.append(f"## {title} ({prov})\n{ans}\n")
     p = pathlib.Path("ai/report.md")
     p.write_text("\n".join(out), encoding="utf8")
