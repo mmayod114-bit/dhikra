@@ -1,2 +1,10 @@
-جولة 1: 1 ملف، أخطاء: 0
-نجح: mirage/lib/spatial_audio.gd
+Traceback (most recent call last):
+  File "/home/runner/work/dhikra/dhikra/tools/ai_build.py", line 10, in <module>
+    spec = (ROOT / f"tools/ai_specs/{name}.md").read_text(encoding="utf8")
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 788, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/dhikra/dhikra/tools/ai_specs/spatial_audio.md'
