@@ -635,10 +635,14 @@ func _climb(iv: Vector2, dt: float) -> void:
 		return
 	if hi.is_empty() and iv.y > 0.0:
 		# بلغنا الحافة: ارتقِ فوقها
-		pl.global_position += _face() * 0.9 + Vector3(0, 0.9, 0)
-		pl.velocity = Vector3.ZERO
-		climbing = false
-		_say("تسلّقت الحافة")
+		var lg := MechClimb.ledge_free(get_world_3d().direct_space_state, pl.global_position, _face(), 1)
+		if lg["ok"]:
+			pl.global_position = lg["target"]
+			pl.velocity = Vector3.ZERO
+			climbing = false
+			_say("تسلّقت الحافة")
+		else:
+			pl.velocity = Vector3(0, 0.5, 0)
 		return
 	if pl.is_on_floor() and iv.y < -0.1:
 		climbing = false
@@ -722,11 +726,10 @@ func _process(dt: float) -> void:
 	if tps:
 		mech.visible = true
 		var want := head + b * Vector3(0, 0, 3.4)
-		var q := PhysicsRayQueryParameters3D.create(head, want, 1, [pl.get_rid()])
-		var h := get_world_3d().direct_space_state.intersect_ray(q)
-		var pos := want
-		if not h.is_empty():
-			pos = (h["position"] as Vector3) - (want - head).normalized() * 0.25
+		var cdir := b * Vector3(0, 0, 1)
+		var cd := CameraArm.resolve(get_world_3d().direct_space_state, head, cdir, 3.4, 1)
+		var h := {} if cd >= 3.39 else {"hit": true}
+		var pos := head + cdir * cd
 		if not cam_init:
 			cam_p = pos
 			cam_init = true

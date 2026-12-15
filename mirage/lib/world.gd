@@ -122,13 +122,10 @@ static func _mm(host: Node3D, model: String, xf: Array, vis_end := 300.0, shadow
 		push_warning("World: نموذج غائب " + model)
 		return
 	for pt in parts:
+		var xs: Array = []
 		for k in range(xf.size()):
-			var mi := MeshInstance3D.new()
-			mi.mesh = pt[0]
-			mi.transform = (xf[k] as Transform3D) * (pt[2] as Transform3D)
-			mi.visibility_range_end = vis_end
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			host.add_child(mi)
+			xs.append((xf[k] as Transform3D) * (pt[2] as Transform3D))
+		MobileScatter.group(host, pt[0], null, xs, vis_end, shadow)
 
 static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, rect: Rect2, p: Vector2, sc: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:
 	var y := _h(nz, fnz, p.x, p.y, rect)
