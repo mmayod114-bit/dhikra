@@ -1,0 +1,7 @@
+جولة 1: 3 ملف، أخطاء: 4
+جولة 2: 3 ملف، أخطاء: 2
+جولة 3: 3 ملف، أخطاء: 2
+جولة 4: 3 ملف، أخطاء: 2
+جولة 5: 3 ملف، أخطاء: 2
+جولة 6: 3 ملف، أخطاء: 2
+فشل: لم يمرّ الفحص -> ['mirage/lib/mobile_scatter.gd: SCRIPT ERROR: Parse Error: Cannot find member "SHADOW_CASTINGING_SETTING_OFF" in base "GeometryInstance3D".', 'mirage/lib/mobile_scatter.gd: ERROR: Failed to load script "res://lib/mobile_scatter.gd" with error "Parse error".']
