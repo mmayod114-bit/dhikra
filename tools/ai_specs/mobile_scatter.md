@@ -1,0 +1,6 @@
+وحدة: عرض مجمّع MultiMesh للنثر + ذراع كاميرا فيزيائي + تسلق ميكانيكي، لـ Redot 4.5 Compatibility.
+أنشئ في mirage/lib/:
+1) mobile_scatter.gd (class_name MobileScatter extends RefCounted): static func group(host:Node3D, mesh:Mesh, mat:Material, xforms:Array[Transform3D], max_dist:=180.0): تقسيم المصفوفة إلى كتل مكانية 64م (Dictionary بمفتاح Vector2i) كل كتلة MultiMeshInstance3D (TRANSFORM_3D) مع cast_shadow OFF وvisibility_range_end وfade DISABLED وcustom_aabb صحيح لتعمل culling؛ يرجع Array من الكتل.
+2) camera_arm.gd (class_name CameraArm extends RefCounted): static func resolve(space:PhysicsDirectSpaceState3D, head:Vector3, dir:Vector3, dist:float, mask:int, radius:=0.22)->float: shape cast بـ SphereShape3D (نسخة static مُعاد استخدامها) عبر cast_motion، يرجع المسافة الآمنة.
+3) mech_climb.gd (class_name MechClimb extends RefCounted): static func ledge_free(space, pos:Vector3, face:Vector3, mask:int)->Dictionary يرجع {ok:bool, target:Vector3} بعد شعاع علوي ثم intersect_shape بكبسولة حيث ستقف الآلة؛ static func align_basis(cur:Basis, wall_normal:Vector3, dt:float)->Basis تدوير سلس نحو مواجهة الجدار.
+قيود: بلا تخصيصات متكررة، لا أصناف مخترعة، لا اعتماد على Phys من لعبتنا (مرّر الأقنعة كوسائط).

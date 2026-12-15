@@ -323,3 +323,8 @@
 2026-12-15T09:01:30 gate=outward BOUNCE verb=git push cmd=printf 'roles: gaps\nفكّر بعمق. حلّل خريطة المحرك الح�
 2026-12-15T09:01:35 gate=outward PASS-override verb=git push cmd=printf 'roles: gaps\nفكّر بعمق. حلّل خريطة المحرك الح�
 2026-12-15T09:02:18 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-15T09:13:00 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra/tools/ai_specs && cat > stream_manager.md <<'E'وحدة: 
+2026-12-15T09:13:05 gate=outward BOUNCE verb=git push cmd=git add -A tools/ai_specs && git commit -qm "ai specs: stream, abilities, water,
+2026-12-15T09:13:08 gate=outward PASS-override verb=git push cmd=git add -A tools/ai_specs && git commit -qm "ai specs: stream, abilities, water,
+2026-12-15T09:13:51 gate=outward BOUNCE verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-15T09:13:54 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
