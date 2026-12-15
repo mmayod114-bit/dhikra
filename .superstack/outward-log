@@ -322,3 +322,4 @@
 2026-12-15T09:01:27 gate=outward BOUNCE verb=git push cmd=printf 'roles: gaps\nفكّر بعمق. حلّل خريطة المحرك الح�
 2026-12-15T09:01:30 gate=outward BOUNCE verb=git push cmd=printf 'roles: gaps\nفكّر بعمق. حلّل خريطة المحرك الح�
 2026-12-15T09:01:35 gate=outward PASS-override verb=git push cmd=printf 'roles: gaps\nفكّر بعمق. حلّل خريطة المحرك الح�
+2026-12-15T09:02:18 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
