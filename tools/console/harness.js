@@ -29,6 +29,7 @@ function mkWorld(opts = {}) {
     w.calls.push(method + ' ' + url);
     if (url.startsWith('https://generativelanguage.googleapis.com')) {
       const key = (init.headers || {})['x-goog-api-key'];
+      if (w.badKeys && w.badKeys.has(key)) return new Response(JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.' } }), { status: 400 });
       if (url.includes('/models?')) return json({ models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }] });
       w.keysSeen.push(key);
       if (w.failKeys.has(key)) return new Response('quota', { status: 429 });

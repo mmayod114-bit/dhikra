@@ -25,3 +25,11 @@ jobs:
             echo "::error::أضف السرّين CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID في GitHub Secrets ثم أعد التشغيل"; exit 1
           fi
           npx --yes wrangler@4 deploy
+      - name: verify live
+        run: |
+          sleep 8
+          for u in https://zaytouna-platform.lymwyd265.workers.dev; do
+            code=$(curl -s -o /tmp/p.html -w "%{http_code}" "$u/console"); echo "console page: $code"; test "$code" = 200
+            grep -q "<html" /tmp/p.html
+            api=$(curl -s -o /dev/null -w "%{http_code}" "$u/console/api/health"); echo "api auth gate: $api"; test "$api" = 401
+          done

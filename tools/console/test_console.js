@@ -121,6 +121,20 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     ev = await readSse(await call(mkEnv(), ctxOf(), 'POST', '/console/api/chat', { text: 'c' }));
     assert.ok(ev.some(e => e.t === 'text' && e.d === 'نصي') && !ev.some(e => e.t === 'error'));
   });
+  await T('مفتاح غير صالح: يُستبعد، ويستمر العمل بالمفتاح السليم، والفحص يسمّيه', async () => {
+    const w = mkWorld(); w.badKeys = new Set(['g1']); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'رد سليم' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'a' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'رد سليم') && !ev.some(e => e.t === 'error'));
+    const r = await (await call(env, ctxOf(), 'GET', '/console/api/gemini-check?deep=1')).json();
+    const bad = r.keys.find(k => k.name === 'GEMINI_API_KEY'), good = r.keys.find(k => k.name === 'GEMINI_API_KEY_2');
+    assert.ok(bad && !bad.valid && /غير صالح/.test(bad.note) && good && good.valid, JSON.stringify(r));
+    const r2 = await (await call(env, ctxOf(), 'GET', '/console/api/gemini-check?reset=1')).json(); assert.ok(r2.cooling.length === 0);
+  });
+  await T('سرّ يبدأ بـGEMINI لكنه ليس مفتاحًا (MODEL/قصير) يُتجاهل', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ GEMINI_MODEL: 'gemini-3.1-pro-preview', GEMINI_X: 'gemini-2.5-flash' });
+    const r = await (await call(env, ctxOf(), 'GET', '/console/api/gemini-check')).json(); assert.equal(r.total, 2);
+  });
   await T('ميزانية الطلبات: تتوقف الجولة قبل حدّ Cloudflare وتكمل بالـcron', async () => {
     const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ CONSOLE_SUBREQ_MAX: '9' }); const ctx = ctxOf();
     w.script = Array.from({ length: 12 }, () => fc('gh_tree', { path: '' }));
