@@ -1,56 +1,60 @@
-name: Nature 3D Generation (TRELLIS / Hunyuan3D / Blender)
+name: Nature Models Pipeline (TRELLIS + Blender)
 
 on:
   workflow_dispatch:
     inputs:
       item:
-        description: 'Asset ID (or "all")'
+        description: 'Nature asset to generate'
         required: true
-        default: 'all'
-      engine:
-        description: '3D Engine (auto / trellis / hunyuan)'
-        required: true
-        default: 'auto'
+        default: 'desert_boulder'
+        type: choice
+        options:
+          - desert_boulder
+          - sandstone_cliff
+          - rubble_pile
+          - dry_palm_trunk
+          - limestone_rock
+          - dead_scrub
+          - all
       limit:
-        description: 'Max assets to process this run (quota guard)'
+        description: 'Max models in this run (quota discipline)'
         required: true
-        default: '2'
+        default: '1'
 
 permissions:
   contents: write
 
 jobs:
-  generate_nature:
+  generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Dependencies
+      - name: Install Dependencies & Blender
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq blender
-          pip install -q gradio_client
+          pip install --quiet gradio_client
 
-      - name: Run Nature 3D Generator
+      - name: Run Nature Generation & Blender Pipeline
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          python3 tools/nature_gen.py --item "${{ github.event.inputs.item }}" --engine "${{ github.event.inputs.engine }}" --limit "${{ github.event.inputs.limit }}"
+          python3 tools/nature_gen.py --item "${{ inputs.item }}" --limit ${{ inputs.limit }}
 
-      - name: Commit & Push Generated Models
+      - name: Commit Generated Models
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add -f mirage/models/nature/
-          git status
-          git commit -m "assets(nature): generate optimized 3D nature props [trellis/blender]" || exit 0
+          git add -f mirage/models/nature/*.glb || true
+          git commit -m "feat(assets): add nature model via TRELLIS/Blender pipeline" || exit 0
           git pull --rebase -q
           git push -q
