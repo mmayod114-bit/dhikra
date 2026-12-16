@@ -54,7 +54,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add -f mirage/models/nature/*.glb || true
+          git add -f mirage/models/nature/
           git commit -m "feat(assets): add nature model via TRELLIS/Blender pipeline" || exit 0
           git pull --rebase -q
           git push -q
