@@ -6,15 +6,15 @@ on:
       item:
         description: 'Nature asset to generate'
         required: true
-        default: 'desert_boulder'
+        default: 'desert_weathered_boulder'
         type: choice
         options:
-          - desert_boulder
-          - sandstone_cliff
-          - rubble_pile
-          - dry_palm_trunk
-          - limestone_rock
-          - dead_scrub
+          - desert_weathered_boulder
+          - sharp_limestone_formation
+          - arid_desert_shrub
+          - date_palm_tree_trunk
+          - desert_clay_slab
+          - rubble_stone_mound
           - all
       limit:
         description: 'Max models in this run (quota discipline)'
