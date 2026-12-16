@@ -1,0 +1,56 @@
+name: Nature 3D Generation (TRELLIS / Hunyuan3D / Blender)
+
+on:
+  workflow_dispatch:
+    inputs:
+      item:
+        description: 'Asset ID (or "all")'
+        required: true
+        default: 'all'
+      engine:
+        description: '3D Engine (auto / trellis / hunyuan)'
+        required: true
+        default: 'auto'
+      limit:
+        description: 'Max assets to process this run (quota guard)'
+        required: true
+        default: '2'
+
+permissions:
+  contents: write
+
+jobs:
+  generate_nature:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender
+          pip install -q gradio_client
+
+      - name: Run Nature 3D Generator
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python3 tools/nature_gen.py --item "${{ github.event.inputs.item }}" --engine "${{ github.event.inputs.engine }}" --limit "${{ github.event.inputs.limit }}"
+
+      - name: Commit & Push Generated Models
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f mirage/models/nature/
+          git status
+          git commit -m "assets(nature): generate optimized 3D nature props [trellis/blender]" || exit 0
+          git pull --rebase -q
+          git push -q
