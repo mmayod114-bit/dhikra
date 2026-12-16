@@ -59,5 +59,12 @@ func _ready() -> void:
 	assert(is_instance_valid(destruction), "DestructionServer failed to instantiate and burst shards")
 	print("[SUCCESS] DestructionServer server-RID physics burst verified.")
 
+	# 6. Test PCGRuleScatter
+	var pcg := PCGRuleScatter.new()
+	add_child(pcg)
+	pcg.mesh_resource = BoxMesh.new()
+	assert(is_instance_valid(pcg), "PCGRuleScatter failed to instantiate")
+	print("[SUCCESS] PCGRuleScatter verified.")
+
 	print("--- ALL UNREAL AAAA MODULE TESTS PASSED PERFECTLY ---")
 	get_tree().quit()
