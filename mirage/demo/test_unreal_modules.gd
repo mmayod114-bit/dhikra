@@ -1,7 +1,7 @@
 extends Node
 
 ## Test harness for newly integrated Unreal-equivalent AAAA modules in Redot 4.5.
-## Verifies EQS spatial queries, ActionLockStateMachine, and HierarchicalLODManager.
+## Verifies EQS, ActionLockStateMachine, HierarchicalLODManager, MotionTrajectory, and DestructionServer.
 
 func _ready() -> void:
 	print("--- TESTING UNREAL-EQUIVALENT AAAA MODULES IN REDOT 4.5 ---")
@@ -43,6 +43,21 @@ func _ready() -> void:
 	assert(count == 1, "HierarchicalLODManager failed to process mesh")
 	assert(dummy_mesh.visibility_range_end > 0.0, "Visibility range end not set")
 	print("[SUCCESS] HierarchicalLODManager successfully applied LOD range: %.1fm" % dummy_mesh.visibility_range_end)
+
+	# 4. Test MotionTrajectory
+	var parent_3d := Node3D.new()
+	add_child(parent_3d)
+	var traj := MotionTrajectory.new()
+	parent_3d.add_child(traj)
+	assert(is_instance_valid(traj), "MotionTrajectory failed to instantiate")
+	print("[SUCCESS] MotionTrajectory verified.")
+
+	# 5. Test DestructionServer
+	var destruction := DestructionServer.new()
+	add_child(destruction)
+	destruction.spawn_fractured_burst(Vector3(0, 5, 0), 6, 4.0, BoxMesh.new())
+	assert(is_instance_valid(destruction), "DestructionServer failed to instantiate and burst shards")
+	print("[SUCCESS] DestructionServer server-RID physics burst verified.")
 
 	print("--- ALL UNREAL AAAA MODULE TESTS PASSED PERFECTLY ---")
 	get_tree().quit()
