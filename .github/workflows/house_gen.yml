@@ -1,0 +1,46 @@
+name: House Models Generator (Blender Procedural PBR)
+
+on:
+  workflow_dispatch:
+    inputs:
+      house_type:
+        description: 'House model type to generate'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - house_tiered_duplex
+          - house_corner_tower
+          - house_souq_arcade
+
+permissions:
+  contents: write
+
+jobs:
+  build_houses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender
+
+      - name: Generate House Models & PBR Collision
+        run: |
+          blender --background --python tools/blender_house_builder.py -- "${{ inputs.house_type }}"
+          ls -lh mirage/models/architecture/
+
+      - name: Commit Generated House Assets
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f mirage/models/architecture/*.glb
+          git commit -m "feat(architecture): add procedural historical house models with PBR and -col" || exit 0
+          git pull --rebase -q
+          git push -q
