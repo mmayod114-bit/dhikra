@@ -412,10 +412,11 @@ const PAGE_HEADERS = {
 
 function tsec(v) { if (v == null || v === '') return null; if (typeof v === 'number') return v >= 0 && v < 86400 ? Math.floor(v) : null; const p = String(v).trim().split(':').map(Number); if (p.some(x => !Number.isFinite(x) || x < 0) || p.length > 3) return null; return p.reduce((a, x) => a * 60 + x, 0); }
 
-async function route(req, env) {
+async function route(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
   if (path === '/montage' || path.startsWith('/montage/')) return montageRoute(req, env, path);
   if (path === '/uploader' || path.startsWith('/uploader/')) return uploaderRoute(req, env, path);
+  if (path === '/console' || path.startsWith('/console/')) return consoleRoute(req, env, path, ctx);
 
   if (path === '/.well-known/assetlinks.json') return new Response(JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.zaytouna.learn.twa', sha256_cert_fingerprints: ['DE:32:1E:DB:6B:97:52:C1:98:66:20:CA:4F:DA:AB:3D:7D:CE:2D:63:B6:DA:C4:87:3F:52:43:FE:2F:9E:00:E1'] } }]), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
   if (path === '/privacy') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سياسة الخصوصية - منصة تعلّم</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.9;background:#0b1020;color:#e8ecf5}h1,h2{color:#e6c36a}</style><h1>سياسة الخصوصية</h1><p>آخر تحديث: 2026. منصة تعلّم منصة تعليمية عربية مجانية.</p><h2>البيانات التي نجمعها</h2><p>الاسم والبريد الإلكتروني أو الرمز السري عند التسجيل، وما ينشره المستخدم (تعليقات، رسائل، مقاطع، تسجيلات صوتية)، وبيانات تقدّم التعلّم (النقاط والمتابعات).</p><h2>كيف نستخدمها</h2><p>لتشغيل الحساب، وعرض المحتوى، والإشعارات داخل التطبيق، وحماية المنصة من إساءة الاستخدام. لا نبيع بياناتك ولا نشاركها مع جهات إعلانية.</p><h2>الأذونات</h2><p>الإشعارات: لتنبيهك بالجديد. الميكروفون: للرسائل الصوتية فقط عند ضغطك الزر. الملفات: لرفع الصور والمقاطع باختيارك.</p><h2>التخزين والأمان</h2><p>تُحفظ البيانات على خوادم Cloudflare مع تشفير الاتصال (HTTPS). تُراقَب المقاطع والتعليقات لضمان ملاءمتها.</p><h2>المسؤولية</h2><p>كل مستخدم مسؤول عمّا ينشره من محتوى. وتتحمل إدارة المنصة مسؤولية أخطائها في تشغيل الخدمة وحماية البيانات، وتلتزم بتصحيحها فور علمها بها.</p><h2>حقوقك</h2><p>يمكنك طلب تعديل بياناتك أو حذف حسابك بالتواصل مع مشرف المنصة داخل التطبيق.</p><h2>الأطفال</h2><p>المحتوى تعليمي عام، ولا نجمع عمداً بيانات حساسة من الأطفال.</p><h2>التواصل</h2><p>عبر قسم «تواصل» داخل التطبيق.</p>', { headers: { 'content-type': 'text/html;charset=utf-8' } });
@@ -2037,13 +2038,16 @@ async function pushRun(env) {
 }
 
 export default {
-  async fetch(req, env) {
-    try { return await route(req, env); }
+  async fetch(req, env, ctx) {
+    try { return await route(req, env, ctx); }
     catch (e) {
       if (e instanceof V) return err(e.message, e.status);
       console.error(e && e.stack || e);
       return err('خطأ في الخادم.', 500);
     }
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(pushRun(env).catch(e => console.error(e && e.stack || e))); }
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(pushRun(env).catch(e => console.error(e && e.stack || e)));
+    try { ctx.waitUntil(Promise.resolve(consoleRoute.tick(env, ctx)).catch(e => console.error('console tick', e && e.stack || e))); } catch (e) { console.error(e); }
+  }
 };

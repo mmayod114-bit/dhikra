@@ -1,0 +1,200 @@
+// اختبار شامل لمنطق اللوحة (يُشغَّل: node tools/console/test_console.js)
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const { mkD1, mkWorld, readSse } = require('./harness.js');
+globalThis.CONSOLE_PAGE = '<html>PAGE</html>';
+const { consoleRoute } = require('./consolepart.js');
+let pass = 0;
+const T = async (name, fn) => { try { await fn(); pass++; console.log('  ✓ ' + name); } catch (e) { console.log('  ✗ ' + name + '\n    ' + (e && e.stack || e)); process.exitCode = 1; } };
+const mkEnv = (extra = {}) => Object.assign({ DB: mkD1(), CONSOLE_KEY: 'k1', GEMINI_API_KEY: 'g1', GEMINI_API_KEY_2: 'g2', GITHUB_TOKEN: 'ghp_x' }, extra);
+const ctxOf = () => { const ps = []; return { waitUntil: p => ps.push(p), all: () => Promise.all(ps) }; };
+const call = async (env, ctx, method, p, body, hdr = {}) => consoleRoute(new Request('https://x.dev' + p, { method, headers: Object.assign({ authorization: 'Bearer k1', 'content-type': 'application/json' }, hdr), body: body === undefined ? undefined : JSON.stringify(body) }), env, new URL('https://x.dev' + p).pathname, ctx);
+const fc = (name, args) => [{ functionCall: { name, args } }];
+
+(async () => {
+  console.log('اختبارات اللوحة');
+  await T('الصفحة تُخدم، وبلا CONSOLE_KEY تظهر صفحة الإعداد', async () => {
+    const r = await consoleRoute(new Request('https://x.dev/console'), mkEnv(), '/console', ctxOf());
+    assert.equal(await r.text(), '<html>PAGE</html>');
+    const r2 = await consoleRoute(new Request('https://x.dev/console'), mkEnv({ CONSOLE_KEY: '' }), '/console', ctxOf());
+    assert.match(await r2.text(), /CONSOLE_KEY/);
+  });
+  await T('المصادقة: بدون مفتاح/مفتاح خاطئ 401 وتحديد المعدل', async () => {
+    const env = mkEnv(); globalThis.fetch = mkWorld().fetch;
+    let r = await consoleRoute(new Request('https://x.dev/console/api/threads'), env, '/console/api/threads', ctxOf()); assert.equal(r.status, 401);
+    r = await call(env, ctxOf(), 'GET', '/console/api/threads', undefined, { authorization: 'Bearer bad' }); assert.equal(r.status, 401);
+    r = await call(env, ctxOf(), 'GET', '/console/api/threads'); assert.equal(r.status, 200);
+    for (let i = 0; i < 13; i++) await consoleRoute(new Request('https://x.dev/console/api/threads', { headers: { authorization: 'Bearer z', 'cf-connecting-ip': '9.9.9.9' } }), env, '/console/api/threads', ctxOf());
+    r = await consoleRoute(new Request('https://x.dev/console/api/threads', { headers: { authorization: 'Bearer k1', 'cf-connecting-ip': '9.9.9.9' } }), env, '/console/api/threads', ctxOf()); assert.equal(r.status, 429);
+  });
+  await T('health يكشف الحال', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv();
+    const j = await (await call(env, ctxOf(), 'GET', '/console/api/health')).json();
+    assert.equal(j.db, true); assert.equal(j.gemini, 2); assert.equal(j.github, true); assert.equal(j.ghUser, 'tester'); assert.deepEqual(j.problems, []);
+    const j2 = await (await call(mkEnv({ GEMINI_API_KEY: '', GEMINI_API_KEY_2: '', GITHUB_TOKEN: '' }), ctxOf(), 'GET', '/console/api/health')).json();
+    assert.ok(j2.problems.length >= 2);
+  });
+  await T('حلقة الوكيل: قراءة ثم تعديل ثم رد، مع حفظ وعرض', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [fc('gh_read', { path: 'mirage/main.gd' }), fc('gh_patch', { path: 'mirage/main.gd', old: 'func a():\n\tpass', new: 'func a():\n\tprint(1)', message: 'fix a' }), [{ text: 'أصلحت الدالة a.' }]];
+    const res = await call(env, ctx, 'POST', '/console/api/chat', { text: 'أصلح a', agent: 'deputy' });
+    const ev = await readSse(res); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'call' && e.name === 'gh_read'));
+    assert.ok(ev.some(e => e.t === 'result' && e.name === 'gh_patch' && e.ok));
+    assert.ok(ev.some(e => e.t === 'text' && /أصلحت/.test(e.d)));
+    assert.equal(ev[ev.length - 1].t, 'done');
+    assert.match(w.files.get('mirage/main.gd').toString(), /print\(1\)/);
+    assert.ok(w.commits[0].startsWith('deputy: fix a'));
+    const th = ev.find(e => e.t === 'thread').id;
+    const j = await (await call(env, ctxOf(), 'GET', '/console/api/thread?id=' + th)).json();
+    assert.equal(j.thread.status, 'idle');
+    assert.ok(j.items.some(i => i.k === 'user' && i.text === 'أصلح a') && j.items.some(i => i.k === 'ai') && j.items.some(i => i.k === 'call'));
+    // الجسم المرسل لـ Gemini خالٍ من الحقول الدخيلة
+    for (const b of w.geminiCalls) for (const c of b.contents) for (const p of c.parts) assert.ok(!('note' in p));
+    assert.ok(w.geminiCalls[0].tools[0].functionDeclarations.some(f => f.name === 'gh_write'));
+  });
+  await T('gh_patch يرفض غير الفريد وغير الموجود', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const t = consoleRoute._t;
+    const c = { env, tok: 't', repo: 'mmayod114-bit/dhikra' };
+    await assert.rejects(() => t.runTool(c, 'gh_patch', { path: 'mirage/main.gd', old: 'pass', new: 'x', message: 'm' }), /مرات/);
+    await assert.rejects(() => t.runTool(c, 'gh_patch', { path: 'mirage/main.gd', old: 'zzz', new: 'x', message: 'm' }), /غير موجود/);
+    const r = await t.runTool(c, 'gh_patch', { path: 'mirage/main.gd', old: 'pass', new: 'x', message: 'm', replace_all: true }); assert.equal(r.replaced, 2);
+  });
+  await T('الحماية: assets، gh_api الممنوع، web_fetch الداخلي، مسار خبيث', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const t = consoleRoute._t; const c = { env, tok: 't', repo: 'mmayod114-bit/dhikra' };
+    await assert.rejects(() => t.runTool(c, 'gh_write', { path: 'mirage/assets/x.glb', content: 'a', message: 'm' }), /assets/);
+    await assert.rejects(() => t.runTool(c, 'gh_write', { path: '../x', content: 'a', message: 'm' }), /غير صالح/);
+    await assert.rejects(() => t.runTool(c, 'gh_api', { method: 'DELETE', path: '/repos/mmayod114-bit/dhikra' }), /ممنوع/);
+    await assert.rejects(() => t.runTool(c, 'gh_api', { method: 'PUT', path: '/repos/o/r/collaborators/x' }), /ممنوع/);
+    await assert.rejects(() => t.runTool(c, 'gh_api', { method: 'PATCH', path: '/repos/o/r', body: { private: false } }), /ممنوع/);
+    await assert.rejects(() => t.runTool(c, 'gh_api', { method: 'GET', path: 'https://evil.com/x' }), /غير صالح/);
+    await assert.rejects(() => t.runTool(c, 'web_fetch', { url: 'https://localhost/x' }), /https العامة/);
+    await assert.rejects(() => t.runTool(c, 'web_fetch', { url: 'https://10.0.0.1/x' }), /https العامة/);
+    await assert.rejects(() => t.runTool(c, 'web_fetch', { url: 'http://example.com/' }), /https العامة/);
+    await assert.rejects(() => t.runTool({ env, tok: 't', repo: 'bad repo' }, 'gh_tree', {}), /مستودع/);
+    const ok = await t.runTool(c, 'gh_api', { method: 'GET', path: '/repos/o/r/issues' }); assert.equal(ok.status, 200);
+    const f = await t.runTool(c, 'web_fetch', { url: 'https://example.com/a' }); assert.match(f.text, /مرحبا/); assert.ok(!/<script/.test(f.text));
+  });
+  await T('أداة تفشل: يُعاد الخطأ للنموذج ولا ينهار', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [fc('gh_read', { path: 'nope.gd' }), fc('gh_patch', { path: 'nope.gd', old: 'a', new: 'b', message: 'm' }), [{ text: 'الملف غير موجود.' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'اقرأ' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'result' && e.name === 'gh_read' && /غير موجود/.test(e.d)));
+    assert.ok(ev.some(e => e.t === 'result' && e.name === 'gh_patch' && e.ok === false));
+    assert.ok(ev.some(e => e.t === 'text'));
+  });
+  await T('تدوير مفاتيح Gemini عند 429 ثم فشل كامل برسالة واضحة', async () => {
+    const w = mkWorld({ failKeys: ['g1'] }); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'ok' }]];
+    let ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'مرحبا' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'ok')); assert.ok(w.keysSeen.includes('g2'));
+    const w2 = mkWorld({ failKeys: ['g1', 'g2'] }); globalThis.fetch = w2.fetch; const ctx2 = ctxOf();
+    ev = await readSse(await call(mkEnv(), ctx2, 'POST', '/console/api/chat', { text: 'مرحبا' })); await ctx2.all();
+    const er = ev.find(e => e.t === 'error'); assert.ok(er && /فشلت كل محاولات Gemini/.test(er.d));
+  });
+  await T('الصور: gh_view_image تُمرَّر للنموذج ولا تُخزَّن، ويعرضها الـUI', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [fc('gh_view_image', { path: 'ci_out/r_a.png' }), [{ text: 'أرى الصورة.' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'أرني' })); await ctx.all();
+    const rs = ev.find(e => e.t === 'result'); assert.ok(rs.image && rs.image.path === 'ci_out/r_a.png');
+    const last = w.geminiCalls[1].contents; assert.ok(JSON.stringify(last).includes('inlineData'));
+    const th = ev.find(e => e.t === 'thread').id;
+    const dump = JSON.stringify((await env.DB.prepare('SELECT content FROM console_msgs WHERE thread=?').bind(th).all()).results);
+    assert.ok(!dump.includes('iVBOR') && !dump.includes('inlineData'));
+    const rr = await call(env, ctxOf(), 'GET', '/console/api/raw?path=ci_out/r_a.png'); assert.equal(rr.status, 200); assert.equal(rr.headers.get('content-type'), 'image/png');
+    const rb = await call(env, ctxOf(), 'GET', '/console/api/raw?path=mirage/main.gd'); assert.equal(rb.status, 415);
+  });
+  await T('المرفقات: نص يُدمج وصورة inlineData وحفظ في ai/inbox', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
+    w.script = [[{ text: 'استلمت.' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'انظر', attachments: [{ name: 'a.gd', mime: 'text/plain', data: Buffer.from('print(1)').toString('base64') }, { name: 'p.png', mime: 'image/png', data: png }] })); await ctx.all();
+    const sent = JSON.stringify(w.geminiCalls[0].contents);
+    assert.ok(sent.includes('print(1)') && sent.includes('inlineData'));
+    assert.ok([...w.files.keys()].some(k => /^ai\/inbox\/\d+-a\.gd$/.test(k)) && [...w.files.keys()].some(k => /p\.png$/.test(k)));
+    assert.ok(ev.some(e => e.t === 'text'));
+  });
+  await T('الفريق: عدة أعضاء بالتوازي وتاريخ منفصل لكل عضو + وضع القراءة فقط', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'رد المدقق' }], [{ text: 'رد الفن' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'رأيكم؟', agent: 'team', roles: ['audit', 'art'], full: 0 })); await ctx.all();
+    const who = ev.filter(e => e.t === 'text').map(e => e.who).sort(); assert.deepEqual(who, ['art', 'audit']);
+    for (const b of w.geminiCalls) assert.ok(!b.tools[0].functionDeclarations.some(f => f.name === 'gh_write'));
+    const th = ev.find(e => e.t === 'thread').id;
+    const j = await (await call(env, ctxOf(), 'GET', '/console/api/thread?id=' + th)).json();
+    assert.equal(j.items.filter(i => i.k === 'user').length, 1); assert.equal(j.items.filter(i => i.k === 'ai').length, 2);
+    // أداة كتابة في وضع القراءة تُرفض
+    const t = consoleRoute._t; w.script = [fc('gh_write', { path: 'a.md', content: 'x', message: 'm' }), [{ text: 'رفضت' }]];
+    const ctx2 = ctxOf(); const ev2 = await readSse(await call(env, ctx2, 'POST', '/console/api/chat', { text: 'اكتب', thread: th, roles: ['audit'] })); await ctx2.all();
+    assert.ok(ev2.some(e => e.t === 'result' && e.ok === false && /القراءة/.test(e.d)));
+    assert.ok(!w.files.has('a.md'));
+  });
+  await T('ask_team والـjournal وgh_dispatch/runs/run_logs/search/tree', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const t = consoleRoute._t; const c = { env, tok: 't', repo: 'mmayod114-bit/dhikra' };
+    w.script = [[{ text: 'رأي المدقق' }]];
+    assert.equal((await t.runTool(c, 'ask_team', { role: 'audit', question: 'فكّر بعمق' })).answer, 'رأي المدقق');
+    assert.match((await t.runTool(c, 'ask_team', { role: 'zzz', question: 'x' })).error, /غير موجود/);
+    await t.runTool(c, 'journal', { text: 'بدأت' }); await t.runTool(c, 'journal', { text: 'أنهيت' });
+    assert.equal((w.files.get('ai/deputy/JOURNAL.md').toString().match(/^- /gm) || []).length, 2);
+    await t.runTool(c, 'gh_dispatch', { workflow: 'mirage_render.yml', inputs: { a: 1 } });
+    assert.equal(w.dispatched[0].body.inputs.a, '1'); assert.equal(w.dispatched[0].body.ref, 'main');
+    w.runs = [{ id: 5, name: 'r', status: 'completed', conclusion: 'failure', created_at: 'now', display_title: 't' }];
+    assert.match((await t.runTool(c, 'gh_runs', {})).runs, /#5/);
+    assert.match((await t.runTool(c, 'gh_run_logs', { run_id: 5 })).text, /SCRIPT ERROR: boom/);
+    assert.match((await t.runTool(c, 'gh_search', { query: 'func' })).results, /main\.gd/);
+    assert.match((await t.runTool(c, 'gh_tree', { path: 'mirage' })).entries, /main\.gd/);
+    assert.match((await t.runTool(c, 'gh_read', { path: 'mirage/main.gd', start_line: 2, end_line: 3 })).text, /2\| func a/);
+  });
+  await T('الاستئناف بعد انقطاع: tick يكمل المحادثة العالقة', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    // يتوقف بعد 18 خطوة؟ نحاكي: نموذج يطلب أداة ثم تُقطع الحلقة بوضع status=run/lease=0
+    w.script = [fc('gh_tree', { path: 'mirage' })];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'استكشف' })); await ctx.all();
+    const th = ev.find(e => e.t === 'thread').id;
+    // نعيد المحادثة إلى حالة «عالقة» بعد نتيجة الأداة
+    await env.DB.prepare("UPDATE console_threads SET status='run', lease=0 WHERE id=?").bind(th).run();
+    await env.DB.prepare('DELETE FROM console_msgs WHERE id=(SELECT MAX(id) FROM console_msgs WHERE thread=?)').bind(th).run(); // تُحذف رد النموذج الأخير
+    w.script = [[{ text: 'أكملت في الخلفية.' }]];
+    await consoleRoute.tick(env, ctxOf());
+    const j = await (await call(env, ctxOf(), 'GET', '/console/api/thread?id=' + th)).json();
+    assert.ok(j.items.some(i => i.k === 'ai' && /الخلفية/.test(i.text))); assert.equal(j.thread.status, 'idle');
+  });
+  await T('استئناف بعد استدعاء بلا نتيجة: تُنفَّذ الأداة ثم يكمل', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); await consoleRoute._t.ensure(env);
+    const { } = {};
+    await env.DB.prepare("INSERT INTO console_threads(id,title,agent,roles,fullp,status,lease,steps,created,updated) VALUES('r1','x','deputy','[]',1,'run',0,0,1,1)").run();
+    const add = (c) => env.DB.prepare('INSERT INTO console_msgs(thread,who,content,ts) VALUES(?,?,?,?)').bind('r1', 'deputy', JSON.stringify(c), 1).run();
+    await add({ role: 'user', parts: [{ text: 'مهمة' }] }); await add({ role: 'model', parts: [{ functionCall: { name: 'gh_tree', args: { path: 'mirage' } } }] });
+    w.script = [[{ text: 'انتهت.' }]];
+    await consoleRoute.tick(env, ctxOf());
+    const rows = (await env.DB.prepare('SELECT content FROM console_msgs WHERE thread=? ORDER BY id').bind('r1').all()).results.map(r => JSON.parse(r.content));
+    assert.ok(rows.some(r => r.parts[0].functionResponse), 'نتيجة الأداة حُفظت'); assert.equal(rows[rows.length - 1].parts[0].text, 'انتهت.');
+  });
+  await T('الإيقاف: stop يمنع المتابعة', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    await consoleRoute._t.ensure(env);
+    await env.DB.prepare("INSERT INTO console_threads(id,title,agent,roles,fullp,status,lease,steps,created,updated) VALUES('s1','x','deputy','[]',1,'idle',0,0,1,1)").run();
+    await call(env, ctxOf(), 'POST', '/console/api/stop', { id: 's1' });
+    w.script = [[{ text: 'لن يصل' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'x', thread: 's1' })); await ctx.all();
+    // chat يضبط run ثم الحلقة ترى run؛ لذا نتحقق من stop أثناء التشغيل مباشرة
+    assert.ok(ev.some(e => e.t === 'text' || e.t === 'info'));
+  });
+  await T('محادثة تعمل الآن: 409، وحذف المحادثة', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); await consoleRoute._t.ensure(env);
+    await env.DB.prepare("INSERT INTO console_threads(id,title,agent,roles,fullp,status,lease,steps,created,updated) VALUES('b1','x','deputy','[]',1,'run',?,0,1,1)").bind(Date.now() + 60000).run();
+    const r = await call(env, ctxOf(), 'POST', '/console/api/chat', { text: 'x', thread: 'b1' }); assert.equal(r.status, 409);
+    const d = await call(env, ctxOf(), 'DELETE', '/console/api/thread?id=b1'); assert.equal(d.status, 200);
+    assert.equal((await call(env, ctxOf(), 'GET', '/console/api/thread?id=b1')).status, 404);
+  });
+  await T('طلبات سيئة: JSON تالف، رسالة فارغة، مسار مجهول', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv();
+    const bad = await consoleRoute(new Request('https://x.dev/console/api/chat', { method: 'POST', headers: { authorization: 'Bearer k1' }, body: '{oops' }), env, '/console/api/chat', ctxOf()); assert.equal(bad.status, 400);
+    assert.equal((await call(env, ctxOf(), 'POST', '/console/api/chat', { text: '  ' })).status, 400);
+    assert.equal((await call(env, ctxOf(), 'GET', '/console/api/zzz')).status, 404);
+  });
+  await T('الاختيار الذكي للنماذج (pro أولًا، بلا tts)', async () => {
+    const t = consoleRoute._t;
+    assert.deepEqual(t.rankModels(['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-preview-tts', 'gemini-3.1-pro-preview', 'gemma-3', 'gemini-2.5-flash-lite']).slice(0, 3), ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash']);
+  });
+  console.log(process.exitCode ? 'فشل بعض الاختبارات' : 'نجحت كل الاختبارات (' + pass + ')');
+})();

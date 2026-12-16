@@ -4642,10 +4642,11 @@ const PAGE_HEADERS = {
 
 function tsec(v) { if (v == null || v === '') return null; if (typeof v === 'number') return v >= 0 && v < 86400 ? Math.floor(v) : null; const p = String(v).trim().split(':').map(Number); if (p.some(x => !Number.isFinite(x) || x < 0) || p.length > 3) return null; return p.reduce((a, x) => a * 60 + x, 0); }
 
-async function route(req, env) {
+async function route(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
   if (path === '/montage' || path.startsWith('/montage/')) return montageRoute(req, env, path);
   if (path === '/uploader' || path.startsWith('/uploader/')) return uploaderRoute(req, env, path);
+  if (path === '/console' || path.startsWith('/console/')) return consoleRoute(req, env, path, ctx);
 
   if (path === '/.well-known/assetlinks.json') return new Response(JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.zaytouna.learn.twa', sha256_cert_fingerprints: ['DE:32:1E:DB:6B:97:52:C1:98:66:20:CA:4F:DA:AB:3D:7D:CE:2D:63:B6:DA:C4:87:3F:52:43:FE:2F:9E:00:E1'] } }]), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
   if (path === '/privacy') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سياسة الخصوصية - منصة تعلّم</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.9;background:#0b1020;color:#e8ecf5}h1,h2{color:#e6c36a}</style><h1>سياسة الخصوصية</h1><p>آخر تحديث: 2026. منصة تعلّم منصة تعليمية عربية مجانية.</p><h2>البيانات التي نجمعها</h2><p>الاسم والبريد الإلكتروني أو الرمز السري عند التسجيل، وما ينشره المستخدم (تعليقات، رسائل، مقاطع، تسجيلات صوتية)، وبيانات تقدّم التعلّم (النقاط والمتابعات).</p><h2>كيف نستخدمها</h2><p>لتشغيل الحساب، وعرض المحتوى، والإشعارات داخل التطبيق، وحماية المنصة من إساءة الاستخدام. لا نبيع بياناتك ولا نشاركها مع جهات إعلانية.</p><h2>الأذونات</h2><p>الإشعارات: لتنبيهك بالجديد. الميكروفون: للرسائل الصوتية فقط عند ضغطك الزر. الملفات: لرفع الصور والمقاطع باختيارك.</p><h2>التخزين والأمان</h2><p>تُحفظ البيانات على خوادم Cloudflare مع تشفير الاتصال (HTTPS). تُراقَب المقاطع والتعليقات لضمان ملاءمتها.</p><h2>المسؤولية</h2><p>كل مستخدم مسؤول عمّا ينشره من محتوى. وتتحمل إدارة المنصة مسؤولية أخطائها في تشغيل الخدمة وحماية البيانات، وتلتزم بتصحيحها فور علمها بها.</p><h2>حقوقك</h2><p>يمكنك طلب تعديل بياناتك أو حذف حسابك بالتواصل مع مشرف المنصة داخل التطبيق.</p><h2>الأطفال</h2><p>المحتوى تعليمي عام، ولا نجمع عمداً بيانات حساسة من الأطفال.</p><h2>التواصل</h2><p>عبر قسم «تواصل» داخل التطبيق.</p>', { headers: { 'content-type': 'text/html;charset=utf-8' } });
@@ -6267,15 +6268,18 @@ async function pushRun(env) {
 }
 
 export default {
-  async fetch(req, env) {
-    try { return await route(req, env); }
+  async fetch(req, env, ctx) {
+    try { return await route(req, env, ctx); }
     catch (e) {
       if (e instanceof V) return err(e.message, e.status);
       console.error(e && e.stack || e);
       return err('خطأ في الخادم.', 500);
     }
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(pushRun(env).catch(e => console.error(e && e.stack || e))); }
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(pushRun(env).catch(e => console.error(e && e.stack || e)));
+    try { ctx.waitUntil(Promise.resolve(consoleRoute.tick(env, ctx)).catch(e => console.error('console tick', e && e.stack || e))); } catch (e) { console.error(e); }
+  }
 };
 
 const montageRoute = (() => {
@@ -6434,3 +6438,736 @@ async function uploaderRoute(req, env, path) {
   for (const k in UP_CORS) o.set(k, UP_CORS[k]);
   return new Response(r.body, { status: r.status, headers: o });
 }
+
+const CONSOLE_PAGE = "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#0b0f14\">\n<title>لوحة النائب</title>\n<style>\n:root{--bg:#0b0f14;--p1:#121821;--p2:#18202b;--p3:#202a37;--ln:#26313f;--t:#e9eef5;--m:#8b98aa;--a:#5aa9ff;--a2:#2f7bd8;--ok:#4cd08a;--er:#ff6b6b;--wn:#ffc24a;--u:#1d3a5f;--r:16px}\n@media(prefers-color-scheme:light){:root{--bg:#f3f5f9;--p1:#fff;--p2:#f1f4f9;--p3:#e6ebf3;--ln:#d6dde8;--t:#14202e;--m:#5d6b7c;--a:#1d6fe0;--a2:#1558b8;--u:#dbe9ff}}\n*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}\nhtml,body{height:100%;margin:0}\nbody{background:var(--bg);color:var(--t);font:16px/1.65 system-ui,-apple-system,\"Segoe UI\",Tahoma,sans-serif;overflow:hidden}\nbutton,input,textarea{font:inherit;color:inherit}\nbutton{cursor:pointer;border:0;background:none}\n#app{height:100dvh;display:grid;grid-template-columns:1fr;grid-template-rows:auto auto 1fr}\n.top{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--p1);border-bottom:1px solid var(--ln)}\n.top h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:var(--p2);border:1px solid var(--ln)}\n.ib:active{background:var(--p3)}\n.dot{width:10px;height:10px;border-radius:50%;background:var(--m);display:inline-block}.dot.ok{background:var(--ok)}.dot.er{background:var(--er)}.dot.wn{background:var(--wn)}\n.dot.run{background:var(--a);animation:pl 1s infinite}@keyframes pl{50%{opacity:.25}}\n.strip{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:var(--p1);border-bottom:1px solid var(--ln);scrollbar-width:none}\n.strip::-webkit-scrollbar{display:none}\n.chip{flex:none;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--p2);border:1px solid var(--ln);font-size:12.5px;color:var(--m);white-space:nowrap}\n.chip b{color:var(--t);font-weight:600}\n.main{display:grid;grid-template-columns:1fr;min-height:0}\n.pane{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg)}\n.msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;scroll-behavior:smooth;overscroll-behavior:contain}\n.empty{margin:auto;text-align:center;color:var(--m);padding:30px 18px}\n.empty h2{color:var(--t);font-size:20px;margin:6px 0}\n.msg{display:flex;margin:10px 0;gap:8px}\n.msg.user{justify-content:flex-start}\n.bub{max-width:min(92%,760px);padding:10px 14px;border-radius:var(--r);word-wrap:break-word;overflow-wrap:anywhere;min-width:0}\n.user .bub{background:var(--u);border-bottom-right-radius:4px}\n.ai .bub{background:var(--p1);border:1px solid var(--ln);border-bottom-left-radius:4px}\n.err .bub{background:rgba(255,107,107,.12);border:1px solid var(--er)}\n.who{font-size:12px;color:var(--a);font-weight:700;margin-bottom:2px}\n.bub p{margin:.35em 0}.bub h1,.bub h2,.bub h3{margin:.7em 0 .3em;line-height:1.4}.bub h1{font-size:19px}.bub h2{font-size:17px}.bub h3{font-size:16px}\n.bub ul,.bub ol{margin:.35em 0;padding-inline-start:22px}.bub blockquote{margin:.5em 0;padding:2px 12px;border-inline-start:3px solid var(--a);color:var(--m)}\n.bub a{color:var(--a);word-break:break-all}.bub hr{border:0;border-top:1px solid var(--ln)}\n.bub code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--p3);padding:1px 5px;border-radius:5px;direction:ltr;unicode-bidi:embed}\n.code{position:relative;margin:.6em 0;direction:ltr}\n.code pre{margin:0;padding:12px;background:#0a0d12;color:#dbe6f5;border-radius:12px;overflow-x:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;text-align:left;direction:ltr;padding-right:52px;border:1px solid var(--ln)}\n.code pre code{background:none;padding:0;color:inherit}\n.code .cp{position:absolute;top:6px;right:6px;font-size:12px;background:var(--p3);color:var(--t);padding:2px 9px;border-radius:8px;border:1px solid var(--ln);opacity:.9}\n.code .lang{position:absolute;top:6px;left:10px;font-size:11px;color:var(--m)}\ntable.md{border-collapse:collapse;margin:.5em 0;display:block;overflow-x:auto}table.md td,table.md th{border:1px solid var(--ln);padding:4px 9px}\n.tool{display:flex;align-items:center;gap:8px;margin:6px 0 6px 0;padding:6px 10px;border-radius:12px;background:var(--p2);border:1px solid var(--ln);font-size:13px;color:var(--m);cursor:pointer;max-width:min(94%,760px)}\n.tool .nm{color:var(--t);font-weight:600;direction:ltr;unicode-bidi:embed}\n.tool .det{display:none;white-space:pre-wrap;font:12px ui-monospace,monospace;direction:ltr;text-align:left;margin-top:6px;color:var(--m);max-height:200px;overflow:auto}\n.tool.open .det{display:block}.tool.bad{border-color:var(--er)}\n.toolwrap{display:block}\n.shot{display:block;margin:6px 0;max-width:min(94%,520px);border-radius:12px;border:1px solid var(--ln);cursor:zoom-in}\n.note{text-align:center;color:var(--m);font-size:12.5px;margin:8px 0}\n.typing{display:inline-flex;gap:4px;padding:4px 2px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--m);animation:tp 1.1s infinite}.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}@keyframes tp{50%{transform:translateY(-4px);opacity:.4}}\n.quick{display:flex;gap:6px;overflow-x:auto;padding:4px 10px;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}\n.quick button{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--ln);background:var(--p1);font-size:13px;color:var(--t)}\n.atts{display:flex;gap:8px;overflow-x:auto;padding:4px 10px}\n.att{flex:none;position:relative;border:1px solid var(--ln);background:var(--p1);border-radius:12px;padding:6px 26px 6px 10px;font-size:12px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}\n.att img{width:34px;height:34px;object-fit:cover;border-radius:8px}\n.att .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:var(--er);color:#fff;font-size:13px;line-height:22px;text-align:center}\n.comp{padding:8px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--p1);border-top:1px solid var(--ln)}\n.box{display:flex;align-items:flex-end;gap:6px;background:var(--p2);border:1px solid var(--ln);border-radius:22px;padding:4px 6px}\n.box textarea{flex:1;border:0;outline:0;background:none;resize:none;max-height:180px;min-height:40px;padding:9px 6px;line-height:1.5}\n.box .ib{border:0;background:none}\n.send{background:var(--a2)!important;color:#fff;border-radius:50%!important}.send:disabled{opacity:.45}\n.stop{background:var(--er)!important;color:#fff;border-radius:50%!important}\n.opts{display:flex;align-items:center;gap:10px;padding:2px 12px 6px;font-size:12.5px;color:var(--m);flex-wrap:wrap}\n.sw{display:inline-flex;align-items:center;gap:6px}.sw input{accent-color:var(--a)}\n.roles{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;border-bottom:1px solid var(--ln);scrollbar-width:none;background:var(--p1)}\n.roles::-webkit-scrollbar{display:none}\n.rl{flex:none;padding:4px 11px;border-radius:999px;border:1px solid var(--ln);background:var(--p2);font-size:13px;color:var(--m)}.rl.on{background:var(--a2);color:#fff;border-color:var(--a2)}\n.drawer{position:fixed;top:0;bottom:0;width:min(88vw,340px);background:var(--p1);z-index:30;display:flex;flex-direction:column;transition:transform .22s;box-shadow:0 0 40px rgba(0,0,0,.5)}\n.drawer.r{right:0;transform:translateX(105%)}.drawer.l{left:0;transform:translateX(-105%);width:min(94vw,460px)}\n.drawer.open{transform:none}\n.shade{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:none}.shade.on{display:block}\n.dh{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--ln)}\n.dh b{flex:1}\n.tl{overflow-y:auto;flex:1;padding:6px}\n.th{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;cursor:pointer}.th:hover,.th.on{background:var(--p3)}\n.th .tt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.th small{color:var(--m);display:block;font-size:11.5px}\n.th .del{color:var(--m);padding:4px 8px}\n.btn{padding:9px 14px;border-radius:12px;background:var(--a2);color:#fff;font-weight:700}\n.btn.s{background:var(--p3);color:var(--t)}\n.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#222c3a;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;max-width:90vw;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4)}\n.toast.er{background:#8f2b2b}\n.ban{background:rgba(255,194,74,.12);color:var(--wn);padding:6px 12px;font-size:13px;text-align:center;border-bottom:1px solid var(--ln)}\n.login{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}\n.login .c{width:min(100%,380px);background:var(--p1);border:1px solid var(--ln);border-radius:20px;padding:22px}\n.login input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--ln);background:var(--p2);margin:10px 0}\n.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:55;display:flex;align-items:center;justify-content:center;padding:14px}\n.modal .c{background:var(--p1);border:1px solid var(--ln);border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:86vh;overflow:auto}\n.viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center}\n.viewer img{max-width:100vw;max-height:88vh;object-fit:contain}\n.viewer a{color:#fff;margin-top:10px;padding:8px 14px;background:#ffffff22;border-radius:10px;text-decoration:none}\n.drop{outline:2px dashed var(--a);outline-offset:-6px}\n@media(min-width:1000px){\n #app{grid-template-rows:auto auto 1fr}\n .main{grid-template-columns:270px 1fr 400px}\n .drawer{position:static;transform:none!important;width:auto!important;box-shadow:none;z-index:1;border-inline:1px solid var(--ln)}\n .drawer.r{grid-column:1;grid-row:1}.drawer.l{grid-column:3;grid-row:1}\n .pane.mainpane{grid-column:2;grid-row:1}\n .shade,.ib.drw{display:none!important}.dh .cl{display:none}\n}\n</style></head><body>\n<div id=\"app\">\n <div class=\"top\">\n  <button class=\"ib drw\" id=\"bThreads\" aria-label=\"المحادثات\">☰</button>\n  <h1 id=\"title\">النائب</h1>\n  <button class=\"ib\" id=\"bHealth\" aria-label=\"الحالة\"><span class=\"dot\" id=\"hd\"></span></button>\n  <button class=\"ib drw\" id=\"bTeam\" aria-label=\"الفريق\">👥</button>\n </div>\n <div class=\"strip\" id=\"strip\"></div>\n <div class=\"main\" id=\"main\">\n  <aside class=\"drawer r\" id=\"dThreads\">\n   <div class=\"dh\"><b>المحادثات</b><button class=\"btn\" id=\"bNew\">+ جديدة</button><button class=\"ib cl\" data-close>✕</button></div>\n   <div class=\"tl\" id=\"tlist\"></div>\n  </aside>\n  <section class=\"pane mainpane\" id=\"paneMain\"></section>\n  <aside class=\"drawer l\" id=\"dTeam\">\n   <div class=\"dh\"><b>فريق الذكاء الاصطناعي</b><button class=\"btn s\" id=\"bTNew\">جديدة</button><button class=\"ib cl\" data-close>✕</button></div>\n   <div class=\"roles\" id=\"roles\"></div>\n   <div class=\"pane\" id=\"paneTeam\" style=\"flex:1\"></div>\n  </aside>\n </div>\n</div>\n<div class=\"shade\" id=\"shade\"></div>\n<div class=\"login\" id=\"login\" style=\"display:none\"><div class=\"c\"><h2 style=\"margin:0 0 6px\">لوحة النائب</h2><div style=\"color:var(--m);font-size:14px\">أدخل كلمة الدخول (سرّ CONSOLE_KEY).</div><input id=\"lk\" type=\"password\" autocomplete=\"current-password\" placeholder=\"كلمة الدخول\"><div id=\"le\" style=\"color:var(--er);min-height:22px;font-size:14px\"></div><button class=\"btn\" id=\"lb\" style=\"width:100%\">دخول</button></div></div>\n<script>\n(function(){\n'use strict';\nvar $=function(i){return document.getElementById(i)};\nvar LS={g:function(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},s:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};\nvar BASE=location.pathname.replace(/\\/+$/,'');if(BASE.indexOf('/console')!==0)BASE='/console';\nvar KEY=LS.g('cs_key'),ROLES=[],HEALTH=null;\nfunction esc(s){return String(s).replace(/[&<>\"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]})}\nfunction toast(m,er){var t=document.createElement('div');t.className='toast'+(er?' er':'');t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},er?5200:2600)}\nfunction rep(m){try{fetch(BASE+'/api/log',{method:'POST',headers:hdr(),body:JSON.stringify({msg:String(m).slice(0,300)})}).catch(function(){})}catch(e){}}\nwindow.addEventListener('error',function(e){toast('خطأ في الصفحة: '+(e.message||''),1);rep('js:'+(e.message||'')+' @'+(e.lineno||''))});\nwindow.addEventListener('unhandledrejection',function(e){var m=e&&e.reason&&e.reason.message||e.reason||'';toast('خطأ غير معالج: '+m,1);rep('rej:'+m)});\nfunction hdr(extra){var h={'Authorization':'Bearer '+KEY,'content-type':'application/json'},g=LS.g('ghtok');if(g)h['x-gh-token']=g;if(extra)for(var k in extra)h[k]=extra[k];return h}\nfunction api(path,o,retry){o=o||{};var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},o.timeout||30000);\n return fetch(BASE+'/api/'+path,{method:o.method||'GET',headers:hdr(),body:o.body?JSON.stringify(o.body):undefined,signal:ctl.signal}).then(function(r){clearTimeout(to);\n  if(r.status===401){showLogin('كلمة الدخول غير صحيحة');throw new Error('401')}\n  return r.json().catch(function(){return {error:'رد غير مفهوم من الخادم ('+r.status+')'}}).then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})\n }).catch(function(e){clearTimeout(to);if(e.name==='AbortError')e=new Error('انتهت مهلة الاتصال');\n  if(retry!==false&&(o.method||'GET')==='GET'&&!/401|كلمة/.test(e.message)){return new Promise(function(r){setTimeout(r,700)}).then(function(){return api(path,o,false)})}\n  throw e})}\nfunction showLogin(m){$('login').style.display='flex';$('le').textContent=m||'';setTimeout(function(){$('lk').focus()},50)}\n$('lb').onclick=function(){KEY=$('lk').value.trim();if(!KEY)return;LS.s('cs_key',KEY);$('login').style.display='none';boot()};\n$('lk').onkeydown=function(e){if(e.key==='Enter')$('lb').click()};\n\n/* ---------- ماركداون آمن ---------- */\nfunction inl(s){s=esc(s);\n s=s.replace(/`([^`\\n]+)`/g,function(_,c){return '<code>'+c+'</code>'});\n s=s.replace(/\\*\\*([^*\\n]+)\\*\\*/g,'<b>$1</b>').replace(/(^|[\\s(])\\*([^*\\n]+)\\*(?=[\\s).,:؟!]|$)/g,'$1<i>$2</i>');\n s=s.replace(/\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href=\"$2\" target=\"_blank\" rel=\"noopener noreferrer\">$1</a>');\n s=s.replace(/(^|[\\s(])(https?:\\/\\/[^\\s<)]+)/g,'$1<a href=\"$2\" target=\"_blank\" rel=\"noopener noreferrer\">$2</a>');return s}\nfunction md(src){var lines=String(src).replace(/\\r/g,'').split('\\n'),out=[],i=0,list=null,para=[];\n function fp(){if(para.length){out.push('<p>'+para.map(inl).join('<br>')+'</p>');para=[]}}\n function fl(){if(list){out.push('</'+list+'>');list=null}}\n while(i<lines.length){var l=lines[i],m;\n  if((m=/^```\\s*([\\w+#.-]*)\\s*$/.exec(l))){fp();fl();var buf=[];i++;while(i<lines.length&&!/^```\\s*$/.test(lines[i])){buf.push(lines[i]);i++}i++;\n   out.push('<div class=\"code\"><span class=\"lang\">'+esc(m[1])+'</span><button class=\"cp\" data-cp>نسخ</button><pre><code>'+esc(buf.join('\\n'))+'</code></pre></div>');continue}\n  if(/^\\s*\\|.+\\|\\s*$/.test(l)&&i+1<lines.length&&/^\\s*\\|[\\s:|-]+\\|\\s*$/.test(lines[i+1])){fp();fl();var hd=l.trim().replace(/^\\||\\|$/g,'').split('|'),rows=[];i+=2;\n   while(i<lines.length&&/^\\s*\\|.+\\|\\s*$/.test(lines[i])){rows.push(lines[i].trim().replace(/^\\||\\|$/g,'').split('|'));i++}\n   out.push('<table class=\"md\"><tr>'+hd.map(function(c){return '<th>'+inl(c.trim())+'</th>'}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+inl(c.trim())+'</td>'}).join('')+'</tr>'}).join('')+'</table>');continue}\n  if((m=/^(#{1,3})\\s+(.*)$/.exec(l))){fp();fl();out.push('<h'+m[1].length+'>'+inl(m[2])+'</h'+m[1].length+'>');i++;continue}\n  if(/^\\s*([-*_])\\1\\1+\\s*$/.test(l)){fp();fl();out.push('<hr>');i++;continue}\n  if((m=/^\\s*[-*•]\\s+(.*)$/.exec(l))){fp();if(list!=='ul'){fl();out.push('<ul>');list='ul'}out.push('<li>'+inl(m[1])+'</li>');i++;continue}\n  if((m=/^\\s*\\d+[.)]\\s+(.*)$/.exec(l))){fp();if(list!=='ol'){fl();out.push('<ol>');list='ol'}out.push('<li>'+inl(m[1])+'</li>');i++;continue}\n  if((m=/^>\\s?(.*)$/.exec(l))){fp();fl();out.push('<blockquote>'+inl(m[1])+'</blockquote>');i++;continue}\n  if(!l.trim()){fp();fl();i++;continue}\n  fl();para.push(l);i++}\n fp();fl();return out.join('')}\ndocument.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cp]');if(b){var t=b.parentNode.querySelector('code').textContent;\n (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='نُسخ ✓'},function(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');b.textContent='نُسخ ✓'}catch(x){b.textContent='تعذّر'}ta.remove()});setTimeout(function(){b.textContent='نسخ'},1600)}});\n\n/* ---------- عارض الصور ---------- */\nvar imgCache={};\nfunction imgURL(im){var k=(im.repo||'')+'|'+im.path+'|'+(im.ref||'');if(imgCache[k])return Promise.resolve(imgCache[k]);\n return fetch(BASE+'/api/raw?path='+encodeURIComponent(im.path)+(im.repo?'&repo='+encodeURIComponent(im.repo):'')+(im.ref?'&ref='+encodeURIComponent(im.ref):''),{headers:hdr()}).then(function(r){if(!r.ok)throw new Error('تعذّر تحميل الصورة '+r.status);return r.blob()}).then(function(b){return imgCache[k]=URL.createObjectURL(b)})}\nfunction viewer(src){var v=document.createElement('div');v.className='viewer';v.innerHTML='<img alt=\"\"><a download=\"screenshot.png\">حفظ الصورة</a>';v.querySelector('img').src=src;v.querySelector('a').href=src;v.onclick=function(e){if(e.target.tagName!=='A')v.remove()};document.body.appendChild(v)}\n\n/* ---------- مكوّن المحادثة ---------- */\nfunction Chat(root,kind){var s=this;s.kind=kind;s.id='';s.busy=false;s.ctl=null;s.atts=[];s.who={};s.poll=null;s.full=true;s.roles=[];\n root.innerHTML='<div class=\"msgs\"></div><div class=\"quick\"></div><div class=\"atts\"></div><div class=\"opts\"></div><div class=\"comp\"><div class=\"box\"><button class=\"ib\" data-a=\"att\" aria-label=\"إرفاق\">📎</button><button class=\"ib\" data-a=\"cam\" aria-label=\"كاميرا\">📷</button><textarea rows=\"1\" placeholder=\"اكتب رسالتك...\"></textarea><button class=\"ib send\" data-a=\"send\" aria-label=\"إرسال\">➤</button></div></div><input type=\"file\" multiple hidden><input type=\"file\" accept=\"image/*\" capture=\"environment\" hidden>';\n s.root=root;s.msgs=root.querySelector('.msgs');s.ta=root.querySelector('textarea');s.attsEl=root.querySelector('.atts');s.sendB=root.querySelector('[data-a=send]');\n var ins=root.querySelectorAll('input[type=file]');s.fin=ins[0];s.cin=ins[1];\n s.opts=root.querySelector('.opts');s.opts.innerHTML='<label class=\"sw\"><input type=\"checkbox\" checked> صلاحيات كاملة (كتابة وتشغيل)</label><span id=\"st_'+kind+'\"></span>';\n s.fullCb=s.opts.querySelector('input');s.fullCb.onchange=function(){s.full=s.fullCb.checked;if(s.id)api('thread',{method:'PATCH',body:{id:s.id,full:s.full?1:0}}).catch(function(){})};\n var q=root.querySelector('.quick');var qs=kind==='deputy'?['ماذا حصل؟','افحص آخر الأخطاء وأصلحها','شغّل الرسم وأرني اللقطات','تقرير الحالة والخطوة التالية']:['راجعوا آخر ما أُنجز','ما أخطر نقص الآن؟','اقترحوا أفكارًا جديدة قوية'];\n qs.forEach(function(t){var b=document.createElement('button');b.textContent=t;b.onclick=function(){s.ta.value=t;s.send()};q.appendChild(b)});\n root.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('[data-a]');if(!a)return;var k=a.getAttribute('data-a');\n  if(k==='att')s.fin.click();else if(k==='cam')s.cin.click();else if(k==='send'){if(s.busy)s.stop();else s.send()}});\n s.fin.onchange=function(){s.addFiles(s.fin.files);s.fin.value=''};s.cin.onchange=function(){s.addFiles(s.cin.files);s.cin.value=''};\n s.ta.addEventListener('input',function(){s.ta.style.height='auto';s.ta.style.height=Math.min(180,s.ta.scrollHeight)+'px'});\n s.ta.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();s.send()}});\n s.ta.addEventListener('paste',function(e){var f=e.clipboardData&&e.clipboardData.files;if(f&&f.length){e.preventDefault();s.addFiles(f)}});\n ['dragover','dragenter'].forEach(function(n){root.addEventListener(n,function(e){e.preventDefault();root.classList.add('drop')})});\n ['dragleave','drop'].forEach(function(n){root.addEventListener(n,function(e){e.preventDefault();root.classList.remove('drop');if(n==='drop'&&e.dataTransfer)s.addFiles(e.dataTransfer.files)})});\n s.showEmpty()}\nChat.prototype.showEmpty=function(){this.msgs.innerHTML='<div class=\"empty\"><div style=\"font-size:42px\">'+(this.kind==='deputy'?'🧭':'👥')+'</div><h2>'+(this.kind==='deputy'?'النائب جاهز':'فريق الذكاء الاصطناعي')+'</h2><div>'+(this.kind==='deputy'?'يعمل بنفس تفكيري وبكل صلاحيات GitHub، ويرسل لك التقارير واللقطات.':'اسأل الأعضاء المحددين أعلاه معًا، ويرون الكود فعليًا.')+'</div></div>'};\nChat.prototype.scroll=function(force){var m=this.msgs;if(force||m.scrollHeight-m.scrollTop-m.clientHeight<220)m.scrollTop=m.scrollHeight};\nChat.prototype.clearEmpty=function(){var e=this.msgs.querySelector('.empty');if(e)e.remove()};\nChat.prototype.whoName=function(w){if(!w||w==='deputy')return '';for(var i=0;i<ROLES.length;i++)if(ROLES[i].id===w)return ROLES[i].title;return w};\nChat.prototype.addUser=function(t){this.clearEmpty();var d=document.createElement('div');d.className='msg user';d.innerHTML='<div class=\"bub\">'+md(t)+'</div>';this.msgs.appendChild(d);this.scroll(true)};\nChat.prototype.aiBub=function(w,cls){this.clearEmpty();var d=document.createElement('div');d.className='msg '+(cls||'ai');var n=this.whoName(w);d.innerHTML='<div class=\"bub\">'+(n?'<div class=\"who\">'+esc(n)+'</div>':'')+'<div class=\"body\"></div></div>';this.msgs.appendChild(d);return d.querySelector('.body')};\nChat.prototype.addAi=function(w,t,cls){var b=this.aiBub(w,cls);b.innerHTML=md(t);this.scroll()};\nChat.prototype.addTool=function(w,name,d,pending){this.clearEmpty();var e=document.createElement('div');e.className='toolwrap';e.innerHTML='<div class=\"tool\"><span class=\"ic\">⚙</span><span class=\"nm\"></span><span class=\"st\" style=\"margin-inline-start:auto\">…</span><div class=\"det\"></div></div>';\n var t=e.querySelector('.tool');e.querySelector('.nm').textContent=name;e.querySelector('.det').textContent=d||'';t.onclick=function(){t.classList.toggle('open')};this.msgs.appendChild(e);e._t=t;e._k=(w||'')+'|'+name;if(pending){(this.pend=this.pend||[]).push(e)}else this.setRes(e,true,'');this.scroll();return e};\nChat.prototype.setRes=function(e,ok,d,image){var t=e._t;t.classList.toggle('bad',!ok);e.querySelector('.st').textContent=ok?'✓':'✗';e.querySelector('.ic').textContent=ok?'⚙':'⚠';if(d)e.querySelector('.det').textContent+=(e.querySelector('.det').textContent?'\\n→ ':'→ ')+d;\n if(image){var im=document.createElement('img');im.className='shot';im.alt=image.path;var self=this;imgURL(image).then(function(u){im.src=u;im.onclick=function(){viewer(u)};self.scroll()}).catch(function(x){im.replaceWith(document.createTextNode('تعذّر عرض '+image.path+': '+x.message))});e.appendChild(im)}};\nChat.prototype.matchRes=function(w,name,ok,d,image){var p=this.pend||[],k=(w||'')+'|'+name;for(var i=0;i<p.length;i++)if(p[i]._k===k){this.setRes(p[i],ok,d,image);p.splice(i,1);return}this.setRes(this.addTool(w,name,'',false),ok,d,image)};\nChat.prototype.note=function(t){var d=document.createElement('div');d.className='note';d.textContent=t;this.msgs.appendChild(d);this.scroll()};\nChat.prototype.render=function(items){var s=this;s.msgs.innerHTML='';s.pend=[];if(!items.length){s.showEmpty();return}\n items.forEach(function(it){if(it.k==='user')s.addUser(it.text);else if(it.k==='ai')s.addAi(it.who,it.text);else if(it.k==='err')s.addAi(it.who,it.text,'ai err');else if(it.k==='call')s.addTool(it.who,it.name,it.d,true);else if(it.k==='res'){var ok=!/^\\{\"error\"/.test(it.d);s.matchRes(it.who,it.name,ok,it.d,it.image)}});\n (s.pend||[]).forEach(function(e){s.setRes(e,true,'')});s.pend=[];s.scroll(true)};\nChat.prototype.load=function(id){var s=this;return api('thread?id='+encodeURIComponent(id)).then(function(j){s.id=id;s.full=!!j.thread.full;s.fullCb.checked=s.full;s.render(j.items);s.setBusy(j.thread.status==='run');if(j.thread.status==='run')s.startPoll();if(s.kind==='team'&&j.thread.roles&&j.thread.roles.length){s.roles=j.thread.roles;drawRoles()}return j}).catch(function(e){toast('تعذّر تحميل المحادثة: '+e.message,1)})};\nChat.prototype.reset=function(){this.id='';this.stopPoll();this.setBusy(false);this.pend=[];this.showEmpty()};\nChat.prototype.setBusy=function(b){this.busy=b;this.sendB.textContent=b?'■':'➤';this.sendB.classList.toggle('stop',b);var st=$('st_'+this.kind);if(st)st.innerHTML=b?'<span class=\"dot run\"></span> يعمل…':''};\nChat.prototype.startPoll=function(){var s=this;if(s.poll||!s.id)return;s.poll=setInterval(function(){if(s.streaming)return;api('thread?id='+encodeURIComponent(s.id),{},false).then(function(j){s.render(j.items);if(j.thread.status!=='run'){s.setBusy(false);s.stopPoll();loadThreads()}}).catch(function(){})},4000)};\nChat.prototype.stopPoll=function(){if(this.poll){clearInterval(this.poll);this.poll=null}};\nChat.prototype.stop=function(){var s=this;if(s.id)api('stop',{method:'POST',body:{id:s.id}}).catch(function(){});if(s.ctl)s.ctl.abort();s.note('أُوقفت')};\nChat.prototype.addFiles=function(fl){var s=this;Array.prototype.slice.call(fl).forEach(function(f){if(s.atts.length>=8){toast('الحد الأقصى 8 مرفقات');return}\n prep(f).then(function(a){var tot=s.atts.reduce(function(x,y){return x+y.size},0)+a.size;if(tot>14e6){toast('حجم المرفقات يتجاوز 14MB: '+f.name,1);return}s.atts.push(a);s.drawAtts()}).catch(function(e){toast('تعذّر قراءة '+f.name+': '+e.message,1)})})};\nChat.prototype.drawAtts=function(){var s=this;s.attsEl.innerHTML='';s.atts.forEach(function(a,i){var d=document.createElement('div');d.className='att';d.innerHTML=(a.thumb?'<img alt=\"\">':'📄')+'<span></span><button class=\"x\" aria-label=\"حذف\">×</button>';if(a.thumb)d.querySelector('img').src=a.thumb;d.querySelector('span').textContent=a.name;d.querySelector('.x').onclick=function(){s.atts.splice(i,1);s.drawAtts()};s.attsEl.appendChild(d)})};\nfunction prep(f){return new Promise(function(res,rej){var isImg=/^image\\//.test(f.type);\n function raw(){var r=new FileReader();r.onload=function(){var d=String(r.result),i=d.indexOf(',');res({name:f.name||'file',mime:f.type||'application/octet-stream',data:d.slice(i+1),size:Math.ceil((d.length-i)*.75),thumb:isImg?d:''})};r.onerror=function(){rej(new Error('قراءة الملف فشلت'))};r.readAsDataURL(f)}\n if(!isImg||f.size<1.2e6||/gif|svg/.test(f.type))return raw();\n var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var m=1800,sc=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);\n  var d=c.toDataURL('image/jpeg',.86),i=d.indexOf(',');res({name:(f.name||'image').replace(/\\.\\w+$/,'')+'.jpg',mime:'image/jpeg',data:d.slice(i+1),size:Math.ceil((d.length-i)*.75),thumb:d})};\n im.onerror=function(){URL.revokeObjectURL(u);raw()};im.src=u})}\nChat.prototype.send=function(){var s=this,text=s.ta.value.trim();if(s.busy)return;if(!text&&!s.atts.length)return;\n var atts=s.atts.slice();s.atts=[];s.drawAtts();s.ta.value='';s.ta.style.height='auto';\n var shown=text||'(مرفقات)';if(atts.length)shown+='\\n\\n'+atts.map(function(a){return '📎 '+a.name}).join('\\n');s.addUser(shown);\n var body={text:text,attachments:atts.map(function(a){return {name:a.name,mime:a.mime,data:a.data}}),agent:s.kind==='team'?'team':'deputy',full:s.full?1:0};\n if(s.id)body.thread=s.id;if(s.kind==='team')body.roles=s.roles.slice();\n s.run(body,text,atts)};\nChat.prototype.run=function(body,text,atts){var s=this;s.setBusy(true);s.streaming=true;s.ctl=new AbortController();s.pend=[];s.cur={};\n var typing=document.createElement('div');typing.className='msg ai';typing.innerHTML='<div class=\"bub\"><span class=\"typing\"><i></i><i></i><i></i></span></div>';s.msgs.appendChild(typing);s.scroll(true);\n var lost=false;\n fetch(BASE+'/api/chat',{method:'POST',headers:hdr(),body:JSON.stringify(body),signal:s.ctl.signal}).then(function(r){\n  if(r.status===401){showLogin('كلمة الدخول غير صحيحة');throw new Error('401')}\n  if(!r.ok||!r.body)return r.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||('HTTP '+r.status))});\n  var rd=r.body.getReader(),dec=new TextDecoder(),buf='';\n  function pump(){return rd.read().then(function(x){if(x.done)return;buf+=dec.decode(x.value,{stream:true});var parts=buf.split('\\n\\n');buf=parts.pop();parts.forEach(function(p){p=p.trim();if(p.indexOf('data: ')===0){try{s.ev(JSON.parse(p.slice(6)),typing)}catch(e){}}});return pump()})}\n  return pump()}).catch(function(e){if(e.name==='AbortError')return;lost=true;\n   if(/401/.test(e.message))return;\n   typing.remove();\n   if(s.id){s.note('انقطع الاتصال أثناء البث — العمل مستمر في الخلفية وسأتابعه.');}\n   else{s.addAi('','⚠ '+e.message+'\\n\\nاضغط «إعادة المحاولة» بإرسال الرسالة مجددًا.','ai err');s.ta.value=text||'';s.atts=atts||[];s.drawAtts()}\n  }).then(function(){typing.remove();s.streaming=false;s.ctl=null;\n   if(s.id&&(lost||s.busy)){api('thread?id='+encodeURIComponent(s.id),{},false).then(function(j){s.render(j.items);s.setBusy(j.thread.status==='run');if(j.thread.status==='run')s.startPoll();else s.stopPoll();loadThreads()}).catch(function(){s.setBusy(false)})}\n   else{s.setBusy(false);loadThreads()}})};\nChat.prototype.ev=function(e,typing){var s=this;\n if(e.t==='thread'){s.id=e.id;if(s.kind==='deputy')$('title').textContent=e.title||'النائب';return}\n if(e.t==='ping'||e.t==='done')return;\n if(typing.parentNode){typing.remove()}\n if(e.t==='text'){var k=e.who||'';var cur=s.cur[k];if(!cur||cur.closed){cur=s.cur[k]={b:s.aiBub(e.who),txt:''}}cur.txt+=(cur.txt?'\\n\\n':'')+e.d;cur.b.innerHTML=md(cur.txt);s.scroll();return}\n if(e.t==='call'){var c0=s.cur[e.who||''];if(c0)c0.closed=true;s.addTool(e.who,e.name,e.args,true);return}\n if(e.t==='result'){s.matchRes(e.who,e.name,e.ok,e.d,e.image);return}\n if(e.t==='info'){s.note(e.d);return}\n if(e.t==='error'){s.addAi(e.who,'⚠ '+e.d,'ai err');return}};\n\n/* ---------- المحادثات ---------- */\nvar main,team,TL=[];\nfunction ago(t){var d=(Date.now()-t)/1000;if(d<60)return 'الآن';if(d<3600)return Math.floor(d/60)+' د';if(d<86400)return Math.floor(d/3600)+' س';return Math.floor(d/86400)+' يوم'}\nfunction loadThreads(){return api('threads').then(function(j){TL=j.threads;var l=$('tlist');l.innerHTML='';\n var any=false;TL.forEach(function(t){any=true;var d=document.createElement('div');d.className='th'+((t.id===main.id||t.id===team.id)?' on':'');\n  d.innerHTML='<span class=\"dot'+(t.status==='run'?' run':'')+'\"></span><div class=\"tt\"><span></span><small></small></div><button class=\"del\" aria-label=\"حذف\">🗑</button>';\n  d.querySelector('.tt span').textContent=(t.agent==='team'?'👥 ':'')+t.title;d.querySelector('small').textContent=ago(t.updated);\n  d.onclick=function(e){if(e.target.closest('.del'))return;closeAll();if(t.agent==='team'){openTeam();team.load(t.id)}else{main.load(t.id);$('title').textContent=t.title}loadThreads()};\n  d.querySelector('.del').onclick=function(){if(!confirm('حذف هذه المحادثة؟'))return;api('thread?id='+encodeURIComponent(t.id),{method:'DELETE'}).then(function(){if(main.id===t.id){main.reset();$('title').textContent='النائب'}if(team.id===t.id)team.reset();loadThreads()}).catch(function(x){toast(x.message,1)})};\n  l.appendChild(d)});\n if(!any)l.innerHTML='<div class=\"empty\">لا محادثات بعد</div>'}).catch(function(e){if(!/401/.test(e.message))toast('تعذّر تحميل المحادثات: '+e.message,1)})}\nfunction drawRoles(){var r=$('roles');r.innerHTML='';var all=document.createElement('button');all.className='rl'+(team.roles.length===0?' on':'');all.textContent='الكل';all.onclick=function(){team.roles=[];persistRoles();drawRoles()};r.appendChild(all);\n ROLES.forEach(function(x){var b=document.createElement('button');b.className='rl'+(team.roles.indexOf(x.id)>=0?' on':'');b.textContent=x.title;b.onclick=function(){var i=team.roles.indexOf(x.id);if(i>=0)team.roles.splice(i,1);else team.roles.push(x.id);persistRoles();drawRoles()};r.appendChild(b)})}\nfunction persistRoles(){if(team.id)api('thread',{method:'PATCH',body:{id:team.id,roles:team.roles}}).catch(function(){})}\n/* ---------- الأدراج ---------- */\nvar wide=function(){return matchMedia('(min-width:1000px)').matches};\nfunction closeAll(){if(wide())return;['dThreads','dTeam'].forEach(function(i){$(i).classList.remove('open')});$('shade').classList.remove('on')}\nfunction openD(id){if(wide())return;closeAll();$(id).classList.add('open');$('shade').classList.add('on')}\nfunction openTeam(){openD('dTeam')}\n$('bThreads').onclick=function(){openD('dThreads');loadThreads()};$('bTeam').onclick=openTeam;$('shade').onclick=closeAll;\nArray.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){b.onclick=closeAll});\n$('bNew').onclick=function(){main.reset();$('title').textContent='النائب';closeAll();main.ta.focus()};\n$('bTNew').onclick=function(){team.reset();team.roles=[];drawRoles()};\n/* ---------- الحالة ---------- */\nfunction paintHealth(h){HEALTH=h;var d=$('hd');d.className='dot '+(h.problems&&h.problems.length?(h.db&&h.gemini&&h.github?'wn':'er'):'ok')}\n$('bHealth').onclick=function(){api('health').then(function(h){paintHealth(h);var m=document.createElement('div');m.className='modal';\n m.innerHTML='<div class=\"c\"><h3 style=\"margin:0 0 8px\">حالة النظام</h3><div id=\"hh\" style=\"line-height:2\"></div><div style=\"margin-top:12px;display:flex;gap:8px\"><button class=\"btn s\" data-x>إغلاق</button><button class=\"btn s\" data-tok>ضبط توكن GitHub</button></div></div>';\n var rows=[['قاعدة البيانات D1',h.db],['مفاتيح Gemini',h.gemini>0,h.gemini+' مفتاح'],['GitHub',h.github,h.ghUser+(h.tokenSource==='worker'?' (من الـWorker)':h.tokenSource==='browser'?' (من متصفحك)':'')],['الوصول للمستودع',h.repo],['المراقب التلقائي',h.autopilot,h.autopilot?'يعمل':'متوقف (اختياري)']];\n m.querySelector('#hh').innerHTML=rows.map(function(r){return '<div><span class=\"dot '+(r[1]?'ok':'er')+'\"></span> '+esc(r[0])+(r[2]?' — '+esc(String(r[2])):'')+'</div>'}).join('')+(h.problems&&h.problems.length?'<div style=\"color:var(--wn);margin-top:8px\">'+h.problems.map(esc).join('<br>')+'</div>':'');\n m.querySelector('[data-x]').onclick=function(){m.remove()};\n m.querySelector('[data-tok]').onclick=function(){var t=prompt('الصق توكن GitHub (يُحفظ في متصفحك فقط):',LS.g('ghtok'));if(t!==null){LS.s('ghtok',t.trim());m.remove();loadHealth()}};\n m.onclick=function(e){if(e.target===m)m.remove()};document.body.appendChild(m)}).catch(function(e){toast(e.message,1)})};\nfunction loadHealth(){api('health').then(paintHealth).catch(function(){})}\nfunction loadStatus(){api('status',{},false).then(function(j){var s=$('strip');s.innerHTML='';(j.runs||[]).forEach(function(r){var c=document.createElement('button');c.className='chip';var cls=r.status!=='completed'?'run':(r.conclusion==='success'?'ok':(r.conclusion==='action_required'?'wn':'er'));\n  c.innerHTML='<span class=\"dot '+cls+'\"></span><b></b><span></span>';c.querySelector('b').textContent=r.name;c.lastChild.textContent=r.status!=='completed'?'يعمل':(r.conclusion||'');\n  c.onclick=function(){main.ta.value='ماذا حصل في التشغيل #'+r.id+' ('+r.name+')؟';main.ta.focus()};s.appendChild(c)});if(!(j.runs||[]).length)s.innerHTML='<span class=\"chip\">لا تشغيلات (أو لا توكن)</span>'}).catch(function(){})}\nwindow.addEventListener('offline',function(){var b=document.createElement('div');b.className='ban';b.id='offb';b.textContent='لا يوجد اتصال بالإنترنت';document.body.insertBefore(b,document.body.firstChild)});\nwindow.addEventListener('online',function(){var b=$('offb');if(b)b.remove();loadStatus();loadHealth()});\n/* ---------- الإقلاع ---------- */\nvar booted=false;\nfunction boot(){if(!KEY){showLogin('');return}\n if(!booted){main=new Chat($('paneMain'),'deputy');team=new Chat($('paneTeam'),'team');booted=true;setInterval(function(){if(!document.hidden)loadStatus()},30000)}\n api('roles').then(function(j){ROLES=j.roles||[];drawRoles()}).catch(function(){drawRoles()});\n loadHealth();loadStatus();\n loadThreads().then(function(){var last=null;for(var i=0;i<TL.length;i++)if(TL[i].agent!=='team'){last=TL[i];break}if(last){main.load(last.id);$('title').textContent=last.title}})}\nboot();\n})();\n</script></body></html>\n";
+// لوحة النائب وفريق الذكاء الاصطناعي — مسار /console داخل Worker
+// يُضاف إلى worker.js بواسطة zaytouna/build.js. أسرار مطلوبة (بالاسم فقط):
+//   CONSOLE_KEY (كلمة دخول اللوحة) · GEMINI_API_KEY[...] (أي سرّ يبدأ بـ GEMINI) · GITHUB_TOKEN (اختياري؛ وإلا يُرسل من المتصفح)
+// ربط D1 باسم DB (موجود أصلاً).
+const consoleRoute = (() => {
+  'use strict';
+  const DEF_REPO = 'mmayod114-bit/dhikra';
+  const MAXOUT = 24000;
+  const te = new TextEncoder();
+  const now = () => Date.now();
+  const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+  const msgOf = e => String((e && e.message) || e || 'خطأ غير معروف').slice(0, 600);
+  const jres = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const fail = (m, s = 400) => jres({ error: m }, s);
+  const clip = (s, n = MAXOUT) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '\n…[قُطع ' + (s.length - n) + ' حرفًا]' : s; };
+
+  function toB64(buf) { const a = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+  function fromB64(b) { const s = atob(b); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  const u8b64 = str => toB64(te.encode(str));
+  const b64u8 = b => new TextDecoder('utf-8').decode(fromB64(b));
+
+  // ---------- المصادقة ----------
+  const fails = new Map();
+  async function sha(s) { return new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(String(s)))); }
+  async function authState(req, env) {
+    if (!env.CONSOLE_KEY) return 'nokey';
+    const ip = req.headers.get('cf-connecting-ip') || 'x';
+    const f = fails.get(ip);
+    if (f && f.n >= 12 && now() - f.t < 600000) return 'limited';
+    const h = req.headers.get('authorization') || '';
+    const t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    const a = await sha(t), b = await sha(env.CONSOLE_KEY);
+    let d = 0; for (let i = 0; i < 32; i++) d |= a[i] ^ b[i];
+    if (d === 0) { fails.delete(ip); return 'ok'; }
+    fails.set(ip, { n: ((f && now() - f.t < 600000) ? f.n : 0) + 1, t: now() });
+    return 'bad';
+  }
+
+  // ---------- قاعدة البيانات D1 ----------
+  const dbReady = new WeakMap();
+  function ensure(env) {
+    if (!env.DB) throw new Error('لا يوجد ربط D1 باسم DB في الـWorker');
+    if (!dbReady.has(env.DB)) {
+      dbReady.set(env.DB, env.DB.batch([
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_threads (id TEXT PRIMARY KEY, title TEXT, agent TEXT, roles TEXT, fullp INTEGER DEFAULT 1, status TEXT DEFAULT \'idle\', lease INTEGER DEFAULT 0, steps INTEGER DEFAULT 0, created INTEGER, updated INTEGER)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT, who TEXT, content TEXT, ts INTEGER)'),
+        env.DB.prepare('CREATE INDEX IF NOT EXISTS console_msgs_t ON console_msgs(thread, who, id)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_kv (k TEXT PRIMARY KEY, v TEXT)')
+      ]).catch(e => { dbReady.delete(env.DB); throw e; }));
+    }
+    return dbReady.get(env.DB);
+  }
+  const q = (env, sql, ...a) => env.DB.prepare(sql).bind(...a);
+  async function kvGet(env, k) { const r = await q(env, 'SELECT v FROM console_kv WHERE k=?', k).first(); return r ? r.v : null; }
+  async function kvSet(env, k, v) { await q(env, 'INSERT INTO console_kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, String(v)).run(); }
+  async function getThread(env, id) { return await q(env, 'SELECT * FROM console_threads WHERE id=?', id).first(); }
+  async function makeThread(env, o) {
+    const id = o.id || ('t_' + rid()), t = now();
+    await q(env, 'INSERT INTO console_threads(id,title,agent,roles,fullp,status,lease,steps,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)', id, o.title || 'محادثة جديدة', o.agent || 'deputy', JSON.stringify(o.roles || []), o.full === 0 ? 0 : 1, 'idle', 0, 0, t, t).run();
+    return await getThread(env, id);
+  }
+  async function addMsg(env, thread, who, content, ts) {
+    await q(env, 'INSERT INTO console_msgs(thread,who,content,ts) VALUES(?,?,?,?)', thread, who, JSON.stringify(content), ts || now()).run();
+    await q(env, 'UPDATE console_threads SET updated=? WHERE id=?', now(), thread).run();
+  }
+  async function loadContents(env, thread, who) {
+    const r = await q(env, 'SELECT content FROM console_msgs WHERE thread=? AND who=? ORDER BY id', thread, who).all();
+    const out = [];
+    for (const row of (r.results || [])) { try { out.push(JSON.parse(row.content)); } catch (e) { /* صف تالف: يُتجاهل */ } }
+    return out;
+  }
+
+  // ---------- GitHub ----------
+  const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+  const encPath = p => String(p).split('/').map(encodeURIComponent).join('/');
+  function mkctx(env, req) {
+    const tok = (env.GITHUB_TOKEN || env.GH_TOKEN || (req && req.headers.get('x-gh-token')) || '').trim();
+    return { env, tok, repo: DEF_REPO };
+  }
+  async function gh(c, method, path, body, o = {}) {
+    if (!c.tok) throw new Error('لا يوجد توكن GitHub (أضف سرّ GITHUB_TOKEN للـWorker أو احفظ التوكن في متصفحك من رافع الملفات)');
+    const headers = { Authorization: 'Bearer ' + c.tok, Accept: o.accept || 'application/vnd.github+json', 'User-Agent': 'dhikra-console', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    return await fetch('https://api.github.com' + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(o.timeout || 45000) });
+  }
+  async function ghJson(c, method, path, body, okCodes) {
+    const r = await gh(c, method, path, body);
+    const t = await r.text();
+    if (!(r.ok || (okCodes || []).includes(r.status))) throw new Error('GitHub ' + r.status + ' ' + method + ' ' + path.split('?')[0] + ' — ' + t.slice(0, 300));
+    try { return t ? JSON.parse(t) : {}; } catch (e) { return { raw: t }; }
+  }
+  const repoOf = (c, a) => { const r = (a && a.repo) || c.repo; if (!REPO_RE.test(r)) throw new Error('اسم مستودع غير صالح: ' + r); return r; };
+  const pathOf = p => { p = String(p || '').replace(/^\/+/, ''); if (p.includes('..') || p.length > 400) throw new Error('مسار غير صالح'); return p; };
+  async function readText(c, repo, path, ref) {
+    const r = await gh(c, 'GET', `/repos/${repo}/contents/${encPath(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, undefined, { accept: 'application/vnd.github.raw+json' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('GitHub ' + r.status + ' قراءة ' + path + ' — ' + (await r.text()).slice(0, 200));
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const probe = buf.subarray(0, 4000);
+    for (let i = 0; i < probe.length; i++) if (probe[i] === 0) return { binary: true, size: buf.length };
+    return { text: new TextDecoder('utf-8').decode(buf), size: buf.length };
+  }
+  async function putFile(c, repo, path, b64, message, branch) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let sha;
+      const g = await gh(c, 'GET', `/repos/${repo}/contents/${encPath(path)}${branch ? '?ref=' + encodeURIComponent(branch) : ''}`);
+      if (g.ok) { const j = await g.json(); sha = j.sha; } else if (g.status !== 404) throw new Error('GitHub ' + g.status + ' — ' + (await g.text()).slice(0, 200));
+      const body = { message, content: b64 }; if (sha) body.sha = sha; if (branch) body.branch = branch;
+      const r = await gh(c, 'PUT', `/repos/${repo}/contents/${encPath(path)}`, body, { timeout: 120000 });
+      const t = await r.text();
+      if (r.ok) { const j = JSON.parse(t); return { sha: j.content && j.content.sha, commit: j.commit && j.commit.sha, created: !sha }; }
+      if (r.status === 409 || r.status === 422) { await new Promise(s => setTimeout(s, 700 * (attempt + 1))); continue; }
+      throw new Error('GitHub ' + r.status + ' كتابة ' + path + ' — ' + t.slice(0, 300));
+    }
+    throw new Error('تعذّرت الكتابة بسبب تعارض متكرر: ' + path);
+  }
+
+  const BLOCK = [
+    /^\/repos\/[^/]+\/[^/]+\/?$/ , /\/transfer\b/, /\/collaborators\b/, /^\/user\b(?!\/repos)/, /^\/orgs\b/, /^\/admin\b/, /\/actions\/secrets\b/, /\/keys\b/, /\/hooks\b/, /^\/applications\b/
+  ];
+  function apiAllowed(method, path, body) {
+    if (!/^\/[A-Za-z0-9_\-./%?&=:+,~@]*$/.test(path) || path.includes('..') || path.includes('//')) return 'مسار غير صالح';
+    const p = path.split('?')[0];
+    if (method !== 'GET') { for (const re of BLOCK) if (re.test(p)) return 'ممنوع حمايةً للحساب: ' + method + ' ' + p; }
+    if (method === 'GET' && /\/actions\/secrets\b/.test(p)) return 'ممنوع';
+    return '';
+  }
+
+  // ---------- Gemini ----------
+  const modelCache = new Map();
+  let keyRot = 0;
+  function geminiKeys(env) {
+    const out = [], seen = new Set();
+    for (const n of Object.keys(env).sort()) { const v = env[n]; if (/^GEMINI/i.test(n) && typeof v === 'string' && v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); out.push(v.trim()); } }
+    return out;
+  }
+  function rankModels(names) {
+    const sc = n => { const m = /^gemini-(\d+(?:\.\d+)?)-(pro|flash)(-lite)?/.exec(n); if (!m) return -1; return (m[2] === 'pro' ? 100 : 0) + parseFloat(m[1]) - (m[3] ? 3 : 0) - (/preview|exp/.test(n) ? 0.2 : 0); };
+    return names.filter(n => /^gemini-/.test(n) && !/(tts|image|embed|live|audio|robotics|computer|vision|learnlm|gemma|native|thinking-exp)/.test(n) && sc(n) >= 0).sort((a, b) => sc(b) - sc(a));
+  }
+  async function modelsFor(key) {
+    const c = modelCache.get(key);
+    if (c && now() - c.t < 3600000) return c.list;
+    let list = [];
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(20000) });
+      if (r.ok) { const j = await r.json(); list = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop())); }
+    } catch (e) { /* احتياط أدناه */ }
+    if (!list.length) list = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+    modelCache.set(key, { t: now(), list });
+    return list;
+  }
+  async function callGemini(env, o) {
+    const ks = geminiKeys(env);
+    if (!ks.length) throw new Error('لا يوجد مفتاح Gemini: أضف سرًّا اسمه يبدأ بـ GEMINI إلى أسرار الـWorker');
+    const start = keyRot++ % ks.length, errs = [];
+    const clean = o.contents.map(c => ({ role: c.role, parts: c.parts.map(p => { const r = Object.assign({}, p); delete r.note; return r; }) }));
+    const body = { systemInstruction: { parts: [{ text: o.system }] }, contents: clean, generationConfig: { maxOutputTokens: o.maxTokens || 32000, temperature: 0.4 } };
+    if (o.tools && o.tools.length) { body.tools = [{ functionDeclarations: o.tools }]; body.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }; }
+    for (let ki = 0; ki < ks.length; ki++) {
+      const k = ks[(start + ki) % ks.length];
+      const ms = (await modelsFor(k)).slice(0, 4);
+      for (const m of ms) {
+        let r, t;
+        try {
+          r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body), signal: AbortSignal.timeout(170000) });
+          t = await r.text();
+        } catch (e) { errs.push(m + ': ' + msgOf(e).slice(0, 80)); continue; }
+        if (r.ok) {
+          let j; try { j = JSON.parse(t); } catch (e) { errs.push(m + ': رد غير مفهوم'); continue; }
+          const cand = j.candidates && j.candidates[0];
+          if (cand && cand.content && cand.content.parts && cand.content.parts.length) return { content: { role: 'model', parts: cand.content.parts }, finish: cand.finishReason || '' };
+          errs.push(m + ': رد فارغ (' + ((cand && cand.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || '?') + ')');
+          continue;
+        }
+        errs.push(m + ': ' + r.status);
+        if (r.status === 401 || r.status === 403) break;
+      }
+    }
+    throw new Error('فشلت كل محاولات Gemini — ' + errs.slice(0, 8).join(' | '));
+  }
+
+  // ---------- أدوات الوكيل ----------
+  const S = (d, extra) => Object.assign({ type: 'STRING', description: d }, extra || {});
+  const O = (props, req) => ({ type: 'OBJECT', properties: props, required: req || [] });
+  const REPO_P = S('المستودع owner/name (الافتراضي ' + DEF_REPO + ')');
+  const TOOLS = [
+    { name: 'gh_tree', description: 'يعرض محتويات مجلد في مستودع.', parameters: O({ path: S('المسار (فارغ = الجذر)'), repo: REPO_P, ref: S('فرع أو commit') }), ro: 1 },
+    { name: 'gh_read', description: 'يقرأ ملفًا نصيًا بأرقام الأسطر (نافذة start_line..end_line، الافتراضي أول 400 سطر).', parameters: O({ path: S('مسار الملف'), repo: REPO_P, ref: S('فرع'), start_line: { type: 'INTEGER' }, end_line: { type: 'INTEGER' } }, ['path']), ro: 1 },
+    { name: 'gh_search', description: 'بحث في كود المستودع (الفرع الافتراضي فقط).', parameters: O({ query: S('نص البحث'), repo: REPO_P }, ['query']), ro: 1 },
+    { name: 'gh_write', description: 'ينشئ ملفًا أو يستبدله كاملًا بـ commit على main (أو branch).', parameters: O({ path: S('المسار'), content: S('المحتوى الكامل'), message: S('رسالة الـcommit'), repo: REPO_P, branch: S('فرع') }, ['path', 'content', 'message']) },
+    { name: 'gh_patch', description: 'يستبدل نصًا يظهر مرة واحدة بالضبط في ملف (للتعديلات الدقيقة على الملفات الكبيرة).', parameters: O({ path: S('المسار'), old: S('النص القديم تمامًا كما هو'), new: S('النص الجديد'), message: S('رسالة الـcommit'), repo: REPO_P, replace_all: { type: 'BOOLEAN' } }, ['path', 'old', 'new', 'message']) },
+    { name: 'gh_delete', description: 'يحذف ملفًا بـ commit.', parameters: O({ path: S('المسار'), message: S('رسالة'), repo: REPO_P }, ['path', 'message']) },
+    { name: 'gh_workflows', description: 'يسرد ملفات سير العمل.', parameters: O({ repo: REPO_P }), ro: 1 },
+    { name: 'gh_runs', description: 'آخر تشغيلات Actions (مختصرة).', parameters: O({ workflow: S('اسم ملف سير العمل مثل mirage_render.yml'), status: S('completed|in_progress|queued|failure|success|action_required'), limit: { type: 'INTEGER' }, repo: REPO_P }), ro: 1 },
+    { name: 'gh_run_logs', description: 'تفاصيل تشغيل: حالة المهام والخطوات الفاشلة وذيل سجلاتها.', parameters: O({ run_id: { type: 'INTEGER' }, tail: { type: 'INTEGER', description: 'عدد الأحرف من ذيل كل سجل (6000 افتراضيًا)' }, repo: REPO_P }, ['run_id']), ro: 1 },
+    { name: 'gh_dispatch', description: 'يشغّل سير عمل workflow_dispatch.', parameters: O({ workflow: S('اسم الملف'), inputs: { type: 'OBJECT', description: 'مدخلات (نصوص)', properties: {} }, ref: S('الفرع (main)'), repo: REPO_P }, ['workflow']) },
+    { name: 'gh_cancel_run', description: 'يلغي تشغيلًا.', parameters: O({ run_id: { type: 'INTEGER' }, repo: REPO_P }, ['run_id']) },
+    { name: 'gh_rerun', description: 'يعيد تشغيل run (الفاشلة فقط اختياريًا).', parameters: O({ run_id: { type: 'INTEGER' }, failed_only: { type: 'BOOLEAN' }, repo: REPO_P }, ['run_id']) },
+    { name: 'gh_view_image', description: 'يجلب صورة من المستودع (مثل ci_out/r_a.png) ويعرضها لك وللمستخدم في المحادثة.', parameters: O({ path: S('مسار الصورة'), repo: REPO_P, ref: S('فرع') }, ['path']), ro: 1 },
+    { name: 'gh_repos', description: 'يسرد مستودعات الحساب.', parameters: O({}), ro: 1 },
+    { name: 'gh_api', description: 'استدعاء GitHub REST مباشر (للحالات غير المغطاة). ممنوع: حذف/نقل المستودع، المتعاونون، الأسرار، المفاتيح، الخطافات.', parameters: O({ method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مثل /repos/o/r/issues'), body: { type: 'OBJECT', description: 'جسم JSON', properties: {} } }, ['method', 'path']) },
+    { name: 'web_fetch', description: 'يقرأ صفحة ويب عامة (https) نصيًا.', parameters: O({ url: S('رابط https') }, ['url']), ro: 1 },
+    { name: 'ask_team', description: 'يستشير عضوًا متخصصًا من فريق Gemini (story, art, research, gaps, engine, audit, review). أدخل «فكّر بعمق» في السؤال.', parameters: O({ role: S('رمز العضو'), question: S('السؤال أو المهمة') }, ['role', 'question']), ro: 1 },
+    { name: 'journal', description: 'يضيف سطرًا إلى ai/deputy/JOURNAL.md (ذاكرة الأعمال).', parameters: O({ text: S('السطر') }, ['text']) }
+  ];
+  const toolDecls = full => TOOLS.filter(t => full || t.ro).map(t => ({ name: t.name, description: t.description, parameters: t.parameters }));
+
+  function slice(text, a, b) {
+    const lines = text.split('\n'), total = lines.length;
+    let s = Math.max(1, parseInt(a, 10) || 1), e = parseInt(b, 10) || (s + 399);
+    if (e < s) e = s; e = Math.min(e, total, s + 1999);
+    let out = '', n = 0;
+    for (let i = s; i <= e; i++) { const l = i + '| ' + lines[i - 1] + '\n'; if (out.length + l.length > MAXOUT) break; out += l; n = i; }
+    return `[${n ? s + '–' + n : 'فارغ'} من ${total} سطرًا]\n` + out;
+  }
+  const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf' };
+  const extOf = p => (String(p).split('.').pop() || '').toLowerCase();
+  function privateHost(h) {
+    h = h.toLowerCase();
+    if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localhost') || !h.includes('.')) return true;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(':') || h.startsWith('[')) return true;
+    return false;
+  }
+  const rolesCache = { t: 0, v: null };
+  async function loadRoles(c) {
+    if (rolesCache.v && now() - rolesCache.t < 300000) return rolesCache.v;
+    let v = { rules: '', roles: {} };
+    try { const r = await readText(c, DEF_REPO, 'ai/roles.json'); if (r && r.text) v = JSON.parse(r.text); } catch (e) { /* احتياط */ }
+    if (rolesCache.v || v.roles) { rolesCache.t = now(); rolesCache.v = v; }
+    return v;
+  }
+
+  async function runTool(c, name, a, sink) {
+    a = a || {};
+    switch (name) {
+      case 'gh_tree': {
+        const repo = repoOf(c, a), p = pathOf(a.path);
+        const j = await ghJson(c, 'GET', `/repos/${repo}/contents/${encPath(p)}${a.ref ? '?ref=' + encodeURIComponent(a.ref) : ''}`);
+        if (!Array.isArray(j)) return { note: 'هذا ملف لا مجلد', name: j.name, size: j.size };
+        const rows = j.slice(0, 400).map(x => (x.type === 'dir' ? 'd ' : 'f ') + x.name + (x.type === 'file' ? ' ' + x.size : ''));
+        return { count: j.length, entries: rows.join('\n') };
+      }
+      case 'gh_read': {
+        const repo = repoOf(c, a), p = pathOf(a.path);
+        const r = await readText(c, repo, p, a.ref);
+        if (!r) return { error: 'الملف غير موجود: ' + p };
+        if (r.binary) return { error: 'ملف ثنائي (' + r.size + ' بايت)، استعمل gh_view_image للصور' };
+        return { text: slice(r.text, a.start_line, a.end_line), size: r.size };
+      }
+      case 'gh_search': {
+        const repo = repoOf(c, a);
+        const r = await gh(c, 'GET', `/search/code?q=${encodeURIComponent(String(a.query).slice(0, 200) + ' repo:' + repo)}&per_page=15`, undefined, { accept: 'application/vnd.github.text-match+json' });
+        const t = await r.text(); if (!r.ok) throw new Error('GitHub ' + r.status + ' بحث — ' + t.slice(0, 200));
+        const j = JSON.parse(t);
+        return { total: j.total_count, results: (j.items || []).map(i => i.path + (i.text_matches && i.text_matches[0] ? ' :: ' + String(i.text_matches[0].fragment).replace(/\s+/g, ' ').slice(0, 160) : '')).join('\n') };
+      }
+      case 'gh_write': {
+        const repo = repoOf(c, a), p = pathOf(a.path);
+        if (!p) throw new Error('المسار مطلوب');
+        if (/^mirage\/assets\//.test(p)) throw new Error('ممنوع لمس mirage/assets');
+        if (typeof a.content !== 'string' || a.content.length > 900000) throw new Error('المحتوى مفقود أو أكبر من 900KB');
+        const r = await putFile(c, repo, p, u8b64(a.content), 'deputy: ' + String(a.message).slice(0, 180), a.branch);
+        return { ok: true, path: p, commit: r.commit, created: r.created, bytes: a.content.length };
+      }
+      case 'gh_patch': {
+        const repo = repoOf(c, a), p = pathOf(a.path);
+        const r = await readText(c, repo, p);
+        if (!r) throw new Error('الملف غير موجود: ' + p);
+        if (r.binary) throw new Error('ملف ثنائي');
+        const old = String(a.old), nw = String(a.new);
+        if (!old) throw new Error('old فارغ');
+        const cnt = r.text.split(old).length - 1;
+        if (cnt === 0) throw new Error('النص القديم غير موجود حرفيًا (تحقق من المسافات وأسطر القراءة)');
+        if (cnt > 1 && !a.replace_all) throw new Error('النص القديم يظهر ' + cnt + ' مرات؛ وسّعه ليصير فريدًا أو استعمل replace_all');
+        const out = a.replace_all ? r.text.split(old).join(nw) : r.text.replace(old, () => nw);
+        const w = await putFile(c, repo, p, u8b64(out), 'deputy: ' + String(a.message).slice(0, 180));
+        return { ok: true, path: p, replaced: a.replace_all ? cnt : 1, commit: w.commit };
+      }
+      case 'gh_delete': {
+        const repo = repoOf(c, a), p = pathOf(a.path);
+        const g = await ghJson(c, 'GET', `/repos/${repo}/contents/${encPath(p)}`);
+        await ghJson(c, 'DELETE', `/repos/${repo}/contents/${encPath(p)}`, { message: 'deputy: ' + String(a.message).slice(0, 180), sha: g.sha });
+        return { ok: true, deleted: p };
+      }
+      case 'gh_workflows': {
+        const j = await ghJson(c, 'GET', `/repos/${repoOf(c, a)}/actions/workflows?per_page=100`);
+        return { workflows: (j.workflows || []).map(w => w.path.split('/').pop() + ' [' + w.state + ']').join('\n') };
+      }
+      case 'gh_runs': {
+        const repo = repoOf(c, a), lim = Math.min(Math.max(parseInt(a.limit, 10) || 8, 1), 30);
+        const base = a.workflow ? `/repos/${repo}/actions/workflows/${encodeURIComponent(a.workflow)}/runs` : `/repos/${repo}/actions/runs`;
+        const j = await ghJson(c, 'GET', base + `?per_page=${lim}` + (a.status ? '&status=' + encodeURIComponent(a.status) : ''));
+        return { runs: (j.workflow_runs || []).map(r => `#${r.id} ${r.name} | ${r.status}/${r.conclusion || '-'} | ${r.created_at} | ${String(r.display_title || '').slice(0, 70)}`).join('\n') };
+      }
+      case 'gh_run_logs': {
+        const repo = repoOf(c, a), id = parseInt(a.run_id, 10), tail = Math.min(Math.max(parseInt(a.tail, 10) || 6000, 500), 12000);
+        if (!id) throw new Error('run_id مطلوب');
+        const run = await ghJson(c, 'GET', `/repos/${repo}/actions/runs/${id}`);
+        const jobs = (await ghJson(c, 'GET', `/repos/${repo}/actions/runs/${id}/jobs?per_page=50`)).jobs || [];
+        const out = [`#${id} ${run.name}: ${run.status}/${run.conclusion || '-'}`];
+        let shown = 0;
+        for (const jb of jobs) {
+          const bad = (jb.steps || []).filter(s => s.conclusion === 'failure').map(s => s.name);
+          out.push(`- ${jb.name}: ${jb.status}/${jb.conclusion || '-'}` + (bad.length ? ' | خطوات فاشلة: ' + bad.join(', ') : ''));
+          if (jb.conclusion === 'failure' && shown < 3) {
+            shown++;
+            try { const r = await gh(c, 'GET', `/repos/${repo}/actions/jobs/${jb.id}/logs`, undefined, { timeout: 60000 }); out.push('  ---- ذيل السجل ----\n' + (await r.text()).slice(-tail)); } catch (e) { out.push('  (تعذّر جلب السجل: ' + msgOf(e) + ')'); }
+          }
+        }
+        return { text: clip(out.join('\n')) };
+      }
+      case 'gh_dispatch': {
+        const repo = repoOf(c, a), wf = String(a.workflow || '').replace(/[^A-Za-z0-9_.-]/g, '');
+        if (!wf) throw new Error('اسم سير العمل مطلوب');
+        const inputs = {}; for (const k of Object.keys(a.inputs || {})) inputs[k] = String(a.inputs[k]);
+        const r = await gh(c, 'POST', `/repos/${repo}/actions/workflows/${wf}/dispatches`, { ref: a.ref || 'main', inputs });
+        if (r.status !== 204) throw new Error('GitHub ' + r.status + ' dispatch — ' + (await r.text()).slice(0, 250) + (r.status === 404 ? ' (قد يتأخر ظهور سير عمل جديد ثوانٍ؛ أعد بعد قليل)' : ''));
+        return { ok: true, dispatched: wf };
+      }
+      case 'gh_cancel_run': { const r = await gh(c, 'POST', `/repos/${repoOf(c, a)}/actions/runs/${parseInt(a.run_id, 10)}/cancel`); return { ok: r.status === 202, status: r.status }; }
+      case 'gh_rerun': { const r = await gh(c, 'POST', `/repos/${repoOf(c, a)}/actions/runs/${parseInt(a.run_id, 10)}/${a.failed_only ? 'rerun-failed-jobs' : 'rerun'}`); return { ok: r.status === 201, status: r.status }; }
+      case 'gh_view_image': {
+        const repo = repoOf(c, a), p = pathOf(a.path), mime = IMG[extOf(p)];
+        if (!mime) throw new Error('امتداد غير مدعوم للعرض');
+        const r = await gh(c, 'GET', `/repos/${repo}/contents/${encPath(p)}${a.ref ? '?ref=' + encodeURIComponent(a.ref) : ''}`, undefined, { accept: 'application/vnd.github.raw+json', timeout: 90000 });
+        if (!r.ok) throw new Error('GitHub ' + r.status + ' تعذّر جلب الصورة ' + p);
+        const buf = new Uint8Array(await r.arrayBuffer());
+        if (buf.length > 7000000) throw new Error('الصورة أكبر من 7MB');
+        if (sink) sink.push({ inlineData: { mimeType: mime, data: toB64(buf) }, note: p });
+        return { ok: true, image: p, repo, size: buf.length, ref: a.ref || '' };
+      }
+      case 'gh_repos': {
+        const j = await ghJson(c, 'GET', '/user/repos?per_page=100&sort=pushed');
+        return { repos: (Array.isArray(j) ? j : []).map(r => r.full_name + (r.private ? ' (خاص)' : '')).join('\n') };
+      }
+      case 'gh_api': {
+        const m = String(a.method || '').toUpperCase();
+        if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(m)) throw new Error('طريقة غير صالحة');
+        const bad = apiAllowed(m, String(a.path || ''), a.body);
+        if (bad) throw new Error(bad);
+        if (m === 'PATCH' && /^\/repos\/[^/]+\/[^/]+\/?$/.test(String(a.path).split('?')[0])) throw new Error('ممنوع تعديل إعدادات المستودع');
+        const r = await gh(c, m, a.path, m === 'GET' ? undefined : (a.body || {}));
+        const t = await r.text();
+        return { status: r.status, body: clip(t, 12000) };
+      }
+      case 'web_fetch': {
+        let u; try { u = new URL(String(a.url)); } catch (e) { throw new Error('رابط غير صالح'); }
+        if (u.protocol !== 'https:' || privateHost(u.hostname)) throw new Error('مسموح بروابط https العامة فقط');
+        const r = await fetch(u.toString(), { headers: { 'User-Agent': 'dhikra-console', Accept: 'text/html,text/plain,application/json' }, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+        let t = await r.text();
+        if (/html/i.test(r.headers.get('content-type') || '')) t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+        return { status: r.status, text: clip(t, 14000) };
+      }
+      case 'ask_team': {
+        const rl = await loadRoles(c), role = String(a.role || '');
+        const info = rl.roles && rl.roles[role];
+        if (!info) return { error: 'عضو غير موجود. المتاحون: ' + Object.keys(rl.roles || {}).join(', ') };
+        const res = await callGemini(c.env, { system: (rl.rules || '') + '\n\n' + info.system, contents: [{ role: 'user', parts: [{ text: String(a.question).slice(0, 20000) }] }], maxTokens: 12000 });
+        return { role, answer: clip(res.content.parts.map(p => p.text || '').join(''), 14000) };
+      }
+      case 'journal': {
+        const p = 'ai/deputy/JOURNAL.md', r = await readText(c, DEF_REPO, p);
+        let old = r && r.text ? r.text : '# سجل النائب\n';
+        old += '- ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC — ' + String(a.text).replace(/\n+/g, ' ').slice(0, 600) + '\n';
+        if (old.length > 60000) old = '# سجل النائب (مقتطع)\n' + old.slice(-50000);
+        await putFile(c, DEF_REPO, p, u8b64(old), 'deputy: journal');
+        return { ok: true };
+      }
+      default: return { error: 'أداة غير معروفة: ' + name };
+    }
+  }
+
+  // ---------- بناء التعليمات ----------
+  const sysCache = new Map();
+  async function fileTxt(c, p, cap, tail) {
+    try { const r = await readText(c, DEF_REPO, p); if (r && r.text) return tail ? r.text.slice(-cap) : r.text.slice(0, cap); } catch (e) { /* اختياري */ }
+    return '';
+  }
+  async function systemFor(c, who) {
+    const key = who;
+    const hit = sysCache.get(key);
+    if (hit && now() - hit.t < 120000) return hit.v;
+    let v;
+    const date = 'التاريخ (UTC): ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '. ';
+    if (who === 'deputy') {
+      const [dep, m1, m2, hand, jr, kn, gp] = await Promise.all([fileTxt(c, 'ai/DEPUTY.md', 14000), fileTxt(c, 'ai/MANDATE.md', 6000), fileTxt(c, 'ai/MANDATE2.md', 10000), fileTxt(c, 'ai/deputy/HANDOFF.md', 10000), fileTxt(c, 'ai/deputy/JOURNAL.md', 5000, true), fileTxt(c, 'ai/ENGINE_KNOWLEDGE.md', 9000), fileTxt(c, 'ai/UNREAL_GAPS.md', 9000)]);
+      v = date + (dep || 'أنت النائب: وكيل مستقل يعمل على مستودع ' + DEF_REPO + ' بالعربية وبإيجاز، ويتحقق من عمله، ولا يكشف أسرارًا.') + '\n\n--- MANDATE ---\n' + m1 + '\n' + m2 + '\n\n--- معرفة المحرك ---\n' + kn + '\n\n--- النواقص ---\n' + gp + '\n\n--- HANDOFF ---\n' + hand + '\n\n--- آخر السجل ---\n' + jr;
+    } else {
+      const rl = await loadRoles(c), info = rl.roles && rl.roles[who];
+      const dep = await fileTxt(c, 'ai/DEPUTY.md', 6000);
+      v = date + (rl.rules || '') + '\n\n' + (info ? info.system : 'أنت عضو في فريق Gemini.') + '\n\nأنت تحاور المستخدم مباشرة في لوحة الفريق. أجب بالعربية بإيجاز ودقة، وتحقق بأدواتك قبل الجزم.\n\n--- قواعد المستخدم ---\n' + dep;
+    }
+    sysCache.set(key, { t: now(), v });
+    return v;
+  }
+
+  // ---------- حلقة الوكيل ----------
+  const hasCalls = c => (c.parts || []).some(p => p.functionCall);
+  function trimContents(cs) {
+    let size = JSON.stringify(cs).length;
+    for (let i = 0; i < cs.length - 4 && size > 650000; i++) {
+      for (const p of cs[i].parts || []) {
+        if (p.functionResponse) { const s = JSON.stringify(p.functionResponse.response).length; if (s > 400) { p.functionResponse.response = { output: '[حُذف لتوفير السياق]' }; size -= s; } }
+        if (p.inlineData) { size -= p.inlineData.data.length; delete p.inlineData; p.text = '[مرفق محذوف من السياق]'; }
+      }
+    }
+    return cs;
+  }
+  const strip = content => ({ role: content.role, parts: content.parts.map(p => p.inlineData ? { text: '[مرفق ' + (p.note || p.inlineData.mimeType) + ' — لم يُحفظ بالسياق]' } : p) });
+
+  async function agentLoop(c, o) {
+    // o: {thread, who, system, full, emit, maxSteps, userContent?}
+    const env = c.env, emit = o.emit || (() => { });
+    let contents = await loadContents(env, o.thread, o.who);
+    if (o.userContent) { await addMsg(env, o.thread, o.who, strip(o.userContent), o.ts); contents.push(o.userContent); }
+    const decls = toolDecls(o.full);
+    let steps = 0, ended = false;
+    const lease = async () => { await q(env, 'UPDATE console_threads SET lease=?, status=\'run\' WHERE id=?', now() + 75000, o.thread).run(); };
+    while (steps < (o.maxSteps || 18)) {
+      const th = await getThread(env, o.thread);
+      if (!th || th.status === 'stop') { emit({ t: 'info', who: o.who, d: 'أُوقفت المحادثة' }); return 'stopped'; }
+      await lease();
+      let last = contents[contents.length - 1];
+      let calls;
+      if (last && last.role === 'model' && hasCalls(last)) {
+        calls = last.parts.filter(p => p.functionCall); // استئناف: نُفّذ الاستدعاء ولم تُحفظ نتيجته
+      } else if (last && last.role === 'model') { ended = true; break; }
+      else {
+        steps++;
+        let res;
+        try { res = await callGemini(env, { system: o.system, contents: trimContents(contents), tools: decls }); }
+        catch (e) { emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
+        const cnt = res.content;
+        await addMsg(env, o.thread, o.who, cnt);
+        contents.push(cnt);
+        for (const p of cnt.parts) { if (p.text && !p.thought) emit({ t: 'text', who: o.who, d: p.text }); }
+        calls = cnt.parts.filter(p => p.functionCall);
+        if (!calls.length) { ended = true; break; }
+      }
+      const respParts = [], sink = [];
+      for (const cp of calls) {
+        const name = cp.functionCall.name, args = cp.functionCall.args || {};
+        emit({ t: 'call', who: o.who, name, args: clip(JSON.stringify(args), 400) });
+        let out, ok = true;
+        try {
+          if (!o.full && !TOOLS.find(t => t.name === name && t.ro)) throw new Error('هذه الأداة غير متاحة في وضع القراءة فقط');
+          out = await runTool(c, name, args, sink);
+        } catch (e) { ok = false; out = { error: msgOf(e) }; }
+        let outStr = typeof out === 'string' ? out : JSON.stringify(out === undefined ? {} : out);
+        if (outStr.length > 28000) outStr = JSON.stringify({ text: clip(outStr, 27000) });
+        const resp = { functionResponse: { name, response: { output: outStr } } };
+        respParts.push(resp);
+        const sum = out && out.error ? 'خطأ: ' + out.error : clip(JSON.stringify(out), 260);
+        emit({ t: 'result', who: o.who, name, ok: ok && !(out && out.error), d: sum, image: out && out.image ? { repo: out.repo, path: out.image, ref: out.ref } : undefined });
+      }
+      const respContent = { role: 'user', parts: respParts };
+      await addMsg(env, o.thread, o.who, respContent);
+      contents.push(respContent);
+      if (sink.length) {
+        const imgContent = { role: 'user', parts: sink.map(s => ({ inlineData: s.inlineData, note: s.note })).concat([{ text: 'اللقطات أعلاه من الأداة؛ افحصها بصريًا وصف ما تراه بدقة.' }]) };
+        await addMsg(env, o.thread, o.who, strip(imgContent));
+        contents.push({ role: 'user', parts: imgContent.parts.map(p => p.inlineData ? { inlineData: p.inlineData } : p) });
+      }
+    }
+    if (!ended) {
+      await q(env, 'UPDATE console_threads SET status=\'run\', lease=0, steps=steps+? WHERE id=?', steps, o.thread).run();
+      emit({ t: 'info', who: o.who, d: 'بلغ الحدّ الأقصى للخطوات في هذه الجولة؛ سيكمل تلقائيًا في الخلفية.' });
+      return 'more';
+    }
+    return 'done';
+  }
+  async function finishThread(env, id, anyMore) {
+    if (anyMore) return;
+    await q(env, 'UPDATE console_threads SET status=\'idle\', lease=0 WHERE id=? AND status<>\'stop\'', id).run();
+    await q(env, 'UPDATE console_threads SET status=\'idle\' WHERE id=? AND status=\'stop\'', id).run();
+  }
+
+  // ---------- مرفقات المستخدم ----------
+  const safeName = n => String(n || 'file').replace(/[^\w.\-؀-ۿ]+/g, '_').slice(-80) || 'file';
+  async function buildUser(c, text, atts, saveNotes) {
+    const parts = []; let total = 0;
+    const notes = [];
+    for (const a of (atts || []).slice(0, 8)) {
+      try {
+        if (!a || typeof a.data !== 'string' || !a.data) continue;
+        const bytes = fromB64(a.data); total += bytes.length;
+        if (total > 15000000) { notes.push('تجاوز حجم المرفقات 15MB: تُجاهل ' + a.name); continue; }
+        const mime = String(a.mime || 'application/octet-stream'), name = safeName(a.name);
+        let saved = '';
+        if (c.tok) { try { const p = 'ai/inbox/' + now() + '-' + name; await putFile(c, DEF_REPO, p, a.data, 'inbox: ' + name); saved = p; } catch (e) { notes.push('تعذّر حفظ ' + name + ' في المستودع: ' + msgOf(e).slice(0, 100)); } }
+        const isText = /^text\//.test(mime) || /(json|xml|yaml|javascript|x-sh|csv)/.test(mime) || /\.(md|gd|py|txt|json|yml|yaml|cfg|tscn|tres|shader|gdshader|log|js|html|css|ini|toml)$/i.test(name);
+        if (isText && bytes.length <= 400000) { parts.push({ text: '[ملف مرفق: ' + name + (saved ? ' — حُفظ في ' + saved : '') + ']\n' + new TextDecoder('utf-8').decode(bytes) }); }
+        else if (/^(image|audio|video)\//.test(mime) || mime === 'application/pdf') {
+          if (bytes.length <= 14000000) { parts.push({ inlineData: { mimeType: mime, data: a.data }, note: name }); parts.push({ text: '[مرفق: ' + name + (saved ? ' — حُفظ في ' + saved : '') + ']' }); }
+          else parts.push({ text: '[مرفق كبير: ' + name + (saved ? ' — حُفظ في ' + saved : '') + ']' });
+        } else parts.push({ text: '[مرفق ثنائي: ' + name + ' (' + bytes.length + ' بايت)' + (saved ? ' — حُفظ في ' + saved : '') + ']' });
+      } catch (e) { notes.push('مرفق تالف: ' + msgOf(e).slice(0, 80)); }
+    }
+    parts.push({ text: String(text || '').slice(0, 60000) || '(بلا نص)' });
+    if (saveNotes) saveNotes.push(...notes);
+    return { role: 'user', parts };
+  }
+
+  // ---------- تحويل السجل لعرض ----------
+  function toUi(rows) {
+    const items = [], seen = new Set();
+    for (const r of rows) {
+      let ct; try { ct = JSON.parse(r.content); } catch (e) { continue; }
+      for (const p of (ct.parts || [])) {
+        if (ct.role === 'user') {
+          if (p.functionResponse) {
+            const o = p.functionResponse.response && p.functionResponse.response.output;
+            let img; try { const j = typeof o === 'string' ? JSON.parse(o) : o; if (j && j.image) img = { repo: j.repo, path: j.image, ref: j.ref }; } catch (e) { /* لا شيء */ }
+            items.push({ k: 'res', who: r.who, name: p.functionResponse.name, d: clip(typeof o === 'string' ? o : JSON.stringify(o), 300), image: img, ts: r.ts });
+          } else if (p.text && !/^اللقطات أعلاه/.test(p.text)) {
+            const key = 'u|' + r.ts + '|' + p.text;
+            if (seen.has(key)) continue; seen.add(key);
+            items.push({ k: 'user', text: p.text, ts: r.ts });
+          }
+        } else if (p.functionCall) items.push({ k: 'call', who: r.who, name: p.functionCall.name, d: clip(JSON.stringify(p.functionCall.args || {}), 300), ts: r.ts });
+        else if (p.text && !p.thought) items.push({ k: ct.err ? 'err' : 'ai', who: r.who, text: p.text, ts: r.ts });
+      }
+    }
+    return items;
+  }
+
+  // ---------- SSE ----------
+  function sse(ctx, fn) {
+    const { readable, writable } = new TransformStream();
+    const w = writable.getWriter();
+    let closed = false;
+    const emit = o => { if (closed) return; w.write(te.encode('data: ' + JSON.stringify(o) + '\n\n')).catch(() => { closed = true; }); };
+    const p = (async () => {
+      const iv = setInterval(() => emit({ t: 'ping' }), 8000);
+      try { await fn(emit); } catch (e) { emit({ t: 'error', d: msgOf(e) }); }
+      finally { clearInterval(iv); emit({ t: 'done' }); try { await w.close(); } catch (e) { /* مغلق */ } }
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+    return { res: new Response(readable, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } }), p };
+  }
+
+  // ---------- المسارات ----------
+  async function health(env, c) {
+    const h = { console: true, db: false, gemini: geminiKeys(env).length, github: false, ghUser: '', repo: false, autopilot: env.CONSOLE_AUTOPILOT === '1', tokenSource: env.GITHUB_TOKEN || env.GH_TOKEN ? 'worker' : (c.tok ? 'browser' : 'none'), problems: [] };
+    try { await ensure(env); await q(env, 'SELECT 1 AS x').first(); h.db = true; } catch (e) { h.problems.push('D1: ' + msgOf(e)); }
+    if (!h.gemini) h.problems.push('لا يوجد سرّ Gemini في الـWorker (اسم يبدأ بـ GEMINI)');
+    if (c.tok) {
+      try {
+        const r = await gh(c, 'GET', '/user', undefined, { timeout: 15000 });
+        if (r.ok) { h.github = true; h.ghUser = (await r.json()).login; } else h.problems.push('توكن GitHub مرفوض (' + r.status + ')');
+        if (h.github) { const r2 = await gh(c, 'GET', '/repos/' + DEF_REPO, undefined, { timeout: 15000 }); h.repo = r2.ok; if (!r2.ok) h.problems.push('لا وصول إلى ' + DEF_REPO + ' (' + r2.status + ')'); }
+      } catch (e) { h.problems.push('GitHub: ' + msgOf(e)); }
+    } else h.problems.push('لا يوجد توكن GitHub');
+    return h;
+  }
+
+  async function handleApi(req, env, ctx, sub, url) {
+    const c = mkctx(env, req);
+    const m = req.method;
+    if (sub === 'health') return jres(await health(env, c));
+    await ensure(env);
+    if (sub === 'threads' && m === 'GET') {
+      const r = await q(env, 'SELECT id,title,agent,status,updated FROM console_threads ORDER BY updated DESC LIMIT 80').all();
+      return jres({ threads: r.results || [] });
+    }
+    if (sub === 'thread') {
+      if (m === 'GET') {
+        const id = url.searchParams.get('id'); const th = await getThread(env, id);
+        if (!th) return fail('محادثة غير موجودة', 404);
+        const rows = (await q(env, 'SELECT who,content,ts FROM console_msgs WHERE thread=? ORDER BY id', id).all()).results || [];
+        return jres({ thread: { id: th.id, title: th.title, agent: th.agent, roles: JSON.parse(th.roles || '[]'), full: !!th.fullp, status: th.status }, items: toUi(rows) });
+      }
+      if (m === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const th = await makeThread(env, { title: String(b.title || '').slice(0, 80), agent: b.agent === 'team' ? 'team' : 'deputy', roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1 });
+        return jres({ thread: th });
+      }
+      if (m === 'PATCH') {
+        const b = await req.json().catch(() => ({}));
+        if (!b.id) return fail('id مطلوب');
+        if (typeof b.title === 'string') await q(env, 'UPDATE console_threads SET title=? WHERE id=?', b.title.slice(0, 80), b.id).run();
+        if (b.full !== undefined) await q(env, 'UPDATE console_threads SET fullp=? WHERE id=?', b.full ? 1 : 0, b.id).run();
+        if (Array.isArray(b.roles)) await q(env, 'UPDATE console_threads SET roles=? WHERE id=?', JSON.stringify(b.roles.slice(0, 12)), b.id).run();
+        return jres({ ok: true });
+      }
+      if (m === 'DELETE') {
+        const id = url.searchParams.get('id');
+        await q(env, 'DELETE FROM console_msgs WHERE thread=?', id).run(); await q(env, 'DELETE FROM console_threads WHERE id=?', id).run();
+        return jres({ ok: true });
+      }
+    }
+    if (sub === 'stop' && m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      await q(env, 'UPDATE console_threads SET status=\'stop\', lease=0 WHERE id=?', b.id).run();
+      return jres({ ok: true });
+    }
+    if (sub === 'roles') { const rl = await loadRoles(c); return jres({ roles: Object.keys(rl.roles || {}).map(k => ({ id: k, title: rl.roles[k].title })) }); }
+    if (sub === 'status') {
+      if (!c.tok) return jres({ runs: [], note: 'لا توكن' });
+      const j = await ghJson(c, 'GET', `/repos/${DEF_REPO}/actions/runs?per_page=8`);
+      return jres({ runs: (j.workflow_runs || []).map(r => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, at: r.created_at, title: String(r.display_title || '').slice(0, 60) })) });
+    }
+    if (sub === 'raw' && m === 'GET') {
+      const repo = url.searchParams.get('repo') || DEF_REPO, p = pathOf(url.searchParams.get('path')), ref = url.searchParams.get('ref') || '';
+      if (!REPO_RE.test(repo)) return fail('مستودع غير صالح');
+      const mime = IMG[extOf(p)]; if (!mime) return fail('امتداد غير مسموح', 415);
+      const r = await gh(c, 'GET', `/repos/${repo}/contents/${encPath(p)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, undefined, { accept: 'application/vnd.github.raw+json', timeout: 90000 });
+      if (!r.ok) return fail('GitHub ' + r.status, r.status === 404 ? 404 : 502);
+      return new Response(r.body, { headers: { 'content-type': mime, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' } });
+    }
+    if (sub === 'log' && m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const k = 'errlog'; const old = (await kvGet(env, k)) || '';
+      await kvSet(env, k, (old + new Date().toISOString().slice(0, 19) + ' ' + String(b.msg || '').slice(0, 300).replace(/\n/g, ' ') + '\n').slice(-8000));
+      return jres({ ok: true });
+    }
+    if (sub === 'chat' && m === 'POST') return chat(req, env, ctx, c);
+    return fail('مسار غير معروف', 404);
+  }
+
+  async function chat(req, env, ctx, c) {
+    let b; try { b = await req.json(); } catch (e) { return fail('جسم الطلب غير صالح'); }
+    const text = String(b.text || '').slice(0, 60000), atts = Array.isArray(b.attachments) ? b.attachments : [];
+    if (!text.trim() && !atts.length) return fail('الرسالة فارغة');
+    let th = b.thread ? await getThread(env, b.thread) : null;
+    if (!th) th = await makeThread(env, { agent: b.agent === 'team' ? 'team' : 'deputy', roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1, title: (text.trim().slice(0, 40) || 'محادثة') });
+    if (th.status === 'run' && th.lease > now()) return fail('المحادثة تعمل الآن؛ انتظر أو أوقفها', 409);
+    if (b.full !== undefined) { await q(env, 'UPDATE console_threads SET fullp=? WHERE id=?', b.full ? 1 : 0, th.id).run(); th.fullp = b.full ? 1 : 0; }
+    if (th.agent === 'team' && Array.isArray(b.roles) && b.roles.length) { await q(env, 'UPDATE console_threads SET roles=? WHERE id=?', JSON.stringify(b.roles.slice(0, 12)), th.id).run(); th.roles = JSON.stringify(b.roles.slice(0, 12)); }
+    const notes = [];
+    const userContent = await buildUser(c, text, atts, notes);
+    const ts = now();
+    await q(env, 'UPDATE console_threads SET status=\'run\', lease=? WHERE id=?', now() + 75000, th.id).run();
+    const { res } = sse(ctx, async emit => {
+      emit({ t: 'thread', id: th.id, title: th.title });
+      for (const n of notes) emit({ t: 'info', d: n });
+      let more = false;
+      try {
+        const full = !!th.fullp;
+        if (th.agent === 'team') {
+          let roles = []; try { roles = JSON.parse(th.roles || '[]'); } catch (e) { roles = []; }
+          if (!roles.length) { const rl = await loadRoles(c); roles = Object.keys(rl.roles || {}); }
+          if (!roles.length) throw new Error('لا يوجد أعضاء فريق (ai/roles.json غير موجود في المستودع)');
+          const rs = await Promise.all(roles.map(async role => {
+            try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, emit, maxSteps: 10, userContent, ts }); }
+            catch (e) { emit({ t: 'error', who: role, d: msgOf(e) }); return 'done'; }
+          }));
+          more = rs.includes('more');
+        } else {
+          const r = await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, emit, maxSteps: 18, userContent, ts });
+          more = r === 'more';
+        }
+      } finally { await finishThread(env, th.id, more); }
+    });
+    return res;
+  }
+
+  // ---------- العمل في الخلفية (cron كل دقيقة) ----------
+  async function tick(env, ctx) {
+    if (!env.DB || !env.CONSOLE_KEY) return;
+    await ensure(env);
+    const c = mkctx(env, null);
+    if (!geminiKeys(env).length) return;
+    const t0 = now();
+    const rows = (await q(env, 'SELECT * FROM console_threads WHERE status=\'run\' AND lease<? ORDER BY updated LIMIT 2', t0).all()).results || [];
+    for (const th of rows) {
+      const claim = await q(env, 'UPDATE console_threads SET lease=? WHERE id=? AND lease<?', now() + 120000, th.id, t0).run();
+      if (!(claim.meta && claim.meta.changes > 0)) continue;
+      if (th.steps > 150) { await q(env, 'UPDATE console_threads SET status=\'idle\' WHERE id=?', th.id).run(); continue; }
+      let more = false;
+      try {
+        const full = !!th.fullp;
+        if (th.agent === 'team') {
+          let roles = []; try { roles = JSON.parse(th.roles || '[]'); } catch (e) { roles = []; }
+          const rs = await Promise.all(roles.map(async role => { try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, maxSteps: 6 }); } catch (e) { return 'done'; } }));
+          more = rs.includes('more');
+        } else more = (await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, maxSteps: 6 })) === 'more';
+      } catch (e) { /* يُعاد لاحقًا */ }
+      await finishThread(env, th.id, more);
+    }
+    if (env.CONSOLE_AUTOPILOT === '1' && c.tok && new Date().getUTCMinutes() % 5 === 0) await autopilot(env, c).catch(() => { });
+  }
+  async function autopilot(env, c) {
+    const hourKey = 'ap_' + new Date().toISOString().slice(0, 13);
+    const used = parseInt((await kvGet(env, hourKey)) || '0', 10);
+    if (used >= 4) return;
+    const j = await ghJson(c, 'GET', `/repos/${DEF_REPO}/actions/runs?per_page=15&status=failure`);
+    const seen = new Set(((await kvGet(env, 'ap_seen')) || '').split(',').filter(Boolean));
+    let n = 0;
+    for (const r of (j.workflow_runs || [])) {
+      if (seen.has(String(r.id)) || now() - Date.parse(r.created_at) > 7200000 || n >= 2 || used + n >= 4) continue;
+      seen.add(String(r.id)); n++;
+      let th = await getThread(env, 'auto');
+      if (!th) th = await makeThread(env, { id: 'auto', title: 'المراقب التلقائي', agent: 'deputy', full: 1 });
+      if (th.status === 'run' && th.lease > now()) break;
+      const uc = { role: 'user', parts: [{ text: `[تنبيه آلي] فشل التشغيل #${r.id} لسير العمل «${r.name}» (${String(r.display_title || '').slice(0, 80)}). شخّص السبب من السجل؛ إن كان الإصلاح واضحًا وآمنًا وصغيرًا فأصلحه وتحقق، وإلا أبلغ بالتفصيل. لا تكرر التشغيل أكثر من مرة واحدة.` }] };
+      await addMsg(env, th.id, 'deputy', uc);
+      await q(env, 'UPDATE console_threads SET status=\'run\', lease=0 WHERE id=?', th.id).run();
+    }
+    await kvSet(env, 'ap_seen', [...seen].slice(-60).join(','));
+    await kvSet(env, hourKey, String(used + n));
+  }
+
+  // ---------- المدخل ----------
+  const SETUP = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إعداد اللوحة</title><body style="font:16px system-ui;padding:20px;max-width:640px;margin:auto;line-height:1.9;background:#0e1218;color:#e8edf3"><h2>اللوحة تحتاج سرًّا واحدًا</h2><p>أضف في Cloudflare → الـWorker → Settings → Variables and Secrets سرًّا (Secret) اسمه <b>CONSOLE_KEY</b> وقيمته كلمة دخول تختارها، ثم أعد النشر.</p><p>الأسرار الأخرى: <b>GEMINI_API_KEY</b> (وأي سرّ يبدأ بـ GEMINI)، واختياريًا <b>GITHUB_TOKEN</b> لتعمل الأتمتة في الخلفية.</p></body></html>`;
+  async function route(req, env, path, ctx) {
+    try {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
+      if (path === '/console' || path === '/console/') {
+        if (!env.CONSOLE_KEY) return new Response(SETUP, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+        return new Response(CONSOLE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
+      }
+      if (!path.startsWith('/console/api/')) return new Response('not found', { status: 404 });
+      const st = await authState(req, env);
+      if (st === 'nokey') return fail('CONSOLE_KEY غير مضبوط في أسرار الـWorker', 503);
+      if (st === 'limited') return fail('محاولات كثيرة، انتظر عشر دقائق', 429);
+      if (st !== 'ok') return fail('كلمة الدخول غير صحيحة', 401);
+      return await handleApi(req, env, ctx, path.slice('/console/api/'.length), new URL(req.url));
+    } catch (e) {
+      const id = rid();
+      try { console.error('console', id, e && e.stack || e); } catch (x) { /* لا شيء */ }
+      return jres({ error: msgOf(e), id }, 500);
+    }
+  }
+  route.tick = tick;
+  route._t = { callGemini, runTool, agentLoop, toUi, rankModels, apiAllowed, ensure, systemFor, buildUser, geminiKeys };
+  return route;
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = { consoleRoute };
+

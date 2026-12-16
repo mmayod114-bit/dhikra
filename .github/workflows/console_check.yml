@@ -1,0 +1,25 @@
+name: console-check
+on:
+  push:
+    paths: ["tools/console/**", "zaytouna/**", "tools/ai_team.py", "ai/MANDATE*.md", "ai/ENGINE_KNOWLEDGE.md", "ai/UNREAL_GAPS.md", "tools/console_check.py", "tools/export_roles.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: install playwright
+        run: npm i -g playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: roles.json
+        run: python3 tools/export_roles.py
+      - name: check everything
+        run: python3 tools/console_check.py
+      - name: commit roles
+        run: |
+          git config user.name "console-bot"; git config user.email "console-bot@users.noreply.github.com"
+          git add ai/roles.json zaytouna/worker.js || true
+          git diff --cached --quiet || (git commit -qm "console: roles + worker build [skip ci]" && git pull -q --rebase --autostash && git push -q)
