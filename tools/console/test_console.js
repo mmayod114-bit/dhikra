@@ -135,6 +135,48 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ GEMINI_MODEL: 'gemini-3.1-pro-preview', GEMINI_X: 'gemini-2.5-flash' });
     const r = await (await call(env, ctxOf(), 'GET', '/console/api/gemini-check')).json(); assert.equal(r.total, 2);
   });
+  await T('الاستوديو: ذاكرة (حفظ/تكرار/رفض الأسرار/بحث) وحقنها في تعليمات النموذج', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    let r = await call(env, ctxOf(), 'POST', '/console/api/mem', { text: 'يفضّل موعد الردود القصيرة بالعربية', cat: 'pref', pin: true }); assert.equal(r.status, 200);
+    await call(env, ctxOf(), 'POST', '/console/api/mem', { text: 'يفضّل موعد الردود القصيرة بالعربية', cat: 'pref' });
+    let j = await (await call(env, ctxOf(), 'GET', '/console/api/mem')).json(); assert.equal(j.items.length, 1); assert.equal(j.items[0].uses, 2);
+    r = await call(env, ctxOf(), 'POST', '/console/api/mem', { text: 'مفتاحي AIzaSyA1234567890abcdefghijklmnopqrstuv', cat: 'fact' }); assert.equal(r.status, 400);
+    j = await (await call(env, ctxOf(), 'GET', '/console/api/mem?q=' + encodeURIComponent('القصيرة'))).json(); assert.equal(j.items.length, 1);
+    w.script = [[{ text: 'تمام' }]]; await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'hi' })); await ctx.all();
+    const sys = w.geminiCalls[0].systemInstruction.parts[0].text; assert.ok(sys.includes('الردود القصيرة بالعربية') && sys.includes('مهاراتك المفعّلة'));
+  });
+  await T('الاستوديو: أدوات memory_save/search للنموذج + تسجيل درس تلقائيًا عند فشل أداة', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [fc('memory_save', { text: 'اختبر قبل الدفع', cat: 'lesson' }), fc('gh_api', { method: 'DELETE', path: '/repos/mmayod114-bit/dhikra' }), [{ text: 'تم' }]];
+    await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'a' })); await ctx.all();
+    const j = await (await call(env, ctxOf(), 'GET', '/console/api/mem?cat=lesson')).json();
+    assert.ok(j.items.some(x => /اختبر قبل الدفع/.test(x.text)) && j.items.some(x => /فشلت الأداة gh_api/.test(x.text)), JSON.stringify(j.items));
+  });
+  await T('الاستوديو: مهارات (بذور، تفعيل/تعطيل، إضافة)', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv();
+    let j = await (await call(env, ctxOf(), 'GET', '/console/api/skills')).json(); assert.ok(j.items.length >= 4);
+    const id = j.items[0].id; await call(env, ctxOf(), 'POST', '/console/api/skills', { toggle: id });
+    await call(env, ctxOf(), 'POST', '/console/api/skills', { name: 'مهارة تجريبية', body: 'افعل كذا' });
+    j = await (await call(env, ctxOf(), 'GET', '/console/api/skills')).json(); assert.ok(j.items.some(x => x.name === 'مهارة تجريبية') && j.items.some(x => x.id === id && x.on1 === 0));
+    const r = await call(env, ctxOf(), 'POST', '/console/api/skills', { name: 'x', body: 'ghp_' + 'a'.repeat(30) }); assert.equal(r.status, 400);
+  });
+  await T('الاستوديو: ربط API (تحقق، سرّ بالاسم فقط، حجب، تنقيح، قراءة فقط)', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ SVC_KEY: 'SECRETVALUE123' }); 
+    const post = b => call(env, ctxOf(), 'POST', '/console/api/conns', b);
+    assert.equal((await post({ name: 'svc', base: 'http://api.svc.test', scheme: 'bearer', secret: 'SVC_KEY' })).status, 400);
+    assert.equal((await post({ name: 'svc', base: 'https://127.0.0.1', scheme: 'bearer', secret: 'SVC_KEY' })).status, 400);
+    assert.equal((await post({ name: 'svc', base: 'https://api.svc.test', scheme: 'bearer', secret: 'مفتاح حقيقي 123' })).status, 400);
+    assert.equal((await post({ name: 'svc', base: 'https://api.svc.test', scheme: 'bearer', secret: 'GEMINI_API_KEY' })).status, 400);
+    assert.equal((await post({ name: 'svc', base: 'https://api.svc.test/v1', scheme: 'bearer', secret: 'SVC_KEY', descr: 'اختبار' })).status, 200);
+    const l = await (await call(env, ctxOf(), 'GET', '/console/api/conns')).json(); assert.ok(l.items[0].has === true && !JSON.stringify(l).includes('SECRETVALUE123'));
+    const ctx = ctxOf(); w.script = [fc('api_call', { connector: 'svc', path: '/items', query: { a: '1' } }), fc('api_call', { connector: 'svc', method: 'POST', path: '/items', body: '{}' }), [{ text: 'تم' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'استدعِ' })); await ctx.all();
+    assert.equal(w.svcCalls.length, 1); assert.equal(w.svcCalls[0].auth, 'Bearer SECRETVALUE123'); assert.ok(w.svcCalls[0].url.includes('/v1/items?a=1'));
+    const res = ev.filter(e => e.t === 'result' && e.name === 'api_call'); assert.ok(res[0].ok && !res[0].d.includes('SECRETVALUE123') && res[1].ok === false);
+    const t = await (await call(env, ctxOf(), 'POST', '/console/api/conn-test', { id: l.items[0].id })).json(); assert.ok(t.ok && t.status === 200);
+    const x = await (await call(env, ctxOf(), 'GET', '/console/api/studio-export')).json(); assert.ok(x.conns.length === 1 && !JSON.stringify(x).includes('SECRETVALUE123'));
+    const i = await (await call(mkEnv(), ctxOf(), 'POST', '/console/api/studio-import', x)).json(); assert.ok(i.imported >= 5);
+  });
   await T('ميزانية الطلبات: تتوقف الجولة قبل حدّ Cloudflare وتكمل بالـcron', async () => {
     const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ CONSOLE_SUBREQ_MAX: '9' }); const ctx = ctxOf();
     w.script = Array.from({ length: 12 }, () => fc('gh_tree', { path: '' }));

@@ -41,6 +41,18 @@ const srv = http.createServer(async (rq, rs) => {
   await pg.click('#bThreads'); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_threads.png' });
   await pg.click('#dThreads [data-close]'); await pg.waitForTimeout(400);
   await pg.click('#bHealth').catch(() => {}); await pg.waitForTimeout(600); await pg.screenshot({ path: '/tmp/ui_health.png' });
+  await pg.click('.modal [data-x]'); // الاستوديو
+  await pg.click('#bStudio'); await pg.waitForSelector('.sheet .sb >> text=ما يحفظه', { timeout: 6000 });
+  await pg.click('#madd'); await pg.fill('.modal textarea', 'يفضّل موعد الإيجاز'); await pg.click('.modal [data-ok]');
+  await pg.waitForSelector('.sheet .card >> text=يفضّل موعد الإيجاز', { timeout: 6000 }); await pg.screenshot({ path: '/tmp/ui_mem.png' });
+  await pg.click('.tab >> text=المهارات'); await pg.waitForSelector('.sheet .card >> text=مراجعة بناء فاشل', { timeout: 6000 }); await pg.screenshot({ path: '/tmp/ui_skills.png' });
+  await pg.click('.tab >> text=الربط'); await pg.waitForSelector('[data-p]', { timeout: 6000 });
+  await pg.click('[data-p="0"]'); await pg.fill('.modal [data-k=secret]', 'CLOUDFLARE_API_TOKEN'); await pg.click('.modal [data-ok]');
+  await pg.waitForSelector('.sheet .card >> text=Cloudflare API', { timeout: 6000 }); await pg.screenshot({ path: '/tmp/ui_conns.png' });
+  if (!(await pg.locator('.sheet .card input[type=checkbox]').first().isChecked())) errs.push('مفتاح تفعيل الربط غير مفعّل بعد الحفظ');
+  await pg.click('.tab >> text=مفاتيح'); await pg.click('#kt'); await pg.waitForSelector('#kres >> text=GEMINI_API_KEY', { timeout: 15000 }); await pg.screenshot({ path: '/tmp/ui_keys.png' });
+  await pg.click('.tab >> text=البيانات'); await pg.waitForSelector('#ex', { timeout: 4000 });
+  await pg.click('.sheet [data-x]');
   await pg.setViewportSize({ width: 1280, height: 800 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_desktop.png' });
   await Promise.all(pend); await b.close(); srv.close();
   const ign = errs.filter(e => !/401/.test(e)); // 401 متوقع لمفتاح خاطئ

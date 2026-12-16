@@ -45,7 +45,10 @@ const consoleRoute = (() => {
         env.DB.prepare('CREATE TABLE IF NOT EXISTS console_threads (id TEXT PRIMARY KEY, title TEXT, agent TEXT, roles TEXT, fullp INTEGER DEFAULT 1, status TEXT DEFAULT \'idle\', lease INTEGER DEFAULT 0, steps INTEGER DEFAULT 0, created INTEGER, updated INTEGER)'),
         env.DB.prepare('CREATE TABLE IF NOT EXISTS console_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT, who TEXT, content TEXT, ts INTEGER)'),
         env.DB.prepare('CREATE INDEX IF NOT EXISTS console_msgs_t ON console_msgs(thread, who, id)'),
-        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_kv (k TEXT PRIMARY KEY, v TEXT)')
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_kv (k TEXT PRIMARY KEY, v TEXT)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_mem (id TEXT PRIMARY KEY, cat TEXT, text TEXT, pin INTEGER DEFAULT 0, ts INTEGER, uses INTEGER DEFAULT 1)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_skills (id TEXT PRIMARY KEY, name TEXT, descr TEXT, body TEXT, on1 INTEGER DEFAULT 1, ts INTEGER)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS console_conn (id TEXT PRIMARY KEY, name TEXT, base TEXT, hdr TEXT, scheme TEXT, secret TEXT, mode TEXT, descr TEXT, on1 INTEGER DEFAULT 1, ts INTEGER)')
       ]).catch(e => { dbReady.delete(env.DB); throw e; }));
     }
     return dbReady.get(env.DB);
@@ -275,21 +278,139 @@ const consoleRoute = (() => {
   }
 
   async function geminiCheck(c, opt) {
-    const env = c.env, pairs = geminiKeyPairs(env), health = await loadHealth(env), res = [];
+    const env = c.env, pairs = geminiKeyPairs(env), health = await loadHealth(env);
     if (opt && opt.reset) { try { await kvSet(env, 'gem_health', '{}'); await kvSet(env, 'gem_models', ''); modelCache.delete('list'); } catch (e) { /* تابع */ } for (const k of Object.keys(health)) delete health[k]; }
-    for (const [name, key] of pairs.slice(0, 8)) {
+    const one = async ([name, key]) => {
       const row = { name, valid: false, status: 0, models: 0, note: '' };
       try {
-        const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(20000) });
+        const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(12000) });
         row.status = r.status;
-        if (r.ok) { const j = await r.json(); const l = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop())); row.valid = true; row.models = l.length; row.top = l.slice(0, 3);
-          if (opt && opt.deep && l.length) { const m = (l.find(x => /flash/.test(x)) || l[0]); const g = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'قل: تمام' }] }], generationConfig: { maxOutputTokens: 16 } }), signal: AbortSignal.timeout(30000) }); row.test = m + ' → ' + g.status; if (g.status === 429) row.note = 'الحصة منتهية الآن لهذا المفتاح/النموذج'; } }
-        else { const tx = await r.text(); row.note = BAD_KEY.test(tx) ? 'المفتاح غير صالح — أنشئ مفتاحًا جديدًا من Google AI Studio' : gmsg(tx).slice(0, 100); }
-      } catch (e) { if (e && e.wait) { row.note = 'تجاوز ميزانية الطلبات'; break; } row.note = msgOf(e).slice(0, 80); }
-      res.push(row);
-    }
+        if (r.ok) {
+          const j = await r.json(); const l = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop()));
+          row.valid = true; row.models = l.length; row.top = l.slice(0, 3);
+          if (opt && opt.deep && l.length) {
+            const m = (l.find(x => /flash/.test(x)) || l[0]);
+            const g = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'قل: تمام' }] }], generationConfig: { maxOutputTokens: 16 } }), signal: AbortSignal.timeout(14000) });
+            row.test = m + ' → ' + g.status; if (g.status === 429) row.note = 'الحصة منتهية الآن لهذا المفتاح/النموذج'; else if (g.status >= 500) row.note = 'Gemini مشغول مؤقتًا';
+          }
+        } else { const tx = await r.text(); row.note = BAD_KEY.test(tx) ? 'المفتاح غير صالح — أنشئ مفتاحًا جديدًا من Google AI Studio' : gmsg(tx).slice(0, 100); }
+      } catch (e) { row.note = (e && e.wait) ? 'تجاوز ميزانية الطلبات' : (e && e.name === 'TimeoutError' ? 'انتهت المهلة' : msgOf(e).slice(0, 80)); }
+      return row;
+    };
+    const res = await pool(pairs.slice(0, 8), 8, one);
     const n = now(), cool = Object.keys(health).filter(k => health[k] > n && k.indexOf('|') > 0).map(k => k.split('|')[1] + ' (' + Math.ceil((health[k] - n) / 1000) + 'ث)').slice(0, 12);
     return { keys: res, cooling: cool, total: pairs.length, ok: res.filter(r => r.valid).length };
+  }
+
+  // ---------- الاستوديو: ذاكرة + مهارات + ربط API ----------
+  const SECRET_RE = /(AIza[0-9A-Za-z_\-]{25,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{12,}|xox[bap]-[0-9A-Za-z-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
+  const CATS = ['pref', 'lesson', 'project', 'person', 'fact'];
+  async function memAdd(env, o) {
+    const text = String(o.text || '').trim().slice(0, 1200); if (!text) throw new Error('النص فارغ');
+    if (SECRET_RE.test(text)) throw new Error('يبدو أن النص يحتوي سرًّا (مفتاح/توكن). لا تُحفظ الأسرار في الذاكرة.');
+    const cat = CATS.includes(o.cat) ? o.cat : 'fact', id = o.id || ('m_' + fnv(cat + text.toLowerCase().replace(/\s+/g, ' ')));
+    await q(env, 'INSERT INTO console_mem(id,cat,text,pin,ts,uses) VALUES(?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET text=excluded.text, cat=excluded.cat, ts=excluded.ts, uses=console_mem.uses+1, pin=MAX(console_mem.pin, excluded.pin)', id, cat, text, o.pin ? 1 : 0, now()).run();
+    const cnt = await q(env, 'SELECT COUNT(*) AS n FROM console_mem').first();
+    if (cnt && cnt.n > 600) await q(env, 'DELETE FROM console_mem WHERE id IN (SELECT id FROM console_mem WHERE pin=0 ORDER BY uses ASC, ts ASC LIMIT ?)', cnt.n - 560).run();
+    return id;
+  }
+  async function memList(env, qs, cat, lim) {
+    let sql = 'SELECT id,cat,text,pin,ts,uses FROM console_mem WHERE 1=1', a = [];
+    if (cat && CATS.includes(cat)) { sql += ' AND cat=?'; a.push(cat); }
+    if (qs) { sql += " AND text LIKE ? ESCAPE '\\'"; a.push('%' + String(qs).slice(0, 80).replace(/[%_\\]/g, m => '\\' + m) + '%'); }
+    sql += ' ORDER BY pin DESC, ts DESC LIMIT ?'; a.push(lim || 300);
+    return (await q(env, sql, ...a).all()).results || [];
+  }
+  const SKILL_SEEDS = [
+    ['مراجعة بناء فاشل', 'تشخيص فشل GitHub Actions خطوة بخطوة', 'عند فشل بناء: 1) gh_runs لآخر تشغيل فاشل. 2) gh_run_logs واستخرج أول سطر SCRIPT ERROR أو Error حقيقي (لا الضجيج). 3) gh_read للملف والسطر المذكورين. 4) أصلح بأصغر تعديل بـgh_patch. 5) أعد التشغيل مرة واحدة فقط بـgh_dispatch وتحقق من النتيجة. 6) احفظ الدرس بـmemory_save (cat=lesson). لا تكرر المحاولة أكثر من مرتين دون أن تبلغ المستخدم.'],
+    ['تقرير الحالة', 'ملخص قصير بالعربية لما حدث', 'عند طلب «ماذا حصل»: اقرأ ai/deputy/HANDOFF.md وآخر 5 تشغيلات (gh_runs) ثم أجب في 6 أسطر كحدّ أقصى: ما نجح، ما فشل وسببه، ما قيد التنفيذ، الخطوة التالية. لا تسرد الخطوات.'],
+    ['فحص كود Redot قبل الدفع', 'قائمة تحقق للشيفرة', 'قبل كتابة أي .gd: أنواع صريحة للمتغيرات، لا تخصيصات في _process، لا get_node في الحلقات، طبقات التصادم من MANDATE2، واجهة can_interact/get_interaction_prompt/interact. بعد الدفع شغّل mirage_check وتأكد من خلوه من SCRIPT ERROR.'],
+    ['حارس الأسرار', 'منع تسريب الأسرار', 'لا تطبع ولا تكتب قيم أسرار أو توكنات أبدًا (في ملفات أو ذاكرة أو رد). اذكر أسماء الأسرار فقط. إن رأيت سرًّا مكتوبًا في ملف فأبلغ المستخدم فورًا واقترح تدويره.']
+  ];
+  async function skillsList(env) {
+    const cnt = await q(env, 'SELECT COUNT(*) AS n FROM console_skills').first();
+    if (cnt && cnt.n === 0 && !(await kvGet(env, 'skills_seeded'))) {
+      for (const [name, d, body] of SKILL_SEEDS) await q(env, 'INSERT INTO console_skills(id,name,descr,body,on1,ts) VALUES(?,?,?,?,1,?)', 's_' + fnv(name), name, d, body, now()).run();
+      await kvSet(env, 'skills_seeded', '1');
+    }
+    return (await q(env, 'SELECT id,name,descr,body,on1,ts FROM console_skills ORDER BY ts DESC LIMIT 60').all()).results || [];
+  }
+  async function skillSave(env, o) {
+    const name = String(o.name || '').trim().slice(0, 80), body = String(o.body || '').trim().slice(0, 6000);
+    if (!name || !body) throw new Error('اسم المهارة ونصها مطلوبان');
+    if (SECRET_RE.test(body)) throw new Error('لا تضع أسرارًا داخل المهارة');
+    const id = o.id || ('s_' + fnv(name.toLowerCase()));
+    await q(env, 'INSERT INTO console_skills(id,name,descr,body,on1,ts) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, descr=excluded.descr, body=excluded.body, on1=excluded.on1, ts=excluded.ts', id, name, String(o.descr || '').slice(0, 160), body, o.on === 0 || o.on === false ? 0 : 1, now()).run();
+    return id;
+  }
+  const SECRET_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
+  const FORBID_SECRETS = /^(CONSOLE_KEY|GEMINI.*)$/;
+  function connCheckBase(b) {
+    let u; try { u = new URL(String(b)); } catch (e) { throw new Error('رابط الخدمة غير صالح'); }
+    if (u.protocol !== 'https:' || privateHost(u.hostname) || u.username || u.password) throw new Error('مسموح بروابط https العامة فقط (بلا مستخدم/كلمة مرور في الرابط)');
+    return u.origin + u.pathname.replace(/\/+$/, '');
+  }
+  async function connSave(env, o) {
+    const name = String(o.name || '').trim().slice(0, 40); if (!/^[\w\-؀-ۿ ]{2,40}$/.test(name)) throw new Error('اسم الربط: حروف وأرقام وشرطة فقط');
+    const base = connCheckBase(o.base), scheme = ['bearer', 'header', 'basic', 'query', 'none'].includes(o.scheme) ? o.scheme : 'bearer';
+    const secret = String(o.secret || '').trim();
+    if (scheme !== 'none') { if (!SECRET_NAME.test(secret)) throw new Error('اسم السرّ يجب أن يكون بصيغة MY_API_KEY (اسم فقط، لا القيمة)'); if (FORBID_SECRETS.test(secret)) throw new Error('هذا السرّ محجوز'); }
+    const hdr = String(o.hdr || (scheme === 'query' ? 'key' : scheme === 'header' ? 'x-api-key' : 'Authorization')).slice(0, 40);
+    if (!/^[A-Za-z0-9_\-]{1,40}$/.test(hdr)) throw new Error('اسم الترويسة غير صالح');
+    const id = o.id || ('c_' + fnv(name.toLowerCase()));
+    await q(env, 'INSERT INTO console_conn(id,name,base,hdr,scheme,secret,mode,descr,on1,ts) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, base=excluded.base, hdr=excluded.hdr, scheme=excluded.scheme, secret=excluded.secret, mode=excluded.mode, descr=excluded.descr, on1=excluded.on1, ts=excluded.ts', id, name, base, hdr, scheme, scheme === 'none' ? '' : secret, o.mode === 'rw' ? 'rw' : 'ro', String(o.descr || '').slice(0, 200), o.on === 0 || o.on === false ? 0 : 1, now()).run();
+    return id;
+  }
+  const connList = async env => (await q(env, 'SELECT id,name,base,hdr,scheme,secret,mode,descr,on1,ts FROM console_conn ORDER BY ts DESC LIMIT 40').all()).results || [];
+  function connAuth(env, cn, headers, url) {
+    if (cn.scheme === 'none') return '';
+    const v = env[cn.secret]; if (typeof v !== 'string' || !v) throw new Error('السرّ ' + cn.secret + ' غير موجود في أسرار الـWorker — أضفه في Cloudflare ثم أعد المحاولة');
+    if (cn.scheme === 'bearer') headers[cn.hdr] = 'Bearer ' + v;
+    else if (cn.scheme === 'basic') headers[cn.hdr] = 'Basic ' + btoa(v);
+    else if (cn.scheme === 'header') headers[cn.hdr] = v;
+    else if (cn.scheme === 'query') url.searchParams.set(cn.hdr, v);
+    return v;
+  }
+  async function connCall(c, a, full) {
+    const env = c.env, nm = String(a.connector || '').trim();
+    const cn = (await connList(env)).find(x => x.on1 && (x.name === nm || x.id === nm));
+    if (!cn) throw new Error('لا يوجد ربط مفعّل باسم «' + nm + '». المتاح: ' + ((await connList(env)).filter(x => x.on1).map(x => x.name).join('، ') || 'لا شيء'));
+    const method = String(a.method || 'GET').toUpperCase();
+    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new Error('طريقة غير مدعومة');
+    if (method !== 'GET' && (cn.mode !== 'rw' || !full)) throw new Error(cn.mode !== 'rw' ? 'هذا الربط للقراءة فقط (GET). فعّل وضع القراءة والكتابة من الاستوديو إن أردت.' : 'وضع القراءة فقط في هذه المحادثة');
+    const path = String(a.path || '/'); if (!/^\/[A-Za-z0-9_\-./%:@+,~=]*$/.test(path) || path.includes('..') || path.includes('//')) throw new Error('مسار غير صالح');
+    const url = new URL(cn.base + path);
+    if (url.origin !== new URL(cn.base).origin) throw new Error('مسار يخرج عن نطاق الخدمة');
+    if (a.query && typeof a.query === 'object') for (const k of Object.keys(a.query).slice(0, 30)) url.searchParams.set(k, String(a.query[k]).slice(0, 500));
+    const headers = { 'User-Agent': 'dhikra-console', Accept: 'application/json, text/plain;q=0.8, */*;q=0.5' };
+    const sec = connAuth(env, cn, headers, url);
+    let body; if (a.body !== undefined && method !== 'GET') { body = typeof a.body === 'string' ? a.body : JSON.stringify(a.body); headers['content-type'] = 'application/json'; }
+    spend(c, 1);
+    const r = await fetch(url.toString(), { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(30000) });
+    let t = await r.text(); if (sec) t = t.split(sec).join('***');
+    return { status: r.status, body: clip(t, 12000) };
+  }
+  async function dynBlock(c, who) {
+    const env = c.env; let out = '';
+    try {
+      const pinned = await q(env, 'SELECT cat,text FROM console_mem WHERE pin=1 ORDER BY ts DESC LIMIT 40').all();
+      const rest = await q(env, 'SELECT cat,text FROM console_mem WHERE pin=0 ORDER BY (CASE cat WHEN \'lesson\' THEN uses*2 ELSE uses END) DESC, ts DESC LIMIT 40').all();
+      let mem = '', lim = 6500; for (const r of (pinned.results || []).concat(rest.results || [])) { const ln = '- [' + r.cat + '] ' + r.text + '\n'; if (mem.length + ln.length > lim) break; mem += ln; }
+      if (mem) out += '\n\n--- ذاكرتك الدائمة (تفضيلات المستخدم ودروس من أخطاء سابقة؛ التزم بها) ---\n' + mem;
+      const sk = (await skillsList(env)).filter(x => x.on1);
+      let st = '', sl = 14000; for (const k of sk) { const blk = '### ' + k.name + '\n' + k.body + '\n'; if (st.length + blk.length > sl) break; st += blk; }
+      if (st) out += '\n\n--- مهاراتك المفعّلة (طبّقها عند انطباق الحالة) ---\n' + st;
+      const cs = (await connList(env)).filter(x => x.on1);
+      if (cs.length) out += '\n\n--- روابط API الخارجية المتاحة (استعملها بأداة api_call) ---\n' + cs.map(x => '- ' + x.name + ': ' + x.base + ' [' + (x.mode === 'rw' ? 'قراءة/كتابة' : 'قراءة فقط') + '] ' + (x.descr || '')).join('\n');
+      out += '\n\nقواعد الذاكرة: عندما يذكر المستخدم تفضيلًا دائمًا أو قاعدة أو معلومة عن مشروعه فاحفظها فورًا بـmemory_save (cat=pref أو project). وعندما تُصلح خطأً أو تكتشف سببًا حقيقيًا لفشل فاحفظ الدرس بـmemory_save (cat=lesson) في جملة واحدة. لا تحفظ أسرارًا أبدًا.';
+    } catch (e) { /* الاستوديو اختياري: لا يكسر المحادثة */ }
+    return out;
+  }
+  async function recordLesson(env, name, err) {
+    try {
+      const e = String(err || ''); if (/غير موجود|404|وضع القراءة|مرة واحدة|الأداة غير متاحة|Not Found|مهلة|انتهت/i.test(e)) return;
+      await memAdd(env, { cat: 'lesson', text: 'فشلت الأداة ' + name + ': ' + e.replace(/\s+/g, ' ').slice(0, 220) });
+    } catch (x) { /* تابع */ }
   }
 
   // ---------- أدوات الوكيل ----------
@@ -310,6 +431,11 @@ const consoleRoute = (() => {
     { name: 'gh_cancel_run', description: 'يلغي تشغيلًا.', parameters: O({ run_id: { type: 'INTEGER' }, repo: REPO_P }, ['run_id']) },
     { name: 'gh_rerun', description: 'يعيد تشغيل run (الفاشلة فقط اختياريًا).', parameters: O({ run_id: { type: 'INTEGER' }, failed_only: { type: 'BOOLEAN' }, repo: REPO_P }, ['run_id']) },
     { name: 'gh_view_image', description: 'يجلب صورة من المستودع (مثل ci_out/r_a.png) ويعرضها لك وللمستخدم في المحادثة.', parameters: O({ path: S('مسار الصورة'), repo: REPO_P, ref: S('فرع') }, ['path']), ro: 1 },
+    { name: 'memory_save', description: 'يحفظ معلومة في الذاكرة الدائمة (تفضيل للمستخدم، درس من خطأ، معلومة مشروع). جملة واحدة واضحة. لا أسرار.', parameters: O({ text: S('الجملة'), cat: S('pref | lesson | project | person | fact'), pin: { type: 'BOOLEAN' } }, ['text']) },
+    { name: 'memory_search', description: 'يبحث في الذاكرة الدائمة (أو يسردها إن كان البحث فارغًا).', parameters: O({ query: S('كلمة'), cat: S('تصنيف اختياري') }), ro: 1 },
+    { name: 'memory_delete', description: 'يحذف عنصرًا من الذاكرة بمعرّفه (id من memory_search).', parameters: O({ id: S('المعرّف') }, ['id']) },
+    { name: 'skill_save', description: 'ينشئ مهارة جديدة أو يحدّثها (تعليمات قابلة لإعادة الاستعمال).', parameters: O({ name: S('اسم المهارة'), body: S('نص المهارة'), descr: S('وصف قصير') }, ['name', 'body']) },
+    { name: 'api_call', description: 'يستدعي واجهة API خارجية مربوطة من الاستوديو بالاسم (الأسرار تُضاف تلقائيًا).', parameters: O({ connector: S('اسم الربط'), method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مسار يبدأ بـ /'), query: { type: 'OBJECT', description: 'معاملات الاستعلام', properties: {} }, body: S('جسم JSON كنص') }, ['connector', 'path']), ro: 1 },
     { name: 'gemini_status', description: 'يفحص مفاتيح Gemini (صالحة؟ حصة؟) والنماذج الموقوفة مؤقتًا.', parameters: O({ deep: { type: 'BOOLEAN' } }), ro: 1 },
     { name: 'gh_repos', description: 'يسرد مستودعات الحساب.', parameters: O({}), ro: 1 },
     { name: 'gh_api', description: 'استدعاء GitHub REST مباشر (للحالات غير المغطاة). ممنوع: حذف/نقل المستودع، المتعاونون، الأسرار، المفاتيح، الخطافات.', parameters: O({ method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مثل /repos/o/r/issues'), body: { type: 'OBJECT', description: 'جسم JSON', properties: {} } }, ['method', 'path']) },
@@ -445,6 +571,11 @@ const consoleRoute = (() => {
         if (sink) sink.push({ inlineData: { mimeType: mime, data: toB64(buf) }, note: p });
         return { ok: true, image: p, repo, size: buf.length, ref: a.ref || '' };
       }
+      case 'memory_save': { const id = await memAdd(c.env, { text: a.text, cat: a.cat, pin: a.pin }); return { ok: true, id }; }
+      case 'memory_search': return { items: (await memList(c.env, a.query, a.cat, 40)).map(r => ({ id: r.id, cat: r.cat, text: r.text, pin: !!r.pin })) };
+      case 'memory_delete': { await q(c.env, 'DELETE FROM console_mem WHERE id=?', String(a.id)).run(); return { ok: true }; }
+      case 'skill_save': { const id = await skillSave(c.env, { name: a.name, body: a.body, descr: a.descr }); return { ok: true, id }; }
+      case 'api_call': return await connCall(c, a, !!c.full);
       case 'gemini_status': return await geminiCheck(c, { deep: !!a.deep });
       case 'gh_repos': {
         const j = await ghJson(c, 'GET', '/user/repos?per_page=100&sort=pushed');
@@ -533,6 +664,8 @@ const consoleRoute = (() => {
     let contents = await loadContents(env, o.thread, o.who);
     if (o.userContent) { await addMsg(env, o.thread, o.who, strip(o.userContent), o.ts); contents.push(o.userContent); }
     const decls = toolDecls(o.full);
+    c.full = !!o.full;
+    const dyn = await dynBlock(c, o.who);
     let steps = 0, ended = false;
     const lease = async () => { await q(env, 'UPDATE console_threads SET lease=?, status=\'run\' WHERE id=?', now() + 75000, o.thread).run(); };
     while (steps < (o.maxSteps || 18)) {
@@ -548,7 +681,7 @@ const consoleRoute = (() => {
       else {
         steps++;
         let res;
-        try { res = await callGemini(c, { system: o.system, contents: trimContents(contents), tools: decls, fast: o.who !== 'deputy' }); }
+        try { res = await callGemini(c, { system: o.system + dyn, contents: trimContents(contents), tools: decls, fast: o.who !== 'deputy' }); }
         catch (e) {
           if (e && e.wait) { const after = Math.min(e.wait, 300); await q(env, 'UPDATE console_threads SET status=\'run\', lease=? WHERE id=?', now() + after * 1000, o.thread).run(); emit({ t: 'info', who: o.who, d: '⏳ ' + msgOf(e) + ' — سأكمل تلقائيًا بعد نحو ' + after + ' ثانية، لا تعد الإرسال.' }); return 'more'; } emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
         const cnt = res.content;
@@ -568,6 +701,7 @@ const consoleRoute = (() => {
           if (!o.full && !TOOLS.find(t => t.name === name && t.ro)) throw new Error('هذه الأداة غير متاحة في وضع القراءة فقط');
           out = await runTool(c, name, args, sink);
         } catch (e) { ok = false; out = { error: msgOf(e) }; }
+        if (out && out.error) await recordLesson(env, name, out.error);
         let outStr = typeof out === 'string' ? out : JSON.stringify(out === undefined ? {} : out);
         if (outStr.length > 28000) outStr = JSON.stringify({ text: clip(outStr, 27000) });
         const resp = { functionResponse: { name, response: { output: outStr } } };
@@ -681,6 +815,43 @@ const consoleRoute = (() => {
     const m = req.method;
     if (sub === 'health') return jres(await health(env, c));
     await ensure(env);
+    if (sub === 'mem') {
+      if (m === 'GET') return jres({ items: await memList(env, url.searchParams.get('q'), url.searchParams.get('cat'), 400), cats: CATS });
+      if (m === 'DELETE') { await q(env, 'DELETE FROM console_mem WHERE id=?', String(url.searchParams.get('id') || '')).run(); return jres({ ok: true }); }
+      const b = await req.json().catch(() => null); if (!b) return fail('جسم الطلب غير صالح');
+      if (b.toggle) { await q(env, 'UPDATE console_mem SET pin=1-pin WHERE id=?', String(b.toggle)).run(); return jres({ ok: true }); }
+      try { return jres({ ok: true, id: await memAdd(env, b) }); } catch (e) { return fail(msgOf(e)); }
+    }
+    if (sub === 'skills') {
+      if (m === 'GET') return jres({ items: await skillsList(env) });
+      if (m === 'DELETE') { await q(env, 'DELETE FROM console_skills WHERE id=?', String(url.searchParams.get('id') || '')).run(); return jres({ ok: true }); }
+      const b = await req.json().catch(() => null); if (!b) return fail('جسم الطلب غير صالح');
+      if (b.toggle) { await q(env, 'UPDATE console_skills SET on1=1-on1 WHERE id=?', String(b.toggle)).run(); return jres({ ok: true }); }
+      try { return jres({ ok: true, id: await skillSave(env, b) }); } catch (e) { return fail(msgOf(e)); }
+    }
+    if (sub === 'conns') {
+      if (m === 'GET') return jres({ items: (await connList(env)).map(x => Object.assign({}, x, { has: x.scheme === 'none' || typeof env[x.secret] === 'string' && !!env[x.secret] })) });
+      if (m === 'DELETE') { await q(env, 'DELETE FROM console_conn WHERE id=?', String(url.searchParams.get('id') || '')).run(); return jres({ ok: true }); }
+      const b = await req.json().catch(() => null); if (!b) return fail('جسم الطلب غير صالح');
+      if (b.toggle) { await q(env, 'UPDATE console_conn SET on1=1-on1 WHERE id=?', String(b.toggle)).run(); return jres({ ok: true }); }
+      try { return jres({ ok: true, id: await connSave(env, b) }); } catch (e) { return fail(msgOf(e)); }
+    }
+    if (sub === 'conn-test' && m === 'POST') {
+      const b = await req.json().catch(() => ({})); const cn = (await connList(env)).find(x => x.id === b.id); if (!cn) return fail('الربط غير موجود', 404);
+      try {
+        const u = new URL(cn.base + (b.path && /^\/[\w\-./]*$/.test(b.path) ? b.path : '')), h = { 'User-Agent': 'dhikra-console' }; const sec = connAuth(env, cn, h, u);
+        const r = await fetch(u.toString(), { headers: h, redirect: 'manual', signal: AbortSignal.timeout(15000) });
+        return jres({ ok: r.status < 400, status: r.status, note: r.status === 401 || r.status === 403 ? 'الخدمة ردّت لكن المصادقة مرفوضة: تحقق من السرّ' : r.status === 404 ? 'الخدمة ردّت (404): جرّب مسارًا آخر' : r.status < 400 ? 'يعمل' : 'رد غير متوقع' });
+      } catch (e) { return jres({ ok: false, status: 0, note: msgOf(e) }); }
+    }
+    if (sub === 'studio-export') return jres({ mem: await memList(env, '', '', 600), skills: await skillsList(env), conns: (await connList(env)).map(x => { const y = Object.assign({}, x); return y; }) });
+    if (sub === 'studio-import' && m === 'POST') {
+      const b = await req.json().catch(() => null); if (!b) return fail('جسم الطلب غير صالح'); let n = 0, bad = 0;
+      for (const x of (b.mem || []).slice(0, 600)) { try { await memAdd(env, x); n++; } catch (e) { bad++; } }
+      for (const x of (b.skills || []).slice(0, 60)) { try { await skillSave(env, { name: x.name, body: x.body, descr: x.descr, on: x.on1 }); n++; } catch (e) { bad++; } }
+      for (const x of (b.conns || []).slice(0, 40)) { try { await connSave(env, { name: x.name, base: x.base, hdr: x.hdr, scheme: x.scheme, secret: x.secret, mode: x.mode, descr: x.descr, on: x.on1 }); n++; } catch (e) { bad++; } }
+      return jres({ ok: true, imported: n, skipped: bad });
+    }
     if (sub === 'gemini-check') return jres(await geminiCheck(c, { deep: url.searchParams.get('deep') === '1', reset: url.searchParams.get('reset') === '1' }));
     if (sub === 'threads' && m === 'GET') {
       const r = await q(env, 'SELECT id,title,agent,status,updated FROM console_threads ORDER BY updated DESC LIMIT 80').all();
