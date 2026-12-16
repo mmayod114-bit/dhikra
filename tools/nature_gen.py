@@ -1,188 +1,266 @@
 #!/usr/bin/env python3
-"""أداة توليد نماذج الطبيعة الصحراوية (TRELLIS / Hunyuan3D / Blender) لمشروع mirage.
-- تراعي الحصص وتتوقف بنظافة عند نفاد الحصة لتجنب الحظر أو إهدار الوقت.
-- تنظف المضلعات وتولد التصادم (-col) عبر Blender وتدقق قنوات PBR.
-- تلتزم بالضوابط الشرعية: جمادات ونباتات فقط، لا بشر ولا حيوانات.
 """
-import os, sys, time, shutil, subprocess, argparse
+توليد ومعالجة نماذج الطبيعة ثلاثية الأبعاد (صخور، نباتات صحراوية، تضاريس)
+باستخدام TRELLIS و Hunyuan3D مع التدقيق والتبسيط التلقائي عبر Blender لمشروع Mirage.
+خالٍ تماماً من الكائنات الحية وذوات الأرواح، ومضبوط لميزانية أداء الهواتف.
+يتضمن حاسبة ETA وسجل الوقت التقريبي المباشر.
+"""
+
+import os
+import sys
+import time
+import shutil
+import subprocess
+import argparse
+
+try:
+    from gradio_client import Client, handle_file
+except ImportError:
+    Client = None
+    handle_file = None
+
+NATURE_CATALOG = [
+    {
+        "id": "desert_weathered_boulder",
+        "name": "صخرة صحراوية منحوتة بالرياح",
+        "prompt": "large weathered desert sandstone boulder, cracked sedimentary rock, ancient eroded stone, desert environment, photorealistic",
+        "target_faces": 3500
+    },
+    {
+        "id": "sharp_limestone_formation",
+        "name": "نتوء صخري جيري حاد",
+        "prompt": "sharp jagged limestone desert cliff rock formation, arid rugged stone, layered geological strata, photorealistic",
+        "target_faces": 4000
+    },
+    {
+        "id": "arid_desert_shrub",
+        "name": "شجيرة صحراوية جافة شوكية",
+        "prompt": "dry dead arid desert thorny bush, twisted woody scrub, withered desert vegetation, isolated organic branches, no leaves",
+        "target_faces": 3000
+    },
+    {
+        "id": "date_palm_tree_trunk",
+        "name": "جذع نخلة عربي جاف ومتقادم",
+        "prompt": "tall ancient date palm tree trunk, rough fibrous bark, dry textured palm wood column, Middle Eastern desert flora",
+        "target_faces": 4500
+    },
+    {
+        "id": "desert_clay_slab",
+        "name": "كتلة طين وأرضية صخرية متشققة",
+        "prompt": "sunbaked cracked mudstone flat slab, arid clay soil crust, desert drought ground segment, detailed surface texture",
+        "target_faces": 2500
+    },
+    {
+        "id": "rubble_stone_mound",
+        "name": "ركام صخور وحصى متراكمة",
+        "prompt": "pile of scattered desert stones and rough gravel rubble, ancient masonry stone debris, dry desert ground, realistic",
+        "target_faces": 3500
+    }
+]
+
+IMAGE_SUFFIX = ", game asset, single prop, centered, neutral clean grey background, 8k pbr textures, cinematic studio lighting, photorealistic, no humans, no animals, no text, no watermark"
 
 OUT_DIR = "mirage/models/nature"
-TEMP_DIR = "tools/_temp_gen3d"
+TMP_DIR = "tools/tmp_nature"
 
-# بنك الطبيعة الصحراوية المتوافق مع طابع اللعبة والضوابط الشرعية
-NATURE_CATALOG = {
-    "desert_boulder": {
-        "desc": "Desert cracked granite boulder, rugged weathered stone, sharp eroded edges, desert patina, photorealistic 3d asset, no people, no animals",
-        "tris": 4500,
-    },
-    "sandstone_cliff": {
-        "desc": "Ancient sandstone cliff outcrop, layered sediment rock, Middle Eastern desert terrain rock formation, no people, no animals",
-        "tris": 5500,
-    },
-    "rubble_pile": {
-        "desc": "Desert rubble pile of broken limestone stones and rocky gravel, natural scatter, no people, no animals",
-        "tris": 4000,
-    },
-    "dry_palm_trunk": {
-        "desc": "Old weathered dry date palm tree trunk stump, cracked desert wood bark texture, botanical prop, no people, no animals",
-        "tris": 3500,
-    },
-    "limestone_rock": {
-        "desc": "Sharp desert limestone rock, arid sun-bleached surface, organic fissures, game prop, no people, no animals",
-        "tris": 4500,
-    },
-    "dead_scrub": {
-        "desc": "Dry desert thorny tumbleweed scrub bush, arid tangled branches, dried desert foliage, no people, no animals",
-        "tris": 5000,
-    }
-}
+# ثوابت تقدير الوقت (ثوانٍ)
+EST_SEC_PER_MODEL = 115
 
-def check_blender():
-    try:
-        subprocess.run(["blender", "--version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-        return True
-    except Exception:
-        return False
+def get_hf_token():
+    return os.environ.get("HF_TOKEN", "").strip() or None
 
-def generate_via_trellis(prompt, out_glb_path, hf_token=None):
-    """توليد مجسم 3D عبر مساحة TRELLIS (JeffreyXiang/TRELLIS) أو FLUX + TRELLIS."""
-    try:
-        from gradio_client import Client, handle_file
-    except ImportError:
-        print("خطأ: gradio_client غير مثبت. شغّل: pip install gradio_client")
-        return False
-
-    print(f"-> الاتصال بمولد 3D لتوليد: {prompt[:60]}...")
-    
-    # 1. توليد صورة مرجعية نقية بزاوية تصوير ملائمة لأصول الألعاب
-    img_path = os.path.join(TEMP_DIR, "ref_image.png")
-    os.makedirs(TEMP_DIR, exist_ok=True)
-    
-    # محاولة الحصول على صورة مرجعية معزولة
-    try:
-        flux = Client("black-forest-labs/FLUX.1-schnell", token=hf_token)
-        clean_prompt = f"{prompt}, isolated on neutral solid grey background, single object centered, studio lighting, highly detailed texture, unreal engine 5 render style"
-        res = flux.predict(clean_prompt, 0, True, 768, 768, 4, api_name="/infer")
-        ref_img = res[0]
-        shutil.copy(ref_img, img_path)
-        print("  ✓ تم توليد الصورة المرجعية بنجاح.")
-    except Exception as e:
-        print(f"  ⚠ تعذر توليد الصورة المرجعية عبر FLUX ({str(e)[:100]}). محاولة الاتصال المباشر بمولد 3D...")
-        img_path = None
-
-    # 2. إرسال الصورة إلى مساحة 3D المتوفرة (TRELLIS أولاً ثم البدائل)
-    spaces_to_try = [
-        ("JeffreyXiang/TRELLIS", "/image_to_3d"),
-        ("tencent/Hunyuan3D-2", "/generation"),
-        ("stabilityai/stable-fast-3d", "/run_button")
-    ]
-    
-    for space_name, api_endpoint in spaces_to_try:
+def get_client(space_name, timeout=40):
+    if not Client:
+        raise RuntimeError("gradio_client is not installed.")
+    tok = get_hf_token()
+    for attempt in range(3):
         try:
-            print(f"  جاري تجربة المحرك: {space_name}...")
-            client = Client(space_name, token=hf_token)
-            
-            if "TRELLIS" in space_name and img_path:
-                # تشغيل معالجة TRELLIS
-                # ملاحظة: إذا تطلبت مساحة TRELLIS معاملات مخصصة أو اشتراطات، يتم التعامل مع النتيجة
-                r = client.predict(handle_file(img_path), 0, api_name=api_endpoint)
-            elif "stable-fast-3d" in space_name and img_path:
-                r = client.predict(handle_file(img_path), 0.85, "None", -1, 1024, api_name=api_endpoint)
-            else:
-                # Hunyuan أو Text-to-3D إن دعم
-                continue
+            return Client(space_name, token=tok) if tok else Client(space_name)
+        except Exception as e:
+            print(f"[!] Warning connecting to {space_name}: {str(e)[:120]} (retrying {attempt+1}/3)")
+            time.sleep(10)
+    return None
 
-            # استخراج مسار GLB من الناتج
-            glb_candidate = None
-            if isinstance(r, (list, tuple)):
-                for item in r:
-                    if isinstance(item, str) and item.endswith((".glb", ".gltf")):
-                        glb_candidate = item
-                        break
-            elif isinstance(r, str) and r.endswith((".glb", ".gltf")):
-                glb_candidate = r
+def generate_image_flux(prompt, out_image_path):
+    print(f"[*] Generating reference image with FLUX...")
+    flux = get_client("black-forest-labs/FLUX.1-schnell")
+    if not flux:
+        return False
+    try:
+        full_prompt = prompt + IMAGE_SUFFIX
+        res = flux.predict(full_prompt, 0, True, 768, 768, 4, api_name="/infer")
+        img_temp = res[0]
+        os.makedirs(os.path.dirname(out_image_path), exist_ok=True)
+        shutil.copy(img_temp, out_image_path)
+        print(f"[✓] Reference image saved: {out_image_path}")
+        return True
+    except Exception as e:
+        print(f"[!] FLUX generation error: {e}")
+        return False
 
-            if glb_candidate and os.path.exists(glb_candidate):
-                shutil.copy(glb_candidate, out_glb_path)
-                print(f"  ✓ تم توليد ملف الـ 3D بنجاح من {space_name}.")
-                return True
-
-        except Exception as err:
-            err_msg = str(err)
-            print(f"  ⚠ خطأ أو انتهاء حصة في {space_name}: {err_msg[:120]}")
-            if "quota" in err_msg.lower() or "limit" in err_msg.lower():
-                print("  ! نفدت الحصة المؤقتة لمعالج الرسوميات على هذه المساحة. الانتقال للبديل أو التوقف الحكيم.")
-            time.sleep(5)
-
+def generate_3d_trellis(image_path, out_glb_path):
+    print(f"[*] Running TRELLIS 3D generator on {image_path}...")
+    trellis = get_client("JeffreyXiang/TRELLIS")
+    if not trellis:
+        return False
+    try:
+        res = trellis.predict(
+            handle_file(image_path),
+            0,
+            7.5,
+            7.5,
+            api_name="/preprocess_image"
+        )
+        glb_result = trellis.predict(
+            api_name="/generate_mesh"
+        )
+        if glb_result and os.path.exists(glb_result):
+            shutil.copy(glb_result, out_glb_path)
+            print(f"[✓] TRELLIS produced GLB: {out_glb_path}")
+            return True
+    except Exception as e:
+        print(f"[!] TRELLIS failed: {str(e)[:180]}")
     return False
 
-def clean_and_optimize(raw_glb, final_glb, target_tris):
-    """استدعاء Blender لتطبيق المعالجة والتقليص والتصادم."""
-    if not check_blender():
-        print("⚠ Blender غير متوفر في النظام. حفظ الملف الخام مباشرة.")
-        shutil.copy(raw_glb, final_glb)
+def generate_3d_hunyuan(image_path, out_glb_path):
+    print(f"[*] Fallback to Hunyuan3D on {image_path}...")
+    hunyuan = get_client("tencent/Hunyuan3D-2") or get_client("tencent/Hunyuan3D-1")
+    if not hunyuan:
+        return False
+    try:
+        res = hunyuan.predict(
+            handle_file(image_path),
+            api_name="/generation_all"
+        )
+        glb_path = res[0] if isinstance(res, (list, tuple)) else res
+        if glb_path and os.path.exists(glb_path):
+            shutil.copy(glb_path, out_glb_path)
+            print(f"[✓] Hunyuan3D produced GLB: {out_glb_path}")
+            return True
+    except Exception as e:
+        print(f"[!] Hunyuan3D failed: {str(e)[:180]}")
+    return False
+
+def clean_with_blender(raw_glb_path, clean_glb_path, target_faces=4000):
+    print(f"[*] Processing in Blender (Decimation + Collision)...")
+    cleaner_script = "tools/blender_clean.py"
+    if not os.path.exists(cleaner_script):
+        print(f"[!] Cleaner script not found at {cleaner_script}, keeping raw GLB.")
+        shutil.copy(raw_glb_path, clean_glb_path)
         return True
 
-    clean_script = os.path.abspath("tools/blender_clean.py")
     cmd = [
-        "blender", "-b", "-P", clean_script, "--",
-        os.path.abspath(raw_glb),
-        os.path.abspath(final_glb),
-        str(target_tris),
-        "true"
+        "blender",
+        "--background",
+        "--python", cleaner_script,
+        "--",
+        raw_glb_path,
+        clean_glb_path,
+        str(target_faces)
     ]
-    print(f"-> تشغيل Blender للمعالجة والتقليص إلى {target_tris} مثلث...")
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    if proc.returncode == 0:
-        print(f"  ✓ تمت معالجة Blender بنجاح: {final_glb}")
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
+        if res.returncode == 0 and os.path.exists(clean_glb_path):
+            size_kb = os.path.getsize(clean_glb_path) // 1024
+            print(f"[✓] Blender cleaning complete: {clean_glb_path} ({size_kb} KB)")
+            return True
+        else:
+            print(f"[!] Blender failed (code {res.returncode}):\n{res.stderr[:300]}")
+            shutil.copy(raw_glb_path, clean_glb_path)
+            return True
+    except FileNotFoundError:
+        print("[!] Blender binary not found in PATH! Using raw GLB.")
+        shutil.copy(raw_glb_path, clean_glb_path)
         return True
-    else:
-        print(f"  ⚠ فشل معالجة Blender: {proc.stderr[:300]}")
-        shutil.copy(raw_glb, final_glb)
+    except Exception as e:
+        print(f"[!] Blender processing exception: {e}")
+        shutil.copy(raw_glb_path, clean_glb_path)
+        return True
+
+def process_item(item, preferred_engine="auto", current_idx=1, total_items=1, start_batch_time=None):
+    asset_id = item["id"]
+    target_faces = item.get("target_faces", 3500)
+    final_glb = os.path.join(OUT_DIR, f"{asset_id}.glb")
+
+    if os.path.exists(final_glb) and os.path.getsize(final_glb) > 10000:
+        print(f"[~] Asset '{asset_id}' already exists and valid. Skipping.")
+        return True
+
+    os.makedirs(TMP_DIR, exist_ok=True)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    
+    img_path = os.path.join(TMP_DIR, f"{asset_id}.png")
+    raw_glb = os.path.join(TMP_DIR, f"{asset_id}_raw.glb")
+
+    # حساب الـ ETA في السجل
+    rem_items = total_items - current_idx + 1
+    est_rem_sec = rem_items * EST_SEC_PER_MODEL
+    eta_min = est_rem_sec // 60
+    eta_sec = est_rem_sec % 60
+
+    print(f"\n==================================================")
+    print(f"Generating Nature Asset [{current_idx}/{total_items}]: {item['name']} ({asset_id})")
+    print(f"[⏱ LIVE ETA] Estimated time remaining: ~{eta_min}m {eta_sec}s")
+    print(f"==================================================")
+
+    if not os.path.exists(img_path):
+        if not generate_image_flux(item["prompt"], img_path):
+            print(f"[✗] Failed to generate image for {asset_id}")
+            return False
+
+    success = False
+    if preferred_engine in ("auto", "trellis"):
+        success = generate_3d_trellis(img_path, raw_glb)
+    if not success and preferred_engine in ("auto", "hunyuan"):
+        success = generate_3d_hunyuan(img_path, raw_glb)
+
+    if not success or not os.path.exists(raw_glb):
+        print(f"[✗] 3D Generation failed for {asset_id} on all available backends.")
         return False
 
+    clean_with_blender(raw_glb, final_glb, target_faces)
+    return True
+
 def main():
-    parser = argparse.ArgumentParser(description="توليد ومعالجة أصول الطبيعة لـ mirage")
-    parser.add_argument("--item", choices=list(NATURE_CATALOG.keys()) + ["all"], default="desert_boulder", help="العنصر المطلوب")
-    parser.add_argument("--limit", type=int, default=1, help="الحد الأقصى للتوليد في هذه الجولة اقتصاداً للحصة")
+    parser = argparse.ArgumentParser(description="Nature Model Generator (TRELLIS, Hunyuan3D, Blender)")
+    parser.add_argument("--item", default="all", help="Asset ID or 'all'")
+    parser.add_argument("--engine", default="auto", choices=["auto", "trellis", "hunyuan"], help="3D generation engine")
+    parser.add_argument("--limit", type=int, default=2, help="Max items to process in one run (quota protection)")
     args = parser.parse_args()
 
-    hf_token = os.environ.get("HF_TOKEN")
-    os.makedirs(OUT_DIR, exist_ok=True)
-    os.makedirs(TEMP_DIR, exist_ok=True)
-
-    targets = list(NATURE_CATALOG.keys()) if args.item == "all" else [args.item]
-    
-    generated_count = 0
-    for name in targets:
-        if generated_count >= args.limit:
-            print(f"تم الوصول لحد الجولة الحالي ({args.limit} نموذج) لحماية الحصة.")
-            break
-
-        final_path = os.path.join(OUT_DIR, f"{name}.glb")
-        if os.path.exists(final_path):
-            print(f"النموذج {name} موجود مسبقاً ({os.path.getsize(final_path)//1024} KB). يتم تخطيه.")
+    # تحديد قائمة العناصر المطلوبة
+    items_to_do = []
+    out_path = os.path.join(OUT_DIR)
+    for item in NATURE_CATALOG:
+        if args.item != "all" and item["id"] != args.item:
             continue
+        final_glb = os.path.join(out_path, f"{item['id']}.glb")
+        if not (os.path.exists(final_glb) and os.path.getsize(final_glb) > 10000):
+            items_to_do.append(item)
 
-        item_info = NATURE_CATALOG[name]
-        raw_path = os.path.join(TEMP_DIR, f"raw_{name}.glb")
-        
-        print(f"\n==========================================")
-        print(f"بدء تجهيز أصل الطبيعة: {name}")
-        print(f"الوصف: {item_info['desc']}")
-        print(f"المثلثات المستهدفة: {item_info['tris']}")
-        print(f"==========================================")
+    items_to_do = items_to_do[:args.limit]
+    total = len(items_to_do)
 
-        ok = generate_via_trellis(item_info["desc"], raw_path, hf_token=hf_token)
-        if ok and os.path.exists(raw_path):
-            clean_ok = clean_and_optimize(raw_path, final_path, item_info["tris"])
-            if clean_ok:
-                generated_count += 1
-                print(f"★ اكتمل بنجاح تجهيز: {final_path} (حجم: {os.path.getsize(final_path)//1024} KB)")
-        else:
-            print(f"❌ تعذر استكمال توليد {name} في هذه الجولة بسبب حدود الحصة أو الخوادم.")
+    if total == 0:
+        print("[✓] All requested nature models exist and are valid!")
+        return
 
-    print(f"\nملخص الجولة: تم توليد {generated_count} نموذج بنجاح.")
+    est_batch_min = (total * EST_SEC_PER_MODEL) // 60
+    est_batch_sec = (total * EST_SEC_PER_MODEL) % 60
+    print(f"[*] Starting Batch: {total} items | Total Estimated Time: ~{est_batch_min}m {est_batch_sec}s")
+
+    start_time = time.time()
+    processed = 0
+
+    for idx, item in enumerate(items_to_do, 1):
+        ok = process_item(item, args.engine, idx, total, start_time)
+        if ok:
+            processed += 1
+            time.sleep(10)
+
+    elapsed_sec = int(time.time() - start_time)
+    el_min, el_sec = elapsed_sec // 60, elapsed_sec % 60
+    print(f"\n[✓] Batch complete: {processed}/{total} processed in {el_min}m {el_sec}s.")
 
 if __name__ == "__main__":
     main()
