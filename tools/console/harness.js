@@ -32,7 +32,10 @@ function mkWorld(opts = {}) {
       if (url.includes('/models?')) return json({ models: [{ name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }] });
       w.keysSeen.push(key);
       if (w.failKeys.has(key)) return new Response('quota', { status: 429 });
+      const mname = (/models\/([^:]+):/.exec(url) || [])[1]; w.modelsSeen = (w.modelsSeen || []).concat(mname);
+      if (w.modelStatus && w.modelStatus[mname]) return new Response(JSON.stringify({ error: { message: 'mock ' + w.modelStatus[mname] } }), { status: w.modelStatus[mname] });
       const body = JSON.parse(init.body); w.geminiCalls.push(body);
+      if (w.toolsBad && body.tools) return new Response(JSON.stringify({ error: { message: 'Please ensure that function response turn comes immediately after a function call turn' } }), { status: 400 });
       const step = w.script.shift();
       if (!step) return json({ candidates: [{ content: { role: 'model', parts: [{ text: 'تم.' }] }, finishReason: 'STOP' }] });
       if (typeof step === 'function') return step(body, json);

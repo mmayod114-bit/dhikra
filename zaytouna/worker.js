@@ -6517,12 +6517,22 @@ const consoleRoute = (() => {
   const encPath = p => String(p).split('/').map(encodeURIComponent).join('/');
   function mkctx(env, req) {
     const tok = (env.GITHUB_TOKEN || env.GH_TOKEN || (req && req.headers.get('x-gh-token')) || '').trim();
-    return { env, tok, repo: DEF_REPO };
+    return { env, tok, repo: DEF_REPO, bud: { n: 0, max: parseInt(env.CONSOLE_SUBREQ_MAX, 10) || 40 } };
+  }
+  // حدّ Cloudflare: 50 طلبًا خارجيًا لكل استدعاء في الخطة المجانية → نحسبها ونؤجّل بدل الانهيار
+  class Wait extends Error { constructor(m, after) { super(m); this.wait = after || 30; } }
+  function spend(c, n) { if (!c || !c.bud) return; if (c.bud.n + (n || 1) > c.bud.max) throw new Wait('انتهت ميزانية الطلبات لهذه الجولة (حدّ Cloudflare)', 5); c.bud.n += (n || 1); }
+  const sfetch = (c, u, i) => { spend(c, 1); return fetch(u, i); };
+  async function pool(items, n, fn) {
+    const out = new Array(items.length); let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { for (;;) { const k = i++; if (k >= items.length) return; out[k] = await fn(items[k]); } }));
+    return out;
   }
   async function gh(c, method, path, body, o = {}) {
     if (!c.tok) throw new Error('لا يوجد توكن GitHub (أضف سرّ GITHUB_TOKEN للـWorker أو احفظ التوكن في متصفحك من رافع الملفات)');
     const headers = { Authorization: 'Bearer ' + c.tok, Accept: o.accept || 'application/vnd.github+json', 'User-Agent': 'dhikra-console', 'X-GitHub-Api-Version': '2022-11-28' };
     if (body !== undefined) headers['content-type'] = 'application/json';
+    spend(c, 1);
     return await fetch('https://api.github.com' + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(o.timeout || 45000) });
   }
   async function ghJson(c, method, path, body, okCodes) {
@@ -6571,6 +6581,8 @@ const consoleRoute = (() => {
   // ---------- Gemini ----------
   const modelCache = new Map();
   let keyRot = 0;
+  const hasCalls = c => (c.parts || []).some(p => p.functionCall);
+  const hasResp = c => (c.parts || []).some(p => p.functionResponse);
   function geminiKeys(env) {
     const out = [], seen = new Set();
     for (const n of Object.keys(env).sort()) { const v = env[n]; if (/^GEMINI/i.test(n) && typeof v === 'string' && v.trim() && !seen.has(v.trim())) { seen.add(v.trim()); out.push(v.trim()); } }
@@ -6578,48 +6590,114 @@ const consoleRoute = (() => {
   }
   function rankModels(names) {
     const sc = n => { const m = /^gemini-(\d+(?:\.\d+)?)-(pro|flash)(-lite)?/.exec(n); if (!m) return -1; return (m[2] === 'pro' ? 100 : 0) + parseFloat(m[1]) - (m[3] ? 3 : 0) - (/preview|exp/.test(n) ? 0.2 : 0); };
-    return names.filter(n => /^gemini-/.test(n) && !/(tts|image|embed|live|audio|robotics|computer|vision|learnlm|gemma|native|thinking-exp)/.test(n) && sc(n) >= 0).sort((a, b) => sc(b) - sc(a));
+    return names.filter(n => /^gemini-/.test(n) && !/(tts|image|embed|live|audio|robotics|computer|vision|learnlm|gemma|native|thinking-exp|customtools|-latest$)/.test(n) && sc(n) >= 0).sort((a, b) => sc(b) - sc(a));
   }
-  async function modelsFor(key) {
-    const c = modelCache.get(key);
-    if (c && now() - c.t < 3600000) return c.list;
+  const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  async function loadHealth(env) { try { const v = await kvGet(env, 'gem_health'); const o = v ? JSON.parse(v) : {}; const t = now(); for (const k of Object.keys(o)) if (o[k] < t) delete o[k]; return o; } catch (e) { return {}; } }
+  async function saveHealth(env, o) { try { await kvSet(env, 'gem_health', JSON.stringify(o)); } catch (e) { /* أفضل جهد */ } }
+  async function modelList(c, key) {
+    const mem = modelCache.get('list'); if (mem && now() - mem.t < 6 * 3600000) return mem.list;
+    try { const v = await kvGet(c.env, 'gem_models'); if (v) { const o = JSON.parse(v); if (o.list && o.list.length && now() - o.t < 6 * 3600000) { modelCache.set('list', o); return o.list; } } } catch (e) { /* تابع */ }
     let list = [];
     try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(20000) });
+      const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(20000) });
       if (r.ok) { const j = await r.json(); list = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop())); }
-    } catch (e) { /* احتياط أدناه */ }
-    if (!list.length) list = ['gemini-2.5-pro', 'gemini-2.5-flash'];
-    modelCache.set(key, { t: now(), list });
+    } catch (e) { if (e && e.wait) throw e; }
+    const real = list.length > 0;
+    if (!real) list = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+    const o = { t: real ? now() : now() - 5.5 * 3600000, list };
+    modelCache.set('list', o); try { await kvSet(c.env, 'gem_models', JSON.stringify(o)); } catch (e) { /* تابع */ }
     return list;
   }
-  async function callGemini(env, o) {
-    const ks = geminiKeys(env);
-    if (!ks.length) throw new Error('لا يوجد مفتاح Gemini: أضف سرًّا اسمه يبدأ بـ GEMINI إلى أسرار الـWorker');
-    const start = keyRot++ % ks.length, errs = [];
-    const clean = o.contents.map(c => ({ role: c.role, parts: c.parts.map(p => { const r = Object.assign({}, p); delete r.note; return r; }) }));
-    const body = { systemInstruction: { parts: [{ text: o.system }] }, contents: clean, generationConfig: { maxOutputTokens: o.maxTokens || 32000, temperature: 0.4 } };
-    if (o.tools && o.tools.length) { body.tools = [{ functionDeclarations: o.tools }]; body.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }; }
-    for (let ki = 0; ki < ks.length; ki++) {
-      const k = ks[(start + ki) % ks.length];
-      const ms = (await modelsFor(k)).slice(0, 4);
-      for (const m of ms) {
-        let r, t;
-        try {
-          r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body), signal: AbortSignal.timeout(170000) });
-          t = await r.text();
-        } catch (e) { errs.push(m + ': ' + msgOf(e).slice(0, 80)); continue; }
-        if (r.ok) {
-          let j; try { j = JSON.parse(t); } catch (e) { errs.push(m + ': رد غير مفهوم'); continue; }
-          const cand = j.candidates && j.candidates[0];
-          if (cand && cand.content && cand.content.parts && cand.content.parts.length) return { content: { role: 'model', parts: cand.content.parts }, finish: cand.finishReason || '' };
-          errs.push(m + ': رد فارغ (' + ((cand && cand.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || '?') + ')');
-          continue;
-        }
-        errs.push(m + ': ' + r.status);
-        if (r.status === 401 || r.status === 403) break;
-      }
+  // يصلح أي سياق يرفضه Gemini بـ400: أدوار فارغة، استجابة أداة يتيمة، نداء بلا استجابة، أجزاء نص فارغة
+  function sanitize(cs) {
+    let out = [];
+    for (const c of cs || []) {
+      if (!c || !Array.isArray(c.parts)) continue;
+      const parts = c.parts.filter(p => p && (p.functionCall || p.functionResponse || p.inlineData || (typeof p.text === 'string' && p.text.length)));
+      if (!parts.length) continue;
+      const role = c.role === 'model' ? 'model' : 'user';
+      const last = out[out.length - 1];
+      if (last && last.role === role && !hasCalls(last) && !hasCalls({ parts }) && !hasResp(last) && !hasResp({ parts })) last.parts = last.parts.concat(parts);
+      else out.push({ role, parts });
     }
-    throw new Error('فشلت كل محاولات Gemini — ' + errs.slice(0, 8).join(' | '));
+    for (let pass = 0; pass < 3; pass++) {
+      const nx = [];
+      for (let i = 0; i < out.length; i++) {
+        const t = out[i], prev = nx[nx.length - 1], next = out[i + 1];
+        if (hasResp(t) && !(prev && prev.role === 'model' && hasCalls(prev))) continue;
+        if (hasCalls(t) && next && !(next.role === 'user' && hasResp(next))) continue;
+        nx.push(t);
+      }
+      out = nx;
+    }
+    while (out.length && (out[0].role !== 'user' || hasResp(out[0]))) out.shift();
+    return out;
+  }
+  const textOnly = cs => sanitize(cs.map(c => ({ role: c.role, parts: c.parts.filter(p => typeof p.text === 'string' && p.text).map(p => ({ text: p.text })) })).filter(c => c.parts.length));
+  function gmsg(t) { try { const j = JSON.parse(t); return String((j.error && j.error.message) || t); } catch (e) { return String(t); } }
+  async function callGemini(c, o) {
+    const env = c.env, ks = geminiKeys(env);
+    if (!ks.length) throw new Error('لا يوجد مفتاح Gemini: أضف سرًّا اسمه يبدأ بـ GEMINI إلى أسرار الـWorker');
+    const health = await loadHealth(env); let dirty = false;
+    const list = (await modelList(c, ks[0])).slice(0, 6);
+    const rot = keyRot++ % ks.length, cands = [];
+    for (const m of list) for (let i = 0; i < ks.length; i++) { const k = ks[(rot + i) % ks.length]; cands.push({ k, m, id: fnv(k) + '|' + m, kid: 'K' + fnv(k) }); }
+    const t0 = now();
+    const live = cands.filter(x => !(health[x.id] > t0) && !(health[x.kid] > t0));
+    if (!live.length) {
+      const soon = Math.min.apply(null, cands.map(x => Math.max(health[x.id] || 0, 0) || Infinity));
+      throw new Wait('كل نماذج Gemini في فترة راحة (حصة أو ازدحام)', isFinite(soon) ? Math.max(5, Math.ceil((soon - t0) / 1000)) : 60);
+    }
+    const build = (cs, withTools) => {
+      const b = { systemInstruction: { parts: [{ text: o.system }] }, contents: cs, generationConfig: { maxOutputTokens: o.maxTokens || 32000, temperature: 0.4 } };
+      if (withTools && o.tools && o.tools.length) { b.tools = [{ functionDeclarations: o.tools }]; b.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }; }
+      return b;
+    };
+    const clean = sanitize(o.contents.map(c0 => ({ role: c0.role, parts: c0.parts.map(p => { const r = Object.assign({}, p); delete r.note; return r; }) })));
+    if (!clean.length) throw new Error('سياق المحادثة فارغ بعد التنظيف');
+    const errs = []; let tries = 0, transient = false;
+    const send = async (x, body) => {
+      const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + x.m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': x.k }, body: JSON.stringify(body), signal: AbortSignal.timeout(170000) });
+      return { r, t: await r.text() };
+    };
+    const okOut = (x, t) => {
+      let j; try { j = JSON.parse(t); } catch (e) { errs.push(x.m + ': رد غير مفهوم'); return null; }
+      const cand = j.candidates && j.candidates[0];
+      if (cand && cand.content && cand.content.parts && cand.content.parts.length) return { content: { role: 'model', parts: cand.content.parts }, finish: cand.finishReason || '' };
+      errs.push(x.m + ': رد فارغ (' + ((cand && cand.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || '?') + ')');
+      health[x.id] = now() + 15000; dirty = true;
+      return null;
+    };
+    for (const x of live) {
+      if (tries >= 4) break;
+      if (health[x.kid] > now()) continue;
+      tries++;
+      let res;
+      try { res = await send(x, build(clean, true)); }
+      catch (e) { if (e && e.wait) { if (dirty) await saveHealth(env, health); if (errs.length) break; throw e; } errs.push(x.m + ': ' + msgOf(e).slice(0, 80)); health[x.id] = now() + 20000; dirty = true; transient = true; continue; }
+      let { r, t } = res;
+      if (r.status === 400) {
+        const m400 = gmsg(t).slice(0, 140);
+        try { const r2 = await send(x, build(textOnly(clean), false)); r = r2.r; t = r2.t; if (r.ok) errs.push('(400 بالأدوات → نجح نصيًا: ' + m400 + ')'); else errs.push(x.m + ': 400 ' + m400); }
+        catch (e) { if (e && e.wait) { if (dirty) await saveHealth(env, health); throw e; } }
+      }
+      if (r.ok) { const out = okOut(x, t); if (out) { if (dirty) await saveHealth(env, health); return out; } continue; }
+      const msg = gmsg(t).slice(0, 120), n = now();
+      errs.push(x.m + ': ' + r.status + (r.status === 429 || r.status >= 500 ? '' : ' ' + msg));
+      if (r.status === 404) health[x.id] = n + 86400000;
+      else if (r.status === 429) { const mm = /retry(?:Delay)?"?[^0-9]{0,12}(\d+(?:\.\d+)?)s/i.exec(t); health[x.id] = n + (/PerDay|per day/i.test(t) ? 3600000 : Math.min(Math.max(((mm && parseFloat(mm[1])) || 60) * 1000, 20000), 600000)); transient = true; }
+      else if (r.status === 401 || r.status === 403) health[x.kid] = n + 3600000;
+      else if (r.status >= 500) { health[x.id] = n + 20000; transient = true; }
+      else health[x.id] = n + 30000;
+      dirty = true;
+    }
+    if (dirty) await saveHealth(env, health);
+    if (transient) {
+      const n = now(), soon = Math.min.apply(null, cands.map(x => health[x.id] > n ? health[x.id] : Infinity));
+      throw new Wait('Gemini مشغول أو وصل حدّ الحصة (' + errs.slice(0, 4).join(' | ') + ')', isFinite(soon) ? Math.max(10, Math.ceil((soon - n) / 1000)) : 45);
+    }
+    throw new Error('فشلت محاولات Gemini — ' + errs.slice(0, 6).join(' | '));
   }
 
   // ---------- أدوات الوكيل ----------
@@ -6668,8 +6746,10 @@ const consoleRoute = (() => {
   async function loadRoles(c) {
     if (rolesCache.v && now() - rolesCache.t < 300000) return rolesCache.v;
     let v = { rules: '', roles: {} };
+    try { const kvr = await kvGet(c.env, 'roles_json'); if (kvr) { const ko = JSON.parse(kvr); if (now() - ko.t < 600000 && ko.v && ko.v.roles) { rolesCache.t = now(); rolesCache.v = ko.v; return ko.v; } } } catch (e) { /* تابع */ }
     try { const r = await readText(c, DEF_REPO, 'ai/roles.json'); if (r && r.text) v = JSON.parse(r.text); } catch (e) { /* احتياط */ }
     if (rolesCache.v || v.roles) { rolesCache.t = now(); rolesCache.v = v; }
+    if (v.roles && Object.keys(v.roles).length) { try { await kvSet(c.env, 'roles_json', JSON.stringify({ t: now(), v })); } catch (e) { /* تابع */ } }
     return v;
   }
 
@@ -6789,6 +6869,7 @@ const consoleRoute = (() => {
       case 'web_fetch': {
         let u; try { u = new URL(String(a.url)); } catch (e) { throw new Error('رابط غير صالح'); }
         if (u.protocol !== 'https:' || privateHost(u.hostname)) throw new Error('مسموح بروابط https العامة فقط');
+        spend(c, 1);
         const r = await fetch(u.toString(), { headers: { 'User-Agent': 'dhikra-console', Accept: 'text/html,text/plain,application/json' }, redirect: 'follow', signal: AbortSignal.timeout(25000) });
         let t = await r.text();
         if (/html/i.test(r.headers.get('content-type') || '')) t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
@@ -6798,7 +6879,7 @@ const consoleRoute = (() => {
         const rl = await loadRoles(c), role = String(a.role || '');
         const info = rl.roles && rl.roles[role];
         if (!info) return { error: 'عضو غير موجود. المتاحون: ' + Object.keys(rl.roles || {}).join(', ') };
-        const res = await callGemini(c.env, { system: (rl.rules || '') + '\n\n' + info.system, contents: [{ role: 'user', parts: [{ text: String(a.question).slice(0, 20000) }] }], maxTokens: 12000 });
+        const res = await callGemini(c, { system: (rl.rules || '') + '\n\n' + info.system, contents: [{ role: 'user', parts: [{ text: String(a.question).slice(0, 20000) }] }], maxTokens: 12000 });
         return { role, answer: clip(res.content.parts.map(p => p.text || '').join(''), 14000) };
       }
       case 'journal': {
@@ -6823,6 +6904,7 @@ const consoleRoute = (() => {
     const key = who;
     const hit = sysCache.get(key);
     if (hit && now() - hit.t < 120000) return hit.v;
+    try { const sv = await kvGet(c.env, 'sys_' + key); if (sv) { const so = JSON.parse(sv); if (now() - so.t < 600000) { sysCache.set(key, so); return so.v; } } } catch (e) { /* تابع */ }
     let v;
     const date = 'التاريخ (UTC): ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '. ';
     if (who === 'deputy') {
@@ -6834,11 +6916,11 @@ const consoleRoute = (() => {
       v = date + (rl.rules || '') + '\n\n' + (info ? info.system : 'أنت عضو في فريق Gemini.') + '\n\nأنت تحاور المستخدم مباشرة في لوحة الفريق. أجب بالعربية بإيجاز ودقة، وتحقق بأدواتك قبل الجزم.\n\n--- قواعد المستخدم ---\n' + dep;
     }
     sysCache.set(key, { t: now(), v });
+    try { await kvSet(c.env, 'sys_' + key, JSON.stringify({ t: now(), v })); } catch (e) { /* تابع */ }
     return v;
   }
 
   // ---------- حلقة الوكيل ----------
-  const hasCalls = c => (c.parts || []).some(p => p.functionCall);
   function trimContents(cs) {
     let size = JSON.stringify(cs).length;
     for (let i = 0; i < cs.length - 4 && size > 650000; i++) {
@@ -6863,6 +6945,7 @@ const consoleRoute = (() => {
       const th = await getThread(env, o.thread);
       if (!th || th.status === 'stop') { emit({ t: 'info', who: o.who, d: 'أُوقفت المحادثة' }); return 'stopped'; }
       await lease();
+      if (c.bud && c.bud.n + 4 > c.bud.max) break;
       let last = contents[contents.length - 1];
       let calls;
       if (last && last.role === 'model' && hasCalls(last)) {
@@ -6871,8 +6954,9 @@ const consoleRoute = (() => {
       else {
         steps++;
         let res;
-        try { res = await callGemini(env, { system: o.system, contents: trimContents(contents), tools: decls }); }
-        catch (e) { emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
+        try { res = await callGemini(c, { system: o.system, contents: trimContents(contents), tools: decls }); }
+        catch (e) {
+          if (e && e.wait) { const after = Math.min(e.wait, 300); await q(env, 'UPDATE console_threads SET status=\'run\', lease=? WHERE id=?', now() + after * 1000, o.thread).run(); emit({ t: 'info', who: o.who, d: '⏳ ' + msgOf(e) + ' — سأكمل تلقائيًا بعد نحو ' + after + ' ثانية، لا تعد الإرسال.' }); return 'more'; } emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
         const cnt = res.content;
         await addMsg(env, o.thread, o.who, cnt);
         contents.push(cnt);
@@ -6880,6 +6964,7 @@ const consoleRoute = (() => {
         calls = cnt.parts.filter(p => p.functionCall);
         if (!calls.length) { ended = true; break; }
       }
+      if (c.bud && c.bud.n + calls.length * 3 + 1 > c.bud.max) break;
       const respParts = [], sink = [];
       for (const cp of calls) {
         const name = cp.functionCall.name, args = cp.functionCall.args || {};
@@ -7084,10 +7169,10 @@ const consoleRoute = (() => {
           let roles = []; try { roles = JSON.parse(th.roles || '[]'); } catch (e) { roles = []; }
           if (!roles.length) { const rl = await loadRoles(c); roles = Object.keys(rl.roles || {}); }
           if (!roles.length) throw new Error('لا يوجد أعضاء فريق (ai/roles.json غير موجود في المستودع)');
-          const rs = await Promise.all(roles.map(async role => {
-            try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, emit, maxSteps: 10, userContent, ts }); }
+          const rs = await pool(roles, 2, async role => {
+            try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, emit, maxSteps: 6, userContent, ts }); }
             catch (e) { emit({ t: 'error', who: role, d: msgOf(e) }); return 'done'; }
-          }));
+          });
           more = rs.includes('more');
         } else {
           const r = await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, emit, maxSteps: 18, userContent, ts });
@@ -7115,9 +7200,10 @@ const consoleRoute = (() => {
         const full = !!th.fullp;
         if (th.agent === 'team') {
           let roles = []; try { roles = JSON.parse(th.roles || '[]'); } catch (e) { roles = []; }
-          const rs = await Promise.all(roles.map(async role => { try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, maxSteps: 6 }); } catch (e) { return 'done'; } }));
+          c.bud.n = 0;
+          const rs = await pool(roles, 2, async role => { try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, maxSteps: 6 }); } catch (e) { return 'done'; } });
           more = rs.includes('more');
-        } else more = (await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, maxSteps: 6 })) === 'more';
+        } else { c.bud.n = 0; more = (await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, maxSteps: 6 })) === 'more'; }
       } catch (e) { /* يُعاد لاحقًا */ }
       await finishThread(env, th.id, more);
     }

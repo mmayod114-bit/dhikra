@@ -89,7 +89,50 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     assert.ok(ev.some(e => e.t === 'text' && e.d === 'ok')); assert.ok(w.keysSeen.includes('g2'));
     const w2 = mkWorld({ failKeys: ['g1', 'g2'] }); globalThis.fetch = w2.fetch; const ctx2 = ctxOf();
     ev = await readSse(await call(mkEnv(), ctx2, 'POST', '/console/api/chat', { text: 'مرحبا' })); await ctx2.all();
-    const er = ev.find(e => e.t === 'error'); assert.ok(er && /فشلت كل محاولات Gemini/.test(er.d));
+    const inf = ev.find(e => e.t === 'info' && /⏳/.test(e.d)); assert.ok(inf, 'يجب أن يؤجَّل لا أن يُظهر خطأ');
+    assert.ok(!ev.some(e => e.t === 'error'));
+    // تعافي المفاتيح لاحقًا: يكمل الـcron وحده بلا إعادة إرسال
+    const w3 = mkWorld(); globalThis.fetch = w3.fetch; w3.script = [[{ text: 'عدتُ بعد الحصة' }]];
+  });
+  await T('429: يُبرَّد النموذج ويُستأنف تلقائيًا بالـcron بعد التعافي', async () => {
+    const w = mkWorld({ failKeys: ['g1', 'g2'] }); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    let ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'مرحبا' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'info' && /⏳/.test(e.d)));
+    const n1 = w.geminiCalls.length; const before = w.calls.length;
+    await consoleRoute.tick(env, ctxOf()); // لا يزال في فترة الراحة/الـlease: لا طلبات جديدة لـGemini
+    assert.equal(w.calls.length, before, 'لا طلبات أثناء فترة الراحة');
+    // يعود المفتاح للعمل وتنتهي الراحة
+    w.failKeys.clear(); w.script = [[{ text: 'عدتُ بعد الحصة' }]];
+    env.DB._db.exec("UPDATE console_threads SET lease=0"); env.DB._db.exec("DELETE FROM console_kv WHERE k='gem_health'");
+    const c2 = ctxOf(); await consoleRoute.tick(env, c2); await c2.all();
+    const th = (await call(env, ctxOf(), 'GET', '/console/api/threads')); const tj = await th.json();
+    const id = tj.threads[0].id; const msgs = await (await call(env, ctxOf(), 'GET', '/console/api/thread?id=' + id)).json();
+    assert.ok(JSON.stringify(msgs).includes('عدتُ بعد الحصة'), 'الرد وصل بعد التعافي');
+  });
+  await T('404 يُحجب 24 ساعة، و400 بالأدوات يتعافى نصيًا', async () => {
+    const w = mkWorld(); w.modelStatus = { 'gemini-2.5-pro': 404 }; globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'ok404' }]];
+    let ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'a' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'ok404'));
+    w.modelsSeen = []; w.script = [[{ text: 'ok2' }]];
+    ev = await readSse(await call(env, ctxOf(), 'POST', '/console/api/chat', { text: 'b', thread: ev.find(e => e.t === 'thread').id })); 
+    assert.ok(!w.modelsSeen.includes('gemini-2.5-pro'), 'النموذج المحجوب لا يُجرَّب ثانية');
+    const w2 = mkWorld(); w2.toolsBad = true; globalThis.fetch = w2.fetch; w2.script = [[{ text: 'نصي' }]];
+    ev = await readSse(await call(mkEnv(), ctxOf(), 'POST', '/console/api/chat', { text: 'c' }));
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'نصي') && !ev.some(e => e.t === 'error'));
+  });
+  await T('ميزانية الطلبات: تتوقف الجولة قبل حدّ Cloudflare وتكمل بالـcron', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv({ CONSOLE_SUBREQ_MAX: '9' }); const ctx = ctxOf();
+    w.script = Array.from({ length: 12 }, () => fc('gh_tree', { path: '' }));
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'افحص كثيرًا' })); await ctx.all();
+    const ext = w.calls.length; assert.ok(ext <= 9 + 1, 'لم نتجاوز الميزانية: ' + ext);
+    assert.ok(ev.some(e => e.t === 'info' && /الخلفية|تلقائيًا/.test(e.d)));
+  });
+  await T('sanitize: استجابة يتيمة ونداء بلا ردّ لا يصلان إلى Gemini', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'x' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text'));
+    const first = w.geminiCalls[0].contents[0]; assert.equal(first.role, 'user');
   });
   await T('الصور: gh_view_image تُمرَّر للنموذج ولا تُخزَّن، ويعرضها الـUI', async () => {
     const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
