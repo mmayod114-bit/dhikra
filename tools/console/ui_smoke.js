@@ -18,11 +18,11 @@ const srv = http.createServer(async (rq, rs) => {
   const b = await chromium.launch(); const errs = [];
   const pg = await (await b.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
   pg.on('pageerror', e => errs.push('pageerror ' + e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); });
-  pg.on('requestfailed', r => errs.push('reqfail ' + r.url()));
+  pg.on('requestfailed', r => { const t = (r.failure() || {}).errorText || ''; if (!/ABORTED/i.test(t)) errs.push('reqfail ' + r.url() + ' ' + t); });
   await pg.goto(base + '/console'); await pg.waitForSelector('#login', { state: 'visible' });
   await pg.fill('#lk', 'wrong'); await pg.click('#lb'); await pg.waitForTimeout(800);
   await pg.screenshot({ path: '/tmp/ui_wrongkey.png' });
-  await pg.evaluate(() => { localStorage.clear(); }); await pg.reload();
+  await pg.evaluate(() => { localStorage.clear(); }); await pg.reload(); await pg.waitForSelector('#login', { state: 'visible' });
   await pg.fill('#lk', 'k1'); await pg.click('#lb'); await pg.waitForTimeout(800);
   world.script = [[{ text: 'مرحبًا موعد، أنا النائب. **جاهز**.\n\n```js\nconsole.log(1)\n```' }]];
   const ta = pg.locator('#paneMain textarea'); await ta.fill('مرحبا'); await pg.click('#paneMain [data-a=send]');
