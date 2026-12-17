@@ -1,14 +1,11 @@
 # تسليم النائب
 
 ## الحالة الراهنة
-تم تطبيق واختبار **5 أنظمة هندسية متكاملة** تعوض ثغرات محرك Unreal Engine 5 وتوفر أداءً متفوقًا وعالي الاستجابة للعبة `mirage` على للهواتف المحمولة في محرك Redot 4.5:
+تم حل مشكلة "الصيغ غير المدعومة" (CAD, DCC, Alembic, USD) عبر بناء **«جسر السحاب» (Cloud Bridge)**، وهو نظام آلي يحول الأصول التجارية الثقيلة إلى أصول محسنة لـ Redot Mobile:
 
-1. **نظام EQ System (`lib/eqs_query.gd`)**: استعلامات الرؤية والارتفاع المكانية بديل Unreal EQS.
-2. **آلة قفل الأفعال (`lib/action_lock_state_machine.gd`)**: منع تداخل الأزرار وخرق الفيزياء Anti-Clipping.
-3. **مدير LOD الهرمي (`lib/lod_manager.gd`)**: بديل Nanite للموبايل بحساب AABB التلقائي للمجسمات.
-4. **مسار الحركة وانحدار السطح (`lib/motion_trajectory.gd`)**: بديل Motion Matching لحساب الاتجاه والتنفس وتفادي انزلاق الأقدام Foot Sliding.
-5. **خادم التدمير المباشر (`lib/destruction_server.gd`)**: بديل Chaos Destruction للموبايل، يولّد الكسر والشظايا عبر `PhysicsServer3D` و `RenderingServer` بـ RIDs مباشرة دون كلفة عقد SceneTree.
+1. **سكربت الجسر (`tools/cloud_bridge.py`)**: يستخدم Blender CLI لتحويل صيغ (USD, Alembic, FBX, OBJ, BVH) مع تطبيق **Decimation** (تقليل المضلعات) و **Triangulation** و **Draco Compression** لضمان جودة AAAA وأداء 60 إطارًا.
+2. **سير عمل الأتمتة (`.github/workflows/cloud-bridge.yml`)**: يسمح للمستخدم برفع أي ملف خام وتشغيل التحويل بنقرة واحدة من GitHub Actions، ليتم دمج النتيجة المحسنة `.glb` تلقائيًا في المستودع.
+3. **شيدر VAT (`lib/vat_shader_material.gd`)**: بديل Unreal Alembic للموبايل؛ يسمح بتشغيل محاكاة انهيار المباني أو السوائل المعقدة عبر "Vertex Animation Textures" بكلفة معالجة شبه معدومة.
 
-## الاختبارات
-- المشهد المعزول `demo/test_unreal_modules.tscn` يغطي اختبارات الوحدات الـ 5 كاملة بنجاح.
-- تم تشغيل الرندر والتحقق عبر `mirage_render.yml`.
+## المخطط القادم
+توسيع الجسر لدعم **Substance (.sbsar)** عبر Baker آلي يحولها إلى خرائط PBR متوافقة مع `MatLib.gd`.
