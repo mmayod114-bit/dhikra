@@ -67,6 +67,8 @@ function mkWorld(opts = {}) {
         }
         if (method === 'DELETE') { files.delete(path); w.commits.push('del ' + path); return json({}); }
       }
+      if (p.match(/\/repos\/[^/]+\/[^/]+\/commits$/)) return json([{ sha: 'abcdef1234567', commit: { message: 'تعديل الإضاءة\nتفاصيل', author: { name: 'bot', date: '2026-12-17T10:00:00Z' } } }, { sha: '1111111222222', commit: { message: 'قديم', author: { name: 'bot', date: '2026-12-16T10:00:00Z' } } }]);
+      if (p.match(/\/actions\/workflows$/)) return json({ workflows: [{ path: '.github/workflows/voice_lab.yml', name: 'voice-lab', state: 'active' }, { path: '.github/workflows/decimate.yml', name: 'decimate', state: 'active' }] });
       if (p.match(/\/actions\/workflows\/[^/]+\/dispatches$/)) { w.dispatched.push({ p, body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); }
       if (p.match(/\/actions\/runs$/) || p.match(/\/actions\/workflows\/[^/]+\/runs$/)) return json({ workflow_runs: w.runs });
       if ((m = p.match(/\/actions\/runs\/(\d+)\/jobs$/))) return json({ jobs: [{ id: 9, name: 'build', status: 'completed', conclusion: 'failure', steps: [{ name: 'Run render', conclusion: 'failure' }] }] });

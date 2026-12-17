@@ -315,6 +315,108 @@ const consoleRoute = (() => {
     return { rows, working: rows.filter(r => r.ok).length };
   }
 
+  // ---------- الورشة ----------
+  const WS_ROOTS = /^(mirage|ci_out|samples|ai|tools|demo|nature|house)(\/|$)/;
+  const WF_RE = /^[A-Za-z0-9_-]+\.ya?ml$/;
+  const wsCache = new Map();
+  const wsMemo = async (k, ttl, fn) => { const h = wsCache.get(k); if (h && now() - h.t < ttl) return h.v; const v = await fn(); wsCache.set(k, { t: now(), v }); if (wsCache.size > 60) wsCache.delete(wsCache.keys().next().value); return v; };
+  const SHAR_BAN = /(?<![ء-ي])(الله|حفظ|استودع|بارك|مبرك|مبارك|بركة|عسى|إن شاء|ان شاء|السلام|دهر|سبحان|الحمد|بسم|دعاء|والله|لعن|الروح|أرواح|جنة|جحيم|سحر|مقدس|خلود|يا رب|ربي|حياك|رعاك|وفقك)/;
+  const MALE_VOICES = ['Charon', 'Orus', 'Fenrir', 'Alnilam', 'Enceladus', 'Iapetus', 'Algieba', 'Rasalgethi', 'Umbriel', 'Puck', 'Algenib', 'Achird', 'Schedar', 'Sadaltager'];
+  // قراءة مدخلات workflow_dispatch من نص YAML بلا مكتبة
+  function parseDispatchInputs(txt) {
+    const L = String(txt).replace(/\r/g, '').split('\n'), ind = s => s.length - s.trimStart().length;
+    let i = L.findIndex(s => /^\s*workflow_dispatch\s*:/.test(s)); if (i < 0) return { dispatch: /workflow_dispatch/.test(txt), inputs: [] };
+    const base = ind(L[i]); i++;
+    while (i < L.length && (!L[i].trim() || L[i].trim()[0] === '#')) i++;
+    if (i >= L.length || ind(L[i]) <= base || !/^\s*inputs\s*:/.test(L[i])) return { dispatch: true, inputs: [] };
+    const ib = ind(L[i]); i++; const out = []; let cur = null, ei = -1;
+    for (; i < L.length; i++) {
+      const s = L[i]; if (!s.trim() || s.trim()[0] === '#') continue;
+      const d = ind(s); if (d <= ib) break;
+      const t = s.trim();
+      if (ei < 0 || d <= ei) { const mm = /^([A-Za-z0-9_-]+)\s*:\s*$/.exec(t); if (mm) { ei = d; cur = { name: mm[1], type: 'string', description: '', required: false, default: '', options: [] }; out.push(cur); continue; } }
+      if (!cur) continue;
+      const kv = /^([a-z]+)\s*:\s*(.*)$/.exec(t);
+      if (kv) {
+        const k = kv[1]; let v = kv[2].replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
+        if (k === 'options') { if (v[0] === '[') cur.options = v.replace(/^\[|\]$/g, '').split(',').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean); else cur._opt = true; }
+        else if (k === 'required') cur.required = v === 'true'; else if (k === 'description' || k === 'type' || k === 'default') cur[k] = v;
+      } else if (t[0] === '-' && cur._opt) cur.options.push(t.slice(1).trim().replace(/^["']|["']$/g, ''));
+    }
+    out.forEach(o => { delete o._opt; }); return { dispatch: true, inputs: out };
+  }
+  async function workshop(c, sub, m, url, req) {
+    const repo = url.searchParams.get('repo') || DEF_REPO; if (!REPO_RE.test(repo)) return fail('مستودع غير صالح');
+    if (!c.tok) return fail('لا توكن GitHub — أضف GITHUB_TOKEN للـWorker', 400);
+    if (sub === 'ws-feed') {
+      return jres(await wsMemo('feed|' + repo, 6000, async () => {
+        const [runs, commits] = await Promise.all([ghJson(c, 'GET', `/repos/${repo}/actions/runs?per_page=14`), ghJson(c, 'GET', `/repos/${repo}/commits?per_page=10`)]);
+        const rs = (runs.workflow_runs || []).map(r => ({ id: r.id, name: r.name, file: String(r.path || '').split('/').pop(), status: r.status, conclusion: r.conclusion, at: r.run_started_at || r.created_at, upd: r.updated_at, title: String(r.display_title || '').slice(0, 90), actor: r.actor && r.actor.login }));
+        const live = rs.filter(r => r.status === 'in_progress' || r.status === 'queued').slice(0, 2);
+        await pool(live, 2, async r => { try { const jb = (await ghJson(c, 'GET', `/repos/${repo}/actions/runs/${r.id}/jobs?per_page=20`)).jobs || []; r.jobs = jb.map(j => ({ name: j.name, status: j.status, conclusion: j.conclusion, steps: (j.steps || []).map(s => ({ n: s.name, s: s.status, c: s.conclusion })) })); } catch (e) { r.jobs = []; } });
+        const cs = (Array.isArray(commits) ? commits : []).map(x => ({ sha: String(x.sha).slice(0, 7), full: x.sha, msg: String((x.commit && x.commit.message) || '').split('\n')[0].slice(0, 110), at: x.commit && x.commit.author && x.commit.author.date, who: (x.commit && x.commit.author && x.commit.author.name) || '' }));
+        return { runs: rs, commits: cs, t: now() };
+      }));
+    }
+    if (sub === 'ws-ls') {
+      const p = pathOf(url.searchParams.get('path') || 'mirage'); if (!WS_ROOTS.test(p + '/')) return fail('مسار خارج النطاق المسموح');
+      const j = await wsMemo('ls|' + repo + '|' + p, 20000, () => ghJson(c, 'GET', `/repos/${repo}/contents/${encPath(p)}`));
+      if (!Array.isArray(j)) return fail('ليس مجلدًا', 400);
+      const items = j.slice(0, 400).map(x => ({ name: x.name, path: x.path || (p + '/' + x.name), type: x.type, size: x.size || 0, ext: extOf(x.name) }));
+      return jres({ path: p, items });
+    }
+    if (sub === 'ws-shots') {
+      return jres(await wsMemo('shots|' + repo, 15000, async () => {
+        const j = await ghJson(c, 'GET', `/repos/${repo}/contents/ci_out`, undefined, [404]);
+        const files = (Array.isArray(j) ? j : []).filter(x => x.type === 'file' && /\.(png|jpe?g|webp)$/i.test(x.name)).map(x => ({ name: x.name, path: x.path || ('ci_out/' + x.name), size: x.size, sha: String(x.sha || '').slice(0, 8) }));
+        let captions = ''; try { const t = await readText(c, repo, 'ci_out/shots_list.txt'); if (t && t.text) captions = t.text.slice(0, 4000); } catch (e) { /* بلا عناوين */ }
+        let logTail = ''; try { const t = await readText(c, repo, 'ci_out/render_tail.log'); if (t && t.text) logTail = t.text.slice(-1800); } catch (e) { /* تابع */ }
+        return { files, captions, logTail };
+      }));
+    }
+    if (sub === 'ws-history') {
+      const p = pathOf(url.searchParams.get('path')); const j = await ghJson(c, 'GET', `/repos/${repo}/commits?path=${encodeURIComponent(p)}&per_page=8`);
+      return jres({ path: p, commits: (Array.isArray(j) ? j : []).map(x => ({ sha: x.sha, short: String(x.sha).slice(0, 7), msg: String((x.commit && x.commit.message) || '').split('\n')[0].slice(0, 90), at: x.commit && x.commit.author && x.commit.author.date })) });
+    }
+    if (sub === 'ws-labindex') {
+      const t = await readText(c, repo, 'mirage/audio_lab/index.json'); let items = [];
+      if (t && t.text) { try { const a = JSON.parse(t.text); if (Array.isArray(a)) items = a.slice(-60).map(x => ({ file: String(x.file || '').replace(/[^A-Za-z0-9_.-]/g, ''), voice: String(x.voice || ''), style: String(x.style || '').slice(0, 120), text: String(x.text || '').slice(0, 400), at: +x.at || 0 })).filter(x => x.file); } catch (e) { /* فهرس تالف */ } }
+      return jres({ items });
+    }
+    if (sub === 'ws-workflows') {
+      return jres(await wsMemo('wfs|' + repo, 60000, async () => {
+        const j = await ghJson(c, 'GET', `/repos/${repo}/actions/workflows?per_page=100`);
+        return { workflows: (j.workflows || []).map(w => ({ file: w.path.split('/').pop(), name: w.name, state: w.state })).sort((a, b) => a.file < b.file ? -1 : 1) };
+      }));
+    }
+    if (sub === 'ws-wfinputs') {
+      const f = url.searchParams.get('file') || ''; if (!WF_RE.test(f)) return fail('اسم سير عمل غير صالح');
+      const t = await wsMemo('wfi|' + repo + '|' + f, 60000, () => readText(c, repo, '.github/workflows/' + f));
+      if (!t || !t.text) return fail('تعذّرت قراءة السير', 404);
+      return jres(Object.assign({ file: f }, parseDispatchInputs(t.text)));
+    }
+    if (sub === 'ws-dispatch' && m === 'POST') {
+      const b = await req.json().catch(() => ({})), f = String(b.workflow || ''); if (!WF_RE.test(f)) return fail('اسم سير عمل غير صالح');
+      const inputs = {}; for (const k of Object.keys(b.inputs || {}).slice(0, 25)) { if (!/^[A-Za-z0-9_-]+$/.test(k)) continue; const v = String(b.inputs[k]); if (v !== '') inputs[k] = v.slice(0, 2000); }
+      if (f === 'voice_lab.yml') {
+        if (!inputs.text) return fail('اكتب النص أولًا'); if (MALE_VOICES.indexOf(inputs.voice || 'Charon') < 0) return fail('الأصوات الذكورية فقط');
+        const mt = SHAR_BAN.exec(inputs.text.replace(/[\u064B-\u0652\u0670]/g, '')); if (mt) return fail('القاعدة الشرعية: لفظة «' + mt[1] + '» ممنوعة على لسان آلة/نظام');
+      }
+      const r = await gh(c, 'POST', `/repos/${repo}/actions/workflows/${f}/dispatches`, { ref: 'main', inputs });
+      if (r.status !== 204) return fail('GitHub ' + r.status + ' — ' + (await r.text()).slice(0, 250), 502);
+      wsCache.delete('feed|' + repo); return jres({ ok: true });
+    }
+    if (sub === 'ws-cancel' && m === 'POST') {
+      const b = await req.json().catch(() => ({})), id = parseInt(b.run, 10); if (!id) return fail('run مطلوب');
+      const r = await gh(c, 'POST', `/repos/${repo}/actions/runs/${id}/cancel`); wsCache.delete('feed|' + repo); return jres({ ok: r.status === 202, status: r.status });
+    }
+    if (sub === 'ws-runlog') {
+      const id = parseInt(url.searchParams.get('run'), 10); if (!id) return fail('run مطلوب');
+      const o = await runTool(c, 'gh_run_logs', { run_id: id, tail: 5000, repo }); return jres({ text: o.text || '' });
+    }
+    return fail('مسار الورشة مجهول', 404);
+  }
+
   async function geminiCheck(c, opt) {
     const env = c.env, pairs = geminiKeyPairs(env), health = await loadHealth(env);
     if (opt && opt.reset) { try { await kvSet(env, 'gem_health', '{}'); await kvSet(env, 'gem_models', ''); modelCache.delete('list'); } catch (e) { /* تابع */ } for (const k of Object.keys(health)) delete health[k]; }
@@ -492,6 +594,7 @@ const consoleRoute = (() => {
     return `[${n ? s + '–' + n : 'فارغ'} من ${total} سطرًا]\n` + out;
   }
   const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf' };
+  const MEDIA = Object.assign({ glb: 'model/gltf-binary', gltf: 'model/gltf+json', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm' }, IMG);
   const extOf = p => (String(p).split('.').pop() || '').toLowerCase();
   function privateHost(h) {
     h = h.toLowerCase();
@@ -934,12 +1037,15 @@ const consoleRoute = (() => {
       const j = await ghJson(c, 'GET', `/repos/${DEF_REPO}/actions/runs?per_page=8`);
       return jres({ runs: (j.workflow_runs || []).map(r => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, at: r.created_at, title: String(r.display_title || '').slice(0, 60) })) });
     }
+    // ============ الورشة (مشاهدة العمل + اللقطات + المجسمات + الأصوات + الأدوات) ============
+    if (sub.indexOf('ws-') === 0) { try { return await workshop(c, sub, m, url, req); } catch (e) { if (e && e.wait) return fail('ميزانية الطلبات انتهت، أعد المحاولة بعد لحظات', 429); return fail(msgOf(e), 502); } }
     if (sub === 'raw' && m === 'GET') {
       const repo = url.searchParams.get('repo') || DEF_REPO, p = pathOf(url.searchParams.get('path')), ref = url.searchParams.get('ref') || '';
       if (!REPO_RE.test(repo)) return fail('مستودع غير صالح');
-      const mime = IMG[extOf(p)]; if (!mime) return fail('امتداد غير مسموح', 415);
+      const mime = MEDIA[extOf(p)]; if (!mime) return fail('امتداد غير مسموح', 415);
       const r = await gh(c, 'GET', `/repos/${repo}/contents/${encPath(p)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, undefined, { accept: 'application/vnd.github.raw+json', timeout: 90000 });
       if (!r.ok) return fail('GitHub ' + r.status, r.status === 404 ? 404 : 502);
+      if (parseInt(r.headers.get('content-length') || '0', 10) > 30000000) return fail('الملف أكبر من 30MB', 413);
       return new Response(r.body, { headers: { 'content-type': mime, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' } });
     }
     if (sub === 'log' && m === 'POST') {

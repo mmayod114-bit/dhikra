@@ -1,0 +1,49 @@
+name: voice-lab
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: النص (فصحى، بلا عبارات دينية على لسان آلة)
+        required: true
+        type: string
+      voice:
+        description: الصوت (ذكوري فقط)
+        required: true
+        default: Charon
+        type: choice
+        options: [Charon, Orus, Fenrir, Alnilam, Enceladus, Iapetus, Algieba, Rasalgethi, Umbriel, Puck, Algenib, Achird, Schedar, Sadaltager]
+      style:
+        description: نبرة إضافية (اختياري) مثل قائد حازم / راوٍ هادئ
+        required: false
+        type: string
+      takes:
+        description: عدد المحاولات (1-3)
+        required: false
+        default: "1"
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: voice-lab
+  cancel-in-progress: false
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          TEXT: ${{ inputs.text }}
+          VOICE: ${{ inputs.voice }}
+          STYLE: ${{ inputs.style }}
+          TAKES: ${{ inputs.takes }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: python3 tools/voice_lab.py
+      - if: always()
+        run: |
+          git config user.name g; git config user.email g@users.noreply.github.com
+          mkdir -p mirage/audio_lab
+          find mirage/audio_lab -size 0 -delete
+          git add mirage/audio_lab && git commit -qm "voice lab [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
