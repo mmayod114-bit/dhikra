@@ -30,7 +30,6 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq blender
-          pip install --quiet gradio_client
 
       - name: Run Importer
         id: importer
@@ -55,4 +54,4 @@ jobs:
         uses: peter-evans/repository-dispatch@v3
         with:
           event-type: next_batch
-          client-payload: '{"batch_limit": "${{ github.event.inputs.batch_limit || "5" }}"}'
+          token: ${{ secrets.GITHUB_TOKEN }}
