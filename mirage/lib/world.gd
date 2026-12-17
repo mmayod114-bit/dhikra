@@ -179,96 +179,44 @@ static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNois
 				var p2 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
 				xg.append(_xf(nz, fnz, rect, p2, rng.randf_range(1.0, 1.8), rng))
 		_mmh(host, gn, xg, 220.0)
-	# assets500: نخيل/أشجار/قصب (نماذج صغيرة مُكبَّرة) + القلعة البعيدة
-	for pn in [2501, 2505, 2506, 2509, 2511, 2515]:
+	# assets500: نخيل صحراوي حقيقي بمستوى AAAA (استبدال النماذج البدائية)
+	for pn in [749, 750, 751, 752, 754]:
 		var xq: Array = []
 		for o in oases:
-			for k in range(2):
+			for k in range(3):
 				var p4 := (o as Vector2) + Vector2(rng.randf_range(-24, 24), rng.randf_range(-24, 24))
-				xq.append(_xf(nz, fnz, rect, p4, rng.randf_range(3.6, 5.2), rng))
-		_mmh(host, pn, xq, 420.0, true)
-	for tn2 in [2601, 2602, 2603, 2605, 2609]:
+				xq.append(_xf(nz, fnz, rect, p4, rng.randf_range(0.95, 1.35), rng))
+		_mmh(host, pn, xq, 450.0, true)
+	for tn2 in [753, 755, 756, 758]:
 		var xr: Array = []
 		for o in oases:
 			var p5 := (o as Vector2) + Vector2(rng.randf_range(-20, 20), rng.randf_range(-20, 20))
-			xr.append(_xf(nz, fnz, rect, p5, rng.randf_range(3.0, 4.4), rng))
-		_mmh(host, tn2, xr, 380.0, true)
-	for rn2 in [2801, 2804, 2807, 2810]:
+			xr.append(_xf(nz, fnz, rect, p5, rng.randf_range(0.9, 1.3), rng))
+		_mmh(host, tn2, xr, 400.0, true)
+	for rn2 in [761, 762, 765]:
 		var xe: Array = []
 		for o in oases:
 			for k in range(8):
 				var p6 := (o as Vector2) + Vector2(rng.randf_range(-26, 26), rng.randf_range(-26, 26))
-				xe.append(_xf(nz, fnz, rect, p6, rng.randf_range(1.6, 2.6), rng))
-		_mmh(host, rn2, xe, 200.0)
+				xe.append(_xf(nz, fnz, rect, p6, rng.randf_range(1.0, 1.8), rng))
+		_mmh(host, rn2, xe, 220.0)
 	# assets500 (دفعة 2): تضاريس منحوتة: كثبان وصخور وجروف تؤطّر الوادي
-	for tn3 in [4001, 4002, 4003, 4005, 4008]:
+	for tn3 in [767, 768, 769, 770]:
 		var xk: Array = []
 		for k in range(6):
-			xk.append(_xf(nz, fnz, rect, _spot(rng, rect, 120.0, 520.0), rng.randf_range(4.0, 11.0), rng, 0.05))
+			xk.append(_xf(nz, fnz, rect, _spot(rng, rect, 120.0, 520.0), rng.randf_range(2.0, 5.0), rng, 0.05))
 		_mmh(host, tn3, xk, 800.0, true)
 	var cp := _spot(rng, rect, 300.0, 460.0)
-	_mmh(host, 9000, [_xf(nz, fnz, rect, cp, 3.2, rng)], 900.0, true)
+	_mmh(host, 770, [_xf(nz, fnz, rect, cp, 3.2, rng)], 900.0, true)
 	# نخيل قرب الحي: نموذج حقيقي
 	for k in range(26):
 		var p3 := _spot(rng, rect, 3.0, 45.0)
 		_mmh(host, [749, 750, 751, 754][k % 4], [_xf(nz, fnz, rect, p3, rng.randf_range(0.9, 1.25), rng, 0.04)], 450.0, true)
 
-static func _frond_mesh() -> ArrayMesh:
-	var seg := 7
-	var len := 3.6
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	for s in range(seg + 1):
-		var t := float(s) / seg
-		var w := sin(t * PI * 0.9 + 0.2) * 0.55 * (1.0 - t * 0.4)
-		var y := -pow(t, 2.0) * 1.6
-		var z := t * len
-		verts.append(Vector3(-w, y, z))
-		verts.append(Vector3(w, y, z))
-		uvs.append(Vector2(0, t))
-		uvs.append(Vector2(1, t))
-	for s in range(seg):
-		var a := s * 2
-		idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var st := SurfaceTool.new()
-	st.create_from(am, 0)
-	st.generate_normals()
-	return st.commit()
-
 static func palm_node(h := 7.0) -> Node3D:
-	return _palm_template(h)
-
-static func _palm_template(h := 7.0) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Palm"
-	var tr := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.16
-	cm.bottom_radius = 0.3
-	cm.height = h
-	cm.radial_segments = 8
-	tr.mesh = cm
-	tr.position = Vector3(0, h * 0.5, 0)
-	tr.material_override = MatLib.mat("rough_wood", 0.5)
-	root.add_child(tr)
-	var fm := _frond_mesh()
-	var fmat := MatLib.mat("grass_medium_01", 0.5).duplicate() as StandardMaterial3D
-	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fmat.albedo_color = Color(0.55, 0.75, 0.4)
-	for k in range(11):
-		var f := MeshInstance3D.new()
-		f.mesh = fm
-		f.material_override = fmat
-		f.position = Vector3(0, h, 0)
-		f.rotation = Vector3(deg_to_rad(-12.0 + (k % 3) * 8.0), k * TAU / 11.0, 0)
-		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(f)
-	return root
+	var ps := Interact.hero(749)
+	if ps != null:
+		var n := ps.instantiate() as Node3D
+		n.scale = Vector3.ONE * (h / 9.2)
+		return n
+	return Node3D.new()
