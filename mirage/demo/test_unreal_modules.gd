@@ -66,5 +66,25 @@ func _ready() -> void:
 	assert(is_instance_valid(pcg), "PCGRuleScatter failed to instantiate")
 	print("[SUCCESS] PCGRuleScatter verified.")
 
+	# 7. Test AmbientGIController
+	var gi := AmbientGIController.new()
+	add_child(gi)
+	assert(is_instance_valid(gi), "AmbientGIController failed to instantiate")
+	print("[SUCCESS] AmbientGIController verified.")
+
+	# 8. Test NiagaraSubEmitterManager
+	var niagara := NiagaraSubEmitterManager.new()
+	add_child(niagara)
+	niagara.trigger_burst(Vector3.ZERO, Vector3.UP)
+	assert(is_instance_valid(niagara), "NiagaraSubEmitterManager failed to instantiate and burst pool")
+	print("[SUCCESS] NiagaraSubEmitterManager verified.")
+
+	# 9. Test MechLegIKSolver
+	var ik := MechLegIKSolver.new()
+	add_child(ik)
+	var ik_solve: Dictionary = MechLegIKSolver.solve_two_bone_ik(Vector3.ZERO, Vector3(0, -1.5, 0.5), Vector3.FORWARD, 1.0, 1.0)
+	assert(ik_solve["valid"], "MechLegIKSolver analytical math failed")
+	print("[SUCCESS] MechLegIKSolver verified.")
+
 	print("--- ALL UNREAL AAAA MODULE TESTS PASSED PERFECTLY ---")
 	get_tree().quit()
