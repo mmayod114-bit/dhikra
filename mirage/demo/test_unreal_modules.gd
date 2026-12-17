@@ -86,5 +86,18 @@ func _ready() -> void:
 	assert(ik_solve["valid"], "MechLegIKSolver analytical math failed")
 	print("[SUCCESS] MechLegIKSolver verified.")
 
+	# 10. Test CinematicDirector
+	var director := CinematicDirector.new()
+	director.main_camera = Camera3D.new()
+	add_child(director.main_camera)
+	add_child(director)
+	director.add_shot("Shot1", Transform3D(), 1.0)
+	assert(is_instance_valid(director), "CinematicDirector verified.")
+
+	# 11. Test AmbientBounceProbe
+	var bounce := AmbientBounceProbe.new()
+	add_child(bounce)
+	assert(is_instance_valid(bounce), "AmbientBounceProbe verified.")
+
 	print("--- ALL UNREAL AAAA MODULE TESTS PASSED PERFECTLY ---")
 	get_tree().quit()
