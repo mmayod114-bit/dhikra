@@ -295,5 +295,30 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     const t = consoleRoute._t;
     assert.deepEqual(t.rankModels(['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-preview-tts', 'gemini-3.1-pro-preview', 'gemma-3', 'gemini-2.5-flash-lite']).slice(0, 3), ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash']);
   });
+  await T('503 على نموذج: ينتقل للنموذج التالي فورًا (بلا تكرار على كل المفاتيح)', async () => {
+    const w = mkWorld(); w.modelStatus = { 'gemini-2.5-pro': 503 }; globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'ok503' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'a' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'ok503'));
+    assert.equal(w.modelsSeen.filter(m => m === 'gemini-2.5-pro').length, 1);
+  });
+  await T('كل Gemini مزدحم: ملاذ Gemma النصي، والمحادثة تبقى قابلة للكلام', async () => {
+    const w = mkWorld(); w.modelStatus = { 'gemini-2.5-pro': 503, 'gemini-2.5-flash': 503 }; globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();
+    w.script = [[{ text: 'من gemma' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'a' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && e.d === 'من gemma'));
+    assert.ok(ev.some(e => e.t === 'info' && /احتياطي/.test(e.d)));
+  });
+  await T('انتظار تلقائي لا يمنع المستخدم من الكلام (status=wait)', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); await consoleRoute._t.ensure(env);
+    await env.DB.prepare("INSERT INTO console_threads(id,title,agent,roles,fullp,status,lease,steps,created,updated) VALUES('w1','x','deputy','[]',1,'wait',?,0,1,1)").bind(Date.now() + 60000).run();
+    w.script = [[{ text: 'رد' }]];
+    const r = await call(env, ctxOf(), 'POST', '/console/api/chat', { text: 'x', thread: 'w1' }); assert.equal(r.status, 200);
+  });
+  await T('فحص النماذج gemini-scan', async () => {
+    const w = mkWorld(); w.modelStatus = { 'gemini-2.5-pro': 503 }; globalThis.fetch = w.fetch; const env = mkEnv();
+    const r = await call(env, ctxOf(), 'GET', '/console/api/gemini-scan'); assert.equal(r.status, 200);
+    const j = await r.json(); assert.ok(j.rows.length >= 2 && j.working >= 1 && j.rows.some(x => !x.ok));
+  });
   console.log(process.exitCode ? 'فشل بعض الاختبارات' : 'نجحت كل الاختبارات (' + pass + ')');
 })();

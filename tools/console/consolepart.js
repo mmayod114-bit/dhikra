@@ -165,23 +165,23 @@ const consoleRoute = (() => {
   const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   async function loadHealth(env) { try { const v = await kvGet(env, 'gem_health'); const o = v ? JSON.parse(v) : {}; const t = now(); for (const k of Object.keys(o)) if (o[k] < t) delete o[k]; return o; } catch (e) { return {}; } }
   async function saveHealth(env, o) { try { await kvSet(env, 'gem_health', JSON.stringify(o)); } catch (e) { /* أفضل جهد */ } }
+  const splitModels = names => ({ list: rankModels(names), extra: names.filter(n => /^gemma-\d/.test(n) && !/(-1b|-e\d|-2b)/.test(n)).sort().reverse().slice(0, 2) });
   async function modelList(c, keys, health) {
-    const mem = modelCache.get('list'); if (mem && now() - mem.t < 6 * 3600000) return mem.list;
+    const mem = modelCache.get('list'); if (mem && now() - mem.t < 6 * 3600000) return mem;
     let stale = null;
-    try { const v = await kvGet(c.env, 'gem_models'); if (v) { const o = JSON.parse(v); if (o.list && o.list.length) { stale = o; if (now() - o.t < 6 * 3600000) { modelCache.set('list', o); return o.list; } } } } catch (e) { /* تابع */ }
-    let list = [];
+    try { const v = await kvGet(c.env, 'gem_models'); if (v) { const o = JSON.parse(v); if (o.list && o.list.length) { stale = o; if (now() - o.t < 6 * 3600000) { modelCache.set('list', o); return o; } } } } catch (e) { /* تابع */ }
+    let got = null;
     for (const key of keys.slice(0, 4)) {
       if (health && health['K' + fnv(key)] > now()) continue;
       try {
         const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(20000) });
-        if (r.ok) { const j = await r.json(); list = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop())); if (list.length) break; }
+        if (r.ok) { const j = await r.json(); const sp = splitModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop())); if (sp.list.length) { got = sp; break; } }
         else { const tx = await r.text(); if (health && (r.status === 400 || r.status === 401 || r.status === 403) && BAD_KEY.test(tx)) { health['K' + fnv(key)] = now() + 6 * 3600000; await saveHealth(c.env, health); } }
       } catch (e) { if (e && e.wait) throw e; }
     }
-    if (list.length) { const o = { t: now(), list }; modelCache.set('list', o); try { await kvSet(c.env, 'gem_models', JSON.stringify(o)); } catch (e) { /* تابع */ } return list; }
-    const fb = stale ? stale.list : STALE_MODELS;
-    modelCache.set('list', { t: now() - 5.5 * 3600000, list: fb });
-    return fb;
+    if (got) { const o = { t: now(), list: got.list, extra: got.extra }; modelCache.set('list', o); try { await kvSet(c.env, 'gem_models', JSON.stringify(o)); } catch (e) { /* تابع */ } return o; }
+    const fb = { t: now() - 5.5 * 3600000, list: stale ? stale.list : STALE_MODELS, extra: stale ? (stale.extra || []) : [] };
+    modelCache.set('list', fb); return fb;
   }
   // يصلح أي سياق يرفضه Gemini بـ400: أدوار فارغة، استجابة أداة يتيمة، نداء بلا استجابة، أجزاء نص فارغة
   function sanitize(cs) {
@@ -215,66 +215,104 @@ const consoleRoute = (() => {
     const env = c.env, ks = geminiKeys(env);
     if (!ks.length) throw new Error('لا يوجد مفتاح Gemini: أضف سرًّا اسمه يبدأ بـ GEMINI إلى أسرار الـWorker');
     const health = await loadHealth(env); let dirty = false;
-    let list = (await modelList(c, ks, health)).slice(0, 6);
+    const ml = await modelList(c, ks, health);
+    let list = ml.list.slice(0, 10);
     if (o.fast) list = list.slice().sort((a, b) => (/flash/.test(b) ? 1 : 0) - (/flash/.test(a) ? 1 : 0));
-    const rot = keyRot++ % ks.length, cands = [];
-    for (const m of list) for (let i = 0; i < ks.length; i++) { const k = ks[(rot + i) % ks.length]; cands.push({ k, m, id: fnv(k) + '|' + m, kid: 'K' + fnv(k) }); }
-    const t0 = now();
-    const live = cands.filter(x => !(health[x.id] > t0) && !(health[x.kid] > t0));
-    if (!live.length) {
-      const soon = Math.min.apply(null, cands.map(x => Math.max(health[x.id] || 0, 0) || Infinity));
-      throw new Wait('كل نماذج Gemini في فترة راحة (حصة أو ازدحام)', isFinite(soon) ? Math.max(5, Math.ceil((soon - t0) / 1000)) : 60);
-    }
-    const build = (cs, withTools) => {
-      const b = { systemInstruction: { parts: [{ text: o.system }] }, contents: cs, generationConfig: { maxOutputTokens: o.maxTokens || 32000, temperature: 0.4 } };
+    const t0 = now(), slack = o.force ? 120000 : 0, cool = k => health[k] > t0 + slack;   // رسالة المستخدم تتجاوز الراحات القصيرة (<دقيقتين)
+    const rot = keyRot++ % ks.length;
+    const build = (cs, withTools, sysInTurn) => {
+      const b = { contents: cs, generationConfig: { maxOutputTokens: o.maxTokens || 32000, temperature: 0.4 } };
+      if (!sysInTurn) b.systemInstruction = { parts: [{ text: o.system }] };
       if (withTools && o.tools && o.tools.length) { b.tools = [{ functionDeclarations: o.tools }]; b.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }; }
       return b;
     };
     const clean = sanitize(o.contents.map(c0 => ({ role: c0.role, parts: c0.parts.map(p => { const r = Object.assign({}, p); delete r.note; return r; }) })));
     if (!clean.length) throw new Error('سياق المحادثة فارغ بعد التنظيف');
-    const errs = []; let tries = 0, transient = false;
-    const send = async (x, body) => {
-      const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + x.m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': x.k }, body: JSON.stringify(body), signal: AbortSignal.timeout(170000) });
+    const errs = []; let tries = 0, transient = false; const MAX = 12;
+    const send = async (m, k, body) => {
+      const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body), signal: AbortSignal.timeout(150000) });
       return { r, t: await r.text() };
     };
-    const okOut = (x, t) => {
-      let j; try { j = JSON.parse(t); } catch (e) { errs.push(x.m + ': رد غير مفهوم'); return null; }
+    const okOut = (m, id, t) => {
+      let j; try { j = JSON.parse(t); } catch (e) { errs.push(m + ': رد غير مفهوم'); return null; }
       const cand = j.candidates && j.candidates[0];
       if (cand && cand.content && cand.content.parts && cand.content.parts.length) return { content: { role: 'model', parts: cand.content.parts }, finish: cand.finishReason || '' };
-      errs.push(x.m + ': رد فارغ (' + ((cand && cand.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || '?') + ')');
-      health[x.id] = now() + 15000; dirty = true;
-      return null;
+      errs.push(m + ': رد فارغ (' + ((cand && cand.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || '?') + ')');
+      health[id] = now() + 15000; dirty = true; return null;
     };
-    for (const x of live) {
-      if (tries >= 4) break;
-      if (health[x.kid] > now()) continue;
-      tries++;
-      let res;
-      try { res = await send(x, build(clean, true)); }
-      catch (e) { if (e && e.wait) { if (dirty) await saveHealth(env, health); if (errs.length) break; throw e; } errs.push(x.m + ': ' + msgOf(e).slice(0, 80)); health[x.id] = now() + 20000; dirty = true; transient = true; continue; }
-      let { r, t } = res;
-      if (r.status === 400 && BAD_KEY.test(t)) { health[x.kid] = now() + 6 * 3600000; dirty = true; errs.push(x.m + ': مفتاح غير صالح (' + (keyName(env, x.k) || '?') + ')'); continue; }
-      if (r.status === 400) {
-        const m400 = gmsg(t).slice(0, 140);
-        try { const r2 = await send(x, build(textOnly(clean), false)); r = r2.r; t = r2.t; if (r.ok) errs.push('(400 بالأدوات → نجح نصيًا: ' + m400 + ')'); else errs.push(x.m + ': 400 ' + m400); }
-        catch (e) { if (e && e.wait) { if (dirty) await saveHealth(env, health); throw e; } }
+    const done = async out => { if (dirty) await saveHealth(env, health); return out; };
+    outer:
+    for (let mi = 0; mi < list.length; mi++) {
+      const m = list[mi]; if (cool('M|' + m)) continue;
+      let kt = 0;
+      for (let i = 0; i < ks.length && kt < 3; i++) {
+        const k = ks[(rot + mi + i) % ks.length], id = fnv(k) + '|' + m, kid = 'K' + fnv(k);
+        if (cool(id) || cool(kid)) continue;
+        if (tries >= MAX) break outer;
+        tries++; kt++;
+        let res;
+        try { res = await send(m, k, build(clean, true)); }
+        catch (e) {
+          if (e && e.wait) { if (errs.length) break outer; await done(); throw e; }
+          errs.push(m + ': ' + (e && e.name === 'TimeoutError' ? 'انتهت المهلة' : msgOf(e).slice(0, 60))); health['M|' + m] = now() + 20000; dirty = true; transient = true; break;
+        }
+        let { r, t } = res;
+        if (r.status === 400 && BAD_KEY.test(t)) { health[kid] = now() + 6 * 3600000; dirty = true; errs.push(m + ': مفتاح غير صالح (' + (keyName(env, k) || '?') + ')'); continue; }
+        if (r.status === 400) {
+          const m400 = gmsg(t).slice(0, 140);
+          try { const r2 = await send(m, k, build(textOnly(clean), false)); r = r2.r; t = r2.t; if (r.ok) errs.push('(400 بالأدوات → نجح نصيًا: ' + m400 + ')'); else errs.push(m + ': 400 ' + m400); }
+          catch (e) { if (e && e.wait) { await done(); throw e; } }
+        }
+        if (r.ok) { const out = okOut(m, id, t); if (out) return await done(out); break; }
+        const n = now();
+        errs.push(m + ': ' + r.status);
+        if (r.status === 404) { health['M|' + m] = n + (/no longer available|deprecated/i.test(t) ? 7 * 86400000 : 86400000); dirty = true; break; }
+        if (r.status === 429) { const mm = /retry(?:Delay)?"?[^0-9]{0,12}(\d+(?:\.\d+)?)s/i.exec(t); health[id] = n + (/PerDay|per day/i.test(t) ? 3600000 : Math.min(Math.max(((mm && parseFloat(mm[1])) || 60) * 1000, 20000), 600000)); transient = true; dirty = true; continue; }
+        if (r.status === 401 || r.status === 403) { health[kid] = n + (BAD_KEY.test(t) ? 6 * 3600000 : 3600000); dirty = true; continue; }
+        if (r.status >= 500) { health['M|' + m] = n + 15000; transient = true; dirty = true; break; }   // الازدحام على مستوى النموذج: انتقل لنموذج آخر فورًا
+        health[id] = n + 30000; dirty = true; break;
       }
-      if (r.ok) { const out = okOut(x, t); if (out) { if (dirty) await saveHealth(env, health); return out; } continue; }
-      const msg = gmsg(t).slice(0, 120), n = now();
-      errs.push(x.m + ': ' + r.status + (r.status === 429 || r.status >= 500 ? '' : ' ' + msg));
-      if (r.status === 404) health[x.id] = n + (/no longer available|deprecated/i.test(t) ? 7 * 86400000 : 86400000);
-      else if (r.status === 429) { const mm = /retry(?:Delay)?"?[^0-9]{0,12}(\d+(?:\.\d+)?)s/i.exec(t); health[x.id] = n + (/PerDay|per day/i.test(t) ? 3600000 : Math.min(Math.max(((mm && parseFloat(mm[1])) || 60) * 1000, 20000), 600000)); transient = true; }
-      else if (r.status === 401 || r.status === 403) health[x.kid] = n + (BAD_KEY.test(t) ? 6 * 3600000 : 3600000);
-      else if (r.status >= 500) { health[x.id] = n + 20000; transient = true; }
-      else health[x.id] = n + 30000;
-      dirty = true;
+    }
+    // ملاذ أخير: نموذج Gemma نصي (بلا أدوات) كي لا تنقطع المحادثة نهائيًا
+    if ((transient || !errs.length) && (ml.extra || []).length && !o.noFallback) {
+      const sys = o.system.length > 9000 ? o.system.slice(0, 9000) : o.system;
+      const tc = textOnly(clean); if (tc.length) {
+        tc[0] = { role: 'user', parts: [{ text: '[تعليمات النظام]\n' + sys + '\n\n[المحادثة]\n' + tc[0].parts.map(p => p.text).join('\n') }].concat(tc[0].parts.slice(1)) };
+        for (const m of ml.extra) {
+          if (cool('M|' + m)) continue;
+          const k = ks[(rot + tries) % ks.length]; tries++;
+          try { const { r, t } = await send(m, k, build(tc, false, true)); if (r.ok) { const out = okOut(m, fnv(k) + '|' + m, t); if (out) { out.degraded = m; return await done(out); } } else { errs.push(m + ': ' + r.status); if (r.status === 404 || r.status >= 500) { health['M|' + m] = now() + 60000; dirty = true; } } }
+          catch (e) { if (e && e.wait) break; errs.push(m + ': ' + msgOf(e).slice(0, 40)); }
+        }
+      }
     }
     if (dirty) await saveHealth(env, health);
     if (transient) {
-      const n = now(), soon = Math.min.apply(null, cands.map(x => health[x.id] > n ? health[x.id] : Infinity));
-      throw new Wait('Gemini مشغول أو وصل حدّ الحصة (' + errs.slice(0, 4).join(' | ') + ')', isFinite(soon) ? Math.max(10, Math.ceil((soon - n) / 1000)) : 45);
+      const n = now(), ids = Object.keys(health).filter(k => health[k] > n && (k.indexOf('|') > 0));
+      const soon = Math.min.apply(null, ids.map(k => health[k]));
+      throw new Wait('Gemini مشغول أو وصل حدّ الحصة (' + errs.slice(0, 5).join(' | ') + ')', isFinite(soon) ? Math.min(Math.max(10, Math.ceil((soon - n) / 1000)), 90) : 30);
     }
     throw new Error('فشلت محاولات Gemini — ' + errs.slice(0, 6).join(' | '));
+  }
+
+  // فحص حيّ لكل النماذج: أيها يعمل الآن؟ ويحدّث ذاكرة الصحة بالنتيجة
+  async function geminiScan(c) {
+    const env = c.env, ks = geminiKeys(env); if (!ks.length) throw new Error('لا يوجد مفتاح Gemini');
+    const health = await loadHealth(env), ml = await modelList(c, ks, health), names = ml.list.slice(0, 10).concat(ml.extra || []).slice(0, 12);
+    const good = ks.filter(k => !(health['K' + fnv(k)] > now()));
+    if (!good.length) throw new Error('كل المفاتيح غير صالحة — راجع تبويب المفاتيح');
+    const rows = await pool(names, 12, async (m, idx) => {
+      const k = good[(names.indexOf(m)) % good.length], t0 = now(), row = { model: m, status: 0, ms: 0, ok: false, note: '' };
+      try {
+        const r = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'قل: تمام' }] }], generationConfig: { maxOutputTokens: 24 } }), signal: AbortSignal.timeout(20000) });
+        row.status = r.status; row.ms = now() - t0; row.ok = r.ok;
+        if (r.ok) { delete health['M|' + m]; delete health[fnv(k) + '|' + m]; }
+        else { const tx = await r.text(); row.note = r.status === 429 ? 'حصة' : r.status === 503 ? 'مزدحم' : r.status === 404 ? 'غير متاح' : gmsg(tx).slice(0, 50); if (r.status === 404) health['M|' + m] = now() + 86400000; else if (r.status >= 500) health['M|' + m] = now() + 30000; else if (r.status === 429) health[fnv(k) + '|' + m] = now() + 90000; }
+      } catch (e) { row.note = e && e.wait ? 'تجاوز الميزانية' : 'انتهت المهلة'; }
+      return row;
+    });
+    await saveHealth(env, health);
+    return { rows, working: rows.filter(r => r.ok).length };
   }
 
   async function geminiCheck(c, opt) {
@@ -287,7 +325,7 @@ const consoleRoute = (() => {
         row.status = r.status;
         if (r.ok) {
           const j = await r.json(); const l = rankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).split('/').pop()));
-          row.valid = true; row.models = l.length; row.top = l.slice(0, 3);
+          row.valid = true; row.models = l.length; row.top = l.slice(0, 3); row.names = l;
           if (opt && opt.deep && l.length) {
             const m = (l.find(x => /flash/.test(x)) || l[0]);
             const g = await sfetch(c, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'قل: تمام' }] }], generationConfig: { maxOutputTokens: 16 } }), signal: AbortSignal.timeout(14000) });
@@ -681,10 +719,11 @@ const consoleRoute = (() => {
       else {
         steps++;
         let res;
-        try { res = await callGemini(c, { system: o.system + dyn, contents: trimContents(contents), tools: decls, fast: o.who !== 'deputy' }); }
+        try { res = await callGemini(c, { system: o.system + dyn, contents: trimContents(contents), tools: decls, fast: o.who !== 'deputy', force: !!o.userContent }); }
         catch (e) {
-          if (e && e.wait) { const after = Math.min(e.wait, 300); await q(env, 'UPDATE console_threads SET status=\'run\', lease=? WHERE id=?', now() + after * 1000, o.thread).run(); emit({ t: 'info', who: o.who, d: '⏳ ' + msgOf(e) + ' — سأكمل تلقائيًا بعد نحو ' + after + ' ثانية، لا تعد الإرسال.' }); return 'more'; } emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
+          if (e && e.wait) { const after = Math.min(e.wait, 300); await q(env, 'UPDATE console_threads SET status=\'wait\', lease=? WHERE id=?', now() + after * 1000, o.thread).run(); emit({ t: 'info', who: o.who, d: '⏳ ' + msgOf(e) + ' — سأكمل تلقائيًا بعد نحو ' + after + ' ثانية، لا تعد الإرسال.' }); return 'more'; } emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
         const cnt = res.content;
+        if (res.degraded) emit({ t: 'info', d: '⚠ نموذج احتياطي نصي (' + res.degraded + ') بلا أدوات — الرئيسية مشغولة' });
         await addMsg(env, o.thread, o.who, cnt);
         contents.push(cnt);
         for (const p of cnt.parts) { if (p.text && !p.thought) emit({ t: 'text', who: o.who, d: p.text }); }
@@ -852,6 +891,7 @@ const consoleRoute = (() => {
       for (const x of (b.conns || []).slice(0, 40)) { try { await connSave(env, { name: x.name, base: x.base, hdr: x.hdr, scheme: x.scheme, secret: x.secret, mode: x.mode, descr: x.descr, on: x.on1 }); n++; } catch (e) { bad++; } }
       return jres({ ok: true, imported: n, skipped: bad });
     }
+    if (sub === 'gemini-scan') { try { return jres(await geminiScan(c)); } catch (e) { return fail(msgOf(e)); } }
     if (sub === 'gemini-check') return jres(await geminiCheck(c, { deep: url.searchParams.get('deep') === '1', reset: url.searchParams.get('reset') === '1' }));
     if (sub === 'threads' && m === 'GET') {
       const r = await q(env, 'SELECT id,title,agent,status,updated FROM console_threads ORDER BY updated DESC LIMIT 80').all();
@@ -956,7 +996,7 @@ const consoleRoute = (() => {
     const c = mkctx(env, null);
     if (!geminiKeys(env).length) return;
     const t0 = now();
-    const rows = (await q(env, 'SELECT * FROM console_threads WHERE status=\'run\' AND lease<? ORDER BY updated LIMIT 2', t0).all()).results || [];
+    const rows = (await q(env, 'SELECT * FROM console_threads WHERE status IN (\'run\',\'wait\') AND lease<? ORDER BY updated LIMIT 2', t0).all()).results || [];
     for (const th of rows) {
       const claim = await q(env, 'UPDATE console_threads SET lease=? WHERE id=? AND lease<?', now() + 120000, th.id, t0).run();
       if (!(claim.meta && claim.meta.changes > 0)) continue;
