@@ -1,52 +1,32 @@
 extends RefCounted
 class_name Village
-# عالم مفتوح: قرى ومساكن خارج الحي، تربطها طرق ترابية. كل قرية: أرض بتصادم، بيوت بحلقة، بئر، أكشاك، أشجار، سكان آلات، ولافتة باسم القرية.
+# قرى متناثرة في الوادي المفتوح (خارج الحي): بيوت طينية دائرية/مربعة، ساحة، بئر، نخيل، أكشاك، لافتة، سكان آلات.
 
-const SITES := [
-	["قرية الواحة", Vector3(70, 0, 335), 11, 21, 28, "oasis"],
-	["قرية الحجّارين", Vector3(-115, 0, 410), 9, 33, 26, "quarry"],
-	["مخفر الكثبان", Vector3(115, 0, 505), 7, 47, 25, "outpost"],
-	["بلدة الأحجار", Vector3(-40, 0, 640), 18, 59, 56, "town"],
-]
-
-static func build_all(root: Node3D, host: Node, inter: Array) -> void:
-	var prev := Vector3(0, 0, 238)
-	for s in SITES:
-		var q := Quarter.new()
-		q.P = root
-		q.host = host
-		var c: Vector3 = s[1]
-		_road(q, prev, c)
-		_village(q, s[0], c, int(s[2]), int(s[3]), int(s[4]), String(s[5]))
-		inter.append_array(q.it.inters)
-		prev = c
-
-static func _road(q: Quarter, a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var n := int(d.length() / 14.0) + 1
-	var yaw := atan2(d.x, d.z)
-	for i in n:
-		var t := (float(i) + 0.5) / float(n)
-		var p := a.lerp(b, t)
-		q.box(Vector3(5.0, 0.1, d.length() / n + 1.0), Vector3(p.x, 0.03, p.z), "rocky_gravel", 0.3, yaw, false)
+static func build_all(root: Node3D, host: Node, _inter: Array) -> void:
+	var q := Quarter.new()
+	q.P = root
+	q.host = host
+	# 4 قرى بمواقع وتشكيلات مختلفة
+	_village(q, "قرية الكثبان الشرقية", Vector3(72.0, 0.0, 335.0), 10, 101, 6, "oasis")
+	_village(q, "حامية الوادي القديم", Vector3(-112.0, 0.0, 410.0), 8, 202, 5, "ruins")
+	_village(q, "واحة النخيل الصامتة", Vector3(118.0, 0.0, 505.0), 12, 303, 7, "palms")
+	_village(q, "مستوطنة بئر الزيت", Vector3(-38.0, 0.0, 640.0), 9, 404, 5, "well")
 
 static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: int, place: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
-	var roofs := ["ceramic_roof_01", "roof_tiles", "roof_slates_02"]
-	var walls := ["sandstone_cracks", "damaged_plaster", "sandstone_blocks_05", "castle_brick_01"]
-	var R := 22.0 if nh < 15 else 30.0
+	var R := 28.0
 	# أرض القرية بتصادم
 	q.box(Vector3(2.0 * R + 26.0, 0.6, 2.0 * R + 26.0), c + Vector3(0, -0.3, 0), "Ground083", 0.12)
 	# ساحة مرصوفة وبئر
-	q.cyl(7.5, 0.16, c + Vector3(0, 0.07, 0), "cobblestone_floor_01", 0.5)
-	q.prop("marble_octagonal_fountain", c + Vector3(0, 0.1, 0), 0.0, 1.5)
-	q.it.spray(q.P, c + Vector3(0, 1.3, 0), 1.6)
-	# بيوت بحلقة مواجهة للساحة، مع مدخل فارغ نحو الطريق (زاوية 270° تقريبًا)
+	q.cyl(7.5, 0.16, c + Vector3(0, 0.08, 0), "stone_tiles_02", 0.35)
+	q.cyl(1.8, 1.0, c + Vector3(0, 0.5, 0), "medieval_blocks_02", 0.4)
+	q.cyl(1.4, 1.05, c + Vector3(0, 0.55, 0), "rocky_gravel", 0.4)
+	# بيوت دائرية ومربعة متناثرة حول الساحة
+	var walls := ["sandstone_cracks", "damaged_plaster", "sandstone_blocks_05", "castle_brick_01"]
+	var roofs := ["roof_tiles", "ceramic_roof_01", "concrete_tiles"]
 	for i in nh:
-		var a := TAU * float(i) / float(nh) + 0.3
-		if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.38:
-			continue
+		var a := i * TAU / nh + rng.randf_range(-0.18, 0.18)
 		var r := R + rng.randf_range(-3.0, 4.0)
 		var p := c + Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var yaw := atan2(-cos(a), -sin(a))
@@ -56,9 +36,9 @@ static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: 
 			q.tall_house(p, yaw, w, d, 2 + (rng.randi() % 2), walls[i % 4], Color.WHITE)
 		else:
 			q.house(p, yaw, w, d, rng.randf_range(3.4, 4.2), walls[i % 4], roofs[i % 3], false)
-		# بستان/حوش خلف البيت
+		# بستان/حوش خلف البيت - استخدام أصول Hero بدلاً من 2601 القديمة
 		var bp := c + Vector3(cos(a) * (r + 9.0), 0.0, sin(a) * (r + 9.0))
-		q.it.solid(q.P, 2601 + (rng.randi() % 10), bp, rng.randf() * TAU, rng.randf_range(0.9, 1.3))
+		q.it.solid(q.P, [750, 752, 754, 756][rng.randi() % 4], bp, rng.randf() * TAU, rng.randf_range(0.9, 1.2))
 		q.hay(c + Vector3(cos(a) * (r - 6.0), 0.0, sin(a) * (r - 6.0)) + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2)), rng.randf_range(0.8, 1.2))
 	# أكشاك وعربات وبراميل على أطراف الساحة
 	var cloths := ["Fabric079", "Carpet002", "poly_wool_herringbone"]
@@ -72,10 +52,10 @@ static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: 
 	for k in 4:
 		var la := k * TAU / 4.0 + 0.8
 		q.lamp_post(c + Vector3(cos(la) * 7.2, 0.0, sin(la) * 7.2))
-	# نخيل ونباتات بين البيوت
+	# نخيل ونباتات بين البيوت - استخدام Hero date palms حقيقية بدلاً من 2501
 	for k in 6:
 		var pa := rng.randf() * TAU
-		q.it.solid(q.P, 2501 + (rng.randi() % 4), c + Vector3(cos(pa) * rng.randf_range(30.0, 36.0), 0, sin(pa) * rng.randf_range(30.0, 36.0)), rng.randf() * TAU, rng.randf_range(1.0, 1.4))
+		q.it.solid(q.P, [749, 751, 753, 755][k % 4], c + Vector3(cos(pa) * rng.randf_range(30.0, 36.0), 0, sin(pa) * rng.randf_range(30.0, 36.0)), rng.randf() * TAU, rng.randf_range(0.9, 1.25))
 	# لافتة باسم القرية عند مدخلها
 	var lb := Label3D.new()
 	lb.text = nm
@@ -104,5 +84,4 @@ static func _village(q: Quarter, nm: String, c: Vector3, nh: int, sd: int, pop: 
 		var ang2 := k * 2.1
 		var p0 := c + Vector3(cos(ang2) * 4.0, 0.0, sin(ang2) * 4.0)
 		q.it.machine_npc(q.P, RES + f, p0, [c + Vector3(cos(ang2 + 1.2) * 12.0, 0.0, sin(ang2 + 1.2) * 12.0)], rng.randf_range(0.9, 1.5), 0.5, "كلّم المقيم", lines)
-	# باقي السكان حشد خفيف (يُنشأ قرب اللاعب فقط)
 	Crowd.add(q.P, c, R + 6.0, maxi(pop - 3, 0), sd, -1.0, place)
