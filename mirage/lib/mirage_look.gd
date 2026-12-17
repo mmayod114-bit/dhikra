@@ -1,6 +1,6 @@
 extends RefCounted
 class_name MirageLook
-# طبقة المظهر: استبدال خامات الخريطة بخامات Poly Haven + جو Mirage (سماء، شمس دافئة، ضباب، توهج).
+# طبقة المظهر: استبدال خامات الخريطة بخامات Poly Haven + جو Mirage (سماء، شمس دافئة، ضباب، توهج، ومكافحة التنميش).
 
 const REMAP := {
 	"Static_Mirage_Limestone": ["sandstone_blocks_05", 0.30],
@@ -23,7 +23,12 @@ static func retexture(root: Node) -> void:
 		var nm := String(top.name)
 		if REMAP.has(nm):
 			var r: Array = REMAP[nm]
-			(c as MeshInstance3D).material_override = MatLib.mat(r[0], r[1])
+			var m := MatLib.mat(r[0], r[1])
+			if m is StandardMaterial3D:
+				var sm := m as StandardMaterial3D
+				sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				sm.roughness = clampf(sm.roughness * 1.15, 0.4, 0.95)
+			(c as MeshInstance3D).material_override = m
 
 static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> void:
 	var env := Environment.new()
@@ -41,8 +46,8 @@ static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> v
 	env.adjustment_saturation = 1.1
 	env.adjustment_contrast = 1.06
 	env.glow_enabled = true
-	env.glow_intensity = 0.32
-	env.glow_bloom = 0.06
+	env.glow_intensity = 0.25
+	env.glow_bloom = 0.04
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.88, 0.80, 0.68)
 	env.fog_density = 0.0016
@@ -58,4 +63,5 @@ static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> v
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_blend_splits = true
 	host.add_child(sun)
