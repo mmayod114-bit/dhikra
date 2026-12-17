@@ -1,0 +1,41 @@
+name: cloud-bridge
+on:
+  workflow_dispatch:
+    inputs:
+      input_file:
+        description: "Path to raw CAD/DCC/USD/Alembic asset in repository"
+        required: true
+      target_tris:
+        description: "Target triangle count for Mobile LOD"
+        default: "12000"
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender & OpenEXR Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender python3-pip
+          pip install -q OpenEXR numpy pillow usd-core
+
+      - name: Run Cloud Bridge Conversion
+        run: |
+          mkdir -p mirage/assets/lib/bridged
+          out_name=$(basename "${{ inputs.input_file }}" | cut -f 1 -d '.').glb
+          out_path="mirage/assets/lib/bridged/$out_name"
+          
+          echo "Processing ${{ inputs.input_file }} -> $out_path..."
+          blender -b -P tools/cloud_bridge.py -- "${{ inputs.input_file }}" "$out_path" "${{ inputs.target_tris }}"
+
+      - name: Commit Bridged Assets
+        run: |
+          git config user.name "cloud-bridge-bot"
+          git config user.email "cloud-bridge-bot@users.noreply.github.com"
+          git add mirage/assets/lib/bridged/
+          git diff --cached --quiet || (git commit -m "feat(bridge): convert asset via Cloud Bridge [skip ci]" && git push)
