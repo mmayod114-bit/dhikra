@@ -1,0 +1,48 @@
+name: Poly Haven Batch Importer
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_limit:
+        description: 'Number of assets to import in this batch'
+        required: true
+        default: '3'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Blender & Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender
+          pip install --quiet gradio_client
+
+      - name: Run Poly Haven Batch Importer
+        env:
+          BATCH_LIMIT: ${{ inputs.batch_limit }}
+        run: |
+          mkdir -p tools/tmp_ph
+          python3 tools/polyhaven_importer.py
+
+      - name: Commit Imported Assets
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f mirage/models/props/*.glb
+          git commit -m "assets(polyhaven): import batch of props with collision generation" || exit 0
+          git pull --rebase -q
+          git push -q
