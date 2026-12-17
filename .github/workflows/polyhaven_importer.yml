@@ -1,12 +1,13 @@
-name: Poly Haven Batch Importer
+name: Poly Haven Continuous Importer
 
 on:
   workflow_dispatch:
     inputs:
       batch_limit:
-        description: 'Number of assets to import in this batch'
-        required: true
-        default: '3'
+        description: 'Assets per run'
+        default: '5'
+  repository_dispatch:
+    types: [next_batch]
 
 permissions:
   contents: write
@@ -17,7 +18,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Python
@@ -25,24 +26,33 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Blender & Dependencies
+      - name: Install Blender
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq blender
           pip install --quiet gradio_client
 
-      - name: Run Poly Haven Batch Importer
+      - name: Run Importer
+        id: importer
         env:
-          BATCH_LIMIT: ${{ inputs.batch_limit }}
+          BATCH_LIMIT: ${{ github.event.inputs.batch_limit || '5' }}
         run: |
           mkdir -p tools/tmp_ph
-          python3 tools/polyhaven_importer.py
+          python3 tools/polyhaven_importer.py || echo "exit_code=$?" >> $GITHUB_OUTPUT
+        continue-on-error: true
 
-      - name: Commit Imported Assets
+      - name: Commit Assets
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -f mirage/models/props/*.glb
-          git commit -m "assets(polyhaven): import batch of props with collision generation" || exit 0
+          git commit -m "assets(polyhaven): continuous import batch" || exit 0
           git pull --rebase -q
           git push -q
+
+      - name: Trigger Next Batch
+        if: steps.importer.outputs.exit_code == '100'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          event-type: next_batch
+          client-payload: '{"batch_limit": "${{ github.event.inputs.batch_limit || "5" }}"}'
