@@ -33,7 +33,7 @@ NPC Resident_54_Cargo_Hauler.glb true (113.039, 0.0, 501.5137)
 NPC Resident_60_Mini_Courier.glb true (-36.0, 0.0, 640.0)
 NPC Resident_63_Breach_Striker.glb true (-42.01939, 0.0, 643.4528)
 NPC Resident_66_Dune_Patrol.glb true (-41.96104, 0.0, 636.5137)
-PERF { "meshes": 10081, "ranged": 9540, "noshadow": 5893, "lights": 36 }
+PERF { "meshes": 10078, "ranged": 9538, "noshadow": 5893, "lights": 38 }
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2568)
 ERROR: 2 resources still in use at exit (run with --verbose for details).
