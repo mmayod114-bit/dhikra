@@ -40,12 +40,12 @@ jobs:
           python3 tools/polyhaven_importer.py || echo "exit_code=$?" >> $GITHUB_OUTPUT
         continue-on-error: true
 
-      - name: Commit Assets
+      - name: Commit Assets & Logs
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add -f mirage/models/props/*.glb
-          git commit -m "assets(polyhaven): continuous import batch" || exit 0
+          git add -f mirage/models/props/*.glb tools/import_errors.log || true
+          git commit -m "assets(polyhaven): continuous import batch and diagnostic logs" || exit 0
           git pull --rebase -q
           git push -q
 
@@ -53,5 +53,6 @@ jobs:
         if: steps.importer.outputs.exit_code == '100'
         uses: peter-evans/repository-dispatch@v3
         with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
           event-type: next_batch
-          token: ${{ secrets.GITHUB_TOKEN }}
+          client-payload: '{"batch_limit": "5"}'
