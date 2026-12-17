@@ -1,0 +1,23 @@
+# Poly Haven Batch List for Mirage
+# Format: asset_id [resolution: 1k/2k/4k]
+# ----------------------------------------
+# أواني وجرار فخارية (Pottery & Jars)
+clay_pot_02 2k
+clay_pot_03 2k
+clay_pot_04 2k
+clay_vase_02 2k
+
+# صناديق وبراميل خشبية (Wooden Containers)
+wooden_crate_01 2k
+wooden_barrels_01 2k
+
+# عناصر معمارية وبيئية (Environment)
+stone_block_wall 2k
+cinder_block_wall 2k
+sandstone_blocks_01 2k
+brick_wall_001 2k
+
+# أدوات وآليات (Tools/Machinery)
+metal_bucket_01 2k
+old_lantern_01 2k
+rusty_metal_barrel 2k
