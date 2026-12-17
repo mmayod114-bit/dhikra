@@ -1,6 +1,7 @@
 extends RefCounted
 class_name MatLib
 # يقرأ assets/manifest.json ويبني مواد PBR بالاسم. إن غابت المادة يعيد مادة رمادية آمنة.
+# مُعدّل لتحسين جودة الرندر ومنع البكسلة والـ Aliasing على الهواتف.
 static var _m: Dictionary = {}
 static var _cache: Dictionary = {}
 
@@ -29,6 +30,7 @@ static func mat(nm: String, uv := 1.0) -> StandardMaterial3D:
 	if d.has("normal"):
 		s.normal_enabled = true
 		s.normal_texture = load(d["normal"])
+		s.normal_scale = 0.75 # تخفيف حدة النورمال لتفادي النمش الضوئي
 	if d.has("rough"):
 		s.roughness_texture = load(d["rough"])
 	if d.has("ao"):
@@ -36,6 +38,8 @@ static func mat(nm: String, uv := 1.0) -> StandardMaterial3D:
 		s.ao_texture = load(d["ao"])
 	s.uv1_triplanar = true
 	s.uv1_scale = Vector3(uv, uv, uv)
+	# حماية من البكسلة والنمش البعيد (Specular Aliasing Protection)
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[key] = s
 	return s
 
