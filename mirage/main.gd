@@ -399,6 +399,9 @@ func _input(ev: InputEvent) -> void:
 			else:
 				if btn_touch.get(99, "") == "jump":
 					jump_held = false
+				var released_k = btn_touch.get(99, "")
+				if released_k in ["up", "down"]: in_vec.y = 0.0
+				if released_k in ["left", "right"]: in_vec.x = 0.0
 				btn_touch.erase(99)
 				if joy_id == 99:
 					joy_id = -1
