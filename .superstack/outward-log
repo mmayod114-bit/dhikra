@@ -365,3 +365,5 @@
 2026-12-17T13:11:15 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-18T03:19:32 gate=outward BOUNCE verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-18T03:19:40 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-18T03:35:22 gate=outward BOUNCE verb=git push cmd=sed -i 's|^echo "== فحص ذاتي"|echo "== فحص ذاتي"\npython3 -m pip i
+2026-12-18T03:35:25 gate=outward PASS-override verb=git push cmd=sed -i 's|^echo "== فحص ذاتي"|echo "== فحص ذاتي"\npython3 -m pip i

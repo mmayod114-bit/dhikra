@@ -64,6 +64,29 @@ if [ "$APPS" != "redot" ]; then
   nohup blender --python /tmp/live/bl_bridge.py >/tmp/live/blender.log 2>&1 &
 fi
 sleep 8
+echo "== فحص ذاتي"
+python3 -m pip install -q pillow 2>/dev/null || true
+sleep 12
+echo "نفق /vnc.html -> HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$LIVE_URL/vnc.html")"
+if ffmpeg -y -loglevel error -f x11grab -i :99 -frames:v 1 /tmp/live/self.png 2>/dev/null; then
+  python3 - <<'PY'
+try:
+    from PIL import Image
+    im = Image.open("/tmp/live/self.png").convert("L").resize((64, 36))
+    v = list(im.getdata()); print("لقطة الشاشة: متوسط السطوع %.1f، تباين %d" % (sum(v) / len(v), max(v) - min(v)))
+except Exception as e:
+    print("PIL غير متاح:", e)
+PY
+else echo "فشل التقاط الشاشة"; fi
+if [ "$APPS" != "redot" ]; then
+  echo "bl: $(echo "result=1+1" > /tmp/live/bl/t.tmp && mv /tmp/live/bl/t.tmp /tmp/live/bl/t.py; for i in $(seq 1 20); do [ -f /tmp/live/bl/t.out ] && break; sleep 0.5; done; cat /tmp/live/bl/t.out 2>/dev/null || echo 'لا ردّ'; rm -f /tmp/live/bl/t.out)"
+  tail -3 /tmp/live/blender.log | cut -c1-160
+fi
+if [ "$APPS" != "blender" ]; then
+  printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok " + str(Engine.get_version_info().get("string", ""))\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
+  for i in $(seq 1 30); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
+  echo "gd: $(cat /tmp/live/gd/t.out 2>/dev/null || echo 'لا ردّ')"; tail -4 /tmp/live/redot.log | cut -c1-160
+fi
 echo "== الوكيل"
 python3 tools/live/agent.py
 echo "انتهت الجلسة"
