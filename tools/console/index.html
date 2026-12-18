@@ -436,13 +436,13 @@ function openWorkshop(tab0){
  m.innerHTML='<div class="sh"><b>🛠 الورشة</b><button class="ib" data-x aria-label="إغلاق">✕</button></div><div class="tabs" id="wtabs"></div><div class="sb" id="wb"></div>'+
   '<div class="wsay"><select id="wto"><option value="deputy">النائب</option><option value="team">الفريق</option></select><input id="wtx" placeholder="قل للنائب ما رأيت… (مثال: الإضاءة باهتة، عدّلها)"><button class="btn" id="wgo">أرسل</button></div>';
  document.body.appendChild(m);
- var TABS=[['live','👁 مباشر'],['shots','🎮 اللقطات'],['models','🧊 المجسمات'],['audio','🔊 الأصوات'],['tools','⚙ الأدوات']],cur=tab0||'live',wb=m.querySelector('#wb'),timer=0,dead=false,viewTok=0;
+ var TABS=[['live','👁 مباشر'],['inside','🖥 الداخل'],['shots','🎮 اللقطات'],['models','🧊 المجسمات'],['audio','🔊 الأصوات'],['tools','⚙ الأدوات']],cur=tab0||'live',wb=m.querySelector('#wb'),timer=0,dead=false,viewTok=0;
  function close(){dead=true;clearInterval(timer);m.remove()}
  m.querySelector('[data-x]').onclick=close;
  function err(e){toast((e&&e.message)||'خطأ',1)}
  function tabs(){m.querySelector('#wtabs').innerHTML=TABS.map(function(t){return '<button class="tab'+(t[0]===cur?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
   Array.prototype.forEach.call(m.querySelectorAll('[data-t]'),function(b){b.onclick=function(){cur=b.getAttribute('data-t');tabs();draw()}})}
- function draw(){clearInterval(timer);viewTok++;wb.innerHTML='<div class="hint">جارٍ التحميل…</div>';({live:dLive,shots:dShots,models:dModels,audio:dAudio,tools:dTools})[cur]()}
+ function draw(){clearInterval(timer);viewTok++;wb.innerHTML='<div class="hint">جارٍ التحميل…</div>';({live:dLive,inside:dInside,shots:dShots,models:dModels,audio:dAudio,tools:dTools})[cur]()}
  /* إرسال للنائب/الفريق، مع مرفق اختياري */
  function say(text,att,to){var ch=(to||m.querySelector('#wto').value)==='team'?team:main;if(ch.busy){toast('الوكيل مشغول الآن، انتظر ردّه ثم أرسل',1);return Promise.resolve(false)}
   function go(a){if(a){ch.atts.push(a);ch.drawAtts()}ch.ta.value=text;ch.send();toast('أُرسل إلى '+(ch===team?'الفريق':'النائب')+' ✓ — أغلق الورشة لتتابع رده');return true}
@@ -466,6 +466,33 @@ function openWorkshop(tab0){
    Array.prototype.forEach.call(wb.querySelectorAll('[data-can]'),function(b){b.onclick=function(){if(!confirm('إلغاء هذا التشغيل؟'))return;api('ws-cancel',{method:'POST',body:{run:b.getAttribute('data-can')}}).then(function(){toast('طُلب الإلغاء');pull()}).catch(err)}});
    Array.prototype.forEach.call(wb.querySelectorAll('[data-ask]'),function(b){b.onclick=function(){ask('ماذا حصل في التشغيل #'+b.getAttribute('data-ask')+' ('+b.getAttribute('data-n')+')؟ شخّص وأصلح إن لزم.')}})}
   pull();timer=setInterval(function(){if(!document.hidden)pull()},10000)}
+
+ /* ===== الداخل: شاشة Redot وBlender الحيّة (تتحكم بها بيدك والنائب يقودها بالأوامر) ===== */
+ function dInside(){
+  var frameUrl='',st=null;
+  wb.innerHTML='<div id="ist"></div><div id="ifw"></div><div id="ish"></div>';
+  var ist=wb.querySelector('#ist'),ifw=wb.querySelector('#ifw'),ish=wb.querySelector('#ish');
+  function cmd(kind,args,wait){return api('live-cmd',{method:'POST',body:{kind:kind,args:args||{},wait:wait||25000},timeout:60000})}
+  function showShot(r){if(!r||!r.img){toast((r&&(r.err||r.out))||'لا لقطة',1);return}ish.innerHTML='<div class="hint">آخر لقطة</div><img style="width:100%;border-radius:12px" src="data:image/jpeg;base64,'+r.img+'" alt="">'}
+  function paint(j){
+   if(!j.active){frameUrl='';ifw.innerHTML='';ish.innerHTML='';
+    if(j.starting){ist.innerHTML='<div class="card"><b>⏳ جارٍ التجهيز…</b><div class="hint">تُنزَّل الأصول وتُستورد ويُشغَّل المحرك على شاشة افتراضية: 3–10 دقائق (أطول في أول مرة). تابع التقدّم من تبويب «مباشر». تُحدَّث هذه الصفحة وحدها.</div><div class="row"><button class="btn s" id="ix">إلغاء</button></div></div>';ist.querySelector('#ix').onclick=function(){api('live-stop',{method:'POST',body:{}}).then(function(){toast('طُلب الإيقاف')}).catch(err)};return}
+    ist.innerHTML='<div class="card"><b>🖥 الجلسة الحيّة</b><div class="hint">تشغّل Redot وBlender على جهاز في GitHub وتبثّ شاشتهما إليك: تراهما وتتحكم بالفأرة واللمس، والنائب يعمل عليهما أمامك (يكتب، يشغّل، يلتقط الشاشة بعينه). قل له من الشريط أسفل ما تريد.</div>'+
+     '<label class="fld"><span>التطبيقات</span><select id="ia"><option value="both">Redot + Blender</option><option value="redot">Redot فقط (أسرع تجهيزًا)</option><option value="blender">Blender فقط (فوري تقريبًا)</option></select></label>'+
+     '<label class="fld"><span>المدة (دقيقة)</span><select id="im"><option>60</option><option selected>120</option><option>240</option><option>340</option></select></label>'+
+     '<div class="row"><button class="btn" id="ib2">ابدأ الجلسة</button></div></div>';
+    ist.querySelector('#ib2').onclick=function(){var b=this;b.disabled=true;api('live-start',{method:'POST',body:{apps:ist.querySelector('#ia').value,minutes:ist.querySelector('#im').value}}).then(function(){toast('بدأ التجهيز ✓');pull()}).catch(function(e){b.disabled=false;err(e)})};return}
+   var mins=j.until?Math.max(0,Math.round((j.until-Date.now())/60000)):0;
+   ist.innerHTML='<div class="row"><button class="btn s" data-a="redot">🎮 المحرك</button><button class="btn s" data-a="blender">🧱 بلندر</button><button class="btn s" data-a="shot">📷 لقطة</button><button class="btn s" data-a="open">⛶ تبويب</button><button class="btn s" data-a="stop">■ إنهاء</button></div><div class="hint"><span class="dot ok"></span> تعمل · تبقّى ~'+mins+' د · '+esc(j.apps||'')+(j.pending?' · أوامر منتظرة: '+j.pending:'')+'</div>';
+   var u=j.url+'/vnc.html?autoconnect=1&resize=scale&reconnect=1&reconnect_delay=1500&password='+encodeURIComponent(j.pw||'');
+   if(frameUrl!==u){frameUrl=u;ifw.innerHTML='<iframe id="ifr" src="'+esc(u)+'" allow="clipboard-read; clipboard-write; fullscreen" style="width:100%;height:62vh;border:1px solid var(--ln);border-radius:14px;background:#000"></iframe>'}
+   Array.prototype.forEach.call(ist.querySelectorAll('[data-a]'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');
+    if(a==='redot'||a==='blender'){cmd('app',{name:a,action:'focus'},15000).then(function(r){if(!r.ok)toast(r.err||r.out,1)}).catch(err)}
+    else if(a==='shot'){b.disabled=true;cmd('shot',{width:1000},30000).then(function(r){b.disabled=false;showShot(r)}).catch(function(e){b.disabled=false;err(e)})}
+    else if(a==='open'){window.open(u,'_blank')}
+    else if(a==='stop'){if(confirm('إنهاء الجلسة؟ (تُفقد أي تعديلات لم تُرفع)'))api('live-stop',{method:'POST',body:{}}).then(function(){toast('طُلب الإنهاء');frameUrl='';pull()}).catch(err)}}})}
+  function pull(){if(dead||cur!=='inside')return;api('live-state',{timeout:20000}).then(function(j){if(!dead&&cur==='inside')paint(j)}).catch(function(e){ist.innerHTML='<div class="hint" style="color:var(--er)">'+esc(e.message)+'</div>'})}
+  pull();timer=setInterval(function(){if(!document.hidden)pull()},4000)}
  /* ===== اللقطات ===== */
  function dShots(){api('ws-shots',{timeout:30000}).then(function(j){
    var h='<div class="row"><button class="btn" id="rnd">▶ شغّل الرسم الآن</button><button class="btn s" id="rf">تحديث</button></div><div class="hint">لقطات اللعبة من آخر رسم في CI. اضغط لقطة لتكبيرها، ومقارنتها بنسخ أقدم، أو لتعليق ما لم يعجبك للنائب وهو ينظر إليها.</div>';

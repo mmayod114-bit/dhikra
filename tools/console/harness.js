@@ -79,6 +79,7 @@ function mkWorld(opts = {}) {
       if (p.match(/\/repos\/[^/]+\/[^/]+\/issues$/) && method === 'GET') return json([]);
       return json({ message: 'no mock ' + method + ' ' + p }, 404);
     }
+    if (url.startsWith('https://jwks.test/')) return json({ keys: w.jwks || [] });
     if (url.startsWith('https://api.svc.test/')) { w.svcCalls = (w.svcCalls || []).concat([{ url, method, auth: (init.headers || {}).Authorization, body: init.body }]); return json({ echo: (init.headers || {}).Authorization || 'none', ok: true }); }
     if (url.startsWith('https://example.com/')) return new Response('<html><script>x</script><p>مرحبا</p></html>', { headers: { 'content-type': 'text/html' } });
     throw new Error('شبكة غير مسموحة في الاختبار: ' + url);

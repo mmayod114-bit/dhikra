@@ -417,6 +417,115 @@ const consoleRoute = (() => {
     return fail('مسار الورشة مجهول', 404);
   }
 
+  // ---------- الجلسة الحيّة: المحرك وبلندر من الداخل (شاشة تُبثّ + أوامر يقودها النائب) ----------
+  const LIVE_AUD = 'zaytouna-console', LIVE_WF = 'live_session.yml', OIDC_ISS = 'https://token.actions.githubusercontent.com';
+  const lvGet = async (env, k) => { const v = await kvGet(env, k); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  const lvSet = (env, k, o) => kvSet(env, k, JSON.stringify(o));
+  const unb64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); return fromB64(s + '==='.slice((s.length + 3) % 4)); };
+  // يتحقق من هوية تشغيل GitHub Actions عبر OIDC (توقيع RS256 + المستودع + الفرع + السير) — بلا أسرار مشتركة
+  async function verifyOidc(env, jwt, repo) {
+    const p = String(jwt || '').split('.'); if (p.length !== 3) throw new Error('رمز الهوية غير صالح');
+    let hd, cl; try { hd = JSON.parse(b64u8(p[0].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p[0].length + 3) % 4))); cl = JSON.parse(b64u8(p[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p[1].length + 3) % 4))); } catch (e) { throw new Error('رمز الهوية تالف'); }
+    if (hd.alg !== 'RS256' || !hd.kid) throw new Error('خوارزمية غير مدعومة');
+    const findKey = async force => {
+      let o = force ? null : await lvGet(env, 'live_jwks');
+      if (!o || now() - o.t > 6 * 3600000) { const r = await fetch(env.LIVE_JWKS_URL || (OIDC_ISS + '/.well-known/jwks'), { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('تعذّر جلب مفاتيح GitHub ' + r.status); o = { t: now(), keys: (await r.json()).keys || [] }; await lvSet(env, 'live_jwks', o); }
+      return o.keys.find(k => k.kid === hd.kid);
+    };
+    let jwk = await findKey(false); if (!jwk) jwk = await findKey(true); if (!jwk) throw new Error('مفتاح التوقيع غير معروف');
+    const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(p[2]), te.encode(p[0] + '.' + p[1])))) throw new Error('توقيع الهوية خاطئ');
+    const t = Math.floor(now() / 1000);
+    if (cl.iss !== OIDC_ISS) throw new Error('جهة الإصدار خاطئة');
+    if (cl.aud !== LIVE_AUD) throw new Error('الجمهور خاطئ');
+    if (!cl.exp || cl.exp < t - 30) throw new Error('انتهت صلاحية الرمز');
+    if (cl.nbf && cl.nbf > t + 60) throw new Error('الرمز لم يبدأ بعد');
+    if (cl.repository !== repo) throw new Error('مستودع غير مطابق');
+    if (cl.ref !== 'refs/heads/main') throw new Error('فرع غير مسموح');
+    if (!String(cl.job_workflow_ref || '').startsWith(repo + '/.github/workflows/' + LIVE_WF + '@')) throw new Error('سير عمل غير مسموح');
+    return cl;
+  }
+  const LIVE_KINDS = ['shot', 'sh', 'xdo', 'write', 'gd', 'blender', 'push', 'app', 'read'];
+  const PROTECTED = /^(\.git\/|\.github\/workflows\/live_session\.yml$|mirage\/assets\/|mirage\/\.godot\/|tools\/live\/)/;
+  function cleanCmd(kind, a) {
+    a = a || {}; const o = {};
+    if (LIVE_KINDS.indexOf(kind) < 0) throw new Error('نوع أمر غير معروف: ' + kind + ' (المتاح: ' + LIVE_KINDS.join(', ') + ')');
+    const str = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n);
+    if (kind === 'shot') { o.width = Math.min(Math.max(parseInt(a.width, 10) || 1000, 400), 1600); }
+    if (kind === 'sh') { o.cmd = str(a.cmd, 4000); if (!o.cmd.trim()) throw new Error('cmd مطلوب'); o.timeout = Math.min(Math.max(parseInt(a.timeout, 10) || 60, 3), 170); }
+    if (kind === 'xdo') { o.args = str(a.args, 400); if (!o.args.trim()) throw new Error('args مطلوب (مثل: key ctrl+s)'); }
+    if (kind === 'write') {
+      o.path = pathOf(a.path); if (PROTECTED.test(o.path)) throw new Error('مسار محمي: ' + o.path);
+      o.content = str(a.content, 300000); if (a.content === undefined) throw new Error('content مطلوب');
+    }
+    if (kind === 'read') { o.path = pathOf(a.path); }
+    if (kind === 'gd' || kind === 'blender') { o.code = str(a.code, 60000); if (!o.code.trim()) throw new Error('code مطلوب'); }
+    if (kind === 'push') {
+      o.message = str(a.message || 'تعديلات الجلسة الحيّة', 200); o.paths = (Array.isArray(a.paths) ? a.paths : []).slice(0, 60).map(x => pathOf(x));
+      if (!o.paths.length) throw new Error('paths مطلوبة'); for (const x of o.paths) if (PROTECTED.test(x)) throw new Error('مسار محمي: ' + x);
+    }
+    if (kind === 'app') { o.name = /^(redot|blender)$/.test(a.name) ? a.name : 'redot'; o.action = /^(focus|restart|open)$/.test(a.action) ? a.action : 'focus'; o.file = a.file ? pathOf(a.file) : ''; }
+    return o;
+  }
+  const liveAlive = s => !!(s && s.tok && now() - (s.seen || 0) < 45000 && !s.ended);
+  async function liveEnqueue(env, kind, args) {
+    const s = await lvGet(env, 'live_sess'); if (!liveAlive(s)) throw new Error('لا توجد جلسة حيّة تعمل. ابدأها من «الورشة ← 🖥 الداخل» أو بأداة live_start.');
+    const cmd = { id: rid(), kind, args: cleanCmd(kind, args), t: now() };
+    const qq = (await lvGet(env, 'live_q')) || []; qq.push(cmd); await lvSet(env, 'live_q', qq.slice(-20)); return cmd.id;
+  }
+  async function liveWait(c, id, ms) {
+    const end = now() + ms;
+    for (;;) {
+      const r = await lvGet(c.env, 'live_r:' + id); if (r) return r;
+      if (now() >= end) return null;
+      if (c.bud && c.bud.n + 3 > c.bud.max) return null;
+      spend(c, 1); await new Promise(res => setTimeout(res, 1200));
+    }
+  }
+  async function liveDo(c, kind, args, waitMs) {
+    const id = await liveEnqueue(c.env, kind, args);
+    const r = await liveWait(c, id, waitMs === undefined ? 25000 : waitMs);
+    return r ? Object.assign({ id }, r) : { id, pending: true, out: 'الأمر أُرسل ولم تصل نتيجته بعد؛ اطلبها لاحقًا بـ live_result' };
+  }
+  async function liveState(env) {
+    const s = await lvGet(env, 'live_sess'); const qq = (await lvGet(env, 'live_q')) || [];
+    if (!s) return { active: false };
+    return { active: liveAlive(s), starting: !!s.starting && !s.tok, url: s.url || '', pw: s.pw || '', apps: s.apps || '', started: s.started, seen: s.seen, run: s.run, until: s.until, pending: qq.length, ended: !!s.ended };
+  }
+  // نقاط نهاية المشغّل (الجهاز الافتراضي على GitHub): مصادقتها OIDC ثم رمز جلسة قصير العمر
+  async function liveRunner(req, env, sub) {
+    if (req.method !== 'POST') return fail('POST فقط', 405);
+    await ensure(env);
+    const b = await req.json().catch(() => null); if (!b) return fail('جسم غير صالح');
+    if (sub === 'hello') {
+      const cl = await verifyOidc(env, b.jwt, DEF_REPO).catch(e => { throw new Error('رُفض: ' + msgOf(e)); });
+      const url = String(b.url || '').slice(0, 300); if (!/^https:\/\/[a-z0-9.-]+\.trycloudflare\.com(\/|$)/.test(url)) return fail('رابط البث غير مقبول');
+      const tok = rid() + rid() + rid();
+      const mins = Math.min(Math.max(parseInt(b.minutes, 10) || 120, 5), 340);
+      await lvSet(env, 'live_sess', { tok, url, pw: String(b.pw || '').slice(0, 40), apps: String(b.apps || '').slice(0, 40), run: cl.run_id, started: now(), seen: now(), until: now() + mins * 60000 });
+      await lvSet(env, 'live_q', []); return jres({ tok, poll_ms: 1500 });
+    }
+    const s = await lvGet(env, 'live_sess'), tk = req.headers.get('x-live') || '';
+    if (!s || !s.tok || tk.length < 20 || tk !== s.tok) return fail('جلسة غير معروفة', 401);
+    if (sub === 'poll') {
+      const qq = (await lvGet(env, 'live_q')) || [];
+      s.seen = now(); if (b.apps) s.apps = String(b.apps).slice(0, 40);
+      await lvSet(env, 'live_sess', s);
+      if (qq.length) await lvSet(env, 'live_q', []);
+      return jres({ cmds: qq, stop: !!s.stop, active: qq.length > 0 });
+    }
+    if (sub === 'result') {
+      const id = String(b.id || '').replace(/[^a-z0-9]/g, '').slice(0, 20); if (!id) return fail('id مطلوب');
+      const r = { ok: !!b.ok, out: String(b.out || '').slice(0, 9000), err: String(b.err || '').slice(0, 2000), t: now() };
+      if (b.img && String(b.img).length < 1200000) r.img = String(b.img);
+      await lvSet(env, 'live_r:' + id, r);
+      const ids = ((await lvGet(env, 'live_rids')) || []).concat([id]); while (ids.length > 10) await q(env, 'DELETE FROM console_kv WHERE k=?', 'live_r:' + ids.shift()).run();
+      await lvSet(env, 'live_rids', ids); return jres({ ok: true });
+    }
+    if (sub === 'bye') { s.ended = true; s.seen = 0; await lvSet(env, 'live_sess', s); return jres({ ok: true }); }
+    return fail('مجهول', 404);
+  }
+
   async function geminiCheck(c, opt) {
     const env = c.env, pairs = geminiKeyPairs(env), health = await loadHealth(env);
     if (opt && opt.reset) { try { await kvSet(env, 'gem_health', '{}'); await kvSet(env, 'gem_models', ''); modelCache.delete('list'); } catch (e) { /* تابع */ } for (const k of Object.keys(health)) delete health[k]; }
@@ -577,6 +686,10 @@ const consoleRoute = (() => {
     { name: 'skill_save', description: 'ينشئ مهارة جديدة أو يحدّثها (تعليمات قابلة لإعادة الاستعمال).', parameters: O({ name: S('اسم المهارة'), body: S('نص المهارة'), descr: S('وصف قصير') }, ['name', 'body']) },
     { name: 'api_call', description: 'يستدعي واجهة API خارجية مربوطة من الاستوديو بالاسم (الأسرار تُضاف تلقائيًا).', parameters: O({ connector: S('اسم الربط'), method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مسار يبدأ بـ /'), query: { type: 'OBJECT', description: 'معاملات الاستعلام', properties: {} }, body: S('جسم JSON كنص') }, ['connector', 'path']), ro: 1 },
     { name: 'gemini_status', description: 'يفحص مفاتيح Gemini (صالحة؟ حصة؟) والنماذج الموقوفة مؤقتًا.', parameters: O({ deep: { type: 'BOOLEAN' } }), ro: 1 },
+    { name: 'live_status', description: 'حالة الجلسة الحيّة (شاشة Redot وBlender على GitHub): هل تعمل وكم أمرًا ينتظر.', parameters: O({}), ro: 1 },
+    { name: 'live_shot', description: 'لقطة للشاشة الحيّة الآن (ترى المحرك/بلندر كما يراهما المستخدم). استعملها بعد كل تعديل لتتحقق بعينك.', parameters: O({ width: { type: 'INTEGER', description: '400-1600' } }), ro: 1 },
+    { name: 'live_start', description: 'يبدأ جلسة حيّة (يشغّل Redot وBlender على شاشة يراها المستخدم). تستغرق عدة دقائق للتجهيز؛ افحص live_status.', parameters: O({ apps: { type: 'STRING', description: 'redot | blender | both' }, minutes: { type: 'INTEGER' } }) },
+    { name: 'live_do', description: 'ينفّذ أمرًا داخل الجلسة الحيّة. kind: sh (cmd,timeout) | write (path,content) | read (path) | gd (code: سكربت GDScript فيه func run(ed) يُنفَّذ داخل محرر Redot المفتوح) | blender (code: بايثون يُنفَّذ داخل نافذة Blender المفتوحة، ضع النتيجة في result) | xdo (args لـxdotool مثل \'key ctrl+s\') | app (name: redot|blender, action: focus|restart|open, file) | push (paths[], message) يرفع الملفات للمستودع. المستخدم يرى كل شيء مباشرة.', parameters: O({ kind: S('نوع الأمر'), cmd: S('لـsh'), timeout: { type: 'INTEGER' }, path: S('لـwrite/read'), content: S('لـwrite'), code: S('لـgd/blender'), args: S('لـxdo'), name: S('لـapp'), action: S('لـapp'), file: S('لـapp'), paths: { type: 'ARRAY', items: { type: 'STRING' } }, message: S('لـpush') }, ['kind']) },
     { name: 'gh_repos', description: 'يسرد مستودعات الحساب.', parameters: O({}), ro: 1 },
     { name: 'gh_api', description: 'استدعاء GitHub REST مباشر (للحالات غير المغطاة). ممنوع: حذف/نقل المستودع، المتعاونون، الأسرار، المفاتيح، الخطافات.', parameters: O({ method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مثل /repos/o/r/issues'), body: { type: 'OBJECT', description: 'جسم JSON', properties: {} } }, ['method', 'path']) },
     { name: 'web_fetch', description: 'يقرأ صفحة ويب عامة (https) نصيًا.', parameters: O({ url: S('رابط https') }, ['url']), ro: 1 },
@@ -711,6 +824,20 @@ const consoleRoute = (() => {
         if (buf.length > 7000000) throw new Error('الصورة أكبر من 7MB');
         if (sink) sink.push({ inlineData: { mimeType: mime, data: toB64(buf) }, note: p });
         return { ok: true, image: p, repo, size: buf.length, ref: a.ref || '' };
+      }
+      case 'live_status': { const st = await liveState(c.env); return Object.assign({}, st, { url: undefined, pw: undefined }); }
+      case 'live_start': {
+        const st = await liveState(c.env); if (st.active) return { ok: true, already: true };
+        const apps = /^(redot|blender|both)$/.test(a.apps) ? a.apps : 'both', minutes = Math.min(Math.max(parseInt(a.minutes, 10) || 120, 10), 340);
+        const r = await gh(c, 'POST', `/repos/${DEF_REPO}/actions/workflows/${LIVE_WF}/dispatches`, { ref: 'main', inputs: { apps, minutes: String(minutes) } });
+        if (r.status !== 204) throw new Error('GitHub ' + r.status + ' — ' + (await r.text()).slice(0, 200));
+        await lvSet(c.env, 'live_sess', { starting: true, started: now(), seen: 0, apps }); return { ok: true, note: 'بدأ التجهيز (3-8 دقائق). افحص live_status لاحقًا.' };
+      }
+      case 'live_shot': case 'live_do': {
+        const kind = name === 'live_shot' ? 'shot' : String(a.kind || '');
+        const r = await liveDo(c, kind, name === 'live_shot' ? { width: a.width } : a, kind === 'shot' ? 30000 : (kind === 'sh' ? 40000 : 28000));
+        if (r.img && sink) sink.push({ inlineData: { mimeType: 'image/jpeg', data: r.img }, note: 'live-shot' });
+        return { id: r.id, ok: r.ok, out: r.out, err: r.err, pending: r.pending, image: !!r.img };
       }
       case 'memory_save': { const id = await memAdd(c.env, { text: a.text, cat: a.cat, pin: a.pin }); return { ok: true, id }; }
       case 'memory_search': return { items: (await memList(c.env, a.query, a.cat, 40)).map(r => ({ id: r.id, cat: r.cat, text: r.text, pin: !!r.pin })) };
@@ -1038,6 +1165,25 @@ const consoleRoute = (() => {
       return jres({ runs: (j.workflow_runs || []).map(r => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, at: r.created_at, title: String(r.display_title || '').slice(0, 60) })) });
     }
     // ============ الورشة (مشاهدة العمل + اللقطات + المجسمات + الأصوات + الأدوات) ============
+    if (sub === 'live-state') return jres(await liveState(env));
+    if (sub === 'live-start' && m === 'POST') {
+      const b = await req.json().catch(() => ({})); const st = await liveState(env); if (st.active) return jres({ ok: true, already: true });
+      const apps = /^(redot|blender|both)$/.test(b.apps) ? b.apps : 'both', minutes = Math.min(Math.max(parseInt(b.minutes, 10) || 120, 10), 340);
+      const r = await gh(c, 'POST', `/repos/${DEF_REPO}/actions/workflows/${LIVE_WF}/dispatches`, { ref: 'main', inputs: { apps, minutes: String(minutes) } });
+      if (r.status !== 204) return fail('GitHub ' + r.status + ' — ' + (await r.text()).slice(0, 200), 502);
+      await lvSet(env, 'live_sess', { starting: true, started: now(), seen: 0, apps }); return jres({ ok: true });
+    }
+    if (sub === 'live-stop' && m === 'POST') {
+      const s = await lvGet(env, 'live_sess'); if (!s) return jres({ ok: true });
+      s.stop = true; await lvSet(env, 'live_sess', s);
+      if (s.run && c.tok) { try { await gh(c, 'POST', `/repos/${DEF_REPO}/actions/runs/${parseInt(s.run, 10)}/cancel`); } catch (e) { /* المشغّل سيتوقف بنفسه */ } }
+      return jres({ ok: true });
+    }
+    if (sub === 'live-cmd' && m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      try { return jres(await liveDo(c, String(b.kind || ''), b.args || {}, Math.min(parseInt(b.wait, 10) || 25000, 40000))); } catch (e) { return fail(msgOf(e)); }
+    }
+    if (sub === 'live-result') { const r = await lvGet(env, 'live_r:' + String(url.searchParams.get('id') || '').replace(/[^a-z0-9]/g, '')); return jres(r || { pending: true }); }
     if (sub.indexOf('ws-') === 0) { try { return await workshop(c, sub, m, url, req); } catch (e) { if (e && e.wait) return fail('ميزانية الطلبات انتهت، أعد المحاولة بعد لحظات', 429); return fail(msgOf(e), 502); } }
     if (sub === 'raw' && m === 'GET') {
       const repo = url.searchParams.get('repo') || DEF_REPO, p = pathOf(url.searchParams.get('path')), ref = url.searchParams.get('ref') || '';
@@ -1151,6 +1297,7 @@ const consoleRoute = (() => {
         if (!env.CONSOLE_KEY) return new Response(SETUP, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
         return new Response(CONSOLE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
       }
+      if (path.startsWith('/console/live/')) { try { return await liveRunner(req, env, path.slice('/console/live/'.length)); } catch (e) { return fail(msgOf(e), 403); } }
       if (!path.startsWith('/console/api/')) return new Response('not found', { status: 404 });
       const st = await authState(req, env);
       if (st === 'nokey') return fail('CONSOLE_KEY غير مضبوط في أسرار الـWorker', 503);

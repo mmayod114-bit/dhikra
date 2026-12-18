@@ -347,5 +347,46 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     assert.equal((await call(env, ctxOf(), 'GET', '/console/api/raw?path=mirage/main.gd')).status, 415);
     r = await g('ws-runlog?run=5'); assert.equal(r.s, 200); assert.ok(/boom/.test(r.j.text));
   });
+  await T('الجلسة الحيّة: OIDC حقيقي (RS256)، أوامر، نتائج، رفض المزوّر', async () => {
+    const crypto = require('crypto');
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = Object.assign(publicKey.export({ format: 'jwk' }), { kid: 'k1', alg: 'RS256' });
+    const b64u = x => Buffer.from(x).toString('base64url');
+    const mk = (over = {}, key = privateKey) => {
+      const cl = Object.assign({ iss: 'https://token.actions.githubusercontent.com', aud: 'zaytouna-console', exp: Math.floor(Date.now() / 1000) + 600, repository: 'mmayod114-bit/dhikra', ref: 'refs/heads/main', job_workflow_ref: 'mmayod114-bit/dhikra/.github/workflows/live_session.yml@refs/heads/main', run_id: '777' }, over);
+      const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64u(JSON.stringify(cl));
+      return h + '.' + crypto.sign('sha256', Buffer.from(h), key).toString('base64url');
+    };
+    const w = mkWorld(); w.jwks = [jwk]; globalThis.fetch = w.fetch; const env = mkEnv({ LIVE_JWKS_URL: 'https://jwks.test/keys' });
+    const hello = (jwt, url) => call(env, ctxOf(), 'POST', '/console/live/hello', { jwt, url: url || 'https://abc-def.trycloudflare.com', pw: 'pw123456', apps: 'both', minutes: 60 });
+    const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+    for (const bad of [mk({ repository: 'evil/x' }), mk({ aud: 'x' }), mk({ ref: 'refs/heads/dev' }), mk({ exp: 1 }), mk({ job_workflow_ref: 'mmayod114-bit/dhikra/.github/workflows/ai_team.yml@refs/heads/main' }), mk({}, other), 'a.b.c']) assert.equal((await hello(bad)).status, 403);
+    assert.equal((await hello(mk(), 'https://evil.example.com')).status, 400);
+    assert.equal((await call(env, ctxOf(), 'POST', '/console/live/poll', {}, { 'x-live': 'x'.repeat(30) })).status, 401);
+    const hr = await hello(mk()); assert.equal(hr.status, 200); const { tok } = await hr.json(); assert.ok(tok.length > 20);
+    const g = async (m, pth, b, hd) => { const r = await call(env, ctxOf(), m, pth, b, hd); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+    let st = await g('GET', '/console/api/live-state'); assert.equal(st.j.active, true); assert.equal(st.j.url, 'https://abc-def.trycloudflare.com'); assert.equal(st.j.pw, 'pw123456');
+    // أمر محمي يُرفض، وأمر سليم يُرسل
+    assert.equal((await g('POST', '/console/api/live-cmd', { kind: 'write', args: { path: 'mirage/assets/x.glb', content: 'a' } })).s, 400);
+    assert.equal((await g('POST', '/console/api/live-cmd', { kind: 'write', args: { path: '../x', content: 'a' } })).s, 400);
+    assert.equal((await g('POST', '/console/api/live-cmd', { kind: 'rm' })).s, 400);
+    const sent = await g('POST', '/console/api/live-cmd', { kind: 'sh', args: { cmd: 'echo hi' }, wait: 1 }); assert.equal(sent.j.pending, true);
+    const poll = await g('POST', '/console/live/poll', {}, { 'x-live': tok }); assert.equal(poll.j.cmds.length, 1); assert.equal(poll.j.cmds[0].args.cmd, 'echo hi');
+    assert.equal((await g('POST', '/console/live/poll', {}, { 'x-live': tok })).j.cmds.length, 0);
+    await g('POST', '/console/live/result', { id: poll.j.cmds[0].id, ok: true, out: 'hi\n', img: 'QUJD' }, { 'x-live': tok });
+    const rr = await g('GET', '/console/api/live-result?id=' + poll.j.cmds[0].id); assert.equal(rr.j.out, 'hi\n'); assert.equal(rr.j.img, 'QUJD');
+    // الأداة عبر النائب: لقطة تعود صورة للنموذج
+    const t = consoleRoute._t; const c = { env, tok: 'x', repo: 'mmayod114-bit/dhikra', bud: { n: 0, max: 40 } };
+    const pr = t.runTool(c, 'live_shot', { width: 800 }, []);
+    await new Promise(r => setTimeout(r, 300));
+    const p2 = await g('POST', '/console/live/poll', {}, { 'x-live': tok }); assert.equal(p2.j.cmds[0].kind, 'shot'); assert.equal(p2.j.cmds[0].args.width, 800);
+    await g('POST', '/console/live/result', { id: p2.j.cmds[0].id, ok: true, out: 'لقطة', img: 'SU1H' }, { 'x-live': tok });
+    const sink = []; const pr2 = t.runTool(c, 'live_shot', {}, sink); await new Promise(r => setTimeout(r, 300));
+    const p3 = await g('POST', '/console/live/poll', {}, { 'x-live': tok }); await g('POST', '/console/live/result', { id: p3.j.cmds[0].id, ok: true, out: 'x', img: 'SU1H' }, { 'x-live': tok });
+    const out2 = await pr2; assert.equal(sink.length, 1); assert.equal(sink[0].inlineData.mimeType, 'image/jpeg'); assert.equal(out2.image, true); await pr;
+    // إنهاء
+    await g('POST', '/console/live/bye', {}, { 'x-live': tok }); st = await g('GET', '/console/api/live-state'); assert.equal(st.j.active, false);
+    assert.equal((await g('POST', '/console/api/live-cmd', { kind: 'sh', args: { cmd: 'x' } })).s, 400);
+  });
   console.log(process.exitCode ? 'فشل بعض الاختبارات' : 'نجحت كل الاختبارات (' + pass + ')');
 })();

@@ -58,6 +58,7 @@ const srv = http.createServer(async (rq, rs) => {
   // الورشة
   await pg.route('**/cdn.jsdelivr.net/**', r => r.abort());
   await pg.click('#bWork'); await pg.waitForSelector('.sheet .card >> text=mirage_render', { timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_live.png' });
+  await pg.click('.tab >> text=الداخل'); await pg.waitForSelector('#ib2', { timeout: 8000 }); await pg.waitForTimeout(400); await pg.screenshot({ path: '/tmp/ui_work_inside.png' });
   await pg.click('.tab >> text=اللقطات'); await pg.waitForSelector('.gi', { timeout: 8000 }); await pg.waitForSelector('.gi img[src^=blob]', { state: 'attached', timeout: 8000 });
   await pg.click('.gi'); await pg.waitForSelector('#sn', { timeout: 6000 }); await pg.waitForSelector('#hs option >> nth=1', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_shot.png' });
   await pg.click('.sheet[style] [data-x]');
