@@ -274,6 +274,10 @@ func _btns() -> Dictionary:
 		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
+		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
+		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
+		"left":  [Vector2(70,  s.y - 120), 35.0, "◀"],
+		"right": [Vector2(250, s.y - 120), 35.0, "▶"],
 	}
 	if ctx_idx >= 0:
 		d["ctx"] = [Vector2(s.x - 225, s.y - 175), 48.0, String(inter[ctx_idx][4])]
@@ -285,14 +289,16 @@ func _draw_ui() -> void:
 	for k in b:
 		var d: Array = b[k]
 		var main: bool = k == "ctx"
+		var is_move := k in ["up", "down", "left", "right"]
 		var pr: float = float(pressed.get(k, 0.0))
 		if pr > 0.0:
 			pressed[k] = maxf(0.0, pr - 0.016)
 			ui.queue_redraw()
 		d = [d[0], d[1] * (1.0 - 0.1 * clampf(pr / 0.14, 0.0, 1.0)), d[2]]
-		ui.draw_circle(d[0], d[1], Color(1.0, 0.82, 0.25, 0.92) if main else Color(0.05, 0.07, 0.1, 0.38))
-		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95), 2.0, true)
-		ui.draw_string(font, d[0] + Vector2(-d[1], 7), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 19, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
+		var col := Color(1.0, 0.82, 0.25, 0.92) if main else (Color(1,1,1,0.2) if is_move else Color(0.05, 0.07, 0.1, 0.38))
+		ui.draw_circle(d[0], d[1], col)
+		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.4) if is_move else (Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95)), 2.0, true)
+		ui.draw_string(font, d[0] + Vector2(-d[1], 10 if is_move else 7), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 24 if is_move else 19, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
 	if dash_cd > 0.0 and b.has("dash"):
 		var dd: Array = b["dash"]
 		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
