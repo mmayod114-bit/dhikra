@@ -67,7 +67,15 @@ sleep 8
 echo "== فحص ذاتي"
 python3 -m pip install -q pillow 2>/dev/null || true
 sleep 12
-echo "نفق /vnc.html -> HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$LIVE_URL/vnc.html")"
+echo "اتصالات النفق المسجّلة: $(grep -c 'Registered tunnel connection' /tmp/live/cf.log)"
+CODE=000
+for i in $(seq 1 20); do
+  CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$LIVE_URL/vnc.html")"
+  [ "$CODE" = 200 ] && break
+  sleep 5
+done
+echo "نفق /vnc.html -> HTTP $CODE (محاولات: $i)"
+WSC="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://localhost:6080/vnc.html)"; echo "محلي noVNC -> HTTP $WSC"
 if ffmpeg -y -loglevel error -f x11grab -i :99 -frames:v 1 /tmp/live/self.png 2>/dev/null; then
   python3 - <<'PY'
 try:
