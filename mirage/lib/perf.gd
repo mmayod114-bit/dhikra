@@ -17,13 +17,13 @@ static func apply(root: Node) -> Dictionary:
 		# ضبط مدى الرؤية التنازلي الحاد للهاتف مع التلاشي الذاتي الفائق
 		var r := 0.0
 		if sz < 1.2:
-			r = 38.0
+			r = 32.0
 		elif sz < 4.0:
-			r = 85.0
+			r = 75.0
 		elif sz < 12.0:
-			r = 160.0
+			r = 140.0
 		elif sz < 30.0:
-			r = 280.0
+			r = 240.0
 			
 		if r > 0.0 and (g.visibility_range_end <= 0.0 or g.visibility_range_end > r):
 			g.visibility_range_end = r
@@ -32,7 +32,7 @@ static func apply(root: Node) -> Dictionary:
 			st["ranged"] += 1
 			
 		# تعطيل إلقاء الظلال للأجسام غير الرئيسية لتوفير كلفة المعالج والذاكرة
-		if sz < 3.5 and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		if sz < 4.5 and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			st["noshadow"] += 1
 			
@@ -40,8 +40,7 @@ static func apply(root: Node) -> Dictionary:
 		var o := l as OmniLight3D
 		o.shadow_enabled = false
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 25.0
-		o.distance_fade_length = 10.0
+		o.distance_fade_begin = 20.0
+		o.distance_fade_length = 8.0
 		st["lights"] += 1
-		
 	return st
