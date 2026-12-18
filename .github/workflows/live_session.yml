@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 30
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/cache@v4
         if: inputs.apps != 'blender'

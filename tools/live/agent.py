@@ -166,7 +166,7 @@ def handle(c):
         if not ok:
             return {"ok": False, "err": "لا تغييرات أو فشل الالتزام: " + out}
         url = "https://x-access-token:%s@github.com/%s.git" % (GHT, GH_REPO)
-        ok, out, _ = run("git pull -q --rebase --autostash %s main && git push -q %s HEAD:main" % (shlex.quote(url), shlex.quote(url)), 150)
+        ok, out, _ = run("git fetch -q --depth=60 %s main && git rebase -q --autostash FETCH_HEAD && git push -q %s HEAD:main" % (shlex.quote(url), shlex.quote(url)), 150)
         return {"ok": ok, "out": out if not ok else "رُفع: " + ", ".join(paths)}
     return {"ok": False, "err": "نوع غير معروف " + str(k)}
 
