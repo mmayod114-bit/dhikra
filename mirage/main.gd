@@ -372,6 +372,14 @@ func _press(k: String) -> void:
 		_grapple()
 	elif k == "ctx":
 		_interact()
+	elif k == "up":
+		in_vec.y = 1.0
+	elif k == "down":
+		in_vec.y = -1.0
+	elif k == "left":
+		in_vec.x = -1.0
+	elif k == "right":
+		in_vec.x = 1.0
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
