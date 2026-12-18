@@ -333,6 +333,7 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     assert.equal((await g('ws-ls?path=' + encodeURIComponent('.github'))).s, 400);   // خارج النطاق
     assert.equal((await g('ws-ls?path=' + encodeURIComponent('mirage/../x'))).s, 502);
     r = await g('ws-history?path=ci_out/r_a.png'); assert.equal(r.j.commits.length, 2);
+    r = await g('ws-ph'); assert.deepEqual(r.j.items.map(x => x.id), ['barrel_02', 'rock_01']);
     r = await g('ws-workflows'); assert.equal(r.j.workflows[0].file, 'decimate.yml');
     r = await g('ws-wfinputs?file=voice_lab.yml'); assert.equal(r.j.inputs.length, 3); assert.equal(r.j.inputs[0].required, true); assert.deepEqual(r.j.inputs[1].options, ['Charon', 'Orus']); assert.equal(r.j.inputs[2].default, '1');
     assert.equal((await g('ws-wfinputs?file=' + encodeURIComponent('../x.yml'))).s, 400);

@@ -383,6 +383,18 @@ const consoleRoute = (() => {
       if (t && t.text) { try { const a = JSON.parse(t.text); if (Array.isArray(a)) items = a.slice(-60).map(x => ({ file: String(x.file || '').replace(/[^A-Za-z0-9_.-]/g, ''), voice: String(x.voice || ''), style: String(x.style || '').slice(0, 120), text: String(x.text || '').slice(0, 400), at: +x.at || 0 })).filter(x => x.file); } catch (e) { /* فهرس تالف */ } }
       return jres({ items });
     }
+    if (sub === 'ws-ph') {
+      return jres(await wsMemo('ph|' + repo, 300000, async () => {
+        const items = [];
+        for (let pg = 1; pg <= 1; pg++) {
+          const rel = await ghJson(c, 'GET', `/repos/${repo}/releases/tags/assetsph`, undefined, [404]);
+          if (!rel || !Array.isArray(rel.assets)) break;
+          for (const x of rel.assets) if (/^[A-Za-z0-9_.-]+\.zip$/.test(x.name)) items.push({ id: x.name.replace(/\.zip$/, ''), size: x.size });
+          break;   // الإصدار يرجع حتى 1000 أصل في مصفوفة واحدة
+        }
+        items.sort((a, b) => a.id < b.id ? -1 : 1); return { items };
+      }));
+    }
     if (sub === 'ws-workflows') {
       return jres(await wsMemo('wfs|' + repo, 60000, async () => {
         const j = await ghJson(c, 'GET', `/repos/${repo}/actions/workflows?per_page=100`);

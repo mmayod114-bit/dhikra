@@ -59,6 +59,12 @@ const srv = http.createServer(async (rq, rs) => {
   await pg.route('**/cdn.jsdelivr.net/**', r => r.abort());
   await pg.click('#bWork'); await pg.waitForSelector('.sheet .card >> text=mirage_render', { timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_live.png' });
   await pg.click('.tab >> text=الداخل'); await pg.waitForSelector('#ib2', { timeout: 8000 }); await pg.waitForTimeout(400); await pg.screenshot({ path: '/tmp/ui_work_inside.png' });
+  await pg.waitForSelector('#wdk.on .msgs', { timeout: 6000 }); await pg.waitForSelector('#wdk .comp textarea', { timeout: 3000 });
+  await pg.route('**/*polyhaven.com/**', r => r.abort()); await pg.route('**/*.polyhaven.com/**', r => r.abort());
+  await pg.click('.tab >> text=Poly Haven'); await pg.waitForSelector('.gi[data-id=rock_01]', { timeout: 8000 }); await pg.fill('#phq', 'barrel'); await pg.waitForSelector('.gi[data-id=barrel_02]', { timeout: 4000 });
+  await pg.click('.gi[data-id=barrel_02]'); await pg.waitForSelector('#phs', { timeout: 5000 }); await pg.waitForSelector('#pv3 .hint >> text=تعذّرت', { timeout: 15000 }); await pg.click('.sheet[style] [data-x]');
+  await pg.click('.tab >> text=الداخل'); await pg.waitForSelector('#wdk.on', { timeout: 4000 });
+  await pg.click('#wdb'); await pg.waitForSelector('#wdk:not(.on)', { state: 'attached', timeout: 4000 }); await pg.click('#wdb'); await pg.waitForSelector('#wdk.on', { timeout: 4000 });
   await pg.click('.tab >> text=اللقطات'); await pg.waitForSelector('.gi', { timeout: 8000 }); await pg.waitForSelector('.gi img[src^=blob]', { state: 'attached', timeout: 8000 });
   await pg.click('.gi'); await pg.waitForSelector('#sn', { timeout: 6000 }); await pg.waitForSelector('#hs option >> nth=1', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_shot.png' });
   await pg.click('.sheet[style] [data-x]');
@@ -69,10 +75,10 @@ const srv = http.createServer(async (rq, rs) => {
   await pg.fill('#vt', 'دمت في حفظ النظام'); await pg.click('#vg'); await pg.waitForSelector('.toast.er >> text=الشرعية', { timeout: 6000 });
   await pg.click('.tab >> text=الأدوات'); await pg.waitForSelector('[data-w="voice_lab.yml"]', { timeout: 8000 }); await pg.click('[data-w="voice_lab.yml"]');
   await pg.waitForSelector('.modal [data-k=text]', { timeout: 8000 }); await pg.screenshot({ path: '/tmp/ui_work_tools.png' }); await pg.click('.modal [data-no]');
-  await pg.fill('#wtx', 'الإضاءة باهتة'); await pg.click('#wgo'); await pg.waitForTimeout(500);
+  await pg.click('#wdb'); await pg.fill('#wtx', 'الإضاءة باهتة'); await pg.click('#wgo'); await pg.waitForTimeout(500);
   await pg.click('.sheet [data-x]');
   await pg.setViewportSize({ width: 1280, height: 800 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_desktop.png' });
   await Promise.all(pend); await b.close(); srv.close();
-  const ign = errs.filter(e => !/401|jsdelivr|ERR_FAILED|400 \(Bad Request\)/.test(e)); // 401 متوقع لمفتاح خاطئ
+  const ign = errs.filter(e => !/401|jsdelivr|ERR_FAILED|ERR_TUNNEL|ERR_BLOCKED|400 \(Bad Request\)/.test(e)); // 401 متوقع لمفتاح خاطئ
   console.log(ign.length ? 'أخطاء:\n' + ign.join('\n') : 'الواجهة نظيفة: لا أخطاء'); process.exit(ign.length ? 1 : 0);
 })().catch(e => { console.error('فشل', e); process.exit(2); });

@@ -142,6 +142,8 @@ body{background:radial-gradient(1200px 500px at 85% -10%,rgba(90,169,255,.13),tr
 .cmp{position:relative;border-radius:14px;overflow:hidden;background:#000;direction:ltr;display:none}.cmp img{display:block;width:100%}.cmp .cl{position:absolute;top:0;left:0;height:100%;width:50%;overflow:hidden;border-right:2px solid #fff}.cmp .cl img{width:auto;height:100%;max-width:none;position:absolute;top:0;left:0}.cmp input{position:absolute;left:0;right:0;bottom:6px;width:100%;margin:0}
 .crumb{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0;direction:ltr}.crumb button{padding:3px 9px;border-radius:9px;background:var(--p3);font-size:12.5px}
 .fi{display:flex;align-items:center;gap:10px;width:100%;text-align:start}.fi>span{font-size:20px}.pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}
+.wdockw{display:none;flex:0 0 44vh;min-height:0;border-top:2px solid var(--a);flex-direction:column}.wdockw.on{display:flex}.wdockw .pane{flex:1;min-height:0;grid-column:auto!important;grid-row:auto!important}.indock .quick,.indock .opts{display:none}.dockon #ifr{height:30vh!important}
+.ib.rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
 </style></head><body>
 <div id="app">
  <div class="top">
@@ -234,7 +236,7 @@ function Chat(root,kind){var s=this;s.kind=kind;s.id='';s.busy=false;s.ctl=null;
  var q=root.querySelector('.quick');var qs=kind==='deputy'?['ماذا حصل؟','افحص آخر الأخطاء وأصلحها','شغّل الرسم وأرني اللقطات','تقرير الحالة والخطوة التالية']:['راجعوا آخر ما أُنجز','ما أخطر نقص الآن؟','اقترحوا أفكارًا جديدة قوية'];
  qs.forEach(function(t){var b=document.createElement('button');b.textContent=t;b.onclick=function(){s.ta.value=t;s.send()};q.appendChild(b)});
  root.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('[data-a]');if(!a)return;var k=a.getAttribute('data-a');
-  if(k==='att')s.fin.click();else if(k==='cam')s.cin.click();else if(k==='send'){if(s.busy)s.stop();else s.send()}});
+  if(k==='att')s.fin.click();else if(k==='cam')s.cin.click();else if(k==='send'){if(s.busy&&!s.ta.value.trim()&&!s.atts.length)s.stop();else s.send()}});
  s.fin.onchange=function(){s.addFiles(s.fin.files);s.fin.value=''};s.cin.onchange=function(){s.addFiles(s.cin.files);s.cin.value=''};
  s.ta.addEventListener('input',function(){s.ta.style.height='auto';s.ta.style.height=Math.min(180,s.ta.scrollHeight)+'px'});
  s.ta.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();s.send()}});
@@ -273,7 +275,9 @@ function prep(f){return new Promise(function(res,rej){var isImg=/^image\//.test(
  var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var m=1800,sc=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
   var d=c.toDataURL('image/jpeg',.86),i=d.indexOf(',');res({name:(f.name||'image').replace(/\.\w+$/,'')+'.jpg',mime:'image/jpeg',data:d.slice(i+1),size:Math.ceil((d.length-i)*.75),thumb:d})};
  im.onerror=function(){URL.revokeObjectURL(u);raw()};im.src=u})}
-Chat.prototype.send=function(){var s=this,text=s.ta.value.trim();if(s.busy)return;if(!text&&!s.atts.length)return;
+Chat.prototype.send=function(){var s=this,text=s.ta.value.trim();
+ if(s.busy){if(!text&&!s.atts.length)return;s.stop();var n=0,tm=setInterval(function(){n++;if(!s.busy){clearInterval(tm);s.send()}else if(n>50){clearInterval(tm);toast('تعذّرت مقاطعة العمل، اضغط ■ ثم أعد',1)}},150);return}
+ if(!text&&!s.atts.length)return;
  var atts=s.atts.slice();s.atts=[];s.drawAtts();s.ta.value='';s.ta.style.height='auto';
  var shown=text||'(مرفقات)';if(atts.length)shown+='\n\n'+atts.map(function(a){return '📎 '+a.name}).join('\n');s.addUser(shown);
  var body={text:text,attachments:atts.map(function(a){return {name:a.name,mime:a.mime,data:a.data}}),agent:s.kind==='team'?'team':'deputy',full:s.full?1:0};
@@ -425,6 +429,17 @@ function loadStatus(){api('status',{},false).then(function(j){var s=$('strip');s
   c.onclick=function(){main.ta.value='ماذا حصل في التشغيل #'+r.id+' ('+r.name+')؟';main.ta.focus()};s.appendChild(c)});if(!(j.runs||[]).length)s.innerHTML='<span class="chip">لا تشغيلات (أو لا توكن)</span>'}).catch(function(){})}
 window.addEventListener('offline',function(){var b=document.createElement('div');b.className='ban';b.id='offb';b.textContent='لا يوجد اتصال بالإنترنت';document.body.insertBefore(b,document.body.firstChild)});
 window.addEventListener('online',function(){var b=$('offb');if(b)b.remove();loadStatus();loadHealth()});
+
+/* ---------- الميكروفون: تكلّم بصوتك (الإرسال تلقائي، ويقاطع عمل الوكيل) ---------- */
+function addMic(ch){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;var box=ch.root.querySelector('.box');if(!box)return;
+ var b=document.createElement('button');b.className='ib';b.setAttribute('aria-label','تحدّث');b.textContent='🎤';box.insertBefore(b,box.firstChild);var rec=null,on=false;
+ b.onclick=function(){if(on){try{rec.stop()}catch(e){}return}
+  rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.continuous=false;var fin='';
+  rec.onstart=function(){on=true;b.classList.add('rec');b.textContent='🔴'};
+  rec.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++){t+=e.results[i][0].transcript;if(e.results[i].isFinal)fin=t}ch.ta.value=t;ch.ta.dispatchEvent(new Event('input'))};
+  rec.onerror=function(e){if(e.error!=='no-speech'&&e.error!=='aborted')toast('الميكروفون: '+(e.error==='not-allowed'?'لم يُسمح بالوصول':e.error),1)};
+  rec.onend=function(){on=false;b.classList.remove('rec');b.textContent='🎤';if(ch.ta.value.trim())ch.send()};
+  try{rec.start()}catch(e){toast('تعذّر تشغيل الميكروفون',1)}}}
 /* ---------- الورشة: مشاهدة العمل + اللقطات + المجسمات + الأصوات + الأدوات ---------- */
 var blobCache={};
 function mediaBlob(path,ref,repo){var k=(repo||'')+'|'+path+'|'+(ref||'');if(blobCache[k])return Promise.resolve(blobCache[k]);
@@ -433,18 +448,23 @@ function sz(n){return n>1048576?(n/1048576).toFixed(1)+'MB':n>1024?Math.round(n/
 function agoIso(s){var t=Date.parse(s);return t?ago(t):''}
 function openWorkshop(tab0){
  var m=document.createElement('div');m.className='sheet';
- m.innerHTML='<div class="sh"><b>🛠 الورشة</b><button class="ib" data-x aria-label="إغلاق">✕</button></div><div class="tabs" id="wtabs"></div><div class="sb" id="wb"></div>'+
+ m.innerHTML='<div class="sh"><b>🛠 الورشة</b><button class="ib" id="wdb" aria-label="المحادثة">💬</button><button class="ib" data-x aria-label="إغلاق">✕</button></div><div class="tabs" id="wtabs"></div><div class="sb" id="wb"></div><div class="wdockw" id="wdk"></div>'+
   '<div class="wsay"><select id="wto"><option value="deputy">النائب</option><option value="team">الفريق</option></select><input id="wtx" placeholder="قل للنائب ما رأيت… (مثال: الإضاءة باهتة، عدّلها)"><button class="btn" id="wgo">أرسل</button></div>';
  document.body.appendChild(m);
- var TABS=[['live','👁 مباشر'],['inside','🖥 الداخل'],['shots','🎮 اللقطات'],['models','🧊 المجسمات'],['audio','🔊 الأصوات'],['tools','⚙ الأدوات']],cur=tab0||'live',wb=m.querySelector('#wb'),timer=0,dead=false,viewTok=0;
- function close(){dead=true;clearInterval(timer);m.remove()}
+ var TABS=[['live','👁 مباشر'],['inside','🖥 الداخل'],['shots','🎮 اللقطات'],['models','🧊 المجسمات'],['ph','🌿 Poly Haven'],['audio','🔊 الأصوات'],['tools','⚙ الأدوات']],cur=tab0||'live',wb=m.querySelector('#wb'),timer=0,dead=false,viewTok=0;
+ var dockPref=null,dockOn=false,orig=null,dk=m.querySelector('#wdk');
+ function mount(){if(dockOn)return;orig={p:main.root.parentNode,n:main.root.nextSibling};dk.appendChild(main.root);main.root.classList.add('indock');dk.classList.add('on');m.classList.add('dockon');m.querySelector('.wsay').style.display='none';dockOn=true;setTimeout(function(){main.scroll(true)},50)}
+ function unmount(){if(!dockOn)return;if(orig&&orig.p)orig.p.insertBefore(main.root,orig.n);main.root.classList.remove('indock');dk.classList.remove('on');m.classList.remove('dockon');m.querySelector('.wsay').style.display='';dockOn=false}
+ function syncDock(){var want=cur==='inside'?dockPref!==false:dockPref===true;if(want)mount();else unmount()}
+ function close(){dead=true;clearInterval(timer);unmount();m.remove()}
+ m.querySelector('#wdb').onclick=function(){dockPref=!dockOn;syncDock()};
  m.querySelector('[data-x]').onclick=close;
  function err(e){toast((e&&e.message)||'خطأ',1)}
  function tabs(){m.querySelector('#wtabs').innerHTML=TABS.map(function(t){return '<button class="tab'+(t[0]===cur?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
   Array.prototype.forEach.call(m.querySelectorAll('[data-t]'),function(b){b.onclick=function(){cur=b.getAttribute('data-t');tabs();draw()}})}
- function draw(){clearInterval(timer);viewTok++;wb.innerHTML='<div class="hint">جارٍ التحميل…</div>';({live:dLive,inside:dInside,shots:dShots,models:dModels,audio:dAudio,tools:dTools})[cur]()}
+ function draw(){clearInterval(timer);viewTok++;syncDock();wb.innerHTML='<div class="hint">جارٍ التحميل…</div>';({live:dLive,inside:dInside,shots:dShots,models:dModels,ph:dPh,audio:dAudio,tools:dTools})[cur]()}
  /* إرسال للنائب/الفريق، مع مرفق اختياري */
- function say(text,att,to){var ch=(to||m.querySelector('#wto').value)==='team'?team:main;if(ch.busy){toast('الوكيل مشغول الآن، انتظر ردّه ثم أرسل',1);return Promise.resolve(false)}
+ function say(text,att,to){var ch=(to||m.querySelector('#wto').value)==='team'?team:main;
   function go(a){if(a){ch.atts.push(a);ch.drawAtts()}ch.ta.value=text;ch.send();toast('أُرسل إلى '+(ch===team?'الفريق':'النائب')+' ✓ — أغلق الورشة لتتابع رده');return true}
   return att?att.then(go):Promise.resolve(go(null))}
  m.querySelector('#wgo').onclick=function(){var i=m.querySelector('#wtx'),t=i.value.trim();if(!t)return;say(t).then(function(ok){if(ok)i.value=''})};
@@ -493,6 +513,22 @@ function openWorkshop(tab0){
     else if(a==='stop'){if(confirm('إنهاء الجلسة؟ (تُفقد أي تعديلات لم تُرفع)'))api('live-stop',{method:'POST',body:{}}).then(function(){toast('طُلب الإنهاء');frameUrl='';pull()}).catch(err)}}})}
   function pull(){if(dead||cur!=='inside')return;api('live-state',{timeout:20000}).then(function(j){if(!dead&&cur==='inside')paint(j)}).catch(function(e){ist.innerHTML='<div class="hint" style="color:var(--er)">'+esc(e.message)+'</div>'})}
   pull();timer=setInterval(function(){if(!document.hidden)pull()},4000)}
+
+ /* ===== Poly Haven: النماذج المستوردة (240+) بصور ومعاينة 3D ===== */
+ function dPh(){api('ws-ph',{timeout:40000}).then(function(j){var all=j.items,shown=24,q='';
+   wb.innerHTML='<div class="row"><input id="phq" placeholder="ابحث: rock, barrel, tree…" style="flex:1;padding:10px;border-radius:12px;background:var(--p2);border:1px solid var(--ln);color:var(--t)"></div><div class="hint">'+all.length+' نموذجًا مستوردًا (CC0) من Poly Haven. اضغط نموذجًا لمعاينته ثلاثي الأبعاد أو لتطلب من النائب وضعه في المحرك أمامك.</div><div class="grid" id="phg"></div><div class="row"><button class="btn s" id="phm">المزيد</button></div>';
+   function list(){return all.filter(function(x){return !q||x.id.toLowerCase().indexOf(q)>=0})}
+   function paint(){var l=list(),g=wb.querySelector('#phg');g.innerHTML=l.slice(0,shown).map(function(x,i){return '<button class="gi" data-id="'+esc(x.id)+'"><img alt="" loading="lazy" src="https://cdn.polyhaven.com/asset_img/thumbs/'+encodeURIComponent(x.id)+'.png?height=180"><span>'+esc(x.id)+'</span></button>'}).join('');
+    wb.querySelector('#phm').style.display=l.length>shown?'':'none';
+    Array.prototype.forEach.call(g.querySelectorAll('.gi'),function(b){b.onclick=function(){phView(b.getAttribute('data-id'),all)}})}
+   wb.querySelector('#phq').oninput=function(){q=this.value.trim().toLowerCase();shown=24;paint()};
+   wb.querySelector('#phm').onclick=function(){shown+=24;paint()};paint()}).catch(function(e){wb.innerHTML='<div class="hint" style="color:var(--er)">'+esc(e.message)+'</div>'})}
+ function phView(id,all){var it=all.filter(function(x){return x.id===id})[0]||{},d=document.createElement('div');d.className='sheet';d.style.zIndex=62;
+  d.innerHTML='<div class="sh"><b dir="ltr">'+esc(id)+'</b><button class="ib" data-x>✕</button></div><div class="sb"><div id="pv3" style="min-height:300px"><div class="hint">جارٍ تحميل المعاينة…</div></div><div class="hint">'+sz(it.size||0)+' · CC0 · <a href="https://polyhaven.com/a/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">صفحته في Poly Haven</a></div><div class="row"><button class="btn" id="phs">أرِني إياه في المحرك (مباشر)</button></div></div>';
+  document.body.appendChild(d);d.querySelector('[data-x]').onclick=function(){d.remove()};
+  var box=d.querySelector('#pv3');
+  fetch('https://api.polyhaven.com/files/'+encodeURIComponent(id)).then(function(r){if(!r.ok)throw new Error('API '+r.status);return r.json()}).then(function(f){var g=f.gltf&&(f.gltf['1k']||f.gltf['2k']||f.gltf[Object.keys(f.gltf)[0]]);if(!g||!g.gltf)throw new Error('لا gltf');return loadMV().then(function(){box.innerHTML='';var mv=document.createElement('model-viewer');['camera-controls','auto-rotate'].forEach(function(a){mv.setAttribute(a,'')});mv.setAttribute('shadow-intensity','1');mv.setAttribute('environment-image','neutral');mv.style.cssText='width:100%;height:340px;background:var(--p3);border-radius:14px';mv.src=g.gltf.url;box.appendChild(mv)})}).catch(function(e){box.innerHTML='<img src="https://cdn.polyhaven.com/asset_img/primary/'+encodeURIComponent(id)+'.png?height=500" style="width:100%;border-radius:14px" alt=""><div class="hint" style="color:var(--wn)">تعذّرت المعاينة ثلاثية الأبعاد ('+esc(e.message)+')</div>'});
+  d.querySelector('#phs').onclick=function(){d.remove();dockPref=true;syncDock();say('أرِني النموذج «'+id+'» من Poly Haven (في release اسمه assetsph، الملف '+id+'.zip) داخل المحرك المفتوح: ضعه في مشهد معاينة بإضاءة جيدة وقرّب الكاميرا منه، ثم التقط لقطة وصف لي ما تراه. إن لم تكن الجلسة تعمل فابدأها.')}}
  /* ===== اللقطات ===== */
  function dShots(){api('ws-shots',{timeout:30000}).then(function(j){
    var h='<div class="row"><button class="btn" id="rnd">▶ شغّل الرسم الآن</button><button class="btn s" id="rf">تحديث</button></div><div class="hint">لقطات اللعبة من آخر رسم في CI. اضغط لقطة لتكبيرها، ومقارنتها بنسخ أقدم، أو لتعليق ما لم يعجبك للنائب وهو ينظر إليها.</div>';
@@ -586,7 +622,7 @@ $('bWork').onclick=function(){openWorkshop('live')};
 /* ---------- الإقلاع ---------- */
 var booted=false;
 function boot(){if(!KEY){showLogin('');return}
- if(!booted){main=new Chat($('paneMain'),'deputy');team=new Chat($('paneTeam'),'team');booted=true;setInterval(function(){if(!document.hidden)loadStatus()},30000)}
+ if(!booted){main=new Chat($('paneMain'),'deputy');team=new Chat($('paneTeam'),'team');addMic(main);addMic(team);booted=true;setInterval(function(){if(!document.hidden)loadStatus()},30000)}
  api('roles').then(function(j){ROLES=j.roles||[];drawRoles()}).catch(function(){drawRoles()});
  loadHealth();loadStatus();
  loadThreads().then(function(){var last=null;for(var i=0;i<TL.length;i++)if(TL[i].agent!=='team'){last=TL[i];break}if(last){main.load(last.id);$('title').textContent=last.title}})}
