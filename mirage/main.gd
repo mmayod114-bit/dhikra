@@ -812,9 +812,18 @@ func _process(dt: float) -> void:
 	else:
 		mech.visible = false
 		cam.global_position = pl.global_position + Vector3(0, 0.62, 0) + _face() * 0.25
+	# اهتزاز الكاميرا (Head Bob) لوزن الآلة
+	var bob := 0.0
+	if pl.is_on_floor() and spd > 0.1:
+		t_t += dt * spd * 1.8
+		bob = sin(t_t) * 0.04
+		cam.global_position += b.x * cos(t_t * 0.5) * 0.02
+	
+	cam.global_position.y += bob - land_dip * 0.6
 	cam.global_basis = b
-	land_dip = maxf(0.0, land_dip - dt)
-	cam.global_position.y -= land_dip * 0.5
+	# ميلان الكاميرا عند الالتفاف
+	cam.rotate_object_local(Vector3.FORWARD, -look_v.x * 0.05)
+	look_v = look_v.lerp(Vector2.ZERO, dt * 10.0)
 	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
 	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0)
 	fov_now = lerpf(fov_now, tf, 1.0 - exp(-dt * 8.0))
