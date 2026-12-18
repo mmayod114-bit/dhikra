@@ -289,7 +289,7 @@ func _draw_ui() -> void:
 	for k in b:
 		var d: Array = b[k]
 		var main: bool = k == "ctx"
-		var is_move := k in ["up", "down", "left", "right"]
+		var is_move: bool = (k == "up" or k == "down" or k == "left" or k == "right")
 		var pr: float = float(pressed.get(k, 0.0))
 		if pr > 0.0:
 			pressed[k] = maxf(0.0, pr - 0.016)
