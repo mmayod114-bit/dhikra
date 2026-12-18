@@ -369,3 +369,4 @@
 2026-12-18T03:35:25 gate=outward PASS-override verb=git push cmd=sed -i 's|^echo "== فحص ذاتي"|echo "== فحص ذاتي"\npython3 -m pip i
 2026-12-18T03:47:22 gate=outward BOUNCE verb=git push cmd=python3 - <<'PYEOF'p='tools/live/start.sh'; s=open(p,encoding='utf8').read()old=
 2026-12-18T03:47:27 gate=outward PASS-override verb=git push cmd=python3 - <<'PYEOF'p='tools/live/start.sh'; s=open(p,encoding='utf8').read()old=
+2026-12-18T03:50:39 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
