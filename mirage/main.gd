@@ -110,10 +110,22 @@ func _env() -> void:
 	en.background_mode = Environment.BG_SKY
 	en.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	en.ambient_light_energy = 0.9
-	en.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	en.fog_enabled = true
-	en.fog_light_color = Color(0.82, 0.78, 0.7)
-	en.fog_density = 0.0025
+	en.tonemap_mode = Environment.TONE_MAPPER_ACES
+	en.ssao_enabled = true
+	en.ssao_intensity = 2.0
+	en.ssao_detail = 0.5
+	en.glow_enabled = true
+	en.glow_intensity = 0.8
+	en.glow_bloom = 0.15
+	en.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	en.volumetric_fog_enabled = true
+	en.volumetric_fog_density = 0.05
+	en.volumetric_fog_albedo = Color(0.8, 0.7, 0.5)
+	en.volumetric_fog_emission = Color(0.1, 0.08, 0.05)
+	en.volumetric_fog_gi_inject = 0.5
+	en.adjustment_enabled = true
+	en.adjustment_contrast = 1.1
+	en.adjustment_saturation = 1.1
 	we.environment = en
 	add_child(we)
 	_we = we
