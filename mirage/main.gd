@@ -832,8 +832,8 @@ func _process(dt: float) -> void:
 		shake = maxf(0.0, shake - dt)
 		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.12
 	if pl.is_on_floor() and spd > 0.5:
-		var bob := sin(Time.get_ticks_msec() * 0.01) * 0.04
-		cam.global_position.y += bob
+		var bob_anim := sin(Time.get_ticks_msec() * 0.01) * 0.04
+		cam.global_position.y += bob_anim
 	if gp_on:
 		var a := pl.global_position + Vector3(0, 0.5, 0)
 		var d := gp_t - a
