@@ -814,13 +814,13 @@ func _process(dt: float) -> void:
 		cam.global_position = pl.global_position + Vector3(0, 0.62, 0) + _face() * 0.25
 	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
 	# اهتزاز الكاميرا (Head Bob) لوزن الآلة
-	var bob := 0.0
+	var bob_val := 0.0
 	if pl.is_on_floor() and spd > 0.1:
 		t_t += dt * spd * 1.8
-		bob = sin(t_t) * 0.04
+		bob_val = sin(t_t) * 0.04
 		cam.global_position += b.x * cos(t_t * 0.5) * 0.02
 	
-	cam.global_position.y += bob - land_dip * 0.6
+	cam.global_position.y += bob_val - land_dip * 0.6
 	cam.global_basis = b
 	# ميلان الكاميرا عند الالتفاف
 	cam.rotate_object_local(Vector3.FORWARD, -look_v.x * 0.05)
