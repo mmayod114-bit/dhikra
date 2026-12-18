@@ -368,7 +368,48 @@ func _press(k: String) -> void:
 		_interact()
 
 func _input(ev: InputEvent) -> void:
-	if ev is InputEventScreenTouch:
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var k := _btn_at(mb.position)
+				if k != "":
+					btn_touch[99] = k
+					_press(k)
+				elif mb.position.x < ui.size.x * 0.45 and joy_id < 0:
+					joy_id = 99
+					joy_o = mb.position
+					joy_p = mb.position
+				elif look_id < 0:
+					look_id = 99
+			else:
+				if btn_touch.get(99, "") == "jump":
+					jump_held = false
+				btn_touch.erase(99)
+				if joy_id == 99:
+					joy_id = -1
+					in_vec = Vector2.ZERO
+				if look_id == 99:
+					look_id = -1
+			ui.queue_redraw()
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if joy_id == 99 and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			var v := mm.position - joy_o
+			if v.length() > 70.0:
+				v = v.normalized() * 70.0
+			joy_p = joy_o + v
+			var m := v.length() / 70.0
+			m = 0.0 if m < 0.12 else pow((m - 0.12) / 0.88, 1.15)
+			in_vec = Vector2(v.x, -v.y).normalized() * m if v.length() > 0.5 else Vector2.ZERO
+			ui.queue_redraw()
+		elif look_id == 99 and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			var lv := mm.relative * (0.0052 if tps else 0.0044)
+			yaw -= lv.x
+			look_acc += absf(lv.x)
+			pitch = clampf(pitch - lv.y, -1.2, 0.9)
+			ui.queue_redraw()
+	elif ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if e.pressed:
 			var k := _btn_at(e.position)
