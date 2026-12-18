@@ -180,9 +180,15 @@ def main():
     deadline = time.time() + minutes * 60
     last_active = time.time()
     fails = 0
+    r = {}
     while time.time() < deadline:
+        r = {}
         try:
-            r = post("poll", {}, tok)
+            try:
+                prep = (LIVE / "prep.status").read_text(encoding="utf-8").strip()[:120]
+            except Exception:
+                prep = ""
+            r = post("poll", {"prep": prep}, tok, 25)
             fails = 0
             if r.get("stop"):
                 log("طُلب الإيقاف")
@@ -205,7 +211,7 @@ def main():
             log("خطأ اتصال", str(e)[:80])
         if fails > 30:
             break
-        time.sleep(1.5 if time.time() - last_active < 180 else 4)
+        time.sleep(2 if fails else (0.05 if r.get('cmds') else 0.3))
     try:
         post("bye", {}, tok)
     except Exception:

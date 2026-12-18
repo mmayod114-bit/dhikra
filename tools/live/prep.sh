@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# تجهيز Redot في الخلفية (الأصول + الاستيراد) ثم تشغيله؛ الحالة في /tmp/live/prep.status ليراها الوكيل واللوحة.
+set -u
+ROOT="$(pwd)"
+st() { echo "$1" > /tmp/live/prep.status; echo "[prep] $1"; }
+(
+st "تنزيل المحرك"
+curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip && unzip -qo g.zip && chmod +x redot.linuxbsd.editor.x86_64
+) &
+st "تجهيز الأصول"
+sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+n=0
+for t in assets55 assets556 assets5 assestsii assets5566 assetsiii; do
+  rm -rf /tmp/zips; mkdir -p /tmp/zips
+  gh release download "$t" -D /tmp/zips --clobber -p '*.zip' -p '*.exr' -p '*.hdr' >/dev/null 2>&1 || true
+  if [ "$t" = assetsiii ]; then
+    for z in /tmp/zips/*.zip; do [ -f "$z" ] || continue; n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x; find /tmp/x -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x; done
+  else
+    python3 tools/pack_assets.py /tmp/zips >/dev/null 2>&1 || true
+  fi
+  rm -rf /tmp/zips
+done
+st "تجهيز الأصول (النواة)"
+git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
+cat /tmp/core/district.glb.part* > mirage/assets/district.glb
+cat /tmp/core/iii_a.tgz.part* | tar -xz -C /tmp/core && cp -r /tmp/core/iii_a500 /tmp/core/iii_a600 mirage/assets/lib/
+tar -xzf /tmp/core/machines.tgz -C mirage
+find mirage/assets/lib -name '*.blend' -delete
+st "تحويل exr"
+pip install -q OpenEXR numpy pillow >/dev/null 2>&1 || true
+python3 tools/exr_to_png.py mirage 2048 >/dev/null 2>&1 || true
+wait
+st "استيراد الأصول (قد يطول أول مرة)"
+( cd mirage && timeout 4200 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true )
+st "تشغيل المحرك"
+mkdir -p mirage/addons
+rm -rf mirage/addons/live_bridge && cp -r tools/live/live_bridge mirage/addons/live_bridge
+python3 - <<'PY'
+import re
+p = "mirage/project.godot"
+s = open(p, encoding="utf-8").read()
+plug = 'enabled=PackedStringArray("res://addons/live_bridge/plugin.cfg")'
+if "[editor_plugins]" in s:
+    if "live_bridge" not in s:
+        s = re.sub(r"\[editor_plugins\]\n", "[editor_plugins]\n\n" + plug + "\n", s, 1)
+else:
+    s += "\n[editor_plugins]\n\n" + plug + "\n"
+open(p, "w", encoding="utf-8").write(s)
+PY
+git update-index --skip-worktree mirage/project.godot 2>/dev/null || true
+printf 'mirage/addons/live_bridge/\nredot.linuxbsd.editor.x86_64\ng.zip\n' >> .git/info/exclude
+nohup "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mirage" --rendering-driver opengl3 >/tmp/live/redot.log 2>&1 &
+printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok"\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
+for i in $(seq 1 60); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
+if [ -f /tmp/live/gd/t.out ]; then st "جاهز"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi

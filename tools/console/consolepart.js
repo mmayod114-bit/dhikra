@@ -66,8 +66,8 @@ const consoleRoute = (() => {
     await q(env, 'INSERT INTO console_msgs(thread,who,content,ts) VALUES(?,?,?,?)', thread, who, JSON.stringify(content), ts || now()).run();
     await q(env, 'UPDATE console_threads SET updated=? WHERE id=?', now(), thread).run();
   }
-  async function loadContents(env, thread, who) {
-    const r = await q(env, 'SELECT content FROM console_msgs WHERE thread=? AND who=? ORDER BY id', thread, who).all();
+  async function loadContents(env, thread, who, lim) {
+    const r = lim ? await q(env, 'SELECT content FROM (SELECT id,content FROM console_msgs WHERE thread=? AND who=? ORDER BY id DESC LIMIT ?) ORDER BY id', thread, who, lim).all() : await q(env, 'SELECT content FROM console_msgs WHERE thread=? AND who=? ORDER BY id', thread, who).all();
     const out = [];
     for (const row of (r.results || [])) { try { out.push(JSON.parse(row.content)); } catch (e) { /* صف تالف: يُتجاهل */ } }
     return out;
@@ -486,12 +486,12 @@ const consoleRoute = (() => {
     const qq = (await lvGet(env, 'live_q')) || []; qq.push(cmd); await lvSet(env, 'live_q', qq.slice(-20)); return cmd.id;
   }
   async function liveWait(c, id, ms) {
-    const end = now() + ms;
+    const end = now() + ms; let it = 0;
     for (;;) {
       const r = await lvGet(c.env, 'live_r:' + id); if (r) return r;
       if (now() >= end) return null;
       if (c.bud && c.bud.n + 3 > c.bud.max) return null;
-      spend(c, 1); await new Promise(res => setTimeout(res, 1200));
+      if ((it = (it || 0) + 1) % 4 === 0) spend(c, 1); await new Promise(res => setTimeout(res, 300));
     }
   }
   async function liveDo(c, kind, args, waitMs) {
@@ -502,7 +502,7 @@ const consoleRoute = (() => {
   async function liveState(env) {
     const s = await lvGet(env, 'live_sess'); const qq = (await lvGet(env, 'live_q')) || [];
     if (!s) return { active: false };
-    return { active: liveAlive(s), starting: !!s.starting && !s.tok, url: s.url || '', pw: s.pw || '', apps: s.apps || '', started: s.started, seen: s.seen, run: s.run, until: s.until, pending: qq.length, ended: !!s.ended };
+    return { active: liveAlive(s), starting: !!s.starting && !s.tok, url: s.url || '', pw: s.pw || '', apps: s.apps || '', started: s.started, seen: s.seen, prep: s.prep || '', run: s.run, until: s.until, pending: qq.length, ended: !!s.ended };
   }
   // نقاط نهاية المشغّل (الجهاز الافتراضي على GitHub): مصادقتها OIDC ثم رمز جلسة قصير العمر
   async function liveRunner(req, env, sub) {
@@ -520,9 +520,15 @@ const consoleRoute = (() => {
     const s = await lvGet(env, 'live_sess'), tk = req.headers.get('x-live') || '';
     if (!s || !s.tok || tk.length < 20 || tk !== s.tok) return fail('جلسة غير معروفة', 401);
     if (sub === 'poll') {
-      const qq = (await lvGet(env, 'live_q')) || [];
-      s.seen = now(); if (b.apps) s.apps = String(b.apps).slice(0, 40);
+      s.seen = now(); if (b.apps) s.apps = String(b.apps).slice(0, 40); if (b.prep !== undefined) s.prep = String(b.prep).slice(0, 120);
       await lvSet(env, 'live_sess', s);
+      let qq = (await lvGet(env, 'live_q')) || [];
+      const until = now() + (parseInt(env.LIVE_POLL_MS, 10) || 7000);
+      while (!qq.length && now() < until && !s.stop) {   // استطلاع طويل: الأمر يصل خلال ~0.3 ثانية بدل 1.5–4
+        await new Promise(res => setTimeout(res, 300));
+        qq = (await lvGet(env, 'live_q')) || [];
+        const s2 = await lvGet(env, 'live_sess'); if (s2 && s2.stop) { s.stop = true; }
+      }
       if (qq.length) await lvSet(env, 'live_q', []);
       return jres({ cmds: qq, stop: !!s.stop, active: qq.length > 0 });
     }
@@ -905,6 +911,7 @@ const consoleRoute = (() => {
     try { const r = await readText(c, DEF_REPO, p); if (r && r.text) return tail ? r.text.slice(-cap) : r.text.slice(0, cap); } catch (e) { /* اختياري */ }
     return '';
   }
+  const LIVE_PREFIX = 'أنت «النائب» في غرفة العمل المباشر: المستخدم موعد (ليبي، عربي، هاتف) يشاهد شاشة Redot وBlender كبثّ حيّ ويكتب لك في نافذة صغيرة. المستودع mmayod114-bit/dhikra، اللعبة في mirage/. اعمل فورًا بلا مقدّمات: جملة قصيرة جدًا ثم أداة. لا تُعد سرد التعليمات. بعد كل تعديل مؤثر خذ live_shot وعلّق بجملة. إن لم تكن هناك جلسة حيّة فاعرض تشغيلها بـlive_start (apps حسب الحاجة). التزم بالجودة العالية بلا حلول بدائية، بالأصول الخاصة به فقط، ولا أسرارًا ولا عبارات دينية/دعاء على لسان آلة، والأصوات ذكورية فصحى. إن قاطعك برسالة جديدة فهي توجيه فوري: أجبه بجملة وتابع. فكّر بعمق قبل التنفيذ لكن أجب بإيجاز. إن كان المحرك قيد التجهيز (prep في live_status) فاعمل على Blender أو انتظر ولا تكرّر المحاولات.';
   async function systemFor(c, who) {
     const key = who;
     const hit = sysCache.get(key);
@@ -912,7 +919,11 @@ const consoleRoute = (() => {
     try { const sv = await kvGet(c.env, 'sys_' + key); if (sv) { const so = JSON.parse(sv); if (now() - so.t < 600000) { sysCache.set(key, so); return so.v; } } } catch (e) { /* تابع */ }
     let v;
     const date = 'التاريخ (UTC): ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '. ';
-    if (who === 'deputy') {
+    if (who === 'live') {
+      const dep = await fileTxt(c, 'ai/DEPUTY.md', 14000);
+      const i = dep ? dep.indexOf('## الجلسة الحيّة') : -1, sec = i >= 0 ? dep.slice(i, i + 4500) : '';
+      v = date + LIVE_PREFIX + '\n\n' + sec;
+    } else if (who === 'deputy') {
       const [dep, m1, m2, hand, jr, kn, gp] = await Promise.all([fileTxt(c, 'ai/DEPUTY.md', 14000), fileTxt(c, 'ai/MANDATE.md', 6000), fileTxt(c, 'ai/MANDATE2.md', 10000), fileTxt(c, 'ai/deputy/HANDOFF.md', 10000), fileTxt(c, 'ai/deputy/JOURNAL.md', 5000, true), fileTxt(c, 'ai/ENGINE_KNOWLEDGE.md', 9000), fileTxt(c, 'ai/UNREAL_GAPS.md', 9000)]);
       v = date + (dep || 'أنت النائب: وكيل مستقل يعمل على مستودع ' + DEF_REPO + ' بالعربية وبإيجاز، ويتحقق من عمله، ولا يكشف أسرارًا.') + '\n\n--- MANDATE ---\n' + m1 + '\n' + m2 + '\n\n--- معرفة المحرك ---\n' + kn + '\n\n--- النواقص ---\n' + gp + '\n\n--- HANDOFF ---\n' + hand + '\n\n--- آخر السجل ---\n' + jr;
     } else {
@@ -938,14 +949,24 @@ const consoleRoute = (() => {
   }
   const strip = content => ({ role: content.role, parts: content.parts.map(p => p.inlineData ? { text: '[مرفق ' + (p.note || p.inlineData.mimeType) + ' — لم يُحفظ بالسياق]' } : p) });
 
+  const LIVE_TOOLSET = new Set(['gh_tree', 'gh_read', 'gh_search', 'gh_write', 'gh_patch', 'gh_view_image', 'web_fetch', 'memory_search', 'live_status', 'live_shot', 'live_start', 'live_do']);
+  async function liveDyn(c) {
+    let out = '';
+    try {
+      const pinned = await q(c.env, 'SELECT cat,text FROM console_mem WHERE pin=1 ORDER BY ts DESC LIMIT 20').all();
+      let mem = ''; for (const r of (pinned.results || [])) { const ln = '- ' + r.text + '\n'; if (mem.length + ln.length > 2500) break; mem += ln; }
+      if (mem) out += '\n\n--- تفضيلات المستخدم الدائمة ---\n' + mem;
+    } catch (e) { /* اختياري */ }
+    return out;
+  }
   async function agentLoop(c, o) {
     // o: {thread, who, system, full, emit, maxSteps, userContent?}
     const env = c.env, emit = o.emit || (() => { });
-    let contents = await loadContents(env, o.thread, o.who);
+    let contents = await loadContents(env, o.thread, o.who, o.live ? 40 : 0);
     if (o.userContent) { await addMsg(env, o.thread, o.who, strip(o.userContent), o.ts); contents.push(o.userContent); }
-    const decls = toolDecls(o.full);
+    const decls = o.live ? toolDecls(o.full).filter(t => LIVE_TOOLSET.has(t.name)) : toolDecls(o.full);
     c.full = !!o.full;
-    const dyn = await dynBlock(c, o.who);
+    const dyn = o.live ? await liveDyn(c) : await dynBlock(c, o.who);
     let steps = 0, ended = false;
     const lease = async () => { await q(env, 'UPDATE console_threads SET lease=?, status=\'run\' WHERE id=?', now() + 75000, o.thread).run(); };
     while (steps < (o.maxSteps || 18)) {
@@ -961,7 +982,7 @@ const consoleRoute = (() => {
       else {
         steps++;
         let res;
-        try { res = await callGemini(c, { system: o.system + dyn, contents: trimContents(contents), tools: decls, fast: o.who !== 'deputy', force: !!o.userContent }); }
+        try { res = await callGemini(c, { system: o.system + dyn, contents: trimContents(contents), tools: decls, fast: o.live || o.who !== 'deputy', maxTokens: o.live ? 4096 : 0, force: !!o.userContent }); }
         catch (e) {
           if (e && e.wait) { const after = Math.min(e.wait, 300); await q(env, 'UPDATE console_threads SET status=\'wait\', lease=? WHERE id=?', now() + after * 1000, o.thread).run(); emit({ t: 'info', who: o.who, d: '⏳ ' + msgOf(e) + ' — سأكمل تلقائيًا بعد نحو ' + after + ' ثانية، لا تعد الإرسال.' }); return 'more'; } emit({ t: 'error', who: o.who, d: msgOf(e) }); await addMsg(env, o.thread, o.who, { role: 'model', parts: [{ text: '⚠ ' + msgOf(e) }], err: 1 }); ended = true; break; }
         const cnt = res.content;
@@ -1136,7 +1157,8 @@ const consoleRoute = (() => {
     if (sub === 'gemini-scan') { try { return jres(await geminiScan(c)); } catch (e) { return fail(msgOf(e)); } }
     if (sub === 'gemini-check') return jres(await geminiCheck(c, { deep: url.searchParams.get('deep') === '1', reset: url.searchParams.get('reset') === '1' }));
     if (sub === 'threads' && m === 'GET') {
-      const r = await q(env, 'SELECT id,title,agent,status,updated FROM console_threads ORDER BY updated DESC LIMIT 80').all();
+      const lv = url.searchParams.get('agent') === 'live';
+      const r = lv ? await q(env, 'SELECT id,title,agent,status,updated FROM console_threads WHERE agent=\'live\' ORDER BY updated DESC LIMIT 5').all() : await q(env, 'SELECT id,title,agent,status,updated FROM console_threads WHERE agent!=\'live\' ORDER BY updated DESC LIMIT 80').all();
       return jres({ threads: r.results || [] });
     }
     if (sub === 'thread') {
@@ -1148,7 +1170,7 @@ const consoleRoute = (() => {
       }
       if (m === 'POST') {
         const b = await req.json().catch(() => ({}));
-        const th = await makeThread(env, { title: String(b.title || '').slice(0, 80), agent: b.agent === 'team' ? 'team' : 'deputy', roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1 });
+        const th = await makeThread(env, { title: String(b.title || '').slice(0, 80), agent: b.agent === 'team' ? 'team' : (b.agent === 'live' ? 'live' : 'deputy'), roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1 });
         return jres({ thread: th });
       }
       if (m === 'PATCH') {
@@ -1221,7 +1243,7 @@ const consoleRoute = (() => {
     const text = String(b.text || '').slice(0, 60000), atts = Array.isArray(b.attachments) ? b.attachments : [];
     if (!text.trim() && !atts.length) return fail('الرسالة فارغة');
     let th = b.thread ? await getThread(env, b.thread) : null;
-    if (!th) th = await makeThread(env, { agent: b.agent === 'team' ? 'team' : 'deputy', roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1, title: (text.trim().slice(0, 40) || 'محادثة') });
+    if (!th) th = await makeThread(env, { agent: b.agent === 'team' ? 'team' : (b.agent === 'live' ? 'live' : 'deputy'), roles: Array.isArray(b.roles) ? b.roles.slice(0, 12) : [], full: b.full === 0 ? 0 : 1, title: (text.trim().slice(0, 40) || 'محادثة') });
     if (th.status === 'run' && th.lease > now()) return fail('المحادثة تعمل الآن؛ انتظر أو أوقفها', 409);
     if (b.full !== undefined) { await q(env, 'UPDATE console_threads SET fullp=? WHERE id=?', b.full ? 1 : 0, th.id).run(); th.fullp = b.full ? 1 : 0; }
     if (th.agent === 'team' && Array.isArray(b.roles) && b.roles.length) { await q(env, 'UPDATE console_threads SET roles=? WHERE id=?', JSON.stringify(b.roles.slice(0, 12)), th.id).run(); th.roles = JSON.stringify(b.roles.slice(0, 12)); }
@@ -1244,6 +1266,9 @@ const consoleRoute = (() => {
             catch (e) { emit({ t: 'error', who: role, d: msgOf(e) }); return 'done'; }
           });
           more = rs.includes('more');
+        } else if (th.agent === 'live') {
+          const r = await agentLoop(c, { thread: th.id, who: 'deputy', live: true, system: await systemFor(c, 'live'), full: true, emit, maxSteps: 14, userContent, ts });
+          more = r === 'more';
         } else {
           const r = await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, emit, maxSteps: 18, userContent, ts });
           more = r === 'more';
@@ -1273,7 +1298,8 @@ const consoleRoute = (() => {
           c.bud.n = 0;
           const rs = await pool(roles, 2, async role => { try { return await agentLoop(c, { thread: th.id, who: role, system: await systemFor(c, role), full, maxSteps: 6 }); } catch (e) { return 'done'; } });
           more = rs.includes('more');
-        } else { c.bud.n = 0; more = (await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, maxSteps: 6 })) === 'more'; }
+        } else if (th.agent === 'live') { c.bud.n = 0; more = (await agentLoop(c, { thread: th.id, who: 'deputy', live: true, system: await systemFor(c, 'live'), full: true, maxSteps: 8 })) === 'more'; }
+        else { c.bud.n = 0; more = (await agentLoop(c, { thread: th.id, who: 'deputy', system: await systemFor(c, 'deputy'), full, maxSteps: 6 })) === 'more'; }
       } catch (e) { /* يُعاد لاحقًا */ }
       await finishThread(env, th.id, more);
     }

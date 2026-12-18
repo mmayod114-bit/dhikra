@@ -5,7 +5,7 @@ globalThis.CONSOLE_PAGE = '<html>PAGE</html>';
 const { consoleRoute } = require('./consolepart.js');
 let pass = 0;
 const T = async (name, fn) => { try { await fn(); pass++; console.log('  ✓ ' + name); } catch (e) { console.log('  ✗ ' + name + '\n    ' + (e && e.stack || e)); process.exitCode = 1; } };
-const mkEnv = (extra = {}) => Object.assign({ DB: mkD1(), CONSOLE_KEY: 'k1', GEMINI_API_KEY: 'g1', GEMINI_API_KEY_2: 'g2', GITHUB_TOKEN: 'ghp_x' }, extra);
+const mkEnv = (extra = {}) => Object.assign({ DB: mkD1(), CONSOLE_KEY: 'k1', GEMINI_API_KEY: 'g1', GEMINI_API_KEY_2: 'g2', GITHUB_TOKEN: 'ghp_x', LIVE_POLL_MS: '300' }, extra);
 const ctxOf = () => { const ps = []; return { waitUntil: p => ps.push(p), all: () => Promise.all(ps) }; };
 const call = async (env, ctx, method, p, body, hdr = {}) => consoleRoute(new Request('https://x.dev' + p, { method, headers: Object.assign({ authorization: 'Bearer k1', 'content-type': 'application/json' }, hdr), body: body === undefined ? undefined : JSON.stringify(body) }), env, new URL('https://x.dev' + p).pathname, ctx);
 const fc = (name, args) => [{ functionCall: { name, args } }];
@@ -108,6 +108,18 @@ const fc = (name, args) => [{ functionCall: { name, args } }];
     const th = (await call(env, ctxOf(), 'GET', '/console/api/threads')); const tj = await th.json();
     const id = tj.threads[0].id; const msgs = await (await call(env, ctxOf(), 'GET', '/console/api/thread?id=' + id)).json();
     assert.ok(JSON.stringify(msgs).includes('عدتُ بعد الحصة'), 'الرد وصل بعد التعافي');
+  });
+  await T('محادثة المباشر: منفصلة عن القائمة، نظام أخف وأدوات أقل', async () => {
+    const w = mkWorld(); globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf(); w.script = [[{ text: 'أرى المحرك' }]];
+    const ev = await readSse(await call(env, ctx, 'POST', '/console/api/chat', { text: 'ماذا ترى؟', agent: 'live' })); await ctx.all();
+    assert.ok(ev.some(e => e.t === 'text' && /أرى المحرك/.test(e.d)));
+    const gl = w.geminiCalls[w.geminiCalls.length - 1];
+    const names = (gl.tools && gl.tools[0].functionDeclarations || []).map(x => x.name);
+    assert.ok(names.includes('live_do') && names.includes('live_shot') && !names.includes('gh_dispatch') && !names.includes('api_call'), 'مجموعة أدوات المباشر: ' + names.join());
+    assert.ok(JSON.stringify(gl.systemInstruction).length < 12000, 'النظام خفيف');
+    assert.ok(/غرفة العمل المباشر/.test(JSON.stringify(gl.systemInstruction)));
+    const all = await (await call(env, ctxOf(), 'GET', '/console/api/threads')).json(); assert.equal(all.threads.filter(t => t.agent === 'live').length, 0, 'لا تظهر في القائمة العامة');
+    const lv = await (await call(env, ctxOf(), 'GET', '/console/api/threads?agent=live')).json(); assert.equal(lv.threads.length, 1); assert.equal(lv.threads[0].agent, 'live');
   });
   await T('404 يُحجب 24 ساعة، و400 بالأدوات يتعافى نصيًا', async () => {
     const w = mkWorld(); w.modelStatus = { 'gemini-2.5-pro': 404 }; globalThis.fetch = w.fetch; const env = mkEnv(); const ctx = ctxOf();

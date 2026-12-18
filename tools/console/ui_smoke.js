@@ -59,12 +59,13 @@ const srv = http.createServer(async (rq, rs) => {
   await pg.route('**/cdn.jsdelivr.net/**', r => r.abort());
   await pg.click('#bWork'); await pg.waitForSelector('.sheet .card >> text=mirage_render', { timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_live.png' });
   await pg.click('.tab >> text=الداخل'); await pg.waitForSelector('#ib2', { timeout: 8000 }); await pg.waitForTimeout(400); await pg.screenshot({ path: '/tmp/ui_work_inside.png' });
-  await pg.waitForSelector('#wdk.on .msgs', { timeout: 6000 }); await pg.waitForSelector('#wdk .comp textarea', { timeout: 3000 });
+  await pg.click('#wdb'); await pg.waitForSelector('#lvp.on .msgs', { timeout: 6000 }); await pg.waitForSelector('#lvp .comp textarea', { timeout: 3000 });
+  const lvBox = await pg.evaluate(() => { const r = document.getElementById('lvp').getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight]; });
+  if (lvBox[1] > lvBox[3] * 0.5 || lvBox[0] > lvBox[2]) throw new Error('نافذة المحادثة كبيرة: ' + lvBox);
+  await pg.screenshot({ path: '/tmp/ui_work_popup.png' }); await pg.click('#lvx'); await pg.waitForSelector('#lvp:not(.on)', { state: 'attached', timeout: 3000 });
   await pg.route('**/*polyhaven.com/**', r => r.abort()); await pg.route('**/*.polyhaven.com/**', r => r.abort());
   await pg.click('.tab >> text=Poly Haven'); await pg.waitForSelector('.gi[data-id=rock_01]', { timeout: 8000 }); await pg.fill('#phq', 'barrel'); await pg.waitForSelector('.gi[data-id=barrel_02]', { timeout: 4000 });
   await pg.click('.gi[data-id=barrel_02]'); await pg.waitForSelector('#phs', { timeout: 5000 }); await pg.waitForSelector('#pv3 .hint >> text=تعذّرت', { timeout: 15000 }); await pg.click('.sheet[style] [data-x]');
-  await pg.click('.tab >> text=الداخل'); await pg.waitForSelector('#wdk.on', { timeout: 4000 });
-  await pg.click('#wdb'); await pg.waitForSelector('#wdk:not(.on)', { state: 'attached', timeout: 4000 }); await pg.click('#wdb'); await pg.waitForSelector('#wdk.on', { timeout: 4000 });
   await pg.click('.tab >> text=اللقطات'); await pg.waitForSelector('.gi', { timeout: 8000 }); await pg.waitForSelector('.gi img[src^=blob]', { state: 'attached', timeout: 8000 });
   await pg.click('.gi'); await pg.waitForSelector('#sn', { timeout: 6000 }); await pg.waitForSelector('#hs option >> nth=1', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_work_shot.png' });
   await pg.click('.sheet[style] [data-x]');
@@ -75,7 +76,8 @@ const srv = http.createServer(async (rq, rs) => {
   await pg.fill('#vt', 'دمت في حفظ النظام'); await pg.click('#vg'); await pg.waitForSelector('.toast.er >> text=الشرعية', { timeout: 6000 });
   await pg.click('.tab >> text=الأدوات'); await pg.waitForSelector('[data-w="voice_lab.yml"]', { timeout: 8000 }); await pg.click('[data-w="voice_lab.yml"]');
   await pg.waitForSelector('.modal [data-k=text]', { timeout: 8000 }); await pg.screenshot({ path: '/tmp/ui_work_tools.png' }); await pg.click('.modal [data-no]');
-  await pg.click('#wdb'); await pg.fill('#wtx', 'الإضاءة باهتة'); await pg.click('#wgo'); await pg.waitForTimeout(500);
+  await pg.click('#wdb'); await pg.fill('#lvp textarea', 'الإضاءة باهتة'); await pg.click('#lvp [data-a=send]'); await pg.waitForSelector('#lvp .msgs >> text=الإضاءة باهتة', { timeout: 4000 }); await pg.waitForTimeout(500);
+  await pg.click('#lvn'); await pg.waitForSelector('#lvp .empty >> text=غرفة العمل المباشر', { timeout: 3000 });
   await pg.click('.sheet [data-x]');
   await pg.setViewportSize({ width: 1280, height: 800 }); await pg.waitForTimeout(500); await pg.screenshot({ path: '/tmp/ui_desktop.png' });
   await Promise.all(pend); await b.close(); srv.close();
