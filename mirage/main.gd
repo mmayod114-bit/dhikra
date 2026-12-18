@@ -298,7 +298,9 @@ func _draw_ui() -> void:
 		var col := Color(1.0, 0.82, 0.25, 0.92) if main else (Color(1,1,1,0.2) if is_move else Color(0.05, 0.07, 0.1, 0.38))
 		ui.draw_circle(d[0], d[1], col)
 		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.4) if is_move else (Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95)), 2.0, true)
-		ui.draw_string(font, d[0] + Vector2(-d[1], 10 if is_move else 7), d[2], HORIZONTAL_ALIGNMENT_CENTER, d[1] * 2.0, 24 if is_move else 19, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
+		var y_off: float = 10.0 if is_move else 7.0
+		var f_sz: int = 24 if is_move else 19
+		ui.draw_string(font, d[0] + Vector2(-float(d[1]), y_off), String(d[2]), HORIZONTAL_ALIGNMENT_CENTER, float(d[1]) * 2.0, f_sz, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
 	if dash_cd > 0.0 and b.has("dash"):
 		var dd: Array = b["dash"]
 		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
