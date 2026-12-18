@@ -2,6 +2,7 @@
 # تشغيل الجلسة الحيّة بسرعة: شاشة + Blender فورًا، نفق، ثم الوكيل؛ تجهيز Redot (أصول/استيراد) في الخلفية.
 # متغيرات: LIVE_APPS (redot|blender|both) LIVE_MINUTES WORKER_URL ؛ الرابط وكلمة السر لا يُطبعان (السجل علني).
 set -u
+trap 'touch /tmp/live/finished' EXIT
 ROOT="$(pwd)"
 export DISPLAY=:99 REPO_DIR="$ROOT" REDOT_DIR="$ROOT" LIBGL_ALWAYS_SOFTWARE=1
 APPS="${LIVE_APPS:-both}"
@@ -37,7 +38,6 @@ if [ "$APPS" != "blender" ]; then
 fi
 
 PW="$(openssl rand -hex 6)"
-echo "::add-mask::$PW"
 export LIVE_PW="$PW"
 x11vnc -display :99 -passwd "$PW" -forever -shared -rfbport 5900 -noxdamage -bg -o /tmp/live/x11vnc.log >/dev/null 2>&1
 WSD=/usr/share/novnc; [ -d "$WSD" ] || WSD="$(dirname "$(find /usr -name vnc.html 2>/dev/null | head -1)")"

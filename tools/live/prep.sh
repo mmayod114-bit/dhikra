@@ -30,6 +30,8 @@ st "تحويل exr"
 pip install -q OpenEXR numpy pillow >/dev/null 2>&1 || true
 python3 tools/exr_to_png.py mirage 2048 >/dev/null 2>&1 || true
 wait
+st "انتظار الذاكرة المؤقتة"
+for i in $(seq 1 900); do [ -f /tmp/live/cache.done ] && break; sleep 2; done
 st "استيراد الأصول (قد يطول أول مرة)"
 ( cd mirage && timeout 4200 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true )
 st "تشغيل المحرك"

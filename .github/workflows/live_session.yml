@@ -31,14 +31,24 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+      - name: بدء الجلسة فورًا (في الخلفية)
+        run: |
+          mkdir -p /tmp/live && rm -f /tmp/live/finished /tmp/live/cache.done
+          setsid nohup bash tools/live/start.sh > /tmp/live/main.log 2>&1 < /dev/null &
+          sleep 1; echo started
       - uses: actions/cache@v4
         if: inputs.apps != 'blender'
         with:
           path: mirage/.godot
           key: godot-import-v1-${{ github.run_id }}
           restore-keys: godot-import-v1-
-      - name: الجلسة الحيّة
-        run: bash tools/live/start.sh
+      - name: إشارة الذاكرة المؤقتة
+        run: touch /tmp/live/cache.done
+      - name: متابعة الجلسة
+        run: |
+          tail -n +1 -F /tmp/live/main.log &
+          while [ ! -f /tmp/live/finished ]; do sleep 3; done
+          sleep 2
       - name: تنظيف
         if: always()
         run: pkill -f cloudflared || true
