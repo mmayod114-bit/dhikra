@@ -1,0 +1,11 @@
+spec=
+Traceback (most recent call last):
+  File "/home/runner/work/dhikra/dhikra/engine/make.py", line 6, in <module>
+    spec_p=os.path.abspath(sys.argv[1]);S=json.load(open(spec_p))
+                                                    ~~~~^^^^^^^^
+IsADirectoryError: [Errno 21] Is a directory: '/home/runner/work/dhikra/dhikra'
+Traceback (most recent call last):
+  File "/home/runner/work/dhikra/dhikra/engine/autoqc.py", line 5, in <module>
+    S=json.load(open(sys.argv[1]));wd=os.path.abspath(S.get('workdir') or '.');out=[]
+                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: ''
