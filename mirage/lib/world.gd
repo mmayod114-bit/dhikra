@@ -1,7 +1,6 @@
 extends RefCounted
 class_name World
-# عالم مفتوح حول الحي: أرض تضاريسية بكثبان وتلال بعيدة، نباتات، نخيل، صخور.
-# تجميع محكم عبر MultiMesh (Draw Call واحد لكل فئة) لضمان أداء 60 إطاراً وسلاسة تامة.
+# عالم مفتوح حول الحي: أرض تضاريسية بكثبان وتلال بعيدة، نباتات، نخيل، صخور (بالجودة الكاملة ودون ضغط زائد).
 
 static func _mesh_of(ps: PackedScene) -> Array:
 	if ps == null:
@@ -118,52 +117,42 @@ static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, rect: Rect2, p: Vector2, 
 	var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 	return Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y))
 
-# استخدام MultiMesh 100% لإيقاف تشتت العقد وتخفيض استدعاءات الرسم (Draw Calls) إلى الصفر
-static func _mmh(host: Node3D, num: int, xf: Array, vis_end := 260.0, shadow := false) -> void:
+static func _mmh(host: Node3D, num: int, xf: Array, vis_end := 450.0, shadow := true) -> void:
 	var ps := Interact.hero(num)
 	if ps == null or xf.is_empty():
 		return
 	var parts := _mesh_of(ps)
 	for pt in parts:
-		var xs: Array = []
 		for k in range(xf.size()):
-			xs.append((xf[k] as Transform3D) * (pt[2] as Transform3D))
-		MobileScatter.group(host, pt[0], pt[1] as Material, xs, vis_end, shadow)
+			var mi := MeshInstance3D.new()
+			mi.mesh = pt[0]
+			mi.transform = (xf[k] as Transform3D) * (pt[2] as Transform3D)
+			mi.visibility_range_end = vis_end
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			host.add_child(mi)
 
 static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNoiseLite, rng: RandomNumberGenerator) -> void:
-	# صخور: حزم صخرية خفيفة
-	for rn in [767, 768, 769]:
+	# صخور: حزم hero الأصلية الكاملة
+	for rn in [767, 768, 769, 770]:
 		var xs: Array = []
-		for k in range(8):
-			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 18.0, 260.0), rng.randf_range(0.8, 1.8), rng, 0.1))
-		_mmh(host, rn, xs, 350.0, true)
-
-	# نباتات صحراوية صغيرة
-	for cn in [761, 762, 765]:
-		var xp: Array = []
 		for k in range(12):
-			xp.append(_xf(nz, fnz, rect, _spot(rng, rect, 10.0, 240.0), rng.randf_range(1.0, 1.6), rng))
-		_mmh(host, cn, xp, 180.0, false)
-
-	# واحات: نخيل حقيقي مدمج بـ MultiMesh (1 Draw Call لجميع النخيل)
+			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 14.0, 350.0), rng.randf_range(1.0, 2.4), rng, 0.1))
+		_mmh(host, rn, xs, 600.0, true)
+	# واحات: نخيل وأشجار أصلية بكامل التفاصيل
 	var oases: Array = []
-	for k in range(5):
-		oases.append(_spot(rng, rect, 30.0, 200.0))
-
-	for tn in [749, 750, 751, 752, 754]:
+	for k in range(8):
+		oases.append(_spot(rng, rect, 25.0, 250.0))
+	for tn in [749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760]:
 		var xt: Array = []
 		for o in oases:
 			for k in range(2):
-				var p := (o as Vector2) + Vector2(rng.randf_range(-18, 18), rng.randf_range(-18, 18))
-				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(0.9, 1.2), rng))
-		_mmh(host, tn, xt, 280.0, true)
-
+				var p := (o as Vector2) + Vector2(rng.randf_range(-22, 22), rng.randf_range(-22, 22))
+				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(1.0, 1.4), rng))
+		_mmh(host, tn, xt, 500.0, true)
 	# نخيل قرب الحي
-	var xnear: Array = []
-	for k in range(14):
-		var p3 := _spot(rng, rect, 5.0, 40.0)
-		xnear.append(_xf(nz, fnz, rect, p3, rng.randf_range(0.85, 1.2), rng, 0.03))
-	_mmh(host, 749, xnear, 320.0, true)
+	for k in range(30):
+		var p3 := _spot(rng, rect, 3.0, 50.0)
+		_mmh(host, [749, 750, 751, 754][k % 4], [_xf(nz, fnz, rect, p3, rng.randf_range(1.0, 1.35), rng, 0.04)], 500.0, true)
 
 static func palm_node(h := 7.0) -> Node3D:
 	var ps := Interact.hero(749)
