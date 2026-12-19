@@ -259,6 +259,8 @@ def diag():
             t0 = time.time()
             ok, o = bridge("bl", "py", "result = 1", 10)
             out.append("bl=%s/%.2fs" % (ok, time.time() - t0))
+        r = subprocess.run("export DISPLAY=:99; ffmpeg -loglevel info -f x11grab -i :99 -frames:v 1 -vf signalstats,metadata=print:key=lavfi.signalstats.YAVG -f null - 2>&1 | grep -o 'YAVG=[0-9.]*' | head -1; xdotool search --onlyvisible --name . 2>/dev/null | while read w; do echo -n \"[$(xdotool getwindowname $w | cut -c1-25)|$(xdotool getwindowgeometry $w | tr '\\n' ' ' | grep -o '[0-9]*x[0-9]*')]\"; done", shell=True, capture_output=True, text=True, timeout=20).stdout.replace("\n", " ")
+        out.append("screen " + r[:200])
     except Exception as e:
         out.append("diag-err " + str(e)[:60])
     log("[diag] " + " ".join(out))
