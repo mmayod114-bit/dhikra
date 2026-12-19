@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # تجهيز Redot في الخلفية (الأصول + الاستيراد) ثم تشغيله؛ الحالة في /tmp/live/prep.status ليراها الوكيل واللوحة.
-# يعتمد حزمة assets-opt المضغوطة الجديدة (2K) للسرعة الفائقة وتوفير الذاكرة وسلاسة البث.
 set -u
 ROOT="$(pwd)"
 st() { echo "$1" > /tmp/live/prep.status; echo "[prep] $(date +%T) $1"; }
@@ -10,9 +9,9 @@ curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download
 ) &
 sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2>/dev/null &
 REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
-TAGS="assets-opt"
-STAMP="$( { gh api repos/$REPO_SLUG/releases/tags/assets-opt --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
-echo "[prep] بصمة الأصول المحسنة: $STAMP"
+TAGS="assets55 assets556 assets5 assestsii assets5566 assetsiii"
+STAMP="$( { for t in $TAGS; do gh api repos/$REPO_SLUG/releases/tags/$t --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; done; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
+echo "[prep] بصمة الأصول: $STAMP"
 FAST=0
 if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
   st "تنزيل وفكّ الحالة الجاهزة (سريع)"
@@ -34,26 +33,30 @@ if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].n
   st "الحالة الجاهزة فُكّت ($FAST)"
 fi
 if [ "$FAST" != 1 ]; then
-st "تجهيز أصول النسخة المحسنة (assets-opt)"
-mkdir -p mirage/assets/lib /tmp/zips
-gh release download assets-opt -D /tmp/zips --clobber -p '*.tgz' >/dev/null 2>&1 || true
-for z in /tmp/zips/*.tgz; do
-  [ -f "$z" ] || continue
-  tar -xzf "$z" -C mirage/assets/lib/ >/dev/null 2>&1 || true
+st "تجهيز الأصول"
+n=0
+for t in assets55 assets556 assets5 assestsii assets5566 assetsiii; do
+  rm -rf /tmp/zips; mkdir -p /tmp/zips
+  gh release download "$t" -D /tmp/zips --clobber -p '*.zip' -p '*.exr' -p '*.hdr' >/dev/null 2>&1 || true
+  if [ "$t" = assetsiii ]; then
+    for z in /tmp/zips/*.zip; do [ -f "$z" ] || continue; n=$((n+1)); d=mirage/assets/lib/iii_c$n/p; mkdir -p $d; unzip -oq "$z" -d /tmp/x; find /tmp/x -name '*.glb' -exec cp {} $d/ \; ; rm -rf /tmp/x; done
+  else
+    python3 tools/pack_assets.py /tmp/zips >/dev/null 2>&1 || true
+  fi
+  rm -rf /tmp/zips
 done
-rm -rf /tmp/zips
 st "تجهيز الأصول (النواة)"
 git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
 cat /tmp/core/district.glb.part* > mirage/assets/district.glb
 cat /tmp/core/iii_a.tgz.part* | tar -xz -C /tmp/core && cp -r /tmp/core/iii_a500 /tmp/core/iii_a600 mirage/assets/lib/
 tar -xzf /tmp/core/machines.tgz -C mirage
 find mirage/assets/lib -name '*.blend' -delete
-st "تحويل exr المتبقية"
+st "تحويل exr"
 pip install -q OpenEXR numpy pillow >/dev/null 2>&1 || true
 python3 tools/exr_to_png.py mirage 2048 >/dev/null 2>&1 || true
 wait
-st "استيراد الأصول (سريع مع 2K)"
-( cd mirage && timeout 2400 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true )
+st "استيراد الأصول (قد يطول أول مرة)"
+( cd mirage && timeout 4200 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true )
 UPLOAD=1
 fi
 wait
@@ -96,7 +99,17 @@ while true; do
 done
 EOS
 chmod +x /tmp/live/redot_sup.sh
-nohup /tmp/live/redot_sup.sh >/dev/null 2>&1 &
-echo "جاهز" > /tmp/live/prep.status
-st "جاهز (المحرك يعمل)"
-exit 0
+nohup /tmp/live/redot_sup.sh >>/tmp/live/prep.log 2>&1 &
+printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok"\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
+for i in $(seq 1 60); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
+if [ -f /tmp/live/gd/t.out ]; then st "جاهز (المحرك يُحمّل الملفات: بطء طبيعي أول 3-5 دقائق)"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi
+
+if [ "${UPLOAD:-0}" = 1 ]; then
+  (
+    gh release view livecache --repo "$REPO_SLUG" >/dev/null 2>&1 || gh release create livecache --repo "$REPO_SLUG" -t livecache -n "حالة جاهزة لجلسات الورشة (تُنشأ تلقائيًا)" >/dev/null 2>&1
+    for old in $(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null); do gh release delete-asset livecache "$old" --repo "$REPO_SLUG" -y >/dev/null 2>&1; done
+    tar -c -C "$ROOT" --exclude='mirage/.godot/editor' --exclude='mirage/.godot/shader_cache' mirage/assets mirage/.godot 2>/dev/null | \
+      split -b 1900M -d -a 3 --filter='f=/tmp/$FILE; cat > $f; gh release upload livecache "$f" --repo '"$REPO_SLUG"' --clobber >/dev/null 2>&1; rm -f $f' - "lc-$STAMP."
+    echo "[prep] رُفعت الحالة الجاهزة للجلسات القادمة"
+  ) > /tmp/live/lcup.log 2>&1 &
+fi
