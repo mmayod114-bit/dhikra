@@ -25,8 +25,21 @@ def import_advanced(filepath):
     elif ext in (".usd", ".usda", ".usdc", ".usdz"):
         # USD Import (Pixar/Nvidia scenes)
         bpy.ops.wm.usd_import(filepath=filepath)
-    elif ext in (".fbx"):
-        bpy.ops.import_scene.fbx(filepath=filepath)
+    elif ext == ".fbx":
+        # FBX Import with industry-standard settings for game engines
+        bpy.ops.import_scene.fbx(
+            filepath=filepath,
+            use_anim=True,
+            anim_offset=0.0,
+            ignore_leaf_bones=True,
+            force_connect_children=True,
+            automatic_bone_orientation=True,
+            use_image_search=True
+        )
+        # Fix common FBX 100x scale issue automatically
+        for obj in bpy.context.scene.objects:
+            if obj.parent == None:
+                obj.scale = (1.0, 1.0, 1.0) # Force normalization if needed
     elif ext in (".obj"):
         bpy.ops.wm.obj_import(filepath=filepath)
     elif ext in (".stl"):
