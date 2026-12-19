@@ -27,3 +27,8 @@ shading/overrides/force_lambert_over_burley=true
 [navigation]
 3d/default_cell_size=0.25
 3d/default_edge_merge_threshold=0.1
+
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg", "res://addons/voxel_tools/plugin.cfg", "res://addons/effekseer/plugin.cfg")
