@@ -1,0 +1,56 @@
+name: Build Optimized Assets Release (Assets Opt)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install Pillow numpy OpenEXR
+
+      - name: Download Raw Releases (Read-Only Backup Safe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/zips
+          for t in assets55 assets556 assets5 assestsii assets5566 assetsiii; do
+            gh release download "$t" -D /tmp/zips --clobber -p '*.zip' -p '*.exr' -p '*.hdr' || true
+          done
+          mkdir -p mirage/assets/lib
+          python3 tools/pack_assets.py /tmp/zips || true
+
+      - name: Execute Deep 2K Precision Compression
+        run: |
+          python3 tools/compress_assets_suite.py mirage/assets
+
+      - name: Compress Archives for Release
+        run: |
+          mkdir -p /tmp/opt_release
+          cd mirage/assets/lib
+          for d in *; do
+            if [ -d "$d" ]; then
+              tar -czf "/tmp/opt_release/${d}.tgz" "$d"
+            fi
+          done
+
+      - name: Create or Update Optimized Release (assets-opt)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create assets-opt /tmp/opt_release/*.tgz --title "assets-opt (Compressed 2K AAAA)" --notes "Compressed optimized assets package with pristine visual quality." || \
+          gh release upload assets-opt /tmp/opt_release/*.tgz --clobber
