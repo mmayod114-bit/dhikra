@@ -104,7 +104,10 @@ APPS = {"redot": "Redot", "blender": "Blender"}
 
 def launch(name, file=""):
     if name == "redot":
+        sup, _, _ = run("pgrep -f redot_sup.sh", 5)
         run("pkill -f redot.linuxbsd || true", 10)
+        if sup:
+            return  # المراقب يعيد تشغيله وحده (منع نسختين تتصادمان فتُغلق إحداهما)
         time.sleep(1)
         subprocess.Popen("nohup %s/redot.linuxbsd.editor.x86_64 --editor --path %s/mirage --rendering-driver opengl3 > /tmp/live/redot.log 2>&1 &" % (os.environ.get("REDOT_DIR", REPO), REPO), shell=True, env=env())
     else:

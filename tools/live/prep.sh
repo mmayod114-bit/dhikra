@@ -84,7 +84,7 @@ cd "$ROOT"
 n=0
 while true; do
   S=\$(date +%s)
-  "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mirage" --rendering-driver opengl3 >>/tmp/live/redot.log 2>&1
+  LP_NUM_THREADS=3 "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mirage" --rendering-driver opengl3 >>/tmp/live/redot.log 2>&1
   rc=\$?
   echo "[redot] \$(date +%T) خرج بالرمز \$rc بعد \$((\$(date +%s)-S)) ثانية (محاولة \$n)"
   tail -30 /tmp/live/redot.log | cut -c1-200 | sed 's/^/[redot.log] /'
@@ -102,7 +102,7 @@ chmod +x /tmp/live/redot_sup.sh
 nohup /tmp/live/redot_sup.sh >>/tmp/live/prep.log 2>&1 &
 printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok"\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
 for i in $(seq 1 60); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
-if [ -f /tmp/live/gd/t.out ]; then st "جاهز"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi
+if [ -f /tmp/live/gd/t.out ]; then st "جاهز (المحرك يُحمّل الملفات: بطء طبيعي أول 3-5 دقائق)"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi
 
 if [ "${UPLOAD:-0}" = 1 ]; then
   (
