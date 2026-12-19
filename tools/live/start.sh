@@ -31,7 +31,8 @@ openbox >/tmp/live/openbox.log 2>&1 &
 
 if [ "$APPS" != "redot" ]; then
   echo "== Blender"
-  nohup blender --python /tmp/live/bl_bridge.py >/tmp/live/blender.log 2>&1 &
+  BLF=""; [ -f docs/blender_live/live.blend ] && BLF="$ROOT/docs/blender_live/live.blend" && echo "استعادة عمل Blender السابق"
+  nohup blender $BLF --python /tmp/live/bl_bridge.py >/tmp/live/blender.log 2>&1 &
 fi
 if [ "$APPS" != "blender" ]; then
   nohup bash tools/live/prep.sh >/tmp/live/prep.log 2>&1 &
@@ -39,7 +40,7 @@ fi
 
 PW="$(openssl rand -hex 6)"
 export LIVE_PW="$PW"
-x11vnc -display :99 -passwd "$PW" -forever -shared -rfbport 5900 -noxdamage -bg -o /tmp/live/x11vnc.log >/dev/null 2>&1
+x11vnc -display :99 -passwd "$PW" -forever -shared -rfbport 5900 -noxdamage -wait 8 -defer 8 -nap -fs 1.0 -speeds lan -bg -o /tmp/live/x11vnc.log >/dev/null 2>&1
 WSD=/usr/share/novnc; [ -d "$WSD" ] || WSD="$(dirname "$(find /usr -name vnc.html 2>/dev/null | head -1)")"
 websockify --web "$WSD" 6080 localhost:5900 >/tmp/live/ws.log 2>&1 &
 

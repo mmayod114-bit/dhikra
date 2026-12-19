@@ -78,7 +78,7 @@ def bridge(dirn, ext, code, timeout):
             t = out.read_text(encoding="utf-8", errors="replace")
             out.unlink()
             return True, t[-6000:]
-        time.sleep(0.2)
+        time.sleep(0.03)
     return False, "لم يصل ردّ خلال %ds — المحرر مشغول أو السكربت علّق. آخر السجل:\n%s" % (timeout, tail_log(dirn))
 
 
@@ -114,7 +114,7 @@ def launch(name, file=""):
         subprocess.Popen("nohup blender%s --python /tmp/live/bl_bridge.py > /tmp/live/blender.log 2>&1 &" % f, shell=True, env=env())
 
 
-def handle(c):
+def handle1(c):
     k, a = c["kind"], c.get("args", {})
     if k == "shot":
         return shot(int(a.get("width", 1000)))
@@ -171,6 +171,72 @@ def handle(c):
     return {"ok": False, "err": "نوع غير معروف " + str(k)}
 
 
+def handle(c):
+    k, a = c["kind"], c.get("args", {})
+    if k == "batch":
+        outs, ok = [], True
+        for i, st in enumerate(a.get("steps", [])):
+            r = handle1({"kind": st["kind"], "args": st.get("args", {})})
+            ok = ok and r.get("ok", False)
+            outs.append("[%d:%s] %s" % (i + 1, st["kind"], (r.get("out") or r.get("err") or "")[:2500]))
+            if not r.get("ok", False):
+                break
+        res = {"ok": ok, "out": "\n".join(outs)}
+    else:
+        res = handle1(c)
+    if a.get("shot") and k != "shot":
+        time.sleep(0.25)
+        sh = shot(1000)
+        if sh.get("img"):
+            res["img"] = sh["img"]
+    return res
+
+
+BL_FILE = "docs/blender_live/live.blend"
+SAVE_GD = """@tool
+extends RefCounted
+func run(ed):
+	EditorInterface.save_all_scenes()
+	var se = EditorInterface.get_script_editor()
+	if se != null and se.has_method("save_all_scripts"):
+		se.save_all_scripts()
+	return "saved"
+"""
+SAVE_BL = """import os
+F = %r
+os.makedirs(os.path.dirname(F), exist_ok=True)
+if bpy.data.is_dirty or not os.path.exists(F):
+    bpy.ops.wm.save_as_mainfile(filepath=F, compress=True)
+    result = 'saved'
+else:
+    result = 'clean'
+"""
+SAVE_DIRS = ["mirage/scenes", "mirage/scripts", "mirage/addons", "mirage/project.godot", "mirage/materials", "mirage/shaders", "mirage/data", "mirage/levels", "docs/blender_live", "ai"]
+
+
+def autosave(final=False):
+    """يحفظ Redot وBlender ثم يرفع التغييرات للمستودع (ويعمل عند الإنهاء أيضًا)."""
+    apps = os.environ.get("LIVE_APPS", "both")
+    try:
+        ready = "جاهز" in (LIVE / "prep.status").read_text(encoding="utf-8")
+        if apps != "blender" and ready:
+            bridge("gd", "gd", SAVE_GD, 20 if final else 12)
+        if apps != "redot":
+            bridge("bl", "py", SAVE_BL % str(pathlib.Path(REPO, BL_FILE)), 25 if final else 12)
+    except Exception as e:
+        log("حفظ:", str(e)[:100])
+    g = "git -c user.name=live-session -c user.email=live@users.noreply.github.com "
+    run(g + "add -- mirage docs/blender_live ai ':!mirage/assets' ':!mirage/.godot' ':!mirage/addons/live_bridge' ':!mirage/*.import'", 90)
+    ok, out, _ = run(g + "diff --cached --quiet", 30)
+    if ok:
+        return "لا تغييرات"
+    run(g + "commit -q -m %s" % shlex.quote("حفظ تلقائي للجلسة الحيّة [skip ci]"), 60)
+    url = "https://x-access-token:%s@github.com/%s.git" % (GHT, GH_REPO)
+    ok, out, _ = run("git fetch -q --depth=60 %s main && git rebase -q --autostash FETCH_HEAD && git push -q %s HEAD:main" % (shlex.quote(url), shlex.quote(url)), 150)
+    log("حفظ تلقائي:", "رُفع" if ok else mask(out)[-200:])
+    return "رُفع" if ok else "فشل الرفع"
+
+
 def main():
     minutes = int(os.environ.get("LIVE_MINUTES", "120"))
     jwt = oidc()
@@ -179,6 +245,7 @@ def main():
     log("سُجّلت الجلسة")
     deadline = time.time() + minutes * 60
     last_active = time.time()
+    last_save = time.time()
     fails = 0
     r = {}
     while time.time() < deadline:
@@ -211,7 +278,17 @@ def main():
             log("خطأ اتصال", str(e)[:80])
         if fails > 30:
             break
+        if time.time() - last_save > 45 and not r.get('cmds'):
+            last_save = time.time()
+            try:
+                autosave()
+            except Exception as e:
+                log('حفظ تلقائي فشل', str(e)[:100])
         time.sleep(2 if fails else (0.05 if r.get('cmds') else 0.3))
+    try:
+        autosave(True)
+    except Exception as e:
+        log('حفظ نهائي فشل', str(e)[:100])
     try:
         post("bye", {}, tok)
     except Exception:

@@ -7,6 +7,23 @@ st() { echo "$1" > /tmp/live/prep.status; echo "[prep] $1"; }
 st "تنزيل المحرك"
 curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip && unzip -qo g.zip && chmod +x redot.linuxbsd.editor.x86_64
 ) &
+REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
+TAGS="assets55 assets556 assets5 assestsii assets5566 assetsiii"
+STAMP="$( { for t in $TAGS; do gh api repos/$REPO_SLUG/releases/tags/$t --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; done; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
+echo "[prep] بصمة الأصول: $STAMP"
+FAST=0
+if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
+  st "تنزيل الحالة الجاهزة (سريع)"
+  mkdir -p /tmp/lc
+  for nm in $(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' | grep "^lc-$STAMP\."); do
+    gh release download livecache --repo "$REPO_SLUG" -p "$nm" -D /tmp/lc --clobber >/dev/null 2>&1 &
+  done
+  wait
+  st "فكّ الحالة الجاهزة"
+  if cat /tmp/lc/lc-$STAMP.* | tar -x -C "$ROOT" 2>/dev/null; then FAST=1; else echo "[prep] فشل فكّ الحالة الجاهزة؛ نعود للمسار الكامل"; fi
+  rm -rf /tmp/lc
+fi
+if [ "$FAST" != 1 ]; then
 st "تجهيز الأصول"
 sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL 2>/dev/null || true
 n=0
@@ -30,10 +47,11 @@ st "تحويل exr"
 pip install -q OpenEXR numpy pillow >/dev/null 2>&1 || true
 python3 tools/exr_to_png.py mirage 2048 >/dev/null 2>&1 || true
 wait
-st "انتظار الذاكرة المؤقتة"
-for i in $(seq 1 900); do [ -f /tmp/live/cache.done ] && break; sleep 2; done
 st "استيراد الأصول (قد يطول أول مرة)"
 ( cd mirage && timeout 4200 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true )
+UPLOAD=1
+fi
+wait
 st "تشغيل المحرك"
 mkdir -p mirage/addons
 rm -rf mirage/addons/live_bridge && cp -r tools/live/live_bridge mirage/addons/live_bridge
@@ -55,3 +73,13 @@ nohup "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mi
 printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok"\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
 for i in $(seq 1 60); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
 if [ -f /tmp/live/gd/t.out ]; then st "جاهز"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi
+
+if [ "${UPLOAD:-0}" = 1 ]; then
+  (
+    gh release view livecache --repo "$REPO_SLUG" >/dev/null 2>&1 || gh release create livecache --repo "$REPO_SLUG" -t livecache -n "حالة جاهزة لجلسات الورشة (تُنشأ تلقائيًا)" >/dev/null 2>&1
+    for old in $(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null); do gh release delete-asset livecache "$old" --repo "$REPO_SLUG" -y >/dev/null 2>&1; done
+    tar -c -C "$ROOT" --exclude='mirage/.godot/editor' --exclude='mirage/.godot/shader_cache' mirage/assets mirage/.godot 2>/dev/null | \
+      split -b 1900M -d -a 3 --filter='f=/tmp/$FILE; cat > $f; gh release upload livecache "$f" --repo '"$REPO_SLUG"' --clobber >/dev/null 2>&1; rm -f $f' - "lc-$STAMP."
+    echo "[prep] رُفعت الحالة الجاهزة للجلسات القادمة"
+  ) > /tmp/live/lcup.log 2>&1 &
+fi

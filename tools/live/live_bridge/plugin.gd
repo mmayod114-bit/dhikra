@@ -12,7 +12,7 @@ func _enter_tree() -> void:
 
 func _process(delta: float) -> void:
 	_acc += delta
-	if _acc < 0.25 or _busy:
+	if _acc < 0.03 or _busy:
 		return
 	_acc = 0.0
 	var d := DirAccess.open(DIR)

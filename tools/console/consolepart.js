@@ -457,7 +457,7 @@ const consoleRoute = (() => {
     if (!String(cl.job_workflow_ref || '').startsWith(repo + '/.github/workflows/' + LIVE_WF + '@')) throw new Error('سير عمل غير مسموح');
     return cl;
   }
-  const LIVE_KINDS = ['shot', 'sh', 'xdo', 'write', 'gd', 'blender', 'push', 'app', 'read'];
+  const LIVE_KINDS = ['shot', 'sh', 'xdo', 'write', 'gd', 'blender', 'push', 'app', 'read', 'batch'];
   const PROTECTED = /^(\.git\/|\.github\/workflows\/live_session\.yml$|mirage\/assets\/|mirage\/\.godot\/|tools\/live\/)/;
   function cleanCmd(kind, a) {
     a = a || {}; const o = {};
@@ -476,6 +476,12 @@ const consoleRoute = (() => {
       o.message = str(a.message || 'تعديلات الجلسة الحيّة', 200); o.paths = (Array.isArray(a.paths) ? a.paths : []).slice(0, 60).map(x => pathOf(x));
       if (!o.paths.length) throw new Error('paths مطلوبة'); for (const x of o.paths) if (PROTECTED.test(x)) throw new Error('مسار محمي: ' + x);
     }
+    if (kind === 'batch') {
+      const st = Array.isArray(a.steps) ? a.steps.slice(0, 12) : []; if (!st.length) throw new Error('steps مطلوبة');
+      o.steps = st.map(x => { const k = String((x && x.kind) || ''); if (k === 'batch') throw new Error('لا دفعات متداخلة'); return Object.assign({ kind: k }, { args: cleanCmd(k, x) }); });
+    }
+    if (kind !== 'shot' && kind !== 'batch' && a.shot) o.shot = true;
+    if (kind === 'batch' && a.shot) o.shot = true;
     if (kind === 'app') { o.name = /^(redot|blender)$/.test(a.name) ? a.name : 'redot'; o.action = /^(focus|restart|open)$/.test(a.action) ? a.action : 'focus'; o.file = a.file ? pathOf(a.file) : ''; }
     return o;
   }
@@ -707,7 +713,8 @@ const consoleRoute = (() => {
     { name: 'live_status', description: 'حالة الجلسة الحيّة (شاشة Redot وBlender على GitHub): هل تعمل وكم أمرًا ينتظر.', parameters: O({}), ro: 1 },
     { name: 'live_shot', description: 'لقطة للشاشة الحيّة الآن (ترى المحرك/بلندر كما يراهما المستخدم). استعملها بعد كل تعديل لتتحقق بعينك.', parameters: O({ width: { type: 'INTEGER', description: '400-1600' } }), ro: 1 },
     { name: 'live_start', description: 'يبدأ جلسة حيّة (يشغّل Redot وBlender على شاشة يراها المستخدم). تستغرق عدة دقائق للتجهيز؛ افحص live_status.', parameters: O({ apps: { type: 'STRING', description: 'redot | blender | both' }, minutes: { type: 'INTEGER' } }) },
-    { name: 'live_do', description: 'ينفّذ أمرًا داخل الجلسة الحيّة. kind: sh (cmd,timeout) | write (path,content) | read (path) | gd (code: سكربت GDScript فيه func run(ed) يُنفَّذ داخل محرر Redot المفتوح) | blender (code: بايثون يُنفَّذ داخل نافذة Blender المفتوحة، ضع النتيجة في result) | xdo (args لـxdotool مثل \'key ctrl+s\') | app (name: redot|blender, action: focus|restart|open, file) | push (paths[], message) يرفع الملفات للمستودع. المستخدم يرى كل شيء مباشرة.', parameters: O({ kind: S('نوع الأمر'), cmd: S('لـsh'), timeout: { type: 'INTEGER' }, path: S('لـwrite/read'), content: S('لـwrite'), code: S('لـgd/blender'), args: S('لـxdo'), name: S('لـapp'), action: S('لـapp'), file: S('لـapp'), paths: { type: 'ARRAY', items: { type: 'STRING' } }, message: S('لـpush') }, ['kind']) },
+    { name: 'live_do', description: 'ينفّذ أمرًا داخل الجلسة الحيّة. kind: sh (cmd,timeout) | write (path,content) | read (path) | gd (code: سكربت GDScript فيه func run(ed) يُنفَّذ داخل محرر Redot المفتوح) | blender (code: بايثون يُنفَّذ داخل نافذة Blender المفتوحة، ضع النتيجة في result) | xdo (args لـxdotool مثل \'key ctrl+s\') | app (name: redot|blender, action: focus|restart|open, file) | push (paths[], message) يرفع الملفات للمستودع. المستخدم يرى كل شيء مباشرة.', parameters: O({ kind: S('نوع الأمر'), cmd: S('لـsh'), timeout: { type: 'INTEGER' }, path: S('لـwrite/read'), content: S('لـwrite'), code: S('لـgd/blender'), args: S('لـxdo'), name: S('لـapp'), action: S('لـapp'), file: S('لـapp'), paths: { type: 'ARRAY', items: { type: 'STRING' } }, message: S('لـpush'), shot: { type: 'BOOLEAN', description: 'true = أرفق لقطة شاشة بعد التنفيذ (يوفّر خطوة)' } }, ['kind']) },
+    { name: 'live_batch', description: 'ينفّذ عدّة أوامر متتالية داخل الجلسة الحيّة في طلب واحد (أسرع بكثير من live_do المتكرر). steps: قائمة أوامر كل واحد {kind, cmd|code|path|content|args|name|action|file|paths|message} بنفس معاني live_do. shot=true يُرفق لقطة شاشة في النهاية. استخدمه دائمًا عندما تعرف عدة خطوات مسبقًا (مثلًا gd ثم xdo ثم لقطة).', parameters: O({ steps: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: S('sh|write|read|gd|blender|xdo|app|push'), cmd: S(''), code: S(''), path: S(''), content: S(''), args: S(''), name: S(''), action: S(''), file: S(''), message: S(''), timeout: { type: 'INTEGER' }, paths: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['kind'] } }, shot: { type: 'BOOLEAN' } }, ['steps']) },
     { name: 'gh_repos', description: 'يسرد مستودعات الحساب.', parameters: O({}), ro: 1 },
     { name: 'gh_api', description: 'استدعاء GitHub REST مباشر (للحالات غير المغطاة). ممنوع: حذف/نقل المستودع، المتعاونون، الأسرار، المفاتيح، الخطافات.', parameters: O({ method: S('GET|POST|PUT|PATCH|DELETE'), path: S('مثل /repos/o/r/issues'), body: { type: 'OBJECT', description: 'جسم JSON', properties: {} } }, ['method', 'path']) },
     { name: 'web_fetch', description: 'يقرأ صفحة ويب عامة (https) نصيًا.', parameters: O({ url: S('رابط https') }, ['url']), ro: 1 },
@@ -851,6 +858,11 @@ const consoleRoute = (() => {
         if (r.status !== 204) throw new Error('GitHub ' + r.status + ' — ' + (await r.text()).slice(0, 200));
         await lvSet(c.env, 'live_sess', { starting: true, started: now(), seen: 0, apps }); return { ok: true, note: 'بدأ التجهيز (3-8 دقائق). افحص live_status لاحقًا.' };
       }
+      case 'live_batch': {
+        const r = await liveDo(c, 'batch', { steps: a.steps, shot: a.shot }, 55000);
+        if (r.img && sink) sink.push({ inlineData: { mimeType: 'image/jpeg', data: r.img }, note: 'live-shot' });
+        return { id: r.id, ok: r.ok, out: r.out, err: r.err, pending: r.pending, image: !!r.img };
+      }
       case 'live_shot': case 'live_do': {
         const kind = name === 'live_shot' ? 'shot' : String(a.kind || '');
         const r = await liveDo(c, kind, name === 'live_shot' ? { width: a.width } : a, kind === 'shot' ? 30000 : (kind === 'sh' ? 40000 : 28000));
@@ -911,7 +923,7 @@ const consoleRoute = (() => {
     try { const r = await readText(c, DEF_REPO, p); if (r && r.text) return tail ? r.text.slice(-cap) : r.text.slice(0, cap); } catch (e) { /* اختياري */ }
     return '';
   }
-  const LIVE_PREFIX = 'أنت «النائب» في غرفة العمل المباشر: المستخدم موعد (ليبي، عربي، هاتف) يشاهد شاشة Redot وBlender كبثّ حيّ ويكتب لك في نافذة صغيرة. المستودع mmayod114-bit/dhikra، اللعبة في mirage/. اعمل فورًا بلا مقدّمات: جملة قصيرة جدًا ثم أداة. لا تُعد سرد التعليمات. بعد كل تعديل مؤثر خذ live_shot وعلّق بجملة. إن لم تكن هناك جلسة حيّة فاعرض تشغيلها بـlive_start (apps حسب الحاجة). التزم بالجودة العالية بلا حلول بدائية، بالأصول الخاصة به فقط، ولا أسرارًا ولا عبارات دينية/دعاء على لسان آلة، والأصوات ذكورية فصحى. إن قاطعك برسالة جديدة فهي توجيه فوري: أجبه بجملة وتابع. فكّر بعمق قبل التنفيذ لكن أجب بإيجاز. إن كان المحرك قيد التجهيز (prep في live_status) فاعمل على Blender أو انتظر ولا تكرّر المحاولات.';
+  const LIVE_PREFIX = 'أنت «النائب» في غرفة العمل المباشر: المستخدم موعد (ليبي، عربي، هاتف) يشاهد شاشة Redot وBlender كبثّ حيّ ويكتب لك في نافذة صغيرة. المستودع mmayod114-bit/dhikra، اللعبة في mirage/. اعمل فورًا بلا مقدّمات: جملة قصيرة جدًا ثم أداة. لا تُعد سرد التعليمات. بعد كل تعديل مؤثر خذ live_shot وعلّق بجملة. إن لم تكن هناك جلسة حيّة فاعرض تشغيلها بـlive_start (apps حسب الحاجة). التزم بالجودة العالية بلا حلول بدائية، بالأصول الخاصة به فقط، ولا أسرارًا ولا عبارات دينية/دعاء على لسان آلة، والأصوات ذكورية فصحى. إن قاطعك برسالة جديدة فهي توجيه فوري: أجبه بجملة وتابع. السرعة أهم شيء: اجمع الخطوات المعروفة في live_batch واحد مع shot=true بدل استدعاءات متفرقة، ونفّذ مباشرة على المحرك (gd/blender) بدل الشرح. الحفظ تلقائي كل ~45 ثانية ويُرفع للمستودع، فلا تقلق من الإغلاق. فكّر بعمق قبل التنفيذ لكن أجب بإيجاز. إن كان المحرك قيد التجهيز (prep في live_status) فاعمل على Blender أو انتظر ولا تكرّر المحاولات.';
   async function systemFor(c, who) {
     const key = who;
     const hit = sysCache.get(key);
@@ -949,7 +961,7 @@ const consoleRoute = (() => {
   }
   const strip = content => ({ role: content.role, parts: content.parts.map(p => p.inlineData ? { text: '[مرفق ' + (p.note || p.inlineData.mimeType) + ' — لم يُحفظ بالسياق]' } : p) });
 
-  const LIVE_TOOLSET = new Set(['gh_tree', 'gh_read', 'gh_search', 'gh_write', 'gh_patch', 'gh_view_image', 'web_fetch', 'memory_search', 'live_status', 'live_shot', 'live_start', 'live_do']);
+  const LIVE_TOOLSET = new Set(['live_batch', 'gh_tree', 'gh_read', 'gh_search', 'gh_write', 'gh_patch', 'gh_view_image', 'web_fetch', 'memory_search', 'live_status', 'live_shot', 'live_start', 'live_do']);
   async function liveDyn(c) {
     let out = '';
     try {
@@ -1210,7 +1222,9 @@ const consoleRoute = (() => {
     if (sub === 'live-stop' && m === 'POST') {
       const s = await lvGet(env, 'live_sess'); if (!s) return jres({ ok: true });
       s.stop = true; await lvSet(env, 'live_sess', s);
-      if (s.run && c.tok) { try { await gh(c, 'POST', `/repos/${DEF_REPO}/actions/runs/${parseInt(s.run, 10)}/cancel`); } catch (e) { /* المشغّل سيتوقف بنفسه */ } }
+      if (s.run && c.tok && ctx && ctx.waitUntil) {   // إنهاء لطيف: الوكيل يحفظ ويرفع ثم يخرج؛ نلغي قسرًا فقط إن لم يخرج خلال 28 ثانية
+        ctx.waitUntil((async () => { await new Promise(r => setTimeout(r, 28000)); try { const s2 = await lvGet(env, 'live_sess'); if (s2 && !s2.ended) await gh(c, 'POST', `/repos/${DEF_REPO}/actions/runs/${parseInt(s.run, 10)}/cancel`); } catch (e) { /* ينتهي بنفسه */ } })());
+      }
       return jres({ ok: true });
     }
     if (sub === 'live-cmd' && m === 'POST') {
