@@ -77,7 +77,29 @@ open(p, "w", encoding="utf-8").write(s)
 PY
 git update-index --skip-worktree mirage/project.godot 2>/dev/null || true
 printf 'mirage/addons/live_bridge/\nredot.linuxbsd.editor.x86_64\ng.zip\n' >> .git/info/exclude
-nohup "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mirage" --rendering-driver opengl3 >/tmp/live/redot.log 2>&1 &
+cat > /tmp/live/redot_sup.sh <<EOS
+#!/usr/bin/env bash
+# مراقب Redot: يعيد التشغيل عند الإغلاق المفاجئ ويطبع السبب (ذاكرة/انهيار) في السجل
+cd "$ROOT"
+n=0
+while true; do
+  S=\$(date +%s)
+  "$ROOT/redot.linuxbsd.editor.x86_64" --editor --maximized --path "$ROOT/mirage" --rendering-driver opengl3 >>/tmp/live/redot.log 2>&1
+  rc=\$?
+  echo "[redot] \$(date +%T) خرج بالرمز \$rc بعد \$((\$(date +%s)-S)) ثانية (محاولة \$n)"
+  tail -30 /tmp/live/redot.log | cut -c1-200 | sed 's/^/[redot.log] /'
+  free -m | sed -n 2p | sed 's/^/[mem] /'
+  (dmesg 2>/dev/null || sudo dmesg 2>/dev/null) | tail -4 | sed 's/^/[dmesg] /'
+  [ -f /tmp/live/stop_redot ] && break
+  n=\$((n+1)); [ \$n -ge 6 ] && break
+  rm -f /tmp/live/gd/*.out
+  echo "جارٍ إعادة تشغيل المحرك" > /tmp/live/prep.status
+  ( sleep 25; echo "جاهز" > /tmp/live/prep.status ) &
+  sleep 2
+done
+EOS
+chmod +x /tmp/live/redot_sup.sh
+nohup /tmp/live/redot_sup.sh >>/tmp/live/prep.log 2>&1 &
 printf 'extends RefCounted\nfunc run(ed):\n\treturn "gd-ok"\n' > /tmp/live/gd/t.tmp && mv /tmp/live/gd/t.tmp /tmp/live/gd/t.gd
 for i in $(seq 1 60); do [ -f /tmp/live/gd/t.out ] && break; sleep 1; done
 if [ -f /tmp/live/gd/t.out ]; then st "جاهز"; else st "المحرك لم يردّ بعد (انتظر أو أعد تشغيله)"; fi

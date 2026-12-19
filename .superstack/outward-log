@@ -393,3 +393,5 @@
 2026-12-19T09:05:04 gate=outward BOUNCE verb=git push cmd=git add -A && git commit -qm "live: هوية git للحفظ التلقائي (إ
 2026-12-19T09:05:08 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "live: هوية git للحفظ التلقائي (إ
 2026-12-19T09:06:41 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-19T09:18:46 gate=outward BOUNCE verb=git push cmd=python3 - <<'PY'p='tools/live/prep.sh's=open(p,encoding='utf-8').read()a='  echo
+2026-12-19T09:18:49 gate=outward PASS-override verb=git push cmd=python3 - <<'PY'p='tools/live/prep.sh's=open(p,encoding='utf-8').read()a='  echo

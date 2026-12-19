@@ -238,6 +238,29 @@ def autosave(final=False):
     return "رُفع" if ok else "فشل الرفع"
 
 
+def diag():
+    """قياسات حيّة تُطبع في السجل: الحِمل، الذاكرة، وسرعة استجابة جسر Redot/Blender."""
+    out = []
+    try:
+        out.append("load=" + open("/proc/loadavg").read().split()[0])
+        mem = dict(l.split(":") for l in open("/proc/meminfo").read().splitlines()[:3])
+        out.append("freeMB=" + str(int(mem["MemAvailable"].strip().split()[0]) // 1024))
+        ps = subprocess.run("pgrep -f redot.linuxbsd >/dev/null && echo redot=up || echo redot=DOWN; pgrep -x blender >/dev/null && echo blender=up || echo blender=down", shell=True, capture_output=True, text=True).stdout.split()
+        out += ps
+        apps = os.environ.get("LIVE_APPS", "both")
+        if apps != "blender" and "جاهز" in (LIVE / "prep.status").read_text(encoding="utf-8") and "redot=up" in ps:
+            t0 = time.time()
+            ok, o = bridge("gd", "gd", "extends RefCounted\nfunc run(ed):\n\treturn str(Engine.get_frames_per_second())\n", 15)
+            out.append("gd=%s/%.2fs fps=%s" % (ok, time.time() - t0, o.strip()[:8]))
+        if apps != "redot" and "blender=up" in ps:
+            t0 = time.time()
+            ok, o = bridge("bl", "py", "result = 1", 10)
+            out.append("bl=%s/%.2fs" % (ok, time.time() - t0))
+    except Exception as e:
+        out.append("diag-err " + str(e)[:60])
+    log("[diag] " + " ".join(out))
+
+
 def main():
     minutes = int(os.environ.get("LIVE_MINUTES", "120"))
     jwt = oidc()
@@ -247,6 +270,7 @@ def main():
     deadline = time.time() + minutes * 60
     last_active = time.time()
     last_save = time.time()
+    last_diag = 0
     fails = 0
     r = {}
     while time.time() < deadline:
@@ -279,6 +303,9 @@ def main():
             log("خطأ اتصال", str(e)[:80])
         if fails > 30:
             break
+        if time.time() - last_diag > 60 and not r.get('cmds'):
+            last_diag = time.time()
+            diag()
         if time.time() - last_save > 45 and not r.get('cmds'):
             last_save = time.time()
             try:

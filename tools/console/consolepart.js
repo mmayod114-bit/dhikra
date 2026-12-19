@@ -1213,7 +1213,7 @@ const consoleRoute = (() => {
     // ============ الورشة (مشاهدة العمل + اللقطات + المجسمات + الأصوات + الأدوات) ============
     if (sub === 'live-state') return jres(await liveState(env));
     if (sub === 'live-start' && m === 'POST') {
-      const b = await req.json().catch(() => ({})); const st = await liveState(env); if (st.active) return jres({ ok: true, already: true });
+      const b = await req.json().catch(() => ({})); const st = await liveState(env); if (st.active || (st.starting && now() - (st.started || 0) < 480000 && !st.ended)) return jres({ ok: true, already: true });
       const apps = /^(redot|blender|both)$/.test(b.apps) ? b.apps : 'both', minutes = Math.min(Math.max(parseInt(b.minutes, 10) || 120, 10), 340);
       const r = await gh(c, 'POST', `/repos/${DEF_REPO}/actions/workflows/${LIVE_WF}/dispatches`, { ref: 'main', inputs: { apps, minutes: String(minutes) } });
       if (r.status !== 204) return fail('GitHub ' + r.status + ' — ' + (await r.text()).slice(0, 200), 502);
