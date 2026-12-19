@@ -1,18 +1,6 @@
 
 ##### exr/dwa
 
-core/io/stream_peer_gzip.cpp:45: void StreamPeerGZIP::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("start_compression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_compression, DEFVAL(false), DEFVAL(65535));
-	ClassDB::bind_method(D_METHOD("start_decompression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_decompression, DEFVAL(false), DEFVAL(65535));
-	ClassDB::bind_method(D_METHOD("finish"), &StreamPeerGZIP
-core/io/stream_peer_gzip.cpp:46: 	ClassDB::bind_method(D_METHOD("start_compression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_compression, DEFVAL(false), DEFVAL(65535));
-	ClassDB::bind_method(D_METHOD("start_decompression", "use_deflate", "buffer_size"), &StreamPeerGZIP::start_decompression, DEFVAL(false), DEFVAL(65535));
-	ClassDB::bind_method(D_METHOD("finish"), &StreamPeerGZIP::finish);
-	ClassDB::bind_method(D_METH
-modules/tinyexr/image_saver_tinyexr.cpp:279: 	header.requested_pixel_types = requested_pixel_types;
-	header.compression_type = TINYEXR_COMPRESSIONTYPE_PIZ;
-
-	unsigned char *mem = nullptr;
 modules/zip/zip_packer.cpp:127: 	ClassDB::bind_method(D_METHOD("open", "path", "append"), &ZIPPacker::open, DEFVAL(Variant(APPEND_CREATE)));
 	ClassDB::bind_method(D_METHOD("set_compression_level", "compression_level"), &ZIPPacker::set_compression_level);
 	ClassDB::bind_method(D_METHOD("get_compression_level"), &ZIPPacker::get_compression_level);
@@ -24,6 +12,10 @@ modules/zip/zip_packer.cpp:128: 	ClassDB::bind_method(D_METHOD("set_compression_
 modules/zip/zip_reader.cpp:184: 	ClassDB::bind_method(D_METHOD("file_exists", "path", "case_sensitive"), &ZIPReader::file_exists, DEFVAL(Variant(true)));
 	ClassDB::bind_method(D_METHOD("get_compression_level", "path", "case_sensitive"), &ZIPReader::get_compression_level, DEFVAL(Variant(true)));
 }
+modules/tinyexr/image_saver_tinyexr.cpp:279: 	header.requested_pixel_types = requested_pixel_types;
+	header.compression_type = TINYEXR_COMPRESSIONTYPE_PIZ;
+
+	unsigned char *mem = nullptr;
 thirdparty/tinyexr/tinyexr.h:3682:                             const std::vector<size_t> &channel_offset_list) {
   if (compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {  // PIZ
 #if TINYEXR_USE_PIZ
@@ -56,9 +48,53 @@ thirdparty/tinyexr/tinyexr.h:5987:     num_scanline_blocks = 16;
   } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_PIZ) {
     num_scanline_blocks = 32;
   } else if (exr_header->compression_type == TINYEXR_COMPRESSIONTYPE_ZFP) {
+thirdparty/tinyexr/tinyexr.h:7198: 
+  } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
+    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
+#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
+thirdparty/tinyexr/tinyexr.h:7199:   } else if ((compression_type == TINYEXR_COMPRESSIONTYPE_ZIPS) ||
+    (compression_type == TINYEXR_COMPRESSIONTYPE_ZIP)) {
+#if defined(TINYEXR_USE_MINIZ) && (TINYEXR_USE_MINIZ==1)
+    std::vector<unsigned char> block(mz_compressBound(
 
 ##### image_loader_tinyexr
 
+modules/basis_universal/config.py:3:     if env.editor_build:  # Encoder dependencies
+        env.module_add_dependencies("basis_universal", ["tinyexr"])
+    return True
+
+modules/worldscape_3d/editor/ui/worldscape_3d_tools.cpp:55: 
+#include "modules/tinyexr/image_loader_tinyexr.h"
+#include "modules/worldscape_3d/worldscape_3d.h"
+
+modules/worldscape_3d/editor/ui/worldscape_3d_ui.cpp:49: #include "editor/translations/editor_translation.h"
+#include "modules/tinyexr/image_loader_tinyexr.h"
+#include "scene/animation/tween.h"
+#include "scene/gui/check_box.h"
+modules/tinyexr/image_loader_tinyexr.cpp:2: /**************************************************************************/
+/*  image_loader_tinyexr.cpp                                              */
+/**************************************************************************/
+/*                         This file is part of:                          */
+modules/tinyexr/image_loader_tinyexr.cpp:34: /**
+ * @file image_loader_tinyexr.cpp
+ *
+ * [Add any documentation that applies to the entire file here!]
+modules/tinyexr/image_loader_tinyexr.cpp:39: 
+#include "image_loader_tinyexr.h"
+
+#include <zlib.h> // Should come before including tinyexr.
+modules/tinyexr/image_loader_tinyexr.cpp:41: 
+#include <zlib.h> // Should come before including tinyexr.
+
+#include "thirdparty/tinyexr/tinyexr.h"
+modules/tinyexr/image_loader_tinyexr.cpp:43: 
+#include "thirdparty/tinyexr/tinyexr.h"
+
+Error ImageLoaderTinyEXR::load_image_from_buffer(Ref<Image> p_image, std::span<const unsigned char> buffer, BitField<LoaderFlags> p_flags, float) {
+modules/tinyexr/image_loader_tinyexr.cpp:49: 
+	// Re-implementation of tinyexr's LoadEXRFromMemory using Godot types to store the Image data
+	// and Godot's error codes.
+	// When debugging after updating the thirdparty library, check that we're still in sync with
 modules/tinyexr/image_saver_tinyexr.cpp:2: /**************************************************************************/
 /*  image_saver_tinyexr.cpp                                               */
 /**************************************************************************/
@@ -79,117 +115,80 @@ modules/tinyexr/image_saver_tinyexr.cpp:47:
 #include "thirdparty/tinyexr/tinyexr.h"
 
 static bool is_supported_format(Image::Format p_format) {
-modules/tinyexr/register_types.h:43: 
-void initialize_tinyexr_module(ModuleInitializationLevel p_level);
-void uninitialize_tinyexr_module(ModuleInitializationLevel p_level);
-modules/tinyexr/register_types.h:44: void initialize_tinyexr_module(ModuleInitializationLevel p_level);
-void uninitialize_tinyexr_module(ModuleInitializationLevel p_level);
-modules/tinyexr/image_loader_tinyexr.h:2: /**************************************************************************/
-/*  image_loader_tinyexr.h                                                */
-/**************************************************************************/
-/*                         This file is part of:                          */
-modules/tinyexr/image_loader_tinyexr.h:36: /**
- * @file image_loader_tinyexr.h
- *
- * [Add any documentation that applies to the entire file here!]
-modules/tinyexr/register_types.cpp:41: 
-#include "image_loader_tinyexr.h"
-#include "image_saver_tinyexr.h"
-
-modules/tinyexr/register_types.cpp:42: #include "image_loader_tinyexr.h"
-#include "image_saver_tinyexr.h"
-
-static Ref<ImageLoaderTinyEXR> image_loader_tinyexr;
-modules/tinyexr/register_types.cpp:44: 
-static Ref<ImageLoaderTinyEXR> image_loader_tinyexr;
-
-void initialize_tinyexr_module(ModuleInitializationLevel p_level) {
-modules/tinyexr/register_types.cpp:46: 
-void initialize_tinyexr_module(ModuleInitializationLevel p_level) {
-	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
-		return;
-modules/tinyexr/register_types.cpp:51: 
-	image_loader_tinyexr.instantiate();
-	ImageLoader::add_image_format_loader(image_loader_tinyexr);
-
 
 ##### headless exit on script error
 
-core/core_bind.cpp:473: 
-int OS::get_process_exit_code(int p_pid) const {
-	return ::OS::get_singleton()->get_process_exit_code(p_pid);
-}
-core/core_bind.cpp:474: int OS::get_process_exit_code(int p_pid) const {
-	return ::OS::get_singleton()->get_process_exit_code(p_pid);
-}
+modules/mono/build_scripts/build_assemblies.py:226:         sln = os.path.join(module_dir, "glue/GodotSharp/RedotSharp.sln")
+        exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+        if exit_code != 0:
+            return exit_code
+modules/mono/build_scripts/build_assemblies.py:227:         exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+        if exit_code != 0:
+            return exit_code
 
-core/core_bind.cpp:791: 	ClassDB::bind_method(D_METHOD("is_process_running", "pid"), &OS::is_process_running);
-	ClassDB::bind_method(D_METHOD("get_process_exit_code", "pid"), &OS::get_process_exit_code);
-	ClassDB::bind_method(D_METHOD("get_process_id"), &OS::get_process_id);
+modules/mono/build_scripts/build_assemblies.py:228:         if exit_code != 0:
+            return exit_code
 
-core/core_bind.h:237: 	bool is_process_running(int p_pid) const;
-	int get_process_exit_code(int p_pid) const;
-	int get_process_id() const;
+        # Copy targets
+modules/mono/build_scripts/build_assemblies.py:350:     # Godot API
+    exit_code = build_godot_api(
+        msbuild_tool, module_dir, output_dir, push_nupkgs_local, precision, no_deprecated, werror
+    )
+modules/mono/build_scripts/build_assemblies.py:353:     )
+    if exit_code != 0:
+        return exit_code
 
-core/extension/gdextension_interface.h:1013: /**
- * @name print_script_error
- * @since 4.1
- *
-core/extension/gdextension_interface.h:1027: /**
- * @name print_script_error_with_message
- * @since 4.1
- *
-core/extension/gdextension_interface.cpp:310: }
-static void gdextension_print_script_error(const char *p_description, const char *p_function, const char *p_file, int32_t p_line, GDExtensionBool p_editor_notify) {
-	_err_print_error(p_function, p_file, p_line, p_description, p_editor_notify, ERR_HANDLER_SCRIPT);
-}
-core/extension/gdextension_interface.cpp:313: }
-static void gdextension_print_script_error_with_message(const char *p_description, const char *p_message, const char *p_function, const char *p_file, int32_t p_line, GDExtensionBool p_editor_notify) {
-	_err_print_error(p_function, p_file, p_line, p_description, p_message, p_editor_notify, ERR_HANDLER_SCRIPT);
-}
-core/extension/gdextension_interface.cpp:1722: 	REGISTER_INTERFACE_FUNC(print_warning_with_message);
-	REGISTER_INTERFACE_FUNC(print_script_error);
-	REGISTER_INTERFACE_FUNC(print_script_error_with_message);
-	REGISTER_INTERFACE_FUNC(get_native_struct_size);
-core/extension/gdextension_interface.cpp:1723: 	REGISTER_INTERFACE_FUNC(print_script_error);
-	REGISTER_INTERFACE_FUNC(print_script_error_with_message);
-	REGISTER_INTERFACE_FUNC(get_native_struct_size);
-	REGISTER_INTERFACE_FUNC(variant_new_copy);
-core/os/os.cpp:222: 
-int OS::get_exit_code() const {
-	return _exit_code;
-}
-core/os/os.cpp:223: int OS::get_exit_code() const {
-	return _exit_code;
-}
+modules/mono/build_scripts/build_assemblies.py:354:     if exit_code != 0:
+        return exit_code
 
-core/os/os.cpp:226: 
-void OS::set_exit_code(int p_code) {
-	_exit_code = p_code;
-}
-core/os/os.cpp:227: void OS::set_exit_code(int p_code) {
-	_exit_code = p_code;
-}
+    # GodotTools
+modules/mono/build_scripts/build_assemblies.py:365:         args += ["/p:GodotFloat64=true"]
+    exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+    if exit_code != 0:
+        return exit_code
+modules/mono/build_scripts/build_assemblies.py:366:     exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+    if exit_code != 0:
+        return exit_code
+
+modules/mono/build_scripts/build_assemblies.py:367:     if exit_code != 0:
+        return exit_code
+
+    # Godot.NET.Sdk
+modules/mono/build_scripts/build_assemblies.py:378:     sln = os.path.join(module_dir, "editor/Godot.NET.Sdk/Redot.NET.Sdk.sln")
+    exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+    if exit_code != 0:
+        return exit_code
+modules/mono/build_scripts/build_assemblies.py:379:     exit_code = run_msbuild(msbuild_tool, sln=sln, chdir_to=module_dir, msbuild_args=args)
+    if exit_code != 0:
+        return exit_code
+
+modules/mono/build_scripts/build_assemblies.py:380:     if exit_code != 0:
+        return exit_code
+
+    return 0
+modules/mono/build_scripts/build_assemblies.py:426: 
+    exit_code = build_all(
+        msbuild_tool,
+        module_dir,
+modules/mono/build_scripts/build_assemblies.py:437:     )
+    sys.exit(exit_code)
+
 
 
 ##### android export
 
-platform/linuxbsd/export/export_plugin.h:72: 
-	Error _export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path);
-	String _get_exe_arch(const String &p_path) const;
-
-platform/linuxbsd/export/export_plugin.cpp:47: 
-Error EditorExportPlatformLinuxBSD::_export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path) {
-	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
-	if (f.is_null()) {
-platform/linuxbsd/export/export_plugin.cpp:123: 		String scr_path = path.get_basename() + ".sh";
-		err = _export_debug_script(p_preset, pkg_name, path.get_file(), scr_path);
-		FileAccess::set_unix_permissions(scr_path, 0755);
-		if (err != OK) {
-platform/macos/export/export_plugin.h:104: 	Error _create_pkg(const Ref<EditorExportPreset> &p_preset, const String &p_pkg_path, const String &p_app_path_name);
-	Error _export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path);
-
-	bool use_codesign() const { return true; }
+main/main.cpp:4006: 	Vector<String> patches;
+	bool export_debug = false;
+	bool export_pack_only = false;
+	bool install_android_build_template = false;
+main/main.cpp:4103: 				_export_preset = E->next()->get();
+				export_debug = true;
+			} else if (E->get() == "--export-pack") {
+				ERR_FAIL_COND_V_MSG(!editor && !found_project, EXIT_FAILURE, "Please provide a valid project path when exporting, aborting.");
+main/main.cpp:4555: 			if (!_export_preset.is_empty()) {
+				editor_node->export_preset(_export_preset, positional_arg, export_debug, export_pack_only, install_android_build_template, export_patch, patches);
+				game_path = ""; // Do not load anything.
+			}
 platform/macos/export/export_plugin.cpp:1512: 
 Error EditorExportPlatformMacOS::_export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path) {
 	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
@@ -198,10 +197,10 @@ platform/macos/export/export_plugin.cpp:1958: 		if ((con_scr == 1 && p_debug) ||
 			err = _export_debug_script(p_preset, pkg_name, tmp_app_path_name.get_file() + "/Contents/MacOS/" + pkg_name, scr_path);
 			FileAccess::set_unix_permissions(scr_path, 0755);
 #ifndef UNIX_ENABLED
-platform/android/export/export_plugin.h:241: 
-	static String get_apksigner_path(int p_target_sdk = -1, bool p_check_executes = false);
+platform/macos/export/export_plugin.h:104: 	Error _create_pkg(const Ref<EditorExportPreset> &p_preset, const String &p_pkg_path, const String &p_app_path_name);
+	Error _export_debug_script(const Ref<EditorExportPreset> &p_preset, const String &p_app_name, const String &p_pkg_name, const String &p_path);
 
-	static String get_java_path();
+	bool use_codesign() const { return true; }
 platform/android/export/export_plugin.cpp:2027: 		} else if (p_name == "gesture/swipe_to_dismiss") {
 			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
 			if (bool(p_preset->get("gesture/swipe_to_dismiss")) && !gradle_build_enabled) {
@@ -230,3 +229,7 @@ platform/android/export/export_plugin.cpp:2072: 			}
 			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
 			if (!target_sdk_str.is_empty()) { // Empty means no override, nothing to do.
 				if (!gradle_build_enabled) {
+platform/android/export/export_plugin.cpp:2087: 		} else if (p_name == "gradle_build/custom_theme_attributes") {
+			bool gradle_build_enabled = p_preset->get("gradle_build/use_gradle_build");
+			if (bool(p_preset->get("gradle_build/custom_theme_attributes")) && !gradle_build_enabled) {
+				return TTR("\"Use Gradle Build\" is required to add custom theme attributes.");
