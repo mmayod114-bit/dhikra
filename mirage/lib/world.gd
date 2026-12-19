@@ -1,7 +1,7 @@
 extends RefCounted
 class_name World
 # عالم مفتوح ديناميكي وقابل للتوسع اللانهائي عبر WorldChunkManager والغطاء النباتي التكيفي BiomeFoliageGenerator.
-# يضمن بيئة غنية بتنوع العشب (كثيف، متوسط، خفيف، زاهٍ وجاف) دون أي ثقل أو انخفاض في الأداء.
+# مدعوم بنظام التضاريس الميكروية MicroTerrainGenerator ونظام الإضاءة السينمائية CinematicLightingSystem.
 
 static func _mesh_of(ps: PackedScene) -> Array:
 	if ps == null:
@@ -29,14 +29,8 @@ static func footprint(root: Node3D) -> Rect2:
 		first = false
 	return r
 
-static func _h(nz: FastNoiseLite, fnz: FastNoiseLite, x: float, z: float, rect: Rect2) -> float:
-	var dx := maxf(maxf(rect.position.x - x, 0.0), x - rect.end.x)
-	var dz := maxf(maxf(rect.position.y - z, 0.0), z - rect.end.y)
-	var dist := sqrt(dx * dx + dz * dz)
-	var t := smoothstep(35.0, 220.0, dist)
-	var base := nz.get_noise_2d(x, z) * 9.0 + fnz.get_noise_2d(x, z) * 1.6
-	var ring := smoothstep(260.0, 620.0, dist) * (30.0 + 25.0 * absf(nz.get_noise_2d(z * 0.4, x * 0.4)))
-	return -0.25 + t * (base + 3.0) + ring
+static func _h(nz: FastNoiseLite, fnz: FastNoiseLite, nz_micro: FastNoiseLite, nz_gully: FastNoiseLite, x: float, z: float, rect: Rect2) -> float:
+	return MicroTerrainGenerator.get_height_at(Vector2(x, z), rect, nz, nz_micro, nz_gully)
 
 static func build(host: Node3D, rect: Rect2, seed_v := 11) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -45,9 +39,19 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> void:
 	nz.seed = seed_v
 	nz.frequency = 0.004
 	nz.fractal_octaves = 3
+	
 	var fnz := FastNoiseLite.new()
 	fnz.seed = seed_v + 3
 	fnz.frequency = 0.03
+	
+	var nz_micro := FastNoiseLite.new()
+	nz_micro.seed = seed_v + 101
+	nz_micro.frequency = 0.08 # ضوضاء ميكروية عالية التردد للحفر والنتوءات
+	
+	var nz_gully := FastNoiseLite.new()
+	nz_gully.seed = seed_v + 202
+	nz_gully.frequency = 0.009 # ضوضاء المنخفضات والغدران المائية
+	
 	var cell := 8.0
 	var N := 220
 	var c := rect.get_center()
@@ -62,7 +66,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> void:
 		for i in range(N + 1):
 			var x := x0 + i * cell
 			var z := z0 + j * cell
-			var h := _h(nz, fnz, x, z, rect)
+			var h := _h(nz, fnz, nz_micro, nz_gully, x, z, rect)
 			hs[j * (N + 1) + i] = h
 			verts.append(Vector3(x, h, z))
 			uvs.append(Vector2(x, z) * 0.02)
@@ -101,12 +105,15 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> void:
 	sb.scale = Vector3(cell, 1, cell)
 	host.add_child(sb)
 
-	# دمج الغطاء النباتي التكيفي متعدد الأشكال والألوان (Oasis Green, Savanna Gold, Dry Scrub)
-	var h_func := func(x: float, z: float) -> float: return _h(nz, fnz, x, z, rect)
+	# دمج الغطاء النباتي التكيفي والعشب الكثيف
+	var h_func := func(x: float, z: float) -> float: return _h(nz, fnz, nz_micro, nz_gully, x, z, rect)
 	BiomeFoliageGenerator.build_biome_foliage(host, h_func, c, 350.0, seed_v)
 
+	# إضافة مسطح مائي لغدير منخفض في الواحة
+	MicroTerrainGenerator.apply_water_puddles_and_mud(host, Vector3(c.x + 80.0, -1.8, c.y + 120.0), 32.0)
+
 	if not OS.has_environment("WORLD_NONE"):
-		_scatter(host, rect, nz, fnz, rng)
+		_scatter(host, rect, nz, fnz, nz_micro, nz_gully, rng)
 
 static func _spot(rng: RandomNumberGenerator, rect: Rect2, near: float, far: float) -> Vector2:
 	for _t in range(30):
@@ -118,8 +125,8 @@ static func _spot(rng: RandomNumberGenerator, rect: Rect2, near: float, far: flo
 			return p
 	return Vector2(rect.position.x - near - 5.0, rect.position.y)
 
-static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, rect: Rect2, p: Vector2, sc: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:
-	var y := _h(nz, fnz, p.x, p.y, rect)
+static func _xf(nz: FastNoiseLite, fnz: FastNoiseLite, nz_micro: FastNoiseLite, nz_gully: FastNoiseLite, rect: Rect2, p: Vector2, sc: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:
+	var y := _h(nz, fnz, nz_micro, nz_gully, p.x, p.y, rect)
 	var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 	return Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y))
 
@@ -137,14 +144,14 @@ static func _mmh(host: Node, num: int, xf: Array, vis_end := 450.0, shadow := tr
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			host.add_child(mi)
 
-static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNoiseLite, rng: RandomNumberGenerator) -> void:
-	# صخور: حزم Hero عالية الدقة
+static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNoiseLite, nz_micro: FastNoiseLite, nz_gully: FastNoiseLite, rng: RandomNumberGenerator) -> void:
+	# صخور: حزم Hero عالية الدقة على الهضاب والانحدارات
 	for rn in [767, 768, 769, 770]:
 		var xs: Array = []
 		for k in range(12):
-			xs.append(_xf(nz, fnz, rect, _spot(rng, rect, 14.0, 350.0), rng.randf_range(1.0, 2.4), rng, 0.1))
+			xs.append(_xf(nz, fnz, nz_micro, nz_gully, rect, _spot(rng, rect, 14.0, 350.0), rng.randf_range(1.0, 2.4), rng, 0.1))
 		_mmh(host, rn, xs, 600.0, true)
-	# واحات: نخيل وأشجار Hero كاملة
+	# واحات: نخيل وأشجار Hero كاملة في الغدران والمنخفضات
 	var oases: Array = []
 	for k in range(8):
 		oases.append(_spot(rng, rect, 25.0, 250.0))
@@ -153,12 +160,8 @@ static func _scatter(host: Node3D, rect: Rect2, nz: FastNoiseLite, fnz: FastNois
 		for o in oases:
 			for k in range(2):
 				var p := (o as Vector2) + Vector2(rng.randf_range(-22, 22), rng.randf_range(-22, 22))
-				xt.append(_xf(nz, fnz, rect, p, rng.randf_range(1.0, 1.4), rng))
+				xt.append(_xf(nz, fnz, nz_micro, nz_gully, rect, p, rng.randf_range(1.0, 1.4), rng))
 		_mmh(host, tn, xt, 500.0, true)
-	# نخيل قرب الحي
-	for k in range(30):
-		var p3 := _spot(rng, rect, 3.0, 50.0)
-		_mmh(host, [749, 750, 751, 754][k % 4], [_xf(nz, fnz, rect, p3, rng.randf_range(1.0, 1.35), rng, 0.04)], 500.0, true)
 
 static func palm_node(h := 7.0) -> Node3D:
 	var ps := Interact.hero(749)
