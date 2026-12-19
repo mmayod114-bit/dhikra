@@ -1,0 +1,56 @@
+extends Node3D
+# اختبار نظام العالم الحيوي والإضاءة بلا أصول الحي: يلتقط صورًا ويطبع الإحصاءات.
+var fr := 0
+var shots := []
+var dc: DayCycle
+func _ready() -> void:
+	var we := WorldEnvironment.new()
+	var en := Environment.new()
+	var sky := Sky.new()
+	var pm := ProceduralSkyMaterial.new()
+	sky.sky_material = pm
+	en.sky = sky
+	en.background_mode = Environment.BG_SKY
+	en.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	en.tonemap_mode = Environment.TONE_MAPPER_ACES
+	we.environment = en
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	add_child(sun)
+	dc = DayCycle.new()
+	dc.day_minutes = 0.0
+	dc.auto_weather = false
+	add_child(dc)
+	dc.setup(we, sun)
+	var t0 := Time.get_ticks_msec()
+	var st := BiomeWorld.build(self, Rect2(-60, -60, 120, 120))
+	print("BIOME_STATS ", st, " ms=", Time.get_ticks_msec() - t0)
+	print("H ", BiomeWorld.height(0, 0), " ", BiomeWorld.height(200, 100), " ", BiomeWorld.height(-300, 250), " ", BiomeWorld.height(500, -400))
+	var cam := Camera3D.new()
+	cam.name = "Cam"
+	cam.far = 1500
+	cam.fov = 70
+	add_child(cam)
+	shots = [
+		[Vector3(0, 220, 420), Vector3(0, 0, 0), 12.0, "b_aerial"],
+		[Vector3(90, BiomeWorld.h_at(90, 90) + 1.7, 90), Vector3(130, BiomeWorld.h_at(130, 130) + 1.0, 140), 9.0, "b_ground"],
+		[Vector3(-140, BiomeWorld.h_at(-140, 160) + 1.5, 160), Vector3(-200, BiomeWorld.h_at(-200, 220) + 2.0, 240), 7.5, "b_dawn"],
+		[Vector3(180, 60, 220), Vector3(0, 0, 0), 18.3, "b_dusk"],
+		[Vector3(150, 40, 180), Vector3(0, 0, 0), 23.0, "b_night"],
+	]
+func _process(_d: float) -> void:
+	fr += 1
+	var idx := fr / 12 - 1
+	if idx >= shots.size():
+		get_tree().quit()
+		return
+	if idx < 0:
+		return
+	var cam: Camera3D = get_node("Cam")
+	if fr % 12 == 0:
+		cam.global_position = shots[idx][0]
+		cam.look_at(shots[idx][1], Vector3.UP)
+		dc.set_time(shots[idx][2])
+	if fr % 12 == 10:
+		get_viewport().get_texture().get_image().save_png("/tmp/%s.png" % shots[idx][3])

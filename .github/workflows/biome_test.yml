@@ -1,0 +1,31 @@
+name: biome-test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - run: |
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          cd mirage
+          timeout 600 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true
+          grep -iE "error|parse" /tmp/imp.log | head -20 || true
+          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ../redot.linuxbsd.editor.x86_64 --path . --rendering-driver opengl3 --resolution 1280x720 res://demo/biome_test.tscn > /tmp/run.log 2>&1 || true
+          grep -E "BIOME|^H |ERROR|SCRIPT|Parse" /tmp/run.log | head -40
+          ls -la /tmp/b_*.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: biome
+          path: |
+            /tmp/b_*.png
+            /tmp/run.log
+            /tmp/imp.log

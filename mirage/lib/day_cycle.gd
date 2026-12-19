@@ -1,0 +1,101 @@
+extends Node
+class_name DayCycle
+# دورة نهار/ليل وطقس: تحرّك الشمس وتغيّر لونها وطاقة السماء والإضاءة المحيطة والضباب حسب الساعة والطقس.
+# تتعايش مع world_events: لا تلمس light_energy للشمس (تعتمد على لون الضوء) ولا الضباب أثناء العاصفة.
+
+@export var day_minutes := 24.0 # مدة اليوم الكامل بالدقائق الحقيقية (0 = متوقف)
+@export var hour := 9.0
+@export var auto_weather := true
+
+var env: Environment
+var sun: DirectionalLight3D
+var _wx := {"cloud": 0.0, "haze": 0.0, "fog": 0.0}
+var _wx_to := {"cloud": 0.0, "haze": 0.0, "fog": 0.0}
+var _wx_t := 0.0
+var _wx_name := "clear"
+var _next_wx := 120.0
+const WEATHER := {
+	"clear": {"cloud": 0.0, "haze": 0.05, "fog": 0.0},
+	"haze": {"cloud": 0.25, "haze": 0.5, "fog": 0.1},
+	"overcast": {"cloud": 0.8, "haze": 0.25, "fog": 0.15},
+	"fog": {"cloud": 0.55, "haze": 0.3, "fog": 1.0},
+	"dust": {"cloud": 0.4, "haze": 1.0, "fog": 0.35},
+}
+# مفاتيح الساعة: [ساعة, لون الشمس, شدّة, طاقة السماء, طاقة المحيط, لون الضباب]
+const KEYS := [
+	[0.0, Color(0.35, 0.45, 0.8), 0.16, 0.12, 0.35, Color(0.07, 0.09, 0.16)],
+	[4.8, Color(0.4, 0.48, 0.8), 0.18, 0.18, 0.4, Color(0.12, 0.14, 0.22)],
+	[5.8, Color(1.0, 0.52, 0.30), 0.55, 0.55, 0.6, Color(0.85, 0.52, 0.40)],
+	[7.5, Color(1.0, 0.80, 0.58), 0.95, 1.1, 0.85, Color(0.80, 0.72, 0.62)],
+	[12.0, Color(1.0, 0.96, 0.88), 1.0, 1.7, 0.95, Color(0.78, 0.80, 0.80)],
+	[16.5, Color(1.0, 0.88, 0.66), 0.97, 1.5, 0.9, Color(0.82, 0.74, 0.62)],
+	[18.2, Color(1.0, 0.58, 0.28), 0.75, 0.9, 0.7, Color(0.90, 0.55, 0.38)],
+	[19.2, Color(0.78, 0.40, 0.42), 0.35, 0.4, 0.5, Color(0.45, 0.30, 0.38)],
+	[20.5, Color(0.35, 0.45, 0.8), 0.17, 0.15, 0.38, Color(0.10, 0.12, 0.20)],
+	[24.0, Color(0.35, 0.45, 0.8), 0.16, 0.12, 0.35, Color(0.07, 0.09, 0.16)],
+]
+
+func setup(we: WorldEnvironment, s: DirectionalLight3D) -> void:
+	env = we.environment
+	sun = s
+	_apply()
+
+func set_time(h: float) -> void:
+	hour = fposmod(h, 24.0)
+	_apply()
+
+func set_weather(name: String, secs := 20.0) -> void:
+	if not WEATHER.has(name):
+		return
+	_wx_name = name
+	_wx_to = WEATHER[name].duplicate()
+	_wx_t = maxf(secs, 0.01)
+
+func _sample(h: float) -> Array:
+	for i in range(KEYS.size() - 1):
+		var a: Array = KEYS[i]
+		var b: Array = KEYS[i + 1]
+		if h >= a[0] and h <= b[0]:
+			var t := (h - a[0]) / (b[0] - a[0])
+			t = t * t * (3.0 - 2.0 * t)
+			return [(a[1] as Color).lerp(b[1], t), lerpf(a[2], b[2], t), lerpf(a[3], b[3], t), lerpf(a[4], b[4], t), (a[5] as Color).lerp(b[5], t)]
+	return [KEYS[0][1], KEYS[0][2], KEYS[0][3], KEYS[0][4], KEYS[0][5]]
+
+func _process(dt: float) -> void:
+	if day_minutes > 0.0:
+		hour = fposmod(hour + dt * 24.0 / (day_minutes * 60.0), 24.0)
+	if _wx_t > 0.0:
+		var k := minf(dt / _wx_t, 1.0)
+		for key in _wx:
+			_wx[key] = lerpf(_wx[key], _wx_to[key], k)
+		_wx_t = maxf(_wx_t - dt, 0.0)
+	if auto_weather:
+		_next_wx -= dt
+		if _next_wx <= 0.0:
+			var names := WEATHER.keys()
+			set_weather(names[randi() % names.size()], randf_range(25.0, 60.0))
+			_next_wx = randf_range(150.0, 360.0)
+	_apply()
+
+func _apply() -> void:
+	if env == null or not is_instance_valid(sun):
+		return
+	var s := _sample(hour)
+	var cloud: float = _wx["cloud"]
+	# المسار: شروق ~6 غروب ~18.5؛ ليلًا يبقى «قمر» بزاوية ثابتة
+	var day_t := clampf((hour - 5.6) / 13.2, 0.0, 1.0)
+	var is_day := hour > 5.6 and hour < 18.8
+	var elev := lerpf(8.0, 62.0, sin(day_t * PI)) if is_day else 32.0
+	var az := lerpf(-100.0, 100.0, day_t) if is_day else 40.0
+	sun.rotation = Vector3(deg_to_rad(-elev), deg_to_rad(az), 0.0)
+	var dim := 1.0 - cloud * 0.55
+	sun.light_color = (s[0] as Color) * (float(s[1]) * dim)
+	sun.shadow_opacity = 1.0 - cloud * 0.6
+	env.background_energy_multiplier = float(s[2]) * (1.0 - cloud * 0.35)
+	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25)
+	# ضباب: لا نلمسه إن كانت عاصفة رملية (كثافة عالية) تتحكّم به
+	if env.fog_density < 0.004:
+		env.fog_enabled = true
+		env.fog_light_color = (s[4] as Color).lerp(Color(0.7, 0.72, 0.74), cloud * 0.4)
+		env.fog_density = 0.0009 + float(_wx["haze"]) * 0.0025 + float(_wx["fog"]) * 0.0034
+		env.fog_aerial_perspective = 0.25

@@ -21,7 +21,7 @@ lights_and_shadows/directional_shadow/size=1024
 shading/overrides/force_lambert_over_burley=true
 
 [physics]
-3d/physics_engine="Jolt 3D"
+3d/physics_engine="Jolt Physics"
 3d/solver/solver_iterations=8
 
 [navigation]

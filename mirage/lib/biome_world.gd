@@ -1,0 +1,458 @@
+extends RefCounted
+class_name BiomeWorld
+# عالم حيوي: تضاريس حقيقية (هضاب مدرّجة، حفر، وديان وأنهار، غدران، جبال محيطة)، تربة متعددة بشادر مزج،
+# عشب بثلاث كثافات وألوان حسب المكان، زهور، أشجار في غابات، صخور على المنحدرات، ماء، ومسح ملاحة.
+# كل شيء حتمي بالبذرة (seed) ويُولَّد بالكود من أصول المستخدم فقط. الاستدعاء: BiomeWorld.build(host, World.footprint(root)).
+
+const WL := -2.4 # منسوب الماء
+const CELL := 6.0
+const N := 280
+const CHUNK := 48.0
+const VEG_RADIUS := 380.0
+
+static var _n_cont := FastNoiseLite.new()
+static var _n_ridge := FastNoiseLite.new()
+static var _n_mesa := FastNoiseLite.new()
+static var _n_pit := FastNoiseLite.new()
+static var _n_river := FastNoiseLite.new()
+static var _n_det := FastNoiseLite.new()
+static var _n_moist := FastNoiseLite.new()
+static var _n_forest := FastNoiseLite.new()
+static var _n_var := FastNoiseLite.new()
+static var _rect := Rect2()
+static var _hs := PackedFloat32Array()
+static var _x0 := 0.0
+static var _z0 := 0.0
+
+static func _cfg(n: FastNoiseLite, sd: int, f: float, oct := 3, t := FastNoiseLite.TYPE_SIMPLEX_SMOOTH) -> void:
+	n.noise_type = t
+	n.seed = sd
+	n.frequency = f
+	n.fractal_octaves = oct
+
+static func _init_noise(sd: int) -> void:
+	_cfg(_n_cont, sd, 0.0022, 4)
+	_cfg(_n_ridge, sd + 1, 0.0035, 3)
+	_cfg(_n_mesa, sd + 2, 0.0018, 2)
+	_cfg(_n_pit, sd + 3, 0.0042, 2)
+	_cfg(_n_river, sd + 4, 0.0016, 2)
+	_cfg(_n_det, sd + 5, 0.035, 3)
+	_cfg(_n_moist, sd + 6, 0.0028, 3)
+	_cfg(_n_forest, sd + 7, 0.006, 3)
+	_cfg(_n_var, sd + 8, 0.05, 2, FastNoiseLite.TYPE_PERLIN)
+
+## ارتفاع التضاريس عند (x,z): يتلاشى قرب الحي (مسطّح) ثم يتصاعد إلى هضاب وجبال.
+static func height(x: float, z: float) -> float:
+	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
+	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
+	var dist := sqrt(dx * dx + dz * dz)
+	var t := smoothstep(35.0, 230.0, dist)
+	var cont := _n_cont.get_noise_2d(x, z)
+	var h := cont * 20.0
+	# هضاب مدرّجة (مصاطب): الحافة حادّة والسطح شبه مستوٍ
+	var ridge := 1.0 - absf(_n_ridge.get_noise_2d(x, z))
+	var mesa_mask := smoothstep(0.25, 0.55, _n_mesa.get_noise_2d(x, z))
+	var steps := floorf(ridge * 4.0) / 4.0
+	h += mesa_mask * (lerpf(ridge, steps, 0.75)) * 17.0
+	# حفر ومنخفضات
+	var p := _n_pit.get_noise_2d(x, z)
+	h -= smoothstep(-0.30, -0.62, p) * 15.0
+	# أودية وأنهار متعرّجة تشق الأرض
+	var rv := absf(_n_river.get_noise_2d(x, z))
+	h -= (1.0 - smoothstep(0.0, 0.055, rv)) * 7.5
+	h += _n_det.get_noise_2d(x, z) * 1.5
+	# حلقة جبال تحيط بالعالم
+	var ring := smoothstep(520.0, 860.0, dist) * (34.0 + 26.0 * absf(_n_ridge.get_noise_2d(z * 0.5, x * 0.5)))
+	return -0.25 + t * (h + 3.0 - 3.0) + ring * t
+
+static func moisture(x: float, z: float, h: float) -> float:
+	return clampf(_n_moist.get_noise_2d(x, z) * 0.9 + 0.35 - maxf(h, 0.0) * 0.012 + smoothstep(WL + 4.0, WL, h) * 0.5, -1.0, 1.0)
+
+## ارتفاع تقريبي سريع من الشبكة (للتوزيع) وطبيعي السطح.
+static func h_at(x: float, z: float) -> float:
+	var fx := clampf((x - _x0) / CELL, 0.0, N - 1.001)
+	var fz := clampf((z - _z0) / CELL, 0.0, N - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var tx := fx - i
+	var tz := fz - j
+	var a := _hs[j * (N + 1) + i]
+	var b := _hs[j * (N + 1) + i + 1]
+	var c := _hs[(j + 1) * (N + 1) + i]
+	var d := _hs[(j + 1) * (N + 1) + i + 1]
+	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), tz)
+
+static func slope_at(x: float, z: float) -> float:
+	var e := 2.0
+	var gx := h_at(x + e, z) - h_at(x - e, z)
+	var gz := h_at(x, z + e) - h_at(x, z - e)
+	return Vector2(gx, gz).length() / (2.0 * e)
+
+static func _mesh_of(ps: PackedScene) -> Array:
+	if ps == null:
+		return []
+	var n: Node = ps.instantiate()
+	var out: Array = []
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		out.append([mi.mesh, mi.get_surface_override_material(0), mi.transform])
+	n.queue_free()
+	return out
+
+## يجمع كل نسخ نموذج hero في MultiMesh واحد لكل جزء (أداء أفضل بكثير من عقدة لكل نسخة).
+static func _mm(host: Node3D, num: int, xfs: Array, vis_end: float, shadow: bool) -> void:
+	if xfs.is_empty():
+		return
+	var parts := _mesh_of(Interact.hero(num))
+	for pt in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = pt[0]
+		mm.instance_count = xfs.size()
+		for k in range(xfs.size()):
+			mm.set_instance_transform(k, (xfs[k] as Transform3D) * (pt[2] as Transform3D))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		if pt[1] != null:
+			mi.material_override = pt[1]
+		mi.visibility_range_end = vis_end
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		host.add_child(mi)
+
+static func _tex(nm: String) -> Texture2D:
+	var m := MatLib.mat(nm, 1.0)
+	if m.albedo_texture != null:
+		return m.albedo_texture
+	# احتياط إن غابت الخامة: نسيج مولَّد بالضجيج بلون مناسب للنوع كي لا تظهر الأرض سوداء
+	var base: Color = {"grass_ground": Color(0.42, 0.5, 0.26), "rock_wall_06": Color(0.46, 0.43, 0.40), "sandstone_cracks": Color(0.72, 0.6, 0.42), "Ground083": Color(0.38, 0.30, 0.22)}.get(nm, Color(0.5, 0.5, 0.5))
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.06
+	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	for y in range(128):
+		for x in range(128):
+			var v := 0.82 + nz.get_noise_2d(x, y) * 0.22
+			img.set_pixel(x, y, Color(base.r * v, base.g * v, base.b * v))
+	return ImageTexture.create_from_image(img)
+
+static func _terrain_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D t_grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_mud : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float uv_scale = 0.11;
+uniform vec3 c_dense = vec3(0.62, 0.95, 0.42);
+uniform vec3 c_mid = vec3(0.95, 1.0, 0.62);
+uniform vec3 c_dry = vec3(1.18, 1.05, 0.78);
+varying vec4 splat;
+varying vec2 lush;
+varying vec3 wpos;
+void vertex() {
+	splat = COLOR;
+	lush = UV2;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 uv = wpos.xz * uv_scale;
+	vec2 uvb = wpos.xz * uv_scale * 0.19;
+	vec3 g = mix(texture(t_grass, uv).rgb, texture(t_grass, uvb).rgb, 0.45);
+	vec3 r = mix(texture(t_rock, uv * 0.7).rgb, texture(t_rock, uvb * 1.3).rgb, 0.4);
+	vec3 s = mix(texture(t_sand, uv * 0.8).rgb, texture(t_sand, uvb).rgb, 0.4);
+	vec3 m = mix(texture(t_mud, uv).rgb, texture(t_mud, uvb).rgb, 0.4) * vec3(0.55, 0.5, 0.45);
+	vec3 gt = mix(c_dry, c_mid, smoothstep(0.15, 0.5, lush.x));
+	gt = mix(gt, c_dense, smoothstep(0.5, 0.85, lush.x));
+	g *= gt * (0.85 + lush.y * 0.3);
+	vec4 w = pow(max(splat, vec4(0.0001)), vec4(2.2));
+	w /= (w.x + w.y + w.z + w.w);
+	vec3 col = g * w.x + r * w.y + s * w.z + m * w.w;
+	ALBEDO = col;
+	ROUGHNESS = mix(0.94, 0.78, w.y);
+	SPECULAR = 0.25;
+}
+"""
+	var mt := ShaderMaterial.new()
+	mt.shader = sh
+	mt.set_shader_parameter("t_grass", _tex("grass_ground"))
+	mt.set_shader_parameter("t_rock", _tex("rock_wall_06"))
+	mt.set_shader_parameter("t_sand", _tex("sandstone_cracks"))
+	mt.set_shader_parameter("t_mud", _tex("Ground083"))
+	return mt
+
+static func _grass_mesh() -> ArrayMesh:
+	# حزمة عشب: ثلاث شفرات متقاطعة مدبّبة، UV.y = ارتفاع الشفرة (للألوان والرياح)
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var nr := PackedVector3Array()
+	for k in range(3):
+		var a := k * PI / 3.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var bend := Vector3(-d.z, 0, d.x) * 0.06
+		v.append_array([-d * 0.07, d * 0.07, bend + Vector3(0, 0.34, 0) - d * 0.035, bend + Vector3(0, 0.34, 0) + d * 0.035, bend * 2.0 + Vector3(0, 0.62, 0)])
+		uv.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.55), Vector2(1, 0.55), Vector2(0.5, 1)])
+		for q in range(5):
+			nr.append(Vector3.UP)
+	var idx := PackedInt32Array()
+	for k in range(3):
+		var b := k * 5
+		idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+static func _grass_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+uniform float wind = 0.09;
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float s = sin(TIME * 1.7 + wp.x * 0.55 + wp.z * 0.4) + 0.5 * sin(TIME * 3.1 + wp.z * 0.9);
+	VERTEX.x += s * wind * UV.y * UV.y;
+	VERTEX.z += s * wind * 0.6 * UV.y * UV.y;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb * mix(0.38, 1.12, UV.y);
+	ROUGHNESS = 1.0;
+}
+"""
+	var mt := ShaderMaterial.new()
+	mt.shader = sh
+	return mt
+
+static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> int:
+	var gm := _grass_mesh()
+	var gmat := _grass_material()
+	var total := 0
+	var r0 := int(VEG_RADIUS / CHUNK)
+	var cc := Vector2(floorf(center.x / CHUNK), floorf(center.y / CHUNK))
+	for cj in range(-r0, r0 + 1):
+		for ci in range(-r0, r0 + 1):
+			var org := Vector2((cc.x + ci) * CHUNK, (cc.y + cj) * CHUNK)
+			if (org + Vector2(CHUNK, CHUNK) * 0.5 - center).length() > VEG_RADIUS:
+				continue
+			var dxr := maxf(maxf(_rect.position.x - org.x, 0.0), org.x - _rect.end.x)
+			var dzr := maxf(maxf(_rect.position.y - org.y, 0.0), org.y - _rect.end.y)
+			if sqrt(dxr * dxr + dzr * dzr) < 12.0:
+				continue # لا عشب داخل الحي
+			var xs: Array[Transform3D] = []
+			var cols: Array[Color] = []
+			var tries := 1500
+			for k in range(tries):
+				var x := org.x + rng.randf() * CHUNK
+				var z := org.y + rng.randf() * CHUNK
+				var h := h_at(x, z)
+				if h < WL + 0.35:
+					continue
+				var sl := slope_at(x, z)
+				if sl > 0.62:
+					continue
+				var m := moisture(x, z, h)
+				var lush := clampf(0.5 + m * 0.75, 0.0, 1.0)
+				# كثافات: كثيف/متوسط/خفيف حسب الرطوبة، مع بقع عارية عشوائية
+				var keep := smoothstep(-0.05, 0.9, lush) * (1.0 - smoothstep(0.3, 0.62, sl))
+				var patch := _n_var.get_noise_2d(x * 1.7, z * 1.7) * 0.5 + 0.5
+				keep *= clampf(patch * 1.5, 0.15, 1.0)
+				if rng.randf() > keep:
+					continue
+				var sc := rng.randf_range(0.7, 1.5) * lerpf(0.7, 1.35, lush)
+				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc))
+				xs.append(Transform3D(b, Vector3(x, h - 0.02, z)))
+				var tone := rng.randf_range(0.85, 1.12)
+				var col := Color(0.20, 0.45, 0.12).lerp(Color(0.45, 0.55, 0.20), 1.0 - smoothstep(0.35, 0.8, lush))
+				col = col.lerp(Color(0.66, 0.58, 0.30), 1.0 - smoothstep(0.1, 0.45, lush))
+				cols.append(Color(col.r * tone, col.g * tone, col.b * tone))
+			if xs.is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = gm
+			mm.instance_count = xs.size()
+			for k in range(xs.size()):
+				mm.set_instance_transform(k, xs[k])
+				mm.set_instance_color(k, cols[k])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = gmat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 120.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mi.visibility_range_end_margin = 20.0
+			host.add_child(mi)
+			total += xs.size()
+	return total
+
+static func _trees_rocks(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> Dictionary:
+	var trees := {}
+	var rocks := {}
+	var nt := 0
+	var nr := 0
+	for k in range(9000):
+		var p := center + Vector2(rng.randf_range(-700, 700), rng.randf_range(-700, 700))
+		var dxr := maxf(maxf(_rect.position.x - p.x, 0.0), p.x - _rect.end.x)
+		var dzr := maxf(maxf(_rect.position.y - p.y, 0.0), p.y - _rect.end.y)
+		if sqrt(dxr * dxr + dzr * dzr) < 22.0:
+			continue
+		var h := h_at(p.x, p.y)
+		if h < WL + 0.5 or h > 45.0:
+			continue
+		var sl := slope_at(p.x, p.y)
+		var m := moisture(p.x, p.y, h)
+		var forest := _n_forest.get_noise_2d(p.x, p.y)
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		# أشجار: غابات في الأماكن الرطبة المعتدلة، وأشجار متناثرة في غيرها
+		if sl < 0.32 and nt < 520:
+			var chance := smoothstep(0.05, 0.45, forest) * smoothstep(-0.1, 0.5, m) * 0.9 + 0.012
+			if rng.randf() < chance:
+				var id := [749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760][rng.randi() % 12]
+				var sc := rng.randf_range(0.9, 1.55)
+				if not trees.has(id):
+					trees[id] = []
+				(trees[id] as Array).append(Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, h - 0.1, p.y)))
+				nt += 1
+				continue
+		# صخور: على المنحدرات وبين الجبال وبعض الحجارة المتناثرة
+		if nr < 360 and (rng.randf() < smoothstep(0.2, 0.55, sl) * 0.9 or rng.randf() < 0.018):
+			var rid := [767, 768, 769, 770][rng.randi() % 4]
+			var rs := rng.randf_range(0.8, 3.2) * (1.0 + smoothstep(0.3, 0.7, sl))
+			var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2))
+			if not rocks.has(rid):
+				rocks[rid] = []
+			(rocks[rid] as Array).append(Transform3D((b * tilt).scaled(Vector3.ONE * rs), Vector3(p.x, h - 0.15 * rs, p.y)))
+			nr += 1
+	for id in trees:
+		_mm(host, id, trees[id], 520.0, true)
+	for id in rocks:
+		_mm(host, id, rocks[id], 650.0, true)
+	return {"trees": nt, "rocks": nr}
+
+static func _water(host: Node3D, c: Vector2) -> void:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(N * CELL, N * CELL)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.08, 0.30, 0.34, 0.78)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.04
+	m.metallic = 0.1
+	m.metallic_specular = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "WorldWater"
+	mi.mesh = pm
+	mi.material_override = m
+	mi.position = Vector3(c.x, WL, c.y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
+
+static func _bake_nav(host: Node3D, mesh: Mesh, c: Vector2) -> void:
+	# ملاحة Recast المدمجة في المحرك: شبكة تجوّل حول الحي (تُخبز بشكل غير متزامن)
+	var nm := NavigationMesh.new()
+	nm.cell_size = 1.0
+	nm.cell_height = 0.5
+	nm.agent_radius = 0.8
+	nm.agent_height = 2.0
+	nm.agent_max_slope = 40.0
+	nm.filter_baking_aabb = AABB(Vector3(c.x - 260, -12, c.y - 260), Vector3(520, 70, 520))
+	var data := NavigationMeshSourceGeometryData3D.new()
+	data.add_mesh(mesh, Transform3D.IDENTITY)
+	var reg := NavigationRegion3D.new()
+	reg.name = "WorldNav"
+	host.add_child(reg)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, data, func(): reg.navigation_mesh = nm)
+
+static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
+	_rect = rect
+	_init_noise(seed_v)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var c := rect.get_center()
+	_x0 = c.x - N * CELL * 0.5
+	_z0 = c.y - N * CELL * 0.5
+	_hs.resize((N + 1) * (N + 1))
+	for j in range(N + 1):
+		for i in range(N + 1):
+			_hs[j * (N + 1) + i] = height(_x0 + i * CELL, _z0 + j * CELL)
+	var verts := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	verts.resize((N + 1) * (N + 1))
+	nrm.resize((N + 1) * (N + 1))
+	cols.resize((N + 1) * (N + 1))
+	uv2.resize((N + 1) * (N + 1))
+	for j in range(N + 1):
+		for i in range(N + 1):
+			var k := j * (N + 1) + i
+			var x := _x0 + i * CELL
+			var z := _z0 + j * CELL
+			var h := _hs[k]
+			var hl := _hs[j * (N + 1) + maxi(i - 1, 0)]
+			var hr := _hs[j * (N + 1) + mini(i + 1, N)]
+			var hu := _hs[maxi(j - 1, 0) * (N + 1) + i]
+			var hd := _hs[mini(j + 1, N) * (N + 1) + i]
+			var n := Vector3(hl - hr, 2.0 * CELL, hu - hd).normalized()
+			verts[k] = Vector3(x, h, z)
+			nrm[k] = n
+			var m := moisture(x, z, h)
+			var lush := clampf(0.5 + m * 0.75, 0.0, 1.0)
+			var slope := 1.0 - n.y
+			var rock := clampf(smoothstep(0.16, 0.4, slope) + smoothstep(18.0, 40.0, h) * 0.5, 0.0, 1.0)
+			var wet := smoothstep(WL + 1.6, WL - 0.1, h)
+			var dry := smoothstep(0.15, -0.35, m) * (1.0 - rock)
+			var mud := clampf(wet + smoothstep(-6.0, -3.0, -h) * 0.0, 0.0, 1.0)
+			var grass := (1.0 - rock) * (1.0 - dry) * (1.0 - mud)
+			cols[k] = Color(grass, rock, dry, mud)
+			uv2[k] = Vector2(lush, _n_var.get_noise_2d(x, z) * 0.5 + 0.5)
+	var idx := PackedInt32Array()
+	for j in range(N):
+		for i in range(N):
+			var a := j * (N + 1) + i
+			idx.append_array([a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = "BiomeTerrain"
+	mi.mesh = mesh
+	mi.material_override = _terrain_material()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
+	var sb := StaticBody3D.new()
+	sb.name = "BiomeTerrainBody"
+	sb.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var hm := HeightMapShape3D.new()
+	hm.map_width = N + 1
+	hm.map_depth = N + 1
+	hm.map_data = _hs
+	cs.shape = hm
+	sb.add_child(cs)
+	sb.position = Vector3(_x0 + N * CELL * 0.5, 0, _z0 + N * CELL * 0.5)
+	sb.scale = Vector3(CELL, 1, CELL)
+	host.add_child(sb)
+	_water(host, c)
+	var stats := {"grass": 0, "trees": 0, "rocks": 0}
+	if not OS.has_environment("WORLD_NONE"):
+		stats["grass"] = _veg(host, c, rng)
+		var tr := _trees_rocks(host, c, rng)
+		stats["trees"] = tr["trees"]
+		stats["rocks"] = tr["rocks"]
+	_bake_nav(host, mesh, c)
+	print("BIOME ", stats)
+	return stats
