@@ -5,7 +5,7 @@ PERF { "meshes": 5360, "ranged": 5327, "noshadow": 4086, "lights": 48 }
 handle_crash: Program crashed with signal 11
 Engine version: Redot Engine v26.3.stable.official (85e5203945af15755dd2f66cb6fdf7545fd88c0b)
 Dumping the backtrace. Please include this when reporting the bug on: https://github.com/Redot-Engine/redot-engine/issues
-[1] /usr/lib/x86_64-linux-gnu/libc.so.6(+0x47dd0) [0x7fc86c647dd0] (??:0)
+[1] /usr/lib/x86_64-linux-gnu/libc.so.6(+0x47dd0) [0x7f4432e47dd0] (??:0)
 [2] ../redot.linuxbsd.editor.x86_64() [0x2f65af8] (??:0)
 [3] ../redot.linuxbsd.editor.x86_64() [0x19b0f68] (??:0)
 [4] ../redot.linuxbsd.editor.x86_64() [0x190aab7] (??:0)
@@ -27,8 +27,8 @@ Dumping the backtrace. Please include this when reporting the bug on: https://gi
 [20] ../redot.linuxbsd.editor.x86_64() [0x2ef2af4] (??:0)
 [21] ../redot.linuxbsd.editor.x86_64() [0x2f340df] (??:0)
 [22] ../redot.linuxbsd.editor.x86_64() [0x42437d] (??:0)
-[23] /usr/lib/x86_64-linux-gnu/libc.so.6(+0x2a8c1) [0x7fc86c62a8c1] (??:0)
-[24] /usr/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x88) [0x7fc86c62a9d8] (??:0)
+[23] /usr/lib/x86_64-linux-gnu/libc.so.6(+0x2a8c1) [0x7f4432e2a8c1] (??:0)
+[24] /usr/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x88) [0x7f4432e2a9d8] (??:0)
 [25] ../redot.linuxbsd.editor.x86_64() [0x4697b1] (??:0)
 -- END OF C++ BACKTRACE --
 ================================================================
