@@ -146,7 +146,7 @@ func _gp(mr: Node, nm: String) -> Vector3:
 
 func _map() -> Vector3:
 	var sp := Vector3(0, 0.5, 44)
-	var ps = load("res://assets/district.glb")
+	var ps = load("res://assets/district.glb"); if ps == null: ps = load("res://district.glb")
 	if ps == null:
 		push_error("district.glb missing")
 		return sp
