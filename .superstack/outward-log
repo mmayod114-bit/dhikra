@@ -383,3 +383,5 @@
 2026-12-19T04:10:05 gate=outward BOUNCE verb=git push cmd=cd /home/claude/dhikra && python3 - <<'PY'p='tools/console/consolepart.js's=open
 2026-12-19T04:12:19 gate=outward BOUNCE verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
 2026-12-19T04:12:24 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-19T04:50:21 gate=outward BOUNCE verb=git push cmd=git add -A && git commit -qm "live: فكّ الحالة الجاهزة بالت�
+2026-12-19T04:50:26 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "live: فكّ الحالة الجاهزة بالت�

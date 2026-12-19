@@ -13,14 +13,22 @@ STAMP="$( { for t in $TAGS; do gh api repos/$REPO_SLUG/releases/tags/$t --jq '[.
 echo "[prep] بصمة الأصول: $STAMP"
 FAST=0
 if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
-  st "تنزيل الحالة الجاهزة (سريع)"
+  st "تنزيل وفكّ الحالة الجاهزة (سريع)"
   mkdir -p /tmp/lc
-  for nm in $(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' | grep "^lc-$STAMP\."); do
-    gh release download livecache --repo "$REPO_SLUG" -p "$nm" -D /tmp/lc --clobber >/dev/null 2>&1 &
-  done
-  wait
-  st "فكّ الحالة الجاهزة"
-  if cat /tmp/lc/lc-$STAMP.* | tar -x -C "$ROOT" 2>/dev/null; then FAST=1; else echo "[prep] فشل فكّ الحالة الجاهزة؛ نعود للمسار الكامل"; fi
+  mapfile -t PARTS < <(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' | grep "^lc-$STAMP\." | sort)
+  dl() { gh release download livecache --repo "$REPO_SLUG" -p "$1" -D /tmp/lc --clobber >/dev/null 2>&1; }
+  stream() {
+    local i=0 n=${#PARTS[@]} pid=""
+    dl "${PARTS[0]}"
+    while [ $i -lt $n ]; do
+      pid=""
+      if [ $((i+1)) -lt $n ]; then dl "${PARTS[$((i+1))]}" & pid=$!; fi
+      cat "/tmp/lc/${PARTS[$i]}"; rm -f "/tmp/lc/${PARTS[$i]}"
+      [ -n "$pid" ] && wait $pid
+      i=$((i+1))
+    done
+  }
+  if [ "${#PARTS[@]}" -gt 0 ] && stream | tar -x -C "$ROOT" 2>/dev/null; then FAST=1; else echo "[prep] فشل فكّ الحالة الجاهزة؛ نعود للمسار الكامل"; fi
   rm -rf /tmp/lc
 fi
 if [ "$FAST" != 1 ]; then
