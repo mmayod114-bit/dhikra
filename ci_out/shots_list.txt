@@ -1,1 +1,10 @@
-ls: cannot access '/tmp/r_*.png': No such file or directory
+-rw-r--r-- 1 runner runner 2096667 Dec 19 18:06 /tmp/r_a.png
+-rw-r--r-- 1 runner runner 2093965 Dec 19 18:06 /tmp/r_b.png
+-rw-r--r-- 1 runner runner 2072899 Dec 19 18:07 /tmp/r_c.png
+-rw-r--r-- 1 runner runner 1763219 Dec 19 18:07 /tmp/r_d.png
+-rw-r--r-- 1 runner runner 1528523 Dec 19 18:07 /tmp/r_e.png
+-rw-r--r-- 1 runner runner 2282983 Dec 19 18:07 /tmp/r_f.png
+-rw-r--r-- 1 runner runner 1774362 Dec 19 18:07 /tmp/r_g.png
+-rw-r--r-- 1 runner runner 2049008 Dec 19 18:07 /tmp/r_h.png
+-rw-r--r-- 1 runner runner 1745499 Dec 19 18:07 /tmp/r_i.png
+-rw-r--r-- 1 runner runner 1942437 Dec 19 18:07 /tmp/r_j.png
