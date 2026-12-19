@@ -1,55 +1,63 @@
 class_name AutoFitLabel
 extends Label
 
-## Godot 4.8 "Resize Font to Fit" equivalent for Redot 4.5.
-## Automatically calculates the optimal font size to fit text within the label's
-## bounding rectangle between min_font_size and max_font_size without text clipping.
+## Godot 4.8 "Resize Font to Fit" backport & enhancement for Redot 4.5.
+## Automatically calculates the optimal font size to prevent text truncation
+## across mobile screen resolutions, supporting Arabic text and UI containers.
 
-@export var min_font_size: int = 12
-@export var max_font_size: int = 42
+@export var min_font_size: int = 11
+@export var max_font_size: int = 36
 @export var auto_fit_on_text_change: bool = true
 
+var _is_fitting: bool = false
+
 func _ready() -> void:
-	clip_text = true
-	resized.connect(_on_resized)
-	fit_font_to_bounds()
-
-func set_fit_text(new_text: String) -> void:
-	text = new_text
 	if auto_fit_on_text_change:
-		fit_font_to_bounds()
+		item_rect_changed.connect(fit_text_to_bounds)
+	fit_text_to_bounds()
 
-func _on_resized() -> void:
-	fit_font_to_bounds()
+func set_text_and_fit(new_text: String) -> void:
+	text = new_text
+	fit_text_to_bounds()
 
-## Calculates and applies the best font size.
-func fit_font_to_bounds() -> void:
-	if text.is_empty():
+func fit_text_to_bounds() -> void:
+	if _is_fitting or text.is_empty():
 		return
-
-	var available_width: float = size.x
-	var available_height: float = size.y
-	if available_width <= 2.0 or available_height <= 2.0:
+	
+	_is_fitting = true
+	var avail_width: float = size.x
+	var avail_height: float = size.y
+	if avail_width <= 2.0 or avail_height <= 2.0:
+		_is_fitting = false
 		return
 
 	var font: Font = get_theme_font("font")
 	if not font:
+		_is_fitting = false
 		return
 
-	var optimal_size: int = min_font_size
-	
-	# Binary search or step scan for optimal font size
+	# Binary search optimal font size
 	var low: int = min_font_size
 	var high: int = max_font_size
+	var best_size: int = min_font_size
 
 	while low <= high:
-		var mid: int = int((low + high) / 2.0)
-		var text_sz: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, mid)
+		var mid: int = (low + high) / 2
+		var string_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid)
 		
-		if text_sz.x <= available_width and text_sz.y <= available_height:
-			optimal_size = mid
-			low = mid + 1 # Try larger size
+		# Allow single-line or multi-line fit check
+		var fits: bool = false
+		if autowrap_mode != TextServer.AUTOWRAP_OFF:
+			var multiline_size: Vector2 = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, avail_width, mid)
+			fits = (multiline_size.y <= avail_height)
 		else:
-			high = mid - 1 # Too large, reduce
+			fits = (string_size.x <= avail_width and string_size.y <= avail_height)
 
-	add_theme_font_size_override("font_size", optimal_size)
+		if fits:
+			best_size = mid
+			low = mid + 1
+		else:
+			high = mid - 1
+
+	add_theme_font_size_override("font_size", best_size)
+	_is_fitting = false
