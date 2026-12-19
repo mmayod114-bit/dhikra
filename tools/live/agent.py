@@ -226,6 +226,7 @@ def autosave(final=False):
     except Exception as e:
         log("حفظ:", str(e)[:100])
     g = "git -c user.name=live-session -c user.email=live@users.noreply.github.com "
+    run("git config user.name live-session && git config user.email live@users.noreply.github.com", 20)
     run(g + "add -- mirage docs/blender_live ai ':!mirage/assets' ':!mirage/.godot' ':!mirage/addons/live_bridge' ':!mirage/*.import'", 90)
     ok, out, _ = run(g + "diff --cached --quiet", 30)
     if ok:
