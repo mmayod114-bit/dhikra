@@ -56,7 +56,7 @@ func _sample(h: float) -> Array:
 		var a: Array = KEYS[i]
 		var b: Array = KEYS[i + 1]
 		if h >= a[0] and h <= b[0]:
-			var t := (h - a[0]) / (b[0] - a[0])
+			var t: float = (h - a[0]) / (b[0] - a[0])
 			t = t * t * (3.0 - 2.0 * t)
 			return [(a[1] as Color).lerp(b[1], t), lerpf(a[2], b[2], t), lerpf(a[3], b[3], t), lerpf(a[4], b[4], t), (a[5] as Color).lerp(b[5], t)]
 	return [KEYS[0][1], KEYS[0][2], KEYS[0][3], KEYS[0][4], KEYS[0][5]]

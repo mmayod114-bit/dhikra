@@ -314,7 +314,7 @@ static func _trees_rocks(host: Node3D, center: Vector2, rng: RandomNumberGenerat
 		if sl < 0.32 and nt < 520:
 			var chance := smoothstep(0.05, 0.45, forest) * smoothstep(-0.1, 0.5, m) * 0.9 + 0.012
 			if rng.randf() < chance:
-				var id := [749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760][rng.randi() % 12]
+				var id: int = [749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760][rng.randi() % 12]
 				var sc := rng.randf_range(0.9, 1.55)
 				if not trees.has(id):
 					trees[id] = []
@@ -323,7 +323,7 @@ static func _trees_rocks(host: Node3D, center: Vector2, rng: RandomNumberGenerat
 				continue
 		# صخور: على المنحدرات وبين الجبال وبعض الحجارة المتناثرة
 		if nr < 360 and (rng.randf() < smoothstep(0.2, 0.55, sl) * 0.9 or rng.randf() < 0.018):
-			var rid := [767, 768, 769, 770][rng.randi() % 4]
+			var rid: int = [767, 768, 769, 770][rng.randi() % 4]
 			var rs := rng.randf_range(0.8, 3.2) * (1.0 + smoothstep(0.3, 0.7, sl))
 			var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2))
 			if not rocks.has(rid):
