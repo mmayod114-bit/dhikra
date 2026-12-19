@@ -4,7 +4,7 @@ class_name BiomeWorld
 # عشب بثلاث كثافات وألوان حسب المكان، زهور، أشجار في غابات، صخور على المنحدرات، ماء، ومسح ملاحة.
 # كل شيء حتمي بالبذرة (seed) ويُولَّد بالكود من أصول المستخدم فقط. الاستدعاء: BiomeWorld.build(host, World.footprint(root)).
 
-const WL := -2.4 # منسوب الماء
+const WL := -3.6 # منسوب الماء
 const CELL := 6.0
 const N := 280
 const CHUNK := 48.0
@@ -48,22 +48,22 @@ static func height(x: float, z: float) -> float:
 	var dist := sqrt(dx * dx + dz * dz)
 	var t := smoothstep(35.0, 230.0, dist)
 	var cont := _n_cont.get_noise_2d(x, z)
-	var h := cont * 20.0
+	var h := cont * 30.0
 	# هضاب مدرّجة (مصاطب): الحافة حادّة والسطح شبه مستوٍ
 	var ridge := 1.0 - absf(_n_ridge.get_noise_2d(x, z))
 	var mesa_mask := smoothstep(0.25, 0.55, _n_mesa.get_noise_2d(x, z))
 	var steps := floorf(ridge * 4.0) / 4.0
-	h += mesa_mask * (lerpf(ridge, steps, 0.75)) * 17.0
+	h += mesa_mask * (lerpf(ridge, steps, 0.75)) * 26.0
 	# حفر ومنخفضات
 	var p := _n_pit.get_noise_2d(x, z)
-	h -= smoothstep(-0.30, -0.62, p) * 15.0
+	h -= smoothstep(-0.38, -0.7, p) * 11.0
 	# أودية وأنهار متعرّجة تشق الأرض
 	var rv := absf(_n_river.get_noise_2d(x, z))
-	h -= (1.0 - smoothstep(0.0, 0.055, rv)) * 7.5
+	h -= (1.0 - smoothstep(0.0, 0.055, rv)) * 5.0
 	h += _n_det.get_noise_2d(x, z) * 1.5
 	# حلقة جبال تحيط بالعالم
 	var ring := smoothstep(520.0, 860.0, dist) * (34.0 + 26.0 * absf(_n_ridge.get_noise_2d(z * 0.5, x * 0.5)))
-	return -0.25 + t * (h + 3.0 - 3.0) + ring * t
+	return -0.25 + t * (h + 9.0) + ring * t
 
 static func moisture(x: float, z: float, h: float) -> float:
 	return clampf(_n_moist.get_noise_2d(x, z) * 0.9 + 0.35 - maxf(h, 0.0) * 0.012 + smoothstep(WL + 4.0, WL, h) * 0.5, -1.0, 1.0)
@@ -144,9 +144,9 @@ uniform sampler2D t_rock : source_color, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D t_sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_mud : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float uv_scale = 0.11;
-uniform vec3 c_dense = vec3(0.62, 0.95, 0.42);
-uniform vec3 c_mid = vec3(0.95, 1.0, 0.62);
-uniform vec3 c_dry = vec3(1.18, 1.05, 0.78);
+uniform vec3 c_dense = vec3(0.55, 0.78, 0.40);
+uniform vec3 c_mid = vec3(0.85, 0.85, 0.52);
+uniform vec3 c_dry = vec3(1.05, 0.92, 0.70);
 varying vec4 splat;
 varying vec2 lush;
 varying vec3 wpos;
@@ -221,7 +221,8 @@ void vertex() {
 	VERTEX.z += s * wind * 0.6 * UV.y * UV.y;
 }
 void fragment() {
-	ALBEDO = COLOR.rgb * mix(0.38, 1.12, UV.y);
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+	ALBEDO = COLOR.rgb * mix(0.42, 1.0, UV.y);
 	ROUGHNESS = 1.0;
 }
 """
@@ -246,7 +247,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				continue # لا عشب داخل الحي
 			var xs: Array[Transform3D] = []
 			var cols: Array[Color] = []
-			var tries := 1500
+			var tries := 3600
 			for k in range(tries):
 				var x := org.x + rng.randf() * CHUNK
 				var z := org.y + rng.randf() * CHUNK
@@ -264,7 +265,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				keep *= clampf(patch * 1.5, 0.15, 1.0)
 				if rng.randf() > keep:
 					continue
-				var sc := rng.randf_range(0.7, 1.5) * lerpf(0.7, 1.35, lush)
+				var sc := rng.randf_range(0.5, 0.95) * lerpf(0.75, 1.25, lush)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc))
 				xs.append(Transform3D(b, Vector3(x, h - 0.02, z)))
 				var tone := rng.randf_range(0.85, 1.12)
@@ -285,7 +286,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 			mi.multimesh = mm
 			mi.material_override = gmat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 120.0
+			mi.visibility_range_end = 95.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			mi.visibility_range_end_margin = 20.0
 			host.add_child(mi)
