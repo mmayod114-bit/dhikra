@@ -47,20 +47,20 @@ static func get_biome_data(btype: BiomeType) -> Dictionary:
 		BiomeType.OASIS_DENSE:
 			return {
 				"name": "الواحة الغناء",
-				"color": Color(0.22, 0.68, 0.18), # أخضر زمردي يانع كثيف
-				"density": 45.0, # كثافة عالية جداً
-				"scale": Vector2(1.2, 2.5),
-				"wind_speed": 2.5,
-				"color_variation": Color(0.08, 0.15, 0.04)
+				"color": Color(0.15, 0.75, 0.12), # أخضر أكثر حيوية
+				"density": 120.0, # تكثيف حاد (3 أضعاف)
+				"scale": Vector2(1.4, 2.8),
+				"wind_speed": 2.8,
+				"color_variation": Color(0.1, 0.2, 0.05)
 			}
 		BiomeType.MEADOW_MEDIUM:
 			return {
 				"name": "المروج والبساتين",
-				"color": Color(0.48, 0.72, 0.28), # أخضر دافئ متوسط
-				"density": 24.0, # كثافة متوسطة
-				"scale": Vector2(0.8, 1.6),
-				"wind_speed": 1.8,
-				"color_variation": Color(0.1, 0.1, 0.05)
+				"color": Color(0.52, 0.78, 0.25), 
+				"density": 75.0, # تكثيف
+				"scale": Vector2(1.0, 1.8),
+				"wind_speed": 2.0,
+				"color_variation": Color(0.12, 0.12, 0.06)
 			}
 		BiomeType.STEPPE_DRY:
 			return {
