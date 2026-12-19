@@ -104,8 +104,8 @@ APPS = {"redot": "Redot", "blender": "Blender"}
 
 def launch(name, file=""):
     if name == "redot":
-        sup, _, _ = run("pgrep -f redot_sup.sh", 5)
-        run("pkill -f redot.linuxbsd || true", 10)
+        sup, _, _ = run("pgrep -f '[r]edot_sup.sh'", 5)
+        run("pkill -f '[r]edot.linuxbsd' || true", 10)
         if sup:
             return  # المراقب يعيد تشغيله وحده (منع نسختين تتصادمان فتُغلق إحداهما)
         time.sleep(1)
