@@ -1,0 +1,43 @@
+name: Optimize Assets (High Fidelity WebP)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install --quiet Pillow numpy
+
+      - name: Download Raw Assets from Release Backup
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p mirage/assets
+          # جلب أصول core
+          git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
+          cat /tmp/core/district.glb.part* > mirage/assets/district.glb || true
+
+      - name: Run High-Fidelity Optimization
+        run: |
+          python3 tools/optimize_assets_lossless.py mirage/assets
+
+      - name: Upload Optimized Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirage_assets_optimized
+          path: mirage/assets/manifest.json
