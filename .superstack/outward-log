@@ -397,3 +397,17 @@
 2026-12-19T09:18:49 gate=outward PASS-override verb=git push cmd=python3 - <<'PY'p='tools/live/prep.sh's=open(p,encoding='utf-8').read()a='  echo
 2026-12-19T09:22:07 gate=outward BOUNCE verb=git push cmd=git add -A && git commit -qm "console: بناء worker (حماية البدء ا
 2026-12-19T09:22:11 gate=outward PASS-override verb=git push cmd=git add -A && git commit -qm "console: بناء worker (حماية البدء ا
+2026-12-19T15:01:40 gate=outward BOUNCE verb=git push cmd=sed -i "s/pgrep -f redot_sup.sh/pgrep -f '[r]edot_sup.sh'/; s/pkill -f redot.lin
+2026-12-19T15:01:44 gate=outward BOUNCE verb=git push cmd=sed -n 104,110p tools/live/agent.py && python3 -c "import ast;ast.parse(open('to
+2026-12-19T15:01:47 gate=outward PASS-override verb=git push cmd=sed -n 104,110p tools/live/agent.py && python3 -c "import ast;ast.parse(open('to
+2026-12-19T15:02:17 gate=outward BOUNCE verb=git push cmd=sed -i "s/pgrep -f redot_sup.sh/pgrep -f '[r]edot_sup.sh'/; s/pkill -f redot.lin
+2026-12-19T15:02:20 gate=outward PASS-override verb=git push cmd=sed -i "s/pgrep -f redot_sup.sh/pgrep -f '[r]edot_sup.sh'/; s/pkill -f redot.lin
+2026-12-19T15:53:19 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p="tools/live/agent.py"s=open(p,encoding="utf-8").read()old='''
+2026-12-19T15:53:25 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p="tools/live/agent.py"s=open(p,encoding="utf-8").read()old='''
+2026-12-19T15:53:34 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p="tools/live/agent.py"s=open(p,encoding="utf-8").read()old='''
+2026-12-19T16:03:45 gate=outward BOUNCE verb=git push cmd=git show 825fbe7 --stat | tail -4; git checkout 9512f8f -- tools/live/prep.sh &&
+2026-12-19T16:03:48 gate=outward PASS-override verb=git push cmd=git show 825fbe7 --stat | tail -4; git checkout 9512f8f -- tools/live/prep.sh &&
+2026-12-19T16:18:19 gate=outward BOUNCE verb=git push cmd=git checkout 825fbe7 -- tools/live/prep.sh && grep -c "assets-opt" tools/live/pr
+2026-12-19T16:18:23 gate=outward PASS-override verb=git push cmd=git checkout 825fbe7 -- tools/live/prep.sh && grep -c "assets-opt" tools/live/pr
+2026-12-19T16:18:42 gate=outward BOUNCE verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-19T16:18:45 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
