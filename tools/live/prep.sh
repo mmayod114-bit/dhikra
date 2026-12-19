@@ -2,11 +2,12 @@
 # تجهيز Redot في الخلفية (الأصول + الاستيراد) ثم تشغيله؛ الحالة في /tmp/live/prep.status ليراها الوكيل واللوحة.
 set -u
 ROOT="$(pwd)"
-st() { echo "$1" > /tmp/live/prep.status; echo "[prep] $1"; }
+st() { echo "$1" > /tmp/live/prep.status; echo "[prep] $(date +%T) $1"; }
 (
 st "تنزيل المحرك"
 curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip && unzip -qo g.zip && chmod +x redot.linuxbsd.editor.x86_64
 ) &
+sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2>/dev/null &
 REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
 TAGS="assets55 assets556 assets5 assestsii assets5566 assetsiii"
 STAMP="$( { for t in $TAGS; do gh api repos/$REPO_SLUG/releases/tags/$t --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; done; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
@@ -18,22 +19,21 @@ if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].n
   mapfile -t PARTS < <(gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' | grep "^lc-$STAMP\." | sort)
   dl() { gh release download livecache --repo "$REPO_SLUG" -p "$1" -D /tmp/lc --clobber >/dev/null 2>&1; }
   stream() {
-    local i=0 n=${#PARTS[@]} pid=""
-    dl "${PARTS[0]}"
+    local i=0 n=${#PARTS[@]} j
+    for j in 0 1 2; do [ $j -lt $n ] && dl "${PARTS[$j]}" & done   # نبدأ بثلاثة أجزاء بالتوازي
     while [ $i -lt $n ]; do
-      pid=""
-      if [ $((i+1)) -lt $n ]; then dl "${PARTS[$((i+1))]}" & pid=$!; fi
+      while [ ! -f "/tmp/lc/${PARTS[$i]}" ] || pgrep -f "release download livecache.*${PARTS[$i]}" >/dev/null; do sleep 0.5; done
+      [ $((i+3)) -lt $n ] && dl "${PARTS[$((i+3))]}" &
       cat "/tmp/lc/${PARTS[$i]}"; rm -f "/tmp/lc/${PARTS[$i]}"
-      [ -n "$pid" ] && wait $pid
       i=$((i+1))
     done
   }
   if [ "${#PARTS[@]}" -gt 0 ] && stream | tar -x -C "$ROOT" 2>/dev/null; then FAST=1; else echo "[prep] فشل فكّ الحالة الجاهزة؛ نعود للمسار الكامل"; fi
   rm -rf /tmp/lc
+  st "الحالة الجاهزة فُكّت ($FAST)"
 fi
 if [ "$FAST" != 1 ]; then
 st "تجهيز الأصول"
-sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL 2>/dev/null || true
 n=0
 for t in assets55 assets556 assets5 assestsii assets5566 assetsiii; do
   rm -rf /tmp/zips; mkdir -p /tmp/zips
