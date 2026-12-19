@@ -133,8 +133,8 @@ func awning(a: Vector3, b: Vector3, width: float, cloth: String, col := Color.WH
 	m.mesh = bm
 	m.material_override = tint_mat(cloth, 0.5, col)
 	m.position = (a + b) * 0.5
-	m.look_at(b, Vector3.UP)
 	P.add_child(m)
+	m.look_at(b, Vector3.UP)
 
 func stall(pos: Vector3, rot: float, cloth: String) -> void:
 	var n := Node3D.new()
