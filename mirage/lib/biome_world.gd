@@ -744,6 +744,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	var stats := {"grass": 0, "trees": 0, "rocks": 0, "geo": _geo_ok}
 	if _geo_ok:
 		stats["road_segments"] = _roads(host, c)
+	stats["ph_probe"] = [ResourceLoader.exists("res://assets/lib/ph_grass_medium_01/grass_medium_01.gltf"), _ph("grass_medium_01").size(), _ph("boulder_01").size(), _ph("coast_rocks_01").size()]
 	if not OS.has_environment("WORLD_NONE"):
 		stats["grass"] = _veg(host, c, rng)
 		var tr := _trees_rocks(host, c, rng)

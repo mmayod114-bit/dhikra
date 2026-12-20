@@ -154,6 +154,9 @@ if raw:
                 dr.polygon([px(p["lat"], p["lon"]) for p in g], fill=c)
 else:
     print("OSM unavailable - DEM only")
+if raw is None and os.path.exists(os.path.join(OUT, "geo.json")):
+    print("OSM failed - keeping previous roads/landuse")
+    sys.exit(0)
 np.asarray(lu, np.uint8).tofile(os.path.join(OUT, "lu.bin"))
 json.dump({"n": GN, "size": SIZE, "lat": CLA, "lon": CLO, "scale": SCALE, "vs": VS, "roads": roads,
            "src": "Terrarium(SRTM/GEBCO) + (c) OpenStreetMap contributors (ODbL)"},
