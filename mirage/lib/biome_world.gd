@@ -101,9 +101,11 @@ static func _mesh_of(ps: PackedScene) -> Array:
 
 ## يجمع كل نسخ نموذج hero في MultiMesh واحد لكل جزء (أداء أفضل بكثير من عقدة لكل نسخة).
 static func _mm(host: Node3D, num: int, xfs: Array, vis_end: float, shadow: bool) -> void:
+	_mm_parts(host, _mesh_of(Interact.hero(num)), xfs, vis_end, shadow)
+
+static func _mm_parts(host: Node3D, parts: Array, xfs: Array, vis_end: float, shadow: bool) -> void:
 	if xfs.is_empty():
 		return
-	var parts := _mesh_of(Interact.hero(num))
 	for pt in parts:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -118,6 +120,141 @@ static func _mm(host: Node3D, num: int, xfs: Array, vis_end: float, shadow: bool
 		mi.visibility_range_end = vis_end
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(mi)
+
+# ---- نماذج Poly Haven الحقيقية (تُنزَّل في prep.sh إلى assets/lib/ph_<name>) ----
+static var _phc := {}
+static func _ph(nm: String) -> Array:
+	if _phc.has(nm):
+		return _phc[nm]
+	var out: Array = []
+	for ext in ["gltf", "glb"]:
+		var p := "res://assets/lib/ph_%s/%s.%s" % [nm, nm, ext]
+		if ResourceLoader.exists(p):
+			out = _mesh_of(load(p) as PackedScene)
+			break
+	_phc[nm] = out
+	return out
+
+static func _span(parts: Array) -> float:
+	var bb := AABB()
+	var first := true
+	for pt in parts:
+		var a: AABB = (pt[2] as Transform3D) * (pt[0] as Mesh).get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	return maxf(bb.size.x, bb.size.z)
+
+## نسخة صلبة (تصادم مجسّم) لنموذج: جروف، كهوف، جبال.
+static func _solid(host: Node3D, parts: Array, xf: Transform3D, vis_end := 900.0) -> void:
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = pt[0]
+		mi.transform = xf * (pt[2] as Transform3D)
+		if pt[1] != null:
+			mi.material_override = pt[1]
+		mi.visibility_range_end = vis_end
+		host.add_child(mi)
+		var shp: Shape3D = (pt[0] as Mesh).create_trimesh_shape()
+		if shp != null:
+			var sb := StaticBody3D.new()
+			sb.collision_layer = 1
+			var cs := CollisionShape3D.new()
+			cs.shape = shp
+			sb.add_child(cs)
+			mi.add_child(sb)
+
+static func _site(rng: RandomNumberGenerator, center: Vector2, r0: float, r1: float, min_sl: float, max_sl: float, tries := 80) -> Variant:
+	for k in range(tries):
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(r0, r1)
+		var p := center + Vector2(cos(a), sin(a)) * r
+		var h := h_at(p.x, p.y)
+		var sl := slope_at(p.x, p.y)
+		if h > WL + 1.5 and h < 60.0 and sl >= min_sl and sl <= max_sl:
+			return Vector3(p.x, h, p.y)
+	return null
+
+## معالم حقيقية: جبال، جروف، صخور كبيرة، كهوف/أقواس، وقرى أكواخ.
+static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> Dictionary:
+	var st := {"mountains": 0, "cliffs": 0, "boulders": 0, "caves": 0, "huts": 0}
+	var mtn := _ph("mountainside")
+	if not mtn.is_empty():
+		var sp := _span(mtn)
+		for k in range(7):
+			var a := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
+			var p := c + Vector2(cos(a), sin(a)) * rng.randf_range(560.0, 700.0)
+			var h := h_at(p.x, p.y)
+			var sc := rng.randf_range(200.0, 320.0) / sp
+			var b := Basis(Vector3.UP, a + PI * 0.5 + rng.randf_range(-0.4, 0.4)).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
+			_solid(host, mtn, Transform3D(b, Vector3(p.x, h - 6.0, p.y)), 1400.0)
+			st["mountains"] += 1
+	for nm in ["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"]:
+		var cl := _ph(nm)
+		if cl.is_empty():
+			continue
+		var sp2 := _span(cl)
+		for k in range(4):
+			var q: Variant = _site(rng, c, 120.0, 560.0, 0.4, 2.0)
+			if q == null:
+				continue
+			var sc2 := rng.randf_range(16.0, 38.0) / sp2
+			_solid(host, cl, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc2), (q as Vector3) - Vector3(0, 1.5, 0)), 900.0)
+			st["cliffs"] += 1
+	# صخور كبيرة متناثرة (MultiMesh لكل نوع)
+	for nm in ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_06", "boulder_01", "rock_07", "rock_09", "namaqualand_rocks_01"]:
+		var parts := _ph(nm)
+		if parts.is_empty():
+			continue
+		var sp3 := _span(parts)
+		var xs: Array = []
+		for k in range(34):
+			var q2: Variant = _site(rng, c, 40.0, 620.0, 0.0, 1.2, 12)
+			if q2 == null:
+				continue
+			var sc3 := rng.randf_range(1.4, 5.5) / sp3
+			var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))
+			xs.append(Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * tilt).scaled(Vector3.ONE * sc3), (q2 as Vector3) - Vector3(0, 0.25 * sc3 * sp3 * 0.3, 0)))
+		_mm_parts(host, parts, xs, 700.0, true)
+		st["boulders"] += xs.size()
+	# كهوف وأقواس وشقوق (نماذج مستخرجة من Part43)
+	var cave_names: Array = []
+	var dir := DirAccess.open("res://assets/lib/ph_caves")
+	if dir != null:
+		for f in dir.get_files():
+			var fn := f.replace(".remap", "").replace(".import", "")
+			if fn.ends_with(".glb") and not cave_names.has(fn):
+				cave_names.append(fn)
+	for k in range(mini(10, cave_names.size())):
+		var q3: Variant = _site(rng, c, 110.0, 520.0, 0.35, 2.0)
+		if q3 == null:
+			continue
+		var fn2: String = cave_names[rng.randi() % cave_names.size()]
+		var ps := load("res://assets/lib/ph_caves/" + fn2) as PackedScene
+		var cp := _mesh_of(ps)
+		if cp.is_empty():
+			continue
+		var sc4 := rng.randf_range(24.0, 46.0) / maxf(_span(cp), 0.1)
+		_solid(host, cp, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc4), (q3 as Vector3) - Vector3(0, 2.0, 0)), 800.0)
+		st["caves"] += 1
+	# قرى صغيرة: أكواخ/بيوت صغيرة متجمعة في أرض مستوية
+	var small: Array = [796, 792, 807, 813, 803, 811, 798, 783]
+	for v in range(5):
+		var q4: Variant = _site(rng, c, 130.0, 520.0, 0.0, 0.1, 120)
+		if q4 == null:
+			continue
+		for k in range(rng.randi_range(3, 6)):
+			var a2 := rng.randf() * TAU
+			var pp := Vector2((q4 as Vector3).x, (q4 as Vector3).z) + Vector2(cos(a2), sin(a2)) * rng.randf_range(6.0, 24.0)
+			var hh := h_at(pp.x, pp.y)
+			if hh < WL + 1.2 or slope_at(pp.x, pp.y) > 0.16:
+				continue
+			var hid: int = small[rng.randi() % small.size()]
+			var hp := _mesh_of(Interact.hero(hid))
+			if hp.is_empty():
+				continue
+			_solid(host, hp, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.05)), Vector3(pp.x, hh - 0.15, pp.y)), 500.0)
+			st["huts"] += 1
+	return st
 
 static func _tex(nm: String) -> Texture2D:
 	var m := MatLib.mat(nm, 1.0)
@@ -247,6 +384,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				continue # لا عشب داخل الحي
 			var xs: Array[Transform3D] = []
 			var cols: Array[Color] = []
+			var phx := {}
 			var tries := 3600
 			for k in range(tries):
 				var x := org.x + rng.randf() * CHUNK
@@ -272,6 +410,25 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				var col := Color(0.20, 0.45, 0.12).lerp(Color(0.45, 0.55, 0.20), 1.0 - smoothstep(0.35, 0.8, lush))
 				col = col.lerp(Color(0.66, 0.58, 0.30), 1.0 - smoothstep(0.1, 0.45, lush))
 				cols.append(Color(col.r * tone, col.g * tone, col.b * tone))
+				# نباتات Poly Haven الحقيقية: بيرمودا كثيفة، عشب متوسط، سراخس قرب الماء، زهور وقرّاص
+				var kind := ""
+				var rr := rng.randf()
+				if lush > 0.62 and rr < 0.16:
+					kind = "grass_bermuda_01"
+				elif lush > 0.3 and lush <= 0.62 and rr < 0.14:
+					kind = "grass_medium_02" if rr < 0.09 else "grass_medium_01"
+				elif lush > 0.55 and h < WL + 4.5 and rr < 0.22:
+					kind = "fern_02"
+				elif lush > 0.58 and rr > 0.975:
+					kind = ["dandelion_01", "celandine_01", "flower_gazania", "flower_heliophila", "periwinkle_plant", "nettle_plant"][rng.randi() % 6]
+				if kind != "":
+					if not phx.has(kind):
+						phx[kind] = []
+					var ps2 := rng.randf_range(0.8, 1.5)
+					(phx[kind] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * ps2), Vector3(x, h - 0.02, z)))
+			for kd in phx:
+				_mm_parts(host, _ph(kd), phx[kd], 85.0, false)
+				total += (phx[kd] as Array).size()
 			if xs.is_empty():
 				continue
 			var mm := MultiMesh.new()
@@ -454,6 +611,8 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 		var tr := _trees_rocks(host, c, rng)
 		stats["trees"] = tr["trees"]
 		stats["rocks"] = tr["rocks"]
+	if not OS.has_environment("WORLD_NONE"):
+		stats["landmarks"] = _landmarks(host, c, rng)
 	_bake_nav(host, mesh, c)
 	print("BIOME ", stats)
 	return stats

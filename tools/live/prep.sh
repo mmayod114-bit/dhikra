@@ -12,6 +12,7 @@ sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcac
 REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
 TAGS="assets-opt"
 STAMP="$( { gh api repos/$REPO_SLUG/releases/tags/assets-opt --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
+STAMP="$(echo "${STAMP}ph3" | md5sum | cut -c1-12)"
 echo "[prep] بصمة الأصول المحسنة: $STAMP"
 FAST=0
 if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
@@ -42,6 +43,13 @@ for z in /tmp/zips/*.tgz; do
   tar -xzf "$z" -C mirage/assets/lib/ >/dev/null 2>&1 || true
 done
 rm -rf /tmp/zips
+st "نماذج Poly Haven (عشب وصخور وجروف وجبال) + كهوف"
+PHN="grass_bermuda_01 grass_medium_01 grass_medium_02 fern_02 dandelion_01 celandine_01 flower_gazania flower_heliophila nettle_plant periwinkle_plant boulder_01 namaqualand_boulder_02 namaqualand_boulder_04 namaqualand_boulder_06 namaqualand_cliff_01 namaqualand_cliff_02 namaqualand_rocks_01 coastal_cliff_01 coastal_cliff_02 rock_07 rock_09 mountainside"
+mkdir -p /tmp/ph
+for n in $PHN; do gh release download assetsph --repo "$REPO_SLUG" -p "$n.zip" -D /tmp/ph --clobber >/dev/null 2>&1 && mkdir -p "mirage/assets/lib/ph_$n" && unzip -qo "/tmp/ph/$n.zip" -d "mirage/assets/lib/ph_$n" && rm -f "/tmp/ph/$n.zip" && ( find "mirage/assets/lib/ph_$n/textures" -name '*.jpg' -exec mogrify -resize '2048x2048>' -quality 88 {} + 2>/dev/null || true ) & done
+wait
+gh release download assets500 --repo "$REPO_SLUG" -p 'UnrealAAAA_Part43*' -D /tmp/ph --clobber >/dev/null 2>&1 && mkdir -p mirage/assets/lib/ph_caves && unzip -qjo /tmp/ph/UnrealAAAA_Part43*.zip '*Karst_Cavern_Wall*' '*Natural_Stone_Arch*' '*Cavern_Rock_Amphitheater*' '*Tectonic_Chasm*' '*Deep_Crevasse*' -d mirage/assets/lib/ph_caves 2>/dev/null || true
+rm -rf /tmp/ph
 st "تجهيز الأصول (النواة)"
 git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
 cat /tmp/core/district.glb.part* > mirage/assets/district.glb
