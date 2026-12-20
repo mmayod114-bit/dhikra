@@ -6,8 +6,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, zipfile, tarfile
 ADDONS = [
     # (اسم, مستودع, نمط اسم الملف المفضّل, فئات للتحقق)
     ("terrain_3d", "TokisanGames/Terrain3D", r"(?i)terrain3d.*\.zip$", ["Terrain3D"]),
-        ("effekseer", "effekseer/EffekseerForGodot4", r"(?i)\.zip$", ["EffekseerEmitter3D"]),
-    ("limboai", "limbonaut/limboai", r"(?i)limboai.*gdextension.*\.zip$|limboai.*\.zip$", ["BTPlayer"]),
+        ("limboai", "limbonaut/limboai", r"(?i)limboai.*gdextension.*\.zip$|limboai.*\.zip$", ["BTPlayer"]),
     ("scatter", "HungryProton/scatter", r"(?i)\.zip$", []),
     ("phantom_camera", "ramokz/phantom-camera", r"(?i)\.zip$", []),
 ]

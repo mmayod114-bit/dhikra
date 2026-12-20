@@ -65,6 +65,9 @@ st "استيراد الأصول (سريع مع 2K)"
 UPLOAD=1
 fi
 wait
+st "تثبيت إضافات المحرك (Terrain3D / LimboAI / Scatter / PhantomCamera)"
+GH_TOKEN="${GH_TOKEN:-$GITHUB_TOKEN}" python3 tools/install_addons.py 2>&1 | sed 's/^/[addons] /' | tail -8 || true
+( cd mirage && timeout 600 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp2.log 2>&1 || true )
 st "تشغيل المحرك"
 mkdir -p mirage/addons
 rm -rf mirage/addons/live_bridge && cp -r tools/live/live_bridge mirage/addons/live_bridge
