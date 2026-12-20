@@ -12,7 +12,7 @@ sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcac
 REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
 TAGS="assets-opt"
 STAMP="$( { gh api repos/$REPO_SLUG/releases/tags/assets-opt --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
-STAMP="$(echo "${STAMP}ph3" | md5sum | cut -c1-12)"
+STAMP="$(echo "${STAMP}ph4" | md5sum | cut -c1-12)"
 echo "[prep] بصمة الأصول المحسنة: $STAMP"
 FAST=0
 if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
@@ -44,7 +44,7 @@ for z in /tmp/zips/*.tgz; do
 done
 rm -rf /tmp/zips
 st "نماذج Poly Haven (عشب وصخور وجروف وجبال) + كهوف"
-PHN="grass_bermuda_01 grass_medium_01 grass_medium_02 fern_02 dandelion_01 celandine_01 flower_gazania flower_heliophila nettle_plant periwinkle_plant boulder_01 namaqualand_boulder_02 namaqualand_boulder_04 namaqualand_boulder_06 namaqualand_cliff_01 namaqualand_cliff_02 namaqualand_rocks_01 coastal_cliff_01 coastal_cliff_02 rock_07 rock_09 mountainside"
+PHN="grass_bermuda_01 grass_medium_01 grass_medium_02 fern_02 dandelion_01 celandine_01 flower_gazania flower_heliophila nettle_plant periwinkle_plant boulder_01 namaqualand_boulder_02 namaqualand_boulder_04 namaqualand_boulder_06 namaqualand_cliff_01 namaqualand_cliff_02 namaqualand_rocks_01 moss_01 flower_empodium flower_stinkkruid flower_ursinia didelta_spinosa othonna_cerarioides leipoldtia_schultzei cheiridopsis_succulent crystalline_iceplant dry_branches_medium_01 bark_debris_01 dead_tree_trunk_02 namaqualand_stones_01 coast_rocks_01 coast_rocks_02 coast_rocks_03 coast_rocks_05 coast_land_rocks_02 coastal_cliff_01 coastal_cliff_02 rock_07 rock_09 mountainside"
 mkdir -p /tmp/ph
 for n in $PHN; do gh release download assetsph --repo "$REPO_SLUG" -p "$n.zip" -D /tmp/ph --clobber >/dev/null 2>&1 && mkdir -p "mirage/assets/lib/ph_$n" && unzip -qo "/tmp/ph/$n.zip" -d "mirage/assets/lib/ph_$n" && rm -f "/tmp/ph/$n.zip" && ( find "mirage/assets/lib/ph_$n/textures" -name '*.jpg' -exec mogrify -resize '2048x2048>' -quality 88 {} + 2>/dev/null || true ) & done
 wait

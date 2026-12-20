@@ -8,6 +8,7 @@ const WL := -3.6 # منسوب الماء
 const CELL := 6.0
 const N := 280
 const CHUNK := 48.0
+static var DENS := 0.55 if OS.has_feature("mobile") else 1.0 # الهاتف: كثافة أقل = طاقة أقل
 const VEG_RADIUS := 380.0
 
 static var _n_cont := FastNoiseLite.new()
@@ -483,12 +484,17 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 			var xs: Array[Transform3D] = []
 			var cols: Array[Color] = []
 			var phx := {}
-			var tries := 3600
+			var tries := int(3600 * DENS)
 			for k in range(tries):
 				var x := org.x + rng.randf() * CHUNK
 				var z := org.y + rng.randf() * CHUNK
 				var h := h_at(x, z)
 				if h < WL + 0.35:
+					if h > WL - 0.35 and rng.randf() < 0.05:
+						var sk: String = ["coast_rocks_01", "coast_rocks_02", "coast_rocks_03", "coast_rocks_05", "coast_land_rocks_02", "namaqualand_stones_01"][rng.randi() % 6]
+						if not phx.has(sk):
+							phx[sk] = []
+						(phx[sk] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3)), Vector3(x, h - 0.05, z)))
 					continue
 				var sl := slope_at(x, z)
 				if sl > 0.62:
@@ -519,11 +525,42 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 					kind = "fern_02"
 				elif lush > 0.58 and rr > 0.975:
 					kind = ["dandelion_01", "celandine_01", "flower_gazania", "flower_heliophila", "periwinkle_plant", "nettle_plant"][rng.randi() % 6]
+				if kind == "":
+					var r3 := rng.randf()
+					if lush < 0.4 and r3 < 0.035:
+						kind = ["didelta_spinosa", "othonna_cerarioides", "leipoldtia_schultzei", "cheiridopsis_succulent", "crystalline_iceplant", "dry_branches_medium_01"][rng.randi() % 6]
+					elif lush > 0.5 and h < WL + 3.0 and r3 > 0.97:
+						kind = "moss_01"
+					elif lush > 0.6 and r3 > 0.992:
+						kind = ["bark_debris_01", "dead_tree_trunk_02"][rng.randi() % 2]
+					elif lush > 0.55 and r3 > 0.955:
+						kind = ["flower_empodium", "flower_stinkkruid", "flower_ursinia"][rng.randi() % 3]
 				if kind != "":
 					if not phx.has(kind):
 						phx[kind] = []
 					var ps2 := rng.randf_range(0.8, 1.5)
 					(phx[kind] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * ps2), Vector3(x, h - 0.02, z)))
+			var carp := {}
+			if (org + Vector2(CHUNK, CHUNK) * 0.5 - center).length() < 260.0:
+				for k in range(int(650 * DENS)):
+					var cx := org.x + rng.randf() * CHUNK
+					var cz := org.y + rng.randf() * CHUNK
+					var ch := h_at(cx, cz)
+					if ch < WL + 0.5 or slope_at(cx, cz) > 0.5:
+						continue
+					var cl := clampf(0.5 + moisture(cx, cz, ch) * 0.75, 0.0, 1.0)
+					if cl < 0.32:
+						continue
+					var cpatch := _n_var.get_noise_2d(cx * 2.3, cz * 2.3) * 0.5 + 0.5
+					if rng.randf() > clampf(cpatch * 1.6, 0.2, 1.0) * smoothstep(0.3, 0.8, cl):
+						continue
+					var ck := "grass_bermuda_01" if (cl > 0.62 and rng.randf() < 0.55) else ("grass_medium_02" if rng.randf() < 0.5 else "grass_medium_01")
+					if not carp.has(ck):
+						carp[ck] = []
+					(carp[ck] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, rng.randf_range(0.85, 1.35), 1) * rng.randf_range(0.75, 1.5)), Vector3(cx, ch - 0.02, cz)))
+			for kc in carp:
+				_mm_parts(host, _ph(kc), carp[kc], 34.0, false)
+				total += (carp[kc] as Array).size()
 			for kd in phx:
 				_mm_parts(host, _ph(kd), phx[kd], 85.0, false)
 				total += (phx[kd] as Array).size()
