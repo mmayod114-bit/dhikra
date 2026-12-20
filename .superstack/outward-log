@@ -431,3 +431,10 @@
 2026-12-20T04:15:20 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p="tools/install_addons.py"s=open(p,encoding="utf-8").read()imp
 2026-12-20T04:15:31 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p="tools/install_addons.py"s=open(p,encoding="utf-8").read()imp
 2026-12-20T08:54:17 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-20T09:43:09 gate=outward BOUNCE verb=git push cmd=sed -i 's/include_filter="\*.json, /include_filter="*.json, *.bin, /' tools/expo
+2026-12-20T09:43:12 gate=outward PASS-override verb=git push cmd=sed -i 's/include_filter="\*.json, /include_filter="*.json, *.bin, /' tools/expo
+2026-12-20T15:26:46 gate=outward BOUNCE verb=git push cmd=sed -i 's/x0, y1 = tile(la0, lo0)/x0, y1 = (float(v) for v in tile(la0, lo0))/; 
+2026-12-20T15:26:51 gate=outward PASS-override verb=git push cmd=sed -i 's/x0, y1 = tile(la0, lo0)/x0, y1 = (float(v) for v in tile(la0, lo0))/; 
+2026-12-20T15:30:35 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/geo_bake.py's=open(p,encoding='utf-8').read()s=s.repla
+2026-12-20T15:30:39 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/geo_bake.py's=open(p,encoding='utf-8').read()s=s.repla
+2026-12-20T15:34:37 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
