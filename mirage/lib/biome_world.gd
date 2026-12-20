@@ -183,6 +183,16 @@ static func _site(rng: RandomNumberGenerator, center: Vector2, r0: float, r1: fl
 ## معالم حقيقية: جبال، جروف، صخور كبيرة، كهوف/أقواس، وقرى أكواخ.
 static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> Dictionary:
 	var st := {"mountains": 0, "cliffs": 0, "boulders": 0, "caves": 0, "huts": 0}
+	# جبال محيطة: جروف Poly Haven ضخمة الحجم خلف الحلقة الجبلية (بدل رقعة mountainside المسطّحة)
+	for k in range(14):
+		var cl2 := _ph(["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"][k % 4])
+		if cl2.is_empty():
+			continue
+		var a3 := TAU * k / 14.0 + rng.randf_range(-0.12, 0.12)
+		var p3 := c + Vector2(cos(a3), sin(a3)) * rng.randf_range(600.0, 700.0)
+		var sc5 := rng.randf_range(110.0, 190.0) / _span(cl2)
+		_solid(host, cl2, Transform3D(Basis(Vector3.UP, a3 + PI * 0.5 + rng.randf_range(-0.5, 0.5)).scaled(Vector3(sc5, sc5 * 0.8, sc5)), Vector3(p3.x, h_at(p3.x, p3.y) - 8.0, p3.y)), 1500.0)
+		st["mountains"] += 1
 	for nm in ["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"]:
 		var cl := _ph(nm)
 		if cl.is_empty():
