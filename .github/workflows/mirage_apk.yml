@@ -4,7 +4,7 @@ on:
     inputs:
       tags:
         description: release tags
-        default: "assets55 assets556 assets5 assestsii assets5566 assetsiii"
+        default: "assets-opt assets5567 assets55 assets556 assets5 assestsii assets5566 assetsiii"
 permissions:
   contents: write
 jobs:
