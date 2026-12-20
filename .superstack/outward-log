@@ -438,3 +438,10 @@
 2026-12-20T15:30:35 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='tools/geo_bake.py's=open(p,encoding='utf-8').read()s=s.repla
 2026-12-20T15:30:39 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='tools/geo_bake.py's=open(p,encoding='utf-8').read()s=s.repla
 2026-12-20T15:34:37 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-20T17:54:58 gate=outward BOUNCE verb=git push cmd=sed -i 's/\${STAMP}ph3/${STAMP}ph4/' tools/live/prep.sh && git add -A mirage too
+2026-12-20T17:55:00 gate=outward PASS-override verb=git push cmd=sed -i 's/\${STAMP}ph3/${STAMP}ph4/' tools/live/prep.sh && git add -A mirage too
+2026-12-20T17:58:04 gate=outward BOUNCE verb=git push cmd=sed -i 's/"GEO_VS", "0.1"/"GEO_VS", "0.22"/; s/if 25 <= el <= 45:/if 2.2 \/ VS <
+2026-12-20T17:58:08 gate=outward PASS-override verb=git push cmd=sed -i 's/"GEO_VS", "0.1"/"GEO_VS", "0.22"/; s/if 25 <= el <= 45:/if 2.2 \/ VS <
+2026-12-20T20:32:31 gate=outward BOUNCE verb=git push cmd=git add -A .github && git commit -qm "اختبار العالم: عزل الإض
+2026-12-20T20:32:33 gate=outward PASS-override verb=git push cmd=git add -A .github && git commit -qm "اختبار العالم: عزل الإض
+2026-12-20T20:50:43 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
