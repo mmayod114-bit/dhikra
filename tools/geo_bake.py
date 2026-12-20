@@ -108,10 +108,17 @@ q = f"""[out:json][timeout:120];(
 way["landuse"]({s},{w},{n},{e});way["natural"~"wood|scrub|grassland|sand|bare_rock|wetland|heath"]({s},{w},{n},{e});
 way["highway"~"motorway|trunk|primary|secondary|tertiary|unclassified|track"]({s},{w},{n},{e}););out geom;"""
 raw = None
-for host in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"):
-    raw = get(host, urllib.parse.urlencode({"data": q}).encode())
-    if raw:
+els = None
+for host in ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+             "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"):
+    raw = get(host, urllib.parse.urlencode({"data": q}).encode(), tries=2)
+    try:
+        els = json.loads(raw).get("elements", []) if raw else None
+    except Exception:
+        els = None
+    if els is not None:
         break
+raw = els
 lu = Image.new("L", (GN, GN), 0)
 dr = ImageDraw.Draw(lu)
 roads = []
@@ -125,7 +132,7 @@ def px(lat, lon):  # الصف 0 = شمال
 
 
 if raw:
-    for el in json.loads(raw).get("elements", []):
+    for el in raw:
         g = el.get("geometry")
         t = el.get("tags", {})
         if not g:
