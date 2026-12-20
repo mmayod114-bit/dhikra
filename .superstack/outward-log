@@ -430,3 +430,4 @@
 2026-12-20T04:11:23 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p="tools/install_addons.py"s=open(p,encoding="utf-8").read()a=s
 2026-12-20T04:15:20 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p="tools/install_addons.py"s=open(p,encoding="utf-8").read()imp
 2026-12-20T04:15:31 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p="tools/install_addons.py"s=open(p,encoding="utf-8").read()imp
+2026-12-20T08:54:17 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
