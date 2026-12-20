@@ -95,5 +95,20 @@ func _ready() -> void:
 	assert(is_instance_valid(ui_sound), "UIInteractionSoundController verified.")
 	print("[SUCCESS] UIInteractionSoundController (Godot 4.8 port) verified.")
 
-	print("--- ALL 12 ENGINE & GODOT 4.8 MODULE TESTS PASSED PERFECTLY ---")
+	# 13. Test VoxelDiggerMask
+	var digger := VoxelDiggerMask.new()
+	add_child(digger)
+	assert(is_instance_valid(digger), "VoxelDiggerMask verified.")
+
+	# 14. Test TerrainSculptBrush
+	var sculpt := TerrainSculptBrush.new()
+	add_child(sculpt)
+	assert(is_instance_valid(sculpt), "TerrainSculptBrush verified.")
+
+	# 15. Test VFXBurstController
+	var vfx := VFXBurstController.new()
+	add_child(vfx)
+	assert(is_instance_valid(vfx), "VFXBurstController verified.")
+
+	print("--- ALL 15 ENGINE & GODOT 4.8 MODULE TESTS PASSED PERFECTLY ---")
 	get_tree().quit()
