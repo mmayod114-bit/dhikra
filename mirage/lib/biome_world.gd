@@ -144,6 +144,12 @@ static func _span(parts: Array) -> float:
 		first = false
 	return maxf(bb.size.x, bb.size.z)
 
+static var _shp := {}
+static func _shape_of(m: Mesh) -> Shape3D:
+	if not _shp.has(m):
+		_shp[m] = m.create_trimesh_shape()
+	return _shp[m]
+
 ## نسخة صلبة (تصادم مجسّم) لنموذج: جروف، كهوف، جبال.
 static func _solid(host: Node3D, parts: Array, xf: Transform3D, vis_end := 900.0) -> void:
 	for pt in parts:
@@ -154,7 +160,7 @@ static func _solid(host: Node3D, parts: Array, xf: Transform3D, vis_end := 900.0
 			mi.material_override = pt[1]
 		mi.visibility_range_end = vis_end
 		host.add_child(mi)
-		var shp: Shape3D = (pt[0] as Mesh).create_trimesh_shape()
+		var shp: Shape3D = _shape_of(pt[0] as Mesh)
 		if shp != null:
 			var sb := StaticBody3D.new()
 			sb.collision_layer = 1
@@ -177,17 +183,6 @@ static func _site(rng: RandomNumberGenerator, center: Vector2, r0: float, r1: fl
 ## معالم حقيقية: جبال، جروف، صخور كبيرة، كهوف/أقواس، وقرى أكواخ.
 static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> Dictionary:
 	var st := {"mountains": 0, "cliffs": 0, "boulders": 0, "caves": 0, "huts": 0}
-	var mtn := _ph("mountainside")
-	if not mtn.is_empty():
-		var sp := _span(mtn)
-		for k in range(7):
-			var a := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
-			var p := c + Vector2(cos(a), sin(a)) * rng.randf_range(560.0, 700.0)
-			var h := h_at(p.x, p.y)
-			var sc := rng.randf_range(200.0, 320.0) / sp
-			var b := Basis(Vector3.UP, a + PI * 0.5 + rng.randf_range(-0.4, 0.4)).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
-			_solid(host, mtn, Transform3D(b, Vector3(p.x, h - 6.0, p.y)), 1400.0)
-			st["mountains"] += 1
 	for nm in ["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"]:
 		var cl := _ph(nm)
 		if cl.is_empty():
@@ -197,8 +192,8 @@ static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> 
 			var q: Variant = _site(rng, c, 120.0, 560.0, 0.4, 2.0)
 			if q == null:
 				continue
-			var sc2 := rng.randf_range(16.0, 38.0) / sp2
-			_solid(host, cl, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc2), (q as Vector3) - Vector3(0, 1.5, 0)), 900.0)
+			var sc2 := rng.randf_range(12.0, 26.0) / sp2
+			_solid(host, cl, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc2, sc2 * 0.65, sc2)), (q as Vector3) - Vector3(0, 3.0, 0)), 900.0)
 			st["cliffs"] += 1
 	# صخور كبيرة متناثرة (MultiMesh لكل نوع)
 	for nm in ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_06", "boulder_01", "rock_07", "rock_09", "namaqualand_rocks_01"]:
@@ -211,7 +206,7 @@ static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> 
 			var q2: Variant = _site(rng, c, 40.0, 620.0, 0.0, 1.2, 12)
 			if q2 == null:
 				continue
-			var sc3 := rng.randf_range(1.4, 5.5) / sp3
+			var sc3 := rng.randf_range(3.0, 9.0) / sp3
 			var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))
 			xs.append(Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * tilt).scaled(Vector3.ONE * sc3), (q2 as Vector3) - Vector3(0, 0.25 * sc3 * sp3 * 0.3, 0)))
 		_mm_parts(host, parts, xs, 700.0, true)
@@ -413,11 +408,11 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				# نباتات Poly Haven الحقيقية: بيرمودا كثيفة، عشب متوسط، سراخس قرب الماء، زهور وقرّاص
 				var kind := ""
 				var rr := rng.randf()
-				if lush > 0.62 and rr < 0.16:
+				if lush > 0.62 and rr < 0.09:
 					kind = "grass_bermuda_01"
-				elif lush > 0.3 and lush <= 0.62 and rr < 0.14:
-					kind = "grass_medium_02" if rr < 0.09 else "grass_medium_01"
-				elif lush > 0.55 and h < WL + 4.5 and rr < 0.22:
+				elif lush > 0.3 and lush <= 0.62 and rr < 0.07:
+					kind = "grass_medium_02" if rr < 0.045 else "grass_medium_01"
+				elif lush > 0.55 and h < WL + 4.5 and rr < 0.12:
 					kind = "fern_02"
 				elif lush > 0.58 and rr > 0.975:
 					kind = ["dandelion_01", "celandine_01", "flower_gazania", "flower_heliophila", "periwinkle_plant", "nettle_plant"][rng.randi() % 6]
