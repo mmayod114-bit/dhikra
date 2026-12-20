@@ -1,4 +1,4 @@
--rw-r--r-- 1 runner runner 549963769 Dec 14 10:18 /tmp/mirage_test.apk
+-rw-r--r-- 1 runner runner 560123414 Dec 20 17:16 /tmp/mirage_test.apk
 WARNING: A restricted method in java.lang.System has been called
 WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module

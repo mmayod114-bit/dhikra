@@ -1,1 +1,20 @@
-PERF { "meshes": 10117, "ranged": 9586, "noshadow": 5905, "lights": 39 }
+SCRIPT ERROR: Parse Error: Function "_gp()" not found in base self.
+SCRIPT ERROR: Parse Error: Cannot infer the type of "dg" variable because the value doesn't have a set type.
+SCRIPT ERROR: Parse Error: Identifier "inter" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "inter" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "_we" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "_sun" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "_we" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "_sun" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "inter" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "danim" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "anchors" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "climb_pts" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Identifier "walk_zones" not declared in the current scope.
+SCRIPT ERROR: Parse Error: Function "_gp()" not found in base self.
+SCRIPT ERROR: Parse Error: Cannot infer the type of "a1" variable because the value doesn't have a set type.
+SCRIPT ERROR: Parse Error: Function "_gp()" not found in base self.
+SCRIPT ERROR: Parse Error: Cannot infer the type of "a9" variable because the value doesn't have a set type.
+SCRIPT ERROR: Parse Error: Function "_gp()" not found in base self.
+SCRIPT ERROR: Parse Error: Cannot infer the type of "a4" variable because the value doesn't have a set type.
+SCRIPT ERROR: Parse Error: Identifier "autos" not declared in the current scope.
