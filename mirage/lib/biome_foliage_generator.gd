@@ -56,10 +56,12 @@ static func build_biome_foliage(host: Node3D, terrain_h_func: Callable, center: 
 static func _extract_mesh_from_scene(ps: PackedScene) -> Dictionary:
 	var n := ps.instantiate()
 	var out := {}
-	var mi := n.find_child("*", "MeshInstance3D", true, false) as MeshInstance3D
-	if mi:
-		out["mesh"] = mi.mesh
-		out["material"] = mi.get_surface_override_material(0)
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi and mi.mesh:
+			out["mesh"] = mi.mesh
+			out["material"] = mi.get_surface_override_material(0)
+			break
 	n.queue_free()
 	return out
 
