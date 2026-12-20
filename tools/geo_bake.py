@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 LAT = float(os.environ.get("GEO_LAT", "32.867"))   # أبولونيا/قورينا: ساحل + جرف الجبل الأخضر
 LON = float(os.environ.get("GEO_LON", "21.955"))
 SCALE = float(os.environ.get("GEO_SCALE", "8"))    # متر حقيقي لكل متر في اللعبة
-VS = float(os.environ.get("GEO_VS", "0.1"))        # مقياس الارتفاع الرأسي
+VS = float(os.environ.get("GEO_VS", "0.22"))        # مقياس الارتفاع الرأسي
 GN = 281
 SIZE = 1680.0
 WL = -3.6
@@ -83,7 +83,7 @@ for dla in np.linspace(-0.05, 0.05, 41):
     for dlo in np.linspace(-0.05, 0.05, 41):
         la, lo = LAT + dla, LON + dlo
         el = float(samp(np.array([la]), np.array([lo]))[0])
-        if 25 <= el <= 45:
+        if 2.2 / VS <= el <= 4.2 / VS:
             ee = float(samp(np.array([la + SIZE * SCALE * 0.4 / 110574.0]), np.array([lo]))[0])
             sc = abs(dla) + abs(dlo) - (1.0 if ee <= 0 else 0)
             if best is None or sc < best[0]:
