@@ -39,10 +39,10 @@ def dem(lat, lon, half_m, z=12):
 
     def tile(la, lo):
         n = 2 ** z
-        return (lo + 180) / 360 * n, (1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2 * n
+        return (np.asarray(lo) + 180) / 360 * n, (1 - np.arcsinh(np.tan(np.radians(np.asarray(la)))) / np.pi) / 2 * n
 
-    x0, y1 = tile(la0, lo0)
-    x1, y0 = tile(la1, lo1)
+    x0, y1 = (float(v) for v in tile(la0, lo0))
+    x1, y0 = (float(v) for v in tile(la1, lo1))
     fx, fy = int(math.floor(x0)), int(math.floor(y0))
     big = np.zeros(((int(math.floor(y1)) - fy + 1) * 256, (int(math.floor(x1)) - fx + 1) * 256), np.float32)
     for ty in range(fy, int(math.floor(y1)) + 1):
