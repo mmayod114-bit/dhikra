@@ -28,7 +28,7 @@ static var _geo_ok := false
 static var _geo_dem := PackedFloat32Array()
 static var _geo_lu := PackedByteArray()
 static var _geo_roads: Array = []
-const LU_BONUS := [0.0, 0.35, 0.45, 0.0, 0.3, -0.3, -0.8, -0.6, 0.7]
+const LU_BONUS := [0.0, 0.35, 0.45, 0.0, 0.3, -0.25, -0.45, -0.4, 0.7]
 
 static func _load_geo() -> void:
 	_geo_ok = false
@@ -92,7 +92,7 @@ static func _roads(host: Node3D, c: Vector2) -> int:
 			verts.append(Vector3(b.x - nrm2.x, hb + 0.12, b.y - nrm2.y))
 			for _q in range(4):
 				nrm.append(Vector3.UP)
-			idx.append_array([base, base + 2, base + 1, base + 1, base + 2, base + 3])
+			idx.append_array([base, base + 1, base + 2, base + 1, base + 3, base + 2])
 	if verts.is_empty():
 		return 0
 	var arr := []
@@ -103,7 +103,7 @@ static func _roads(host: Node3D, c: Vector2) -> int:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.46, 0.39, 0.29)
+	mat.albedo_color = Color(0.52, 0.44, 0.33)
 	mat.roughness = 0.95
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
