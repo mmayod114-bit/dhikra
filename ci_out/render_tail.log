@@ -1,39 +1,39 @@
-NPC Resident_20_Mag_Climber.glb true (69.98061, 0.0, 338.4529)
-NPC Resident_23_Cargo_Hauler.glb true (70.03896, 0.0, 331.5137)
-NPC Resident_33_Mag_Climber.glb true (-108.0, 0.0, 410.0)
-NPC Resident_36_Cargo_Hauler.glb true (-114.0194, 0.0, 413.4529)
-NPC Resident_39_Siege_Loader.glb true (-113.961, 0.0, 406.5137)
-NPC Resident_49_Wall_Runner.glb true (122.0, 0.0, 505.0)
-NPC Resident_52_Survey_Rig.glb true (115.9806, 0.0, 508.4529)
-NPC Resident_55_Recon_Scout.glb true (116.039, 0.0, 501.5137)
-NPC Resident_65_Mini_Courier.glb true (-34.0, 0.0, 640.0)
-NPC Resident_68_Breach_Striker.glb true (-40.01939, 0.0, 643.4528)
-NPC Resident_71_Dune_Patrol.glb true (-39.96104, 0.0, 636.5137)
-PERF { "meshes": 5360, "ranged": 5327, "noshadow": 4086, "lights": 48 }
-WARNING: Godot 3.x SpatialMaterial remapped parameter not found: transmittance_enabled
-     at: _set (scene/resources/material.cpp:4121)
-     GDScript backtrace (most recent call first):
-         [0] build_biome_foliage (res://lib/biome_foliage_generator.gd:52)
-         [1] build (res://lib/world.gd:110)
-         [2] _ready (res://demo/mapview.gd:16)
-WARNING: Godot 3.x SpatialMaterial remapped parameter not found: transmittance_color
-     at: _set (scene/resources/material.cpp:4121)
-     GDScript backtrace (most recent call first):
-         [0] build_biome_foliage (res://lib/biome_foliage_generator.gd:53)
-         [1] build (res://lib/world.gd:110)
-         [2] _ready (res://demo/mapview.gd:16)
-WARNING: Godot 3.x SpatialMaterial remapped parameter not found: transmittance_enabled
-     at: _set (scene/resources/material.cpp:4121)
-     GDScript backtrace (most recent call first):
-         [0] apply_water_puddles_and_mud (res://lib/micro_terrain.gd:49)
-         [1] build (res://lib/world.gd:113)
-         [2] _ready (res://demo/mapview.gd:16)
-WARNING: Godot 3.x SpatialMaterial remapped parameter not found: transmittance_color
-     at: _set (scene/resources/material.cpp:4121)
-     GDScript backtrace (most recent call first):
-         [0] apply_water_puddles_and_mud (res://lib/micro_terrain.gd:50)
-         [1] build (res://lib/world.gd:113)
-         [2] _ready (res://demo/mapview.gd:16)
+       [1] _mmh (res://lib/world.gd:134)
+       [2] _scatter (res://lib/world.gd:164)
+       [3] build (res://lib/world.gd:116)
+       [4] _ready (res://demo/mapview.gd:16)
+ERROR: No loader found for resource: res://assets/lib/iii_c20/p/760_hero_mediterranean_shrub_tree_3_2m.glb (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:369)
+   GDScript backtrace (most recent call first):
+       [0] hero (res://lib/interact.gd:343)
+       [1] _mmh (res://lib/world.gd:134)
+       [2] _scatter (res://lib/world.gd:164)
+       [3] build (res://lib/world.gd:116)
+       [4] _ready (res://demo/mapview.gd:16)
+ERROR: No loader found for resource: res://assets/machines/residents/Resident_71_Dune_Patrol.glb (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:369)
+   GDScript backtrace (most recent call first):
+       [0] _load (res://lib/crowd.gd:53)
+       [1] _spawn (res://lib/crowd.gd:96)
+       [2] _process (res://lib/crowd.gd:92)
+ERROR: No loader found for resource: res://assets/machines/residents/Resident_48_Dune_Patrol.glb (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:369)
+   GDScript backtrace (most recent call first):
+       [0] _load (res://lib/crowd.gd:53)
+       [1] _spawn (res://lib/crowd.gd:96)
+       [2] _process (res://lib/crowd.gd:92)
+ERROR: No loader found for resource: res://assets/machines/residents/Resident_79_Comms_Beacon.glb (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:369)
+   GDScript backtrace (most recent call first):
+       [0] _load (res://lib/crowd.gd:53)
+       [1] _spawn (res://lib/crowd.gd:96)
+       [2] _process (res://lib/crowd.gd:92)
+ERROR: No loader found for resource: res://assets/machines/residents/Resident_31_Wall_Runner.glb (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:369)
+   GDScript backtrace (most recent call first):
+       [0] _load (res://lib/crowd.gd:53)
+       [1] _spawn (res://lib/crowd.gd:96)
+       [2] _process (res://lib/crowd.gd:92)
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2568)
 ERROR: 2 resources still in use at exit (run with --verbose for details).
