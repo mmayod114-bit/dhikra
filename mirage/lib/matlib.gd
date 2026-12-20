@@ -14,7 +14,6 @@ static func mat(name: String, uv_scale := 1.0) -> Material:
 	sm.uv1_scale = Vector3.ONE * uv_scale
 	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	# مسارات خامات assets-opt
 	var base_path := "res://assets/lib/%s/" % name
 	var albedo_tex := _load_texture(base_path + "albedo.webp")
 	if albedo_tex == null:
@@ -28,25 +27,25 @@ static func mat(name: String, uv_scale := 1.0) -> Material:
 			sm.normal_enabled = true
 			sm.normal_texture = normal_tex
 			sm.normal_scale = 0.8
-			
-		var mr_tex := _load_texture(base_path + "metallic_roughness.webp")
-		if mr_tex != null:
-			sm.roughness_texture = mr_tex
-			sm.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	else:
-		# ألوان بديلة دافئة بدلاً من الأبيض المصمت
 		match name:
 			"sandstone_blocks_05", "Ground083":
-				sm.albedo_color = Color(0.76, 0.62, 0.45) # حجر رملي دافئ
+				sm.albedo_color = Color(0.76, 0.62, 0.45)
 			"damaged_plaster":
-				sm.albedo_color = Color(0.85, 0.78, 0.68) # جص معتق
+				sm.albedo_color = Color(0.85, 0.78, 0.68)
 			"medieval_blocks_02":
-				sm.albedo_color = Color(0.65, 0.58, 0.48) # حجارة رصيف
+				sm.albedo_color = Color(0.65, 0.58, 0.48)
 			_:
 				sm.albedo_color = Color(0.78, 0.68, 0.52)
 
 	_cache[key] = sm
 	return sm
+
+static func hdri(_name: String) -> Texture2D:
+	var p := "res://sky/noon.hdr"
+	if ResourceLoader.exists(p):
+		return load(p) as Texture2D
+	return null
 
 static func _load_texture(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
