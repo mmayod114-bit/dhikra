@@ -1,0 +1,27 @@
+name: geo_bake
+on:
+  workflow_dispatch:
+    inputs:
+      lat: {default: "32.867"}
+      lon: {default: "21.955"}
+      scale: {default: "8"}
+permissions:
+  contents: write
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install numpy pillow
+      - run: python3 tools/geo_bake.py
+        env:
+          GEO_LAT: ${{ inputs.lat }}
+          GEO_LON: ${{ inputs.lon }}
+          GEO_SCALE: ${{ inputs.scale }}
+      - name: commit
+        run: |
+          git config user.name "geo-bot"; git config user.email "geo@bot"
+          git add mirage/data/geo
+          git commit -m "geo: real terrain and OSM bake" || exit 0
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main

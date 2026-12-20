@@ -23,6 +23,96 @@ static var _rect := Rect2()
 static var _hs := PackedFloat32Array()
 static var _x0 := 0.0
 static var _z0 := 0.0
+# ── جغرافيا حقيقية (SRTM + OpenStreetMap) مخبوزة بواسطة tools/geo_bake.py ──
+static var _geo_ok := false
+static var _geo_dem := PackedFloat32Array()
+static var _geo_lu := PackedByteArray()
+static var _geo_roads: Array = []
+const LU_BONUS := [0.0, 0.35, 0.45, 0.0, 0.3, -0.3, -0.8, -0.6, 0.7]
+
+static func _load_geo() -> void:
+	_geo_ok = false
+	if OS.has_environment("GEO_NONE"):
+		return
+	var fd := FileAccess.open("res://data/geo/dem.bin", FileAccess.READ)
+	var fl := FileAccess.open("res://data/geo/lu.bin", FileAccess.READ)
+	var fj := FileAccess.open("res://data/geo/geo.json", FileAccess.READ)
+	if fd == null or fl == null or fj == null:
+		return
+	var raw := fd.get_buffer(fd.get_length())
+	if raw.size() != (N + 1) * (N + 1) * 2:
+		return
+	_geo_dem.resize((N + 1) * (N + 1))
+	for i in range((N + 1) * (N + 1)):
+		_geo_dem[i] = raw.decode_s16(i * 2) / 100.0
+	_geo_lu = fl.get_buffer(fl.get_length())
+	var js = JSON.parse_string(fj.get_as_text())
+	_geo_roads = js.get("roads", []) if js is Dictionary else []
+	_geo_ok = true
+
+static func _geo_h(x: float, z: float) -> float:
+	var fx := clampf((x - _x0) / CELL, 0.0, N - 0.001)
+	var fz := clampf((z - _z0) / CELL, 0.0, N - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	var tx := fx - i
+	var tz := fz - j
+	var w := N + 1
+	return lerpf(lerpf(_geo_dem[j * w + i], _geo_dem[j * w + i + 1], tx), lerpf(_geo_dem[(j + 1) * w + i], _geo_dem[(j + 1) * w + i + 1], tx), tz)
+
+static func _geo_lu_bonus(x: float, z: float) -> float:
+	var i := clampi(roundi((x - _x0) / CELL), 0, N)
+	var j := clampi(roundi((z - _z0) / CELL), 0, N)
+	var c := _geo_lu[j * (N + 1) + i]
+	return LU_BONUS[c] if c < LU_BONUS.size() else 0.0
+
+## طرق OSM الحقيقية: شرائط ترابية/أسفلتية ملتصقة بالتضاريس.
+static func _roads(host: Node3D, c: Vector2) -> int:
+	var verts := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for r in _geo_roads:
+		var pts: Array = r["p"]
+		var hw: float = float(r["w"]) * 0.5
+		for k in range(pts.size() - 1):
+			var a := Vector2(pts[k][0], pts[k][1]) + c
+			var b := Vector2(pts[k + 1][0], pts[k + 1][1]) + c
+			var d := b - a
+			if d.length() < 0.5 or d.length() > 400.0:
+				continue
+			var nrm2 := Vector2(-d.y, d.x).normalized() * hw
+			var ha := h_at(a.x, a.y)
+			var hb := h_at(b.x, b.y)
+			if ha < WL + 0.2 and hb < WL + 0.2:
+				continue
+			var base := verts.size()
+			verts.append(Vector3(a.x + nrm2.x, ha + 0.12, a.y + nrm2.y))
+			verts.append(Vector3(a.x - nrm2.x, ha + 0.12, a.y - nrm2.y))
+			verts.append(Vector3(b.x + nrm2.x, hb + 0.12, b.y + nrm2.y))
+			verts.append(Vector3(b.x - nrm2.x, hb + 0.12, b.y - nrm2.y))
+			for _q in range(4):
+				nrm.append(Vector3.UP)
+			idx.append_array([base, base + 2, base + 1, base + 1, base + 2, base + 3])
+	if verts.is_empty():
+		return 0
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.46, 0.39, 0.29)
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "WorldRoads"
+	mi.mesh = m
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
+	return verts.size() / 4
 
 static func _cfg(n: FastNoiseLite, sd: int, f: float, oct := 3, t := FastNoiseLite.TYPE_SIMPLEX_SMOOTH) -> void:
 	n.noise_type = t
@@ -47,6 +137,8 @@ static func height(x: float, z: float) -> float:
 	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
 	var dist := sqrt(dx * dx + dz * dz)
 	var t := smoothstep(35.0, 230.0, dist)
+	if _geo_ok:
+		return lerpf(-0.25, _geo_h(x, z) + _n_det.get_noise_2d(x, z) * 0.9, t)
 	var cont := _n_cont.get_noise_2d(x, z)
 	var h := cont * 30.0
 	# هضاب مدرّجة (مصاطب): الحافة حادّة والسطح شبه مستوٍ
@@ -66,7 +158,8 @@ static func height(x: float, z: float) -> float:
 	return -0.25 + t * (h + 9.0) + ring * t
 
 static func moisture(x: float, z: float, h: float) -> float:
-	return clampf(_n_moist.get_noise_2d(x, z) * 0.9 + 0.35 - maxf(h, 0.0) * 0.012 + smoothstep(WL + 4.0, WL, h) * 0.5, -1.0, 1.0)
+	var bonus := _geo_lu_bonus(x, z) if _geo_ok else 0.0
+	return clampf(_n_moist.get_noise_2d(x, z) * 0.9 + 0.35 + bonus - maxf(h, 0.0) * 0.012 + smoothstep(WL + 4.0, WL, h) * 0.5, -1.0, 1.0)
 
 ## ارتفاع تقريبي سريع من الشبكة (للتوزيع) وطبيعي السطح.
 static func h_at(x: float, z: float) -> float:
@@ -184,7 +277,7 @@ static func _site(rng: RandomNumberGenerator, center: Vector2, r0: float, r1: fl
 static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> Dictionary:
 	var st := {"mountains": 0, "cliffs": 0, "boulders": 0, "caves": 0, "huts": 0}
 	# جبال محيطة: جروف Poly Haven ضخمة الحجم خلف الحلقة الجبلية (بدل رقعة mountainside المسطّحة)
-	for k in range(14):
+	for k in range(0 if _geo_ok else 14):
 		var cl2 := _ph(["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"][k % 4])
 		if cl2.is_empty():
 			continue
@@ -541,6 +634,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	var c := rect.get_center()
 	_x0 = c.x - N * CELL * 0.5
 	_z0 = c.y - N * CELL * 0.5
+	_load_geo()
 	_hs.resize((N + 1) * (N + 1))
 	for j in range(N + 1):
 		for i in range(N + 1):
@@ -610,7 +704,9 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	sb.scale = Vector3(CELL, 1, CELL)
 	host.add_child(sb)
 	_water(host, c)
-	var stats := {"grass": 0, "trees": 0, "rocks": 0}
+	var stats := {"grass": 0, "trees": 0, "rocks": 0, "geo": _geo_ok}
+	if _geo_ok:
+		stats["road_segments"] = _roads(host, c)
 	if not OS.has_environment("WORLD_NONE"):
 		stats["grass"] = _veg(host, c, rng)
 		var tr := _trees_rocks(host, c, rng)
