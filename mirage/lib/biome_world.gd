@@ -317,17 +317,23 @@ static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> 
 		var sc5 := rng.randf_range(110.0, 190.0) / _span(cl2)
 		_solid(host, cl2, Transform3D(Basis(Vector3.UP, a3 + PI * 0.5 + rng.randf_range(-0.5, 0.5)).scaled(Vector3(sc5, sc5 * 0.8, sc5)), Vector3(p3.x, h_at(p3.x, p3.y) - 8.0, p3.y)), 1500.0)
 		st["mountains"] += 1
-	for nm in ["namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02"]:
-		var cl := _ph(nm)
-		if cl.is_empty():
+	# نتوءات صخرية ضخمة: عناقيد من صخور PH مكدّسة بتصادم حقيقي (قابلة للتسلّق)
+	var outk := ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_06", "boulder_01", "rock_07", "rock_09"]
+	for k in range(18):
+		var q: Variant = _site(rng, c, 120.0, 580.0, 0.25, 2.0)
+		if q == null:
+			q = _site(rng, c, 120.0, 580.0, 0.0, 2.0)
+		if q == null:
 			continue
-		var sp2 := _span(cl)
-		for k in range(4):
-			var q: Variant = _site(rng, c, 120.0, 560.0, 0.4, 2.0)
-			if q == null:
+		for j in range(rng.randi_range(4, 7)):
+			var cl := _ph(outk[rng.randi() % outk.size()])
+			if cl.is_empty():
 				continue
-			var sc2 := rng.randf_range(12.0, 26.0) / sp2
-			_solid(host, cl, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc2, sc2 * 0.65, sc2)), (q as Vector3) - Vector3(0, 3.0, 0)), 900.0)
+			var sp2 := _span(cl)
+			var sc2 := rng.randf_range(7.0, 20.0) / sp2
+			var off := Vector3(rng.randf_range(-9.0, 9.0), 0.0, rng.randf_range(-9.0, 9.0))
+			var pp := (q as Vector3) + off
+			_solid(host, cl, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)) * Basis.from_scale(Vector3(sc2, sc2 * rng.randf_range(0.7, 1.1), sc2)), Vector3(pp.x, h_at(pp.x, pp.z) - 0.22 * sc2 * sp2, pp.z)), 900.0)
 			st["cliffs"] += 1
 	# صخور كبيرة متناثرة (MultiMesh لكل نوع)
 	for nm in ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_06", "boulder_01", "rock_07", "rock_09", "namaqualand_rocks_01"]:
