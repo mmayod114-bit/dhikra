@@ -34,6 +34,14 @@ jobs:
           cat /tmp/core/iii_a.tgz.part* | tar -xz -C /tmp/core && cp -r /tmp/core/iii_a500 /tmp/core/iii_a600 mirage/assets/lib/
           tar -xzf /tmp/core/machines.tgz -C mirage
           find mirage/assets/lib -name '*.blend' -delete
+          python3 - <<'PY'
+          t=open('tools/live/prep.sh',encoding='utf-8').read()
+          a=t.index('PHN='); b=t.index('rm -rf /tmp/ph\n',a)
+          open('/tmp/phpart.sh','w').write('mkdir -p /tmp/ph\n'+t[a:b])
+          PY
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          bash -c 'REPO_SLUG=${{ github.repository }}; st(){ :; }; cd '"$PWD"'; source /tmp/phpart.sh' || true
+          ls -d mirage/assets/lib/ph_* | wc -l
           df -h / | tail -1
       - name: build lite tree
         run: |
@@ -43,6 +51,7 @@ jobs:
           cp -r mirage/assets/machines /tmp/lite/assets/ || true
           cp mirage/assets/manifest.json /tmp/lite/assets/
           cp mirage/assets/*.glb mirage/assets/*.png mirage/assets/*.hdr mirage/assets/*.exr /tmp/lite/assets/ 2>/dev/null || true
+          mkdir -p /tmp/lite/assets/lib; cp -r mirage/assets/lib/ph_* /tmp/lite/assets/lib/ 2>/dev/null || true
           cd mirage
           while read f; do [ -f "$f" ] && cp --parents "$f" /tmp/lite/ || true; done < ../tools/apk_used.txt
           cd ..
