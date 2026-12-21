@@ -445,3 +445,8 @@
 2026-12-20T20:32:31 gate=outward BOUNCE verb=git push cmd=git add -A .github && git commit -qm "اختبار العالم: عزل الإض
 2026-12-20T20:32:33 gate=outward PASS-override verb=git push cmd=git add -A .github && git commit -qm "اختبار العالم: عزل الإض
 2026-12-20T20:50:43 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
+2026-12-21T03:08:14 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF'p='.github/workflows/mirage_apk.yml's=open(p,encoding='utf-8').
+2026-12-21T03:08:21 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF'p='.github/workflows/mirage_apk.yml's=open(p,encoding='utf-8').
+2026-12-21T03:21:52 gate=outward BOUNCE verb=git push cmd=python3 - <<'EOF's=open('/tmp/main_good.gd',encoding='utf-8').read()s=s.replace(
+2026-12-21T03:21:59 gate=outward PASS-override verb=git push cmd=python3 - <<'EOF's=open('/tmp/main_good.gd',encoding='utf-8').read()s=s.replace(
+2026-12-21T03:42:33 gate=outward PASS-override verb=git push cmd=git checkout mirage/assets/manifest.json 2>/dev/null; git add -A && git commit -
