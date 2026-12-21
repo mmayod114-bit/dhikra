@@ -24,6 +24,7 @@ jobs:
           PY
           mkdir -p mirage/assets/lib
           bash -c 'REPO_SLUG='"$REPO_SLUG"'; st(){ :; }; cd '"$PWD"'; source /tmp/phpart.sh'
+          python3 tools/ph_ground.py || true
           ls mirage/assets/lib | head -40
       - run: |
           curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip

@@ -14,19 +14,23 @@ static func mat(name: String, uv_scale := 1.0) -> Material:
 	sm.uv1_scale = Vector3.ONE * uv_scale
 	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	var base_path := "res://assets/lib/%s/" % name
-	var albedo_tex := _load_texture(base_path + "albedo.webp")
-	if albedo_tex == null:
-		albedo_tex = _load_texture(base_path + "albedo.png")
-	
+	var ts := find_set(name)
+	var albedo_tex: Texture2D = null
+	if not ts.is_empty():
+		albedo_tex = _load_texture(ts["a"])
 	if albedo_tex != null:
 		sm.albedo_texture = albedo_tex
-		var normal_tex := _load_texture(base_path + "normal.webp")
-		if normal_tex == null: normal_tex = _load_texture(base_path + "normal.png")
-		if normal_tex != null:
-			sm.normal_enabled = true
-			sm.normal_texture = normal_tex
-			sm.normal_scale = 0.8
+		if ts["n"] != "":
+			var normal_tex := _load_texture(ts["n"])
+			if normal_tex != null:
+				sm.normal_enabled = true
+				sm.normal_texture = normal_tex
+				sm.normal_scale = 0.8
+		if ts["r"] != "":
+			var rt := _load_texture(ts["r"])
+			if rt != null:
+				sm.roughness_texture = rt
+				sm.roughness = 1.0
 	else:
 		match name:
 			"sandstone_blocks_05", "Ground083":
@@ -40,6 +44,39 @@ static func mat(name: String, uv_scale := 1.0) -> Material:
 
 	_cache[key] = sm
 	return sm
+
+## يبحث عن حزمة خامات بصيغ التسمية المختلفة (albedo.* أو Poly Haven *_diff_4k أو *_Color.jpg).
+static var _set_cache := {}
+
+static func _first(paths: Array) -> String:
+	for p in paths:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+static func find_set(name: String) -> Dictionary:
+	if _set_cache.has(name):
+		return _set_cache[name]
+	var out := {}
+	for d in [name, name + "_4k", name + "_2k", name + "_1k", name + "_4K-JPG", name + "_2K-JPG"]:
+		var b := "res://assets/lib/%s/" % d
+		var t := b + "textures/"
+		var al: Array = [b + "albedo.webp", b + "albedo.png", b + "albedo.jpg"]
+		var no: Array = [b + "normal.webp", b + "normal.png", b + "normal.jpg", b + "%s_NormalGL.jpg" % d]
+		var ro: Array = [b + "rough.jpg", b + "rough.png", b + "%s_Roughness.jpg" % d]
+		for res in ["4k", "2k", "1k"]:
+			for ext in ["jpg", "png"]:
+				al.append(t + "%s_diff_%s.%s" % [name, res, ext])
+			for ext in ["png", "jpg", "exr"]:
+				no.append(t + "%s_nor_gl_%s.%s" % [name, res, ext])
+				ro.append(t + "%s_rough_%s.%s" % [name, res, ext])
+		al.append(b + "%s_Color.jpg" % d)
+		var a := _first(al)
+		if a != "":
+			out = {"a": a, "n": _first(no), "r": _first(ro)}
+			break
+	_set_cache[name] = out
+	return out
 
 static func hdri(_name: String) -> Texture2D:
 	var p := "res://sky/noon.hdr"

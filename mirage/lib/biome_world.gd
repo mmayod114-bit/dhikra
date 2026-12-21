@@ -8,7 +8,7 @@ const WL := -3.6 # منسوب الماء
 const CELL := 6.0
 const N := 280
 const CHUNK := 48.0
-static var DENS := 0.55 if OS.has_feature("mobile") else 1.0 # الهاتف: كثافة أقل = طاقة أقل
+static var DENS := 0.4 if OS.has_feature("mobile") else 1.0 # الهاتف: كثافة أقل = طاقة أقل
 const VEG_RADIUS := 380.0
 
 static var _n_cont := FastNoiseLite.new()
@@ -258,6 +258,7 @@ static func _solid(host: Node3D, parts: Array, xf: Transform3D, vis_end := 900.0
 		if shp != null:
 			var sb := StaticBody3D.new()
 			sb.collision_layer = 1
+			sb.set_meta("climb", true)
 			var cs := CollisionShape3D.new()
 			cs.shape = shp
 			sb.add_child(cs)
@@ -370,51 +371,73 @@ static func _tex(nm: String) -> Texture2D:
 			img.set_pixel(x, y, Color(base.r * v, base.g * v, base.b * v))
 	return ImageTexture.create_from_image(img)
 
+static func _role_tex(role: String, fallback: String) -> Texture2D:
+	var ts := MatLib.find_set("phg_" + role)
+	if not ts.is_empty():
+		var t := load(ts["a"]) as Texture2D
+		if t != null:
+			return t
+	return _tex(fallback)
+
 static func _terrain_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
-uniform sampler2D t_grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D t_rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_grass_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_grass_b : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_rock_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_rock_b : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_mud : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform float uv_scale = 0.11;
-uniform vec3 c_dense = vec3(0.55, 0.78, 0.40);
-uniform vec3 c_mid = vec3(0.85, 0.85, 0.52);
-uniform vec3 c_dry = vec3(1.05, 0.92, 0.70);
+uniform sampler2D t_gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float uv_scale = 0.14;
+uniform vec3 c_dense = vec3(0.86, 0.95, 0.78);
+uniform vec3 c_dry = vec3(1.0, 0.93, 0.8);
 varying vec4 splat;
 varying vec2 lush;
 varying vec3 wpos;
+varying vec3 wn;
 void vertex() {
 	splat = COLOR;
 	lush = UV2;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+vec3 two(sampler2D t, vec2 uv) {
+	return mix(texture(t, uv).rgb, texture(t, uv * 0.173 + vec2(0.37, 0.61)).rgb, 0.42);
 }
 void fragment() {
 	vec2 uv = wpos.xz * uv_scale;
-	vec2 uvb = wpos.xz * uv_scale * 0.19;
-	vec3 g = mix(texture(t_grass, uv).rgb, texture(t_grass, uvb).rgb, 0.45);
-	vec3 r = mix(texture(t_rock, uv * 0.7).rgb, texture(t_rock, uvb * 1.3).rgb, 0.4);
-	vec3 s = mix(texture(t_sand, uv * 0.8).rgb, texture(t_sand, uvb).rgb, 0.4);
-	vec3 m = mix(texture(t_mud, uv).rgb, texture(t_mud, uvb).rgb, 0.4) * vec3(0.55, 0.5, 0.45);
-	vec3 gt = mix(c_dry, c_mid, smoothstep(0.15, 0.5, lush.x));
-	gt = mix(gt, c_dense, smoothstep(0.5, 0.85, lush.x));
-	g *= gt * (0.85 + lush.y * 0.3);
+	vec3 ga = two(t_grass_a, uv);
+	vec3 gb = two(t_grass_b, uv * 0.9);
+	vec3 g = mix(gb * c_dry, ga * c_dense, smoothstep(0.25, 0.7, lush.x));
+	g *= 0.8 + lush.y * 0.4;
+	vec3 bw = pow(abs(wn), vec3(4.0));
+	bw /= (bw.x + bw.y + bw.z);
+	vec2 ru = uv * 0.6;
+	vec3 r1 = texture(t_rock_a, wpos.zy * uv_scale * 0.6).rgb * bw.x + texture(t_rock_a, ru).rgb * bw.y + texture(t_rock_a, wpos.xy * uv_scale * 0.6).rgb * bw.z;
+	vec3 r2 = texture(t_rock_b, wpos.zy * uv_scale * 0.5).rgb * bw.x + texture(t_rock_b, ru * 0.8).rgb * bw.y + texture(t_rock_b, wpos.xy * uv_scale * 0.5).rgb * bw.z;
+	vec3 r = mix(r1, r2, smoothstep(0.2, 0.8, lush.y));
+	vec3 s = two(t_sand, uv * 0.8);
+	vec3 m = mix(two(t_mud, uv), two(t_gravel, uv * 1.1), smoothstep(0.3, 0.7, lush.y));
 	vec4 w = pow(max(splat, vec4(0.0001)), vec4(2.2));
 	w /= (w.x + w.y + w.z + w.w);
 	vec3 col = g * w.x + r * w.y + s * w.z + m * w.w;
 	ALBEDO = col;
-	ROUGHNESS = mix(0.94, 0.78, w.y);
-	SPECULAR = 0.25;
+	ROUGHNESS = mix(0.95, 0.8, w.y);
+	SPECULAR = 0.2;
 }
 """
 	var mt := ShaderMaterial.new()
 	mt.shader = sh
-	mt.set_shader_parameter("t_grass", _tex("grass_ground"))
-	mt.set_shader_parameter("t_rock", _tex("rock_wall_06"))
-	mt.set_shader_parameter("t_sand", _tex("sandstone_cracks"))
-	mt.set_shader_parameter("t_mud", _tex("Ground083"))
+	mt.set_shader_parameter("t_grass_a", _role_tex("grass_a", "grass_ground"))
+	mt.set_shader_parameter("t_grass_b", _role_tex("grass_b", "grass_ground"))
+	mt.set_shader_parameter("t_rock_a", _role_tex("rock_a", "rock_wall_06"))
+	mt.set_shader_parameter("t_rock_b", _role_tex("rock_b", "sandstone_cracks"))
+	mt.set_shader_parameter("t_sand", _role_tex("sand", "sandstone_cracks"))
+	mt.set_shader_parameter("t_mud", _role_tex("mud", "Ground083"))
+	mt.set_shader_parameter("t_gravel", _role_tex("gravel", "rocky_gravel"))
 	return mt
 
 static func _grass_mesh() -> ArrayMesh:
@@ -578,7 +601,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 			mi.multimesh = mm
 			mi.material_override = gmat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 95.0
+			mi.visibility_range_end = 95.0 if DENS >= 1.0 else 62.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			mi.visibility_range_end_margin = 20.0
 			host.add_child(mi)
@@ -731,14 +754,9 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	sb.name = "BiomeTerrainBody"
 	sb.collision_layer = 1
 	var cs := CollisionShape3D.new()
-	var hm := HeightMapShape3D.new()
-	hm.map_width = N + 1
-	hm.map_depth = N + 1
-	hm.map_data = _hs
-	cs.shape = hm
+	cs.shape = mesh.create_trimesh_shape()
 	sb.add_child(cs)
-	sb.position = Vector3(_x0 + N * CELL * 0.5, 0, _z0 + N * CELL * 0.5)
-	sb.scale = Vector3(CELL, 1, CELL)
+	sb.set_meta("climb", true)
 	host.add_child(sb)
 	_water(host, c)
 	var stats := {"grass": 0, "trees": 0, "rocks": 0, "geo": _geo_ok}

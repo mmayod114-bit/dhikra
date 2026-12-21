@@ -12,7 +12,7 @@ sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcac
 REPO_SLUG="${GITHUB_REPOSITORY:-mmayod114-bit/dhikra}"
 TAGS="assets-opt"
 STAMP="$( { gh api repos/$REPO_SLUG/releases/tags/assets-opt --jq '[.assets[]|.name+":"+(.size|tostring)]|join(",")' 2>/dev/null; git ls-remote origin assets-core 2>/dev/null; } | md5sum | cut -c1-12 )"
-STAMP="$(echo "${STAMP}ph4" | md5sum | cut -c1-12)"
+STAMP="$(echo "${STAMP}ph5" | md5sum | cut -c1-12)"
 echo "[prep] بصمة الأصول المحسنة: $STAMP"
 FAST=0
 if gh release view livecache --repo "$REPO_SLUG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^lc-$STAMP\."; then
@@ -50,6 +50,7 @@ for n in $PHN; do gh release download assetsph --repo "$REPO_SLUG" -p "$n.zip" -
 wait
 gh release download assets500 --repo "$REPO_SLUG" -p 'UnrealAAAA_Part43*' -D /tmp/ph --clobber >/dev/null 2>&1 && mkdir -p mirage/assets/lib/ph_caves && unzip -qjo /tmp/ph/UnrealAAAA_Part43*.zip '*Karst_Cavern_Wall*' '*Natural_Stone_Arch*' '*Cavern_Rock_Amphitheater*' '*Tectonic_Chasm*' '*Deep_Crevasse*' -d mirage/assets/lib/ph_caves 2>/dev/null || true
 rm -rf /tmp/ph
+python3 tools/ph_ground.py 2>&1 | tail -9 || true
 st "تجهيز الأصول (النواة)"
 git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
 cat /tmp/core/district.glb.part* > mirage/assets/district.glb

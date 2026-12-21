@@ -41,6 +41,7 @@ jobs:
           PY
           sudo apt-get install -y -qq imagemagick >/dev/null
           bash -c 'REPO_SLUG=${{ github.repository }}; st(){ :; }; cd '"$PWD"'; source /tmp/phpart.sh' || true
+          python3 tools/ph_ground.py || true
           ls -d mirage/assets/lib/ph_* | wc -l
           df -h / | tail -1
       - name: build lite tree
@@ -51,7 +52,7 @@ jobs:
           cp -r mirage/assets/machines /tmp/lite/assets/ || true
           cp mirage/assets/manifest.json /tmp/lite/assets/
           cp mirage/assets/*.glb mirage/assets/*.png mirage/assets/*.hdr mirage/assets/*.exr /tmp/lite/assets/ 2>/dev/null || true
-          mkdir -p /tmp/lite/assets/lib; cp -r mirage/assets/lib/ph_* /tmp/lite/assets/lib/ 2>/dev/null || true
+          mkdir -p /tmp/lite/assets/lib; cp -r mirage/assets/lib/ph_* mirage/assets/lib/phg_* /tmp/lite/assets/lib/ 2>/dev/null || true
           cd mirage
           while read f; do [ -f "$f" ] && cp --parents "$f" /tmp/lite/ || true; done < ../tools/apk_used.txt
           cd ..
