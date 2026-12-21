@@ -1,0 +1,31 @@
+name: fbx-test
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
+          unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+          mkdir p && cd p
+          printf 'config_version=5\n[application]\nconfig/name="t"\n' > project.godot
+          python3 ../tools/fbxtest/gen.py
+          cat > t.gd <<'GD'
+          extends SceneTree
+          func _init():
+          	var r = load("res://cube.fbx")
+          	print("FBX_RESULT ", r)
+          	if r:
+          		var n = r.instantiate()
+          		var c := 0
+          		var stack = [n]
+          		while stack:
+          			var x = stack.pop_back()
+          			if x is MeshInstance3D: c += 1
+          			stack.append_array(x.get_children())
+          		print("FBX_MESHES ", c)
+          	quit()
+          GD
+          ../redot.linuxbsd.editor.x86_64 --headless --import --path . 2>&1 | tail -15
+          ../redot.linuxbsd.editor.x86_64 --headless --path . -s t.gd 2>&1 | grep -E "FBX|ERROR" | head
