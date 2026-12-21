@@ -359,7 +359,7 @@ static func _landmarks(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> 
 			var fn := f.replace(".remap", "").replace(".import", "")
 			if fn.ends_with(".glb") and not cave_names.has(fn):
 				cave_names.append(fn)
-	for k in range(mini(10, cave_names.size())):
+	for k in range(0 * mini(10, cave_names.size())):  # معطّل: نماذج Part43 صفائح رقيقة بيضاء
 		var q3: Variant = _site(rng, c, 110.0, 520.0, 0.35, 2.0)
 		if q3 == null:
 			continue
