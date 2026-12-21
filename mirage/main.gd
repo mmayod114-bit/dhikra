@@ -37,6 +37,7 @@ var test_in := Vector2.ZERO
 var t_t := 0.0
 var step := 0
 var mdl_yaw := 0.0
+var _mech_up := Vector3.UP
 var anim: AnimationPlayer
 var danim: AnimationPlayer
 var air_jumps := 0
@@ -716,7 +717,13 @@ func _physics_process(dt: float) -> void:
 			rbp.linear_velocity = rbp.linear_velocity.lerp(pv * (1.0 / (1.0 + rbp.mass * 0.03)), 0.35)
 	if pl.is_on_floor():
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
-	mech.rotation.y = mdl_yaw
+	if climbing:
+		_mech_up = Vector3.UP
+		mech.basis = Basis(Vector3.UP, mdl_yaw).scaled(Vector3.ONE * SC)
+	else:
+		var up_t := pl.get_floor_normal() if pl.is_on_floor() else Vector3.UP
+		_mech_up = _mech_up.slerp(up_t, minf(1.0, dt * 7.0)).normalized()
+		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw)).scaled(Vector3.ONE * SC)
 	if climbing:
 		_play("3_Grapple_And_MagClimb_Deploy")
 	elif gp_on or dash_t > 0.0:

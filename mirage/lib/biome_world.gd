@@ -122,6 +122,7 @@ static func _cfg(n: FastNoiseLite, sd: int, f: float, oct := 3, t := FastNoiseLi
 	n.fractal_octaves = oct
 
 static func _init_noise(sd: int) -> void:
+	_make_pits(sd)
 	_cfg(_n_cont, sd, 0.0022, 4)
 	_cfg(_n_ridge, sd + 1, 0.0035, 3)
 	_cfg(_n_mesa, sd + 2, 0.0018, 2)
@@ -133,7 +134,35 @@ static func _init_noise(sd: int) -> void:
 	_cfg(_n_var, sd + 8, 0.05, 2, FastNoiseLite.TYPE_PERLIN)
 
 ## ارتفاع التضاريس عند (x,z): يتلاشى قرب الحي (مسطّح) ثم يتصاعد إلى هضاب وجبال.
+static var _pits: Array = []   # [x, z, نصف القطر، العمق]
+
+static func _make_pits(sd: int) -> void:
+	_pits.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = sd + 77
+	var c := _rect.get_center()
+	for k in range(10):
+		var a := r.randf() * TAU
+		var d := r.randf_range(170.0, 760.0)
+		_pits.append([c.x + cos(a) * d, c.y + sin(a) * d, r.randf_range(13.0, 34.0), r.randf_range(5.0, 12.0)])
+
+## حفر وفوّهات حقيقية بجدران شديدة الانحدار (قابلة للنزول/التسلّق) تتحول إلى برك إذا بلغت الماء.
+static func _pit(x: float, z: float) -> float:
+	var o := 0.0
+	for p in _pits:
+		var d := Vector2(x - p[0], z - p[1]).length()
+		var rr: float = p[2]
+		if d < rr * 1.5:
+			var rim := smoothstep(rr * 1.5, rr * 1.0, d) * 0.9
+			o += rim * 0.0 - (1.0 - smoothstep(rr * 0.55, rr, d)) * float(p[3]) + smoothstep(rr * 1.0, rr * 1.15, d) * (1.0 - smoothstep(rr * 1.15, rr * 1.5, d)) * 1.4
+	return o
+
 static func height(x: float, z: float) -> float:
+	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
+	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
+	return _height0(x, z) + (_pit(x, z) if not _pits.is_empty() else 0.0) * smoothstep(60.0, 200.0, sqrt(dx * dx + dz * dz))
+
+static func _height0(x: float, z: float) -> float:
 	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
 	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
 	var dist := sqrt(dx * dx + dz * dz)
@@ -418,8 +447,8 @@ void fragment() {
 	vec2 ru = uv * 0.6;
 	vec3 r1 = texture(t_rock_a, wpos.zy * uv_scale * 0.6).rgb * bw.x + texture(t_rock_a, ru).rgb * bw.y + texture(t_rock_a, wpos.xy * uv_scale * 0.6).rgb * bw.z;
 	vec3 r2 = texture(t_rock_b, wpos.zy * uv_scale * 0.5).rgb * bw.x + texture(t_rock_b, ru * 0.8).rgb * bw.y + texture(t_rock_b, wpos.xy * uv_scale * 0.5).rgb * bw.z;
-	vec3 r = mix(r1, r2, smoothstep(0.2, 0.8, lush.y));
-	vec3 s = two(t_sand, uv * 0.8);
+	vec3 r = mix(r1, r2, smoothstep(0.2, 0.8, lush.y)) * 0.85;
+	vec3 s = two(t_sand, uv * 0.8) * vec3(0.78, 0.72, 0.63);
 	vec3 m = mix(two(t_mud, uv), two(t_gravel, uv * 1.1), smoothstep(0.3, 0.7, lush.y));
 	vec4 w = pow(max(splat, vec4(0.0001)), vec4(2.2));
 	w /= (w.x + w.y + w.z + w.w);
@@ -530,12 +559,12 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				keep *= clampf(patch * 1.5, 0.15, 1.0)
 				if rng.randf() > keep:
 					continue
-				var sc := rng.randf_range(0.5, 0.95) * lerpf(0.75, 1.25, lush)
+				var sc := rng.randf_range(0.4, 0.72) * lerpf(0.75, 1.2, lush)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc))
 				xs.append(Transform3D(b, Vector3(x, h - 0.02, z)))
 				var tone := rng.randf_range(0.85, 1.12)
-				var col := Color(0.20, 0.45, 0.12).lerp(Color(0.45, 0.55, 0.20), 1.0 - smoothstep(0.35, 0.8, lush))
-				col = col.lerp(Color(0.66, 0.58, 0.30), 1.0 - smoothstep(0.1, 0.45, lush))
+				var col := Color(0.15, 0.29, 0.085).lerp(Color(0.33, 0.39, 0.15), 1.0 - smoothstep(0.35, 0.8, lush))
+				col = col.lerp(Color(0.52, 0.45, 0.24), 1.0 - smoothstep(0.1, 0.45, lush))
 				cols.append(Color(col.r * tone, col.g * tone, col.b * tone))
 				# نباتات Poly Haven الحقيقية: بيرمودا كثيفة، عشب متوسط، سراخس قرب الماء، زهور وقرّاص
 				var kind := ""
