@@ -1,32 +1,134 @@
 extends Node3D
-# المنقِّب: حي + آلة لاعب + عالم مفتوح متطور (بث ديناميكي، أقاليم بيئية، وعشب كثيف تكيفي).
+# المنقِّب: حي + آلة لاعب (منظور أول/ثالث) + قفز مزدوج، اندفاع، تسلّق مغناطيسي، خطّاف، وتفاعل مع الأبواب والصناديق
 
 const SPD := 6.0
 const GRAV := 22.0
 const JUMP := 6.8
+const SC := 0.6
 
 var pl: CharacterBody3D
+var mech: Node3D
 var cam: Camera3D
+var yaw := 0.0
+var pitch := -0.2
+var tps := true
+var in_vec := Vector2.ZERO
+var jump_q := false
+var jump_held := false
+var coyote := 0.0
+var jbuf := 0.0
+var pressed := {}
+var btn_touch := {}
+var cam_p := Vector3.ZERO
+var cam_init := false
+var fov_now := 70.0
+var was_air := false
+var land_dip := 0.0
+var look_v := Vector2.ZERO
+var touches := {}
+var joy_id := -1
+var joy_o := Vector2.ZERO
+var joy_p := Vector2.ZERO
+var look_id := -1
+var ui: Control
+var font: Font
+var test := false
+var test_in := Vector2.ZERO
+var t_t := 0.0
+var step := 0
+var mdl_yaw := 0.0
+var anim: AnimationPlayer
+var danim: AnimationPlayer
+var air_jumps := 0
+var climbing := false
+var climb_n := Vector3.ZERO
+var dash_t := 0.0
+var dash_cd := 0.0
+var dash_dir := Vector3.ZERO
+var gp_on := false
+var gp_t := Vector3.ZERO
+var gp_time := 0.0
+var gp_line: MeshInstance3D
+var anchors: Array = []
+var climb_pts: Array = []
+var autos: Array = []
+var inter: Array = []
+var walk_zones: Array = []
+var in_walk := false
+var msg := ""
+var msg_t := 0.0
+var shake := 0.0
+var flood_started := false
 var root_map: Node3D
-var stream_mgr: StreamManager
+var tut := 0
+var tut_wait := -1.0
+var moved := 0.0
+var look_acc := 0.0
+var f_jump := false
+var f_djump := false
+var f_dash := false
+var f_climb := false
+var f_grap := false
+var f_chest := false
+var f_valve := false
+var ctx_idx := -1
+var chest_p := Vector3.INF
+var valve_p := Vector3.INF
+const TUT := [
+	["تحرّك: حرّك العصا اليسرى", "المركز: ممتاز، لنختبر المحركات."],
+	["انظر حولك: اسحب على يمين الشاشة", "المركز: راقب الحي من حولك."],
+	["اقفز: اضغط «قفز»", "المركز: التعليق يمتص الصدمة."],
+	["قفزة مزدوجة: اضغط «قفز» مرتين", "المركز: القفزة الثانية في الهواء."],
+	["اندفاع: اضغط «اندفاع»", "المركز: اندفاعة قصيرة لتجاوز الفجوات."],
+	["تسلّق: ادفع نحو الجدار المصدوع", "المركز: المغناطيس يثبّتك على الجدار."],
+	["خطّاف: وجّه الكاميرا للعلامة واضغط «خطّاف»", "المركز: نقاط التعلّق على العوارض."],
+	["افتح الصندوق: اقترب منه واضغط الزر", "المركز: فيه خلية طاقة."],
+	["أدِر صمام الفيضان", "المركز: سيبدأ الماء بالارتفاع!"],
+	["اهرب للأعلى: تسلّق أو استخدم الخطّاف", "المركز: اصعد قبل أن يغمرك الماء!"],
+]
 
 func _ready() -> void:
+	test = "--test" in OS.get_cmdline_user_args()
+	font = load("res://font.ttf")
 	_env()
 	var sp := _map()
 	_player(sp)
-	_setup_world_systems()
+	_ui()
+	_setup_addons_experiment()
 
-func _setup_world_systems() -> void:
-	# 1. نظام بث العالم المتطور
-	stream_mgr = StreamManager.new()
-	stream_mgr.name = "WorldStreamer"
-	add_child(stream_mgr)
-	
-	# تحديد حدود الحي الرئيسي لمنع تداخل العشب مع المباني
-	var rect_main := World.footprint(root_map)
-	stream_mgr.setup(pl, self, rect_main)
-	
-	print("[World] Scalable Biome & Streaming systems activated.")
+var nav_region: NavigationRegion3D
+var mechanical_spark_emitter: GPUParticles3D
+
+func _setup_addons_experiment() -> void:
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "RecastNavRegion"
+	var nmesh := NavigationMesh.new()
+	nmesh.agent_radius = 0.6
+	nmesh.agent_height = 1.8
+	nav_region.navigation_mesh = nmesh
+	add_child(nav_region)
+	mechanical_spark_emitter = GPUParticles3D.new()
+	mechanical_spark_emitter.name = "MechanicalSparksVFX"
+	mechanical_spark_emitter.amount = 32
+	mechanical_spark_emitter.lifetime = 0.4
+	mechanical_spark_emitter.one_shot = true
+	mechanical_spark_emitter.explosiveness = 0.95
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 45.0
+	pm.initial_velocity_min = 4.0
+	pm.initial_velocity_max = 8.0
+	pm.gravity = Vector3(0, -18.0, 0)
+	mechanical_spark_emitter.process_material = pm
+	add_child(mechanical_spark_emitter)
+
+func trigger_mechanical_sparks(pos: Vector3) -> void:
+	if mechanical_spark_emitter:
+		mechanical_spark_emitter.global_position = pos
+		mechanical_spark_emitter.restart()
+
+var _we: WorldEnvironment = null
+var _sun: DirectionalLight3D = null
 
 func _env() -> void:
 	var we := WorldEnvironment.new()
@@ -34,18 +136,45 @@ func _env() -> void:
 	var sky := Sky.new()
 	var pm := PanoramaSkyMaterial.new()
 	pm.panorama = load("res://sky/noon.hdr")
+	pm.energy_multiplier = 1.7
 	sky.sky_material = pm
 	en.sky = sky
 	en.background_mode = Environment.BG_SKY
 	en.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	en.ambient_light_energy = 0.9
 	en.tonemap_mode = Environment.TONE_MAPPER_ACES
+	en.ssao_enabled = false
+	en.ssao_intensity = 2.0
+	en.ssao_detail = 0.5
+	en.glow_enabled = true
+	en.glow_intensity = 0.8
+	en.glow_bloom = 0.15
+	en.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	en.volumetric_fog_enabled = false
+	en.volumetric_fog_density = 0.05
+	en.volumetric_fog_albedo = Color(0.8, 0.7, 0.5)
+	en.volumetric_fog_emission = Color(0.1, 0.08, 0.05)
+	en.volumetric_fog_gi_inject = 0.5
+	en.adjustment_enabled = true
+	en.adjustment_contrast = 1.1
+	en.adjustment_saturation = 1.1
 	we.environment = en
 	add_child(we)
-	
+	_we = we
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-35), 0)
+	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
+	_sun = sun
+
+func _gp(mr: Node, nm: String) -> Vector3:
+	var n: Node = mr.find_child(nm, true, false)
+	if n is Node3D:
+		return (n as Node3D).global_position
+	return Vector3.INF
 
 func _map() -> Vector3:
 	var sp := Vector3(0, 0.5, 44)
@@ -137,11 +266,735 @@ func _map() -> Vector3:
 
 func _player(sp: Vector3) -> void:
 	pl = CharacterBody3D.new()
-	pl.position = sp
-	var cs := CollisionShape3D.new()
-	cs.shape = CapsuleShape3D.new()
-	pl.add_child(cs)
 	add_child(pl)
+	pl.position = sp + Vector3(0, 0.3, 0)
+	var cs := CollisionShape3D.new()
+	var sh := CapsuleShape3D.new()
+	sh.radius = 0.42
+	sh.height = 0.95
+	cs.shape = sh
+	cs.position.y = 0.48
+	pl.add_child(cs)
+	pl.floor_snap_length = 0.35
+	var ps = load("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") if ResourceLoader.exists("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") else load("res://assets/player_mech.glb")
+	mech = ps.instantiate()
+	mech.scale = Vector3.ONE * SC
+	mech.position.y = 0.36 * SC
+	pl.add_child(mech)
+	for a in mech.find_children("*", "AnimationPlayer", true, false):
+		anim = a
+	if anim != null:
+		for nm in anim.get_animation_list():
+			anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR if String(nm).begins_with("1_") else Animation.LOOP_NONE
 	cam = Camera3D.new()
-	cam.position = Vector3(0, 1.7, 0)
-	pl.add_child(cam)
+	cam.fov = 70.0
+	cam.far = 500.0
+	cam.near = 0.05
+	add_child(cam)
+	cam.current = true
+	gp_line = MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.025
+	cm.bottom_radius = 0.025
+	cm.height = 1.0
+	cm.radial_segments = 6
+	gp_line.mesh = cm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.3, 0.9, 1.0)
+	mt.emission_enabled = true
+	mt.emission = Color(0.3, 0.9, 1.0)
+	gp_line.material_override = mt
+	gp_line.visible = false
+	add_child(gp_line)
+
+func _ui() -> void:
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.draw.connect(_draw_ui)
+	cl.add_child(ui)
+
+func _btns() -> Dictionary:
+	var s := ui.size
+	var d := {
+		"jump": [Vector2(s.x - 110, s.y - 110), 54.0, "قفز"],
+		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
+		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
+		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
+		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
+		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
+		"left":  [Vector2(70,  s.y - 120), 35.0, "◀"],
+		"right": [Vector2(250, s.y - 120), 35.0, "▶"],
+	}
+	if ctx_idx >= 0:
+		d["ctx"] = [Vector2(s.x - 225, s.y - 175), 48.0, String(inter[ctx_idx][4])]
+	return d
+
+func _draw_ui() -> void:
+	var b := _btns()
+	var tm := Time.get_ticks_msec() / 1000.0
+	for k in b:
+		var d: Array = b[k]
+		var main: bool = k == "ctx"
+		var is_move: bool = (k == "up" or k == "down" or k == "left" or k == "right")
+		var pr: float = float(pressed.get(k, 0.0))
+		if pr > 0.0:
+			pressed[k] = maxf(0.0, pr - 0.016)
+			ui.queue_redraw()
+		d = [d[0], d[1] * (1.0 - 0.1 * clampf(pr / 0.14, 0.0, 1.0)), d[2]]
+		var col := Color(1.0, 0.82, 0.25, 0.92) if main else (Color(1,1,1,0.2) if is_move else Color(0.05, 0.07, 0.1, 0.38))
+		ui.draw_circle(d[0], d[1], col)
+		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.4) if is_move else (Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95)), 2.0, true)
+		var y_off: float = 10.0 if is_move else 7.0
+		var f_sz: int = 24 if is_move else 19
+		ui.draw_string(font, d[0] + Vector2(-float(d[1]), y_off), String(d[2]), HORIZONTAL_ALIGNMENT_CENTER, float(d[1]) * 2.0, f_sz, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
+	if dash_cd > 0.0 and b.has("dash"):
+		var dd: Array = b["dash"]
+		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
+	if joy_id >= 0:
+		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.10))
+		ui.draw_arc(joy_o, 70.0, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
+		ui.draw_circle(joy_p, 28.0, Color(1, 1, 1, 0.45))
+	var c := ui.size * 0.5
+	ui.draw_circle(c, 2.5, Color(1, 1, 1, 0.8))
+	if tut < TUT.size():
+		var done := tut_wait >= 0.0
+		ui.draw_rect(Rect2(16, 14, 480, 74), Color(0.03, 0.05, 0.08, 0.62))
+		ui.draw_rect(Rect2(16, 14, 4, 74), Color(0.3, 0.9, 0.6) if done else Color(1.0, 0.82, 0.25))
+		ui.draw_rect(Rect2(20, 85, 476.0 * float(tut + (1 if done else 0)) / float(TUT.size()), 3), Color(1.0, 0.82, 0.25, 0.9))
+		ui.draw_string(font, Vector2(28, 36), "%d/%d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 100, 14, Color(1.0, 0.82, 0.25))
+		ui.draw_string(font, Vector2(28, 36), "الهدف", HORIZONTAL_ALIGNMENT_RIGHT, 460, 14, Color(0.7, 0.8, 0.9))
+		ui.draw_string(font, Vector2(28, 60), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 460, 21, Color(1, 1, 1))
+		ui.draw_string(font, Vector2(28, 79), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 460, 12, Color(0.72, 0.82, 0.92))
+		var tg := _tut_target()
+		if tg != Vector3.INF and cam != null:
+			var sz := ui.size
+			var p := cam.unproject_position(tg)
+			var off := cam.is_position_behind(tg)
+			if off:
+				p = sz * 0.5 - (p - sz * 0.5)
+			p = Vector2(clampf(p.x, 40.0, sz.x - 40.0), clampf(p.y, 120.0, sz.y - 40.0))
+			var r := 11.0 + 1.5 * sin(tm * 4.0)
+			ui.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(1.0, 0.82, 0.25, 0.95))
+			ui.draw_arc(p, r + 7.0, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
+			ui.draw_string(font, p + Vector2(-30, r + 24), "%d م" % int(cam.global_position.distance_to(tg)), HORIZONTAL_ALIGNMENT_CENTER, 60, 15, Color(1, 0.95, 0.7))
+	if ctx_idx >= 0 and cam != null:
+		var cb: Array = _btns()["ctx"]
+		ui.draw_arc(cb[0], cb[1] + 7.0 + 3.0 * sin(tm * 6.0), 0.0, TAU, 48, Color(1.0, 0.82, 0.25, 0.8), 2.5, true)
+		var wp: Vector3 = inter[ctx_idx][1] + Vector3(0, 1.3, 0)
+		if not cam.is_position_behind(wp):
+			var q := cam.unproject_position(wp)
+			ui.draw_rect(Rect2(q.x - 58, q.y - 18, 116, 30), Color(0.03, 0.05, 0.08, 0.7))
+			ui.draw_rect(Rect2(q.x - 58, q.y + 10, 116, 2), Color(1.0, 0.82, 0.25))
+			ui.draw_string(font, Vector2(q.x - 58, q.y + 4), String(inter[ctx_idx][4]), HORIZONTAL_ALIGNMENT_CENTER, 116, 17, Color(1, 1, 1))
+	if msg_t > 0.0:
+		var w := ui.size.x
+		var a := clampf(msg_t / 0.4, 0.0, 1.0)
+		ui.draw_rect(Rect2(w * 0.5 - 260, ui.size.y - 74, 520, 36), Color(0.03, 0.05, 0.08, 0.6 * a))
+		ui.draw_string(font, Vector2(w * 0.5 - 260, ui.size.y - 49), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 20, Color(1, 1, 1, a))
+
+func _say(t: String) -> void:
+	msg = t
+	msg_t = 2.6
+
+func _btn_at(p: Vector2) -> String:
+	var b := _btns()
+	for k in b:
+		var d: Array = b[k]
+		if p.distance_to(d[0]) <= d[1] + 10.0:
+			return k
+	return ""
+
+func _press(k: String) -> void:
+	pressed[k] = 0.14
+	if not test:
+		Input.vibrate_handheld(18)
+	if k == "jump":
+		jump_q = true
+		jump_held = true
+		jbuf = 0.13
+	elif k == "view":
+		tps = not tps
+	elif k == "dash":
+		_dash()
+	elif k == "grap":
+		_grapple()
+	elif k == "ctx":
+		_interact()
+	elif k == "up":
+		in_vec.y = 1.0
+	elif k == "down":
+		in_vec.y = -1.0
+	elif k == "left":
+		in_vec.x = -1.0
+	elif k == "right":
+		in_vec.x = 1.0
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var k := _btn_at(mb.position)
+				if k != "":
+					btn_touch[99] = k
+					_press(k)
+				elif mb.position.x < ui.size.x * 0.45 and joy_id < 0:
+					joy_id = 99
+					joy_o = mb.position
+					joy_p = mb.position
+				elif look_id < 0:
+					look_id = 99
+			else:
+				if btn_touch.get(99, "") == "jump":
+					jump_held = false
+				var released_k = btn_touch.get(99, "")
+				if released_k in ["up", "down"]: in_vec.y = 0.0
+				if released_k in ["left", "right"]: in_vec.x = 0.0
+				btn_touch.erase(99)
+				if joy_id == 99:
+					joy_id = -1
+					in_vec = Vector2.ZERO
+				if look_id == 99:
+					look_id = -1
+			ui.queue_redraw()
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if joy_id == 99 and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			var v := mm.position - joy_o
+			if v.length() > 70.0:
+				v = v.normalized() * 70.0
+			joy_p = joy_o + v
+			var m := v.length() / 70.0
+			m = 0.0 if m < 0.12 else pow((m - 0.12) / 0.88, 1.15)
+			in_vec = Vector2(v.x, -v.y).normalized() * m if v.length() > 0.5 else Vector2.ZERO
+			ui.queue_redraw()
+		elif look_id == 99 and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			var lv := mm.relative * (0.0052 if tps else 0.0044)
+			yaw -= lv.x
+			look_acc += absf(lv.x)
+			pitch = clampf(pitch - lv.y, -1.2, 0.9)
+			ui.queue_redraw()
+	elif ev is InputEventScreenTouch:
+		var e := ev as InputEventScreenTouch
+		if e.pressed:
+			var k := _btn_at(e.position)
+			if k != "":
+				btn_touch[e.index] = k
+				_press(k)
+			elif e.position.x < ui.size.x * 0.45 and joy_id < 0:
+				joy_id = e.index
+				joy_o = e.position
+				joy_p = e.position
+			elif look_id < 0:
+				look_id = e.index
+		else:
+			if btn_touch.get(e.index, "") == "jump":
+				jump_held = false
+			btn_touch.erase(e.index)
+			if e.index == joy_id:
+				joy_id = -1
+				in_vec = Vector2.ZERO
+			if e.index == look_id:
+				look_id = -1
+		ui.queue_redraw()
+	elif ev is InputEventScreenDrag:
+		var d := ev as InputEventScreenDrag
+		if d.index == joy_id:
+			var v := d.position - joy_o
+			if v.length() > 70.0:
+				v = v.normalized() * 70.0
+			joy_p = joy_o + v
+			var m := v.length() / 70.0
+			m = 0.0 if m < 0.12 else pow((m - 0.12) / 0.88, 1.15)
+			in_vec = Vector2(v.x, -v.y).normalized() * m if v.length() > 0.5 else Vector2.ZERO
+		elif d.index == look_id:
+			var lv := d.relative * (0.0052 if tps else 0.0044)
+			yaw -= lv.x
+			look_acc += absf(lv.x)
+			pitch = clampf(pitch - lv.y, -1.2, 0.9)
+		ui.queue_redraw()
+	elif ev is InputEventKey and not (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_SPACE:
+		jump_held = false
+	elif ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo:
+		var k := (ev as InputEventKey).keycode
+		if k == KEY_SPACE: _press("jump")
+		elif k == KEY_V: _press("view")
+		elif k == KEY_SHIFT: _press("dash")
+		elif k == KEY_G: _press("grap")
+		elif k == KEY_E: _press("ctx")
+
+func _kb() -> Vector2:
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W): v.y += 1.0
+	if Input.is_key_pressed(KEY_S): v.y -= 1.0
+	if Input.is_key_pressed(KEY_D): v.x += 1.0
+	if Input.is_key_pressed(KEY_A): v.x -= 1.0
+	if Input.is_key_pressed(KEY_LEFT):
+		yaw += 0.03
+		look_acc += 0.03
+	if Input.is_key_pressed(KEY_RIGHT):
+		yaw -= 0.03
+		look_acc += 0.03
+	return v
+
+func _face() -> Vector3:
+	return Vector3(-sin(mdl_yaw), 0, -cos(mdl_yaw))
+
+func _dash() -> void:
+	if dash_cd > 0.0 or climbing:
+		return
+	f_dash = true
+	dash_t = 0.22
+	dash_cd = 0.9
+	dash_dir = _face()
+	_play("3_Grapple_And_MagClimb_Deploy")
+
+func _grapple() -> void:
+	if gp_on:
+		gp_on = false
+		return
+	var cf := -cam.global_basis.z
+	var best := -1.0
+	var bp := Vector3.INF
+	for a in anchors:
+		var to: Vector3 = (a as Vector3) - (pl.global_position + Vector3(0, 0.6, 0))
+		var d := to.length()
+		if d > 34.0 or d < 2.0:
+			continue
+		var dt := cf.dot(to.normalized())
+		if dt > 0.5 and dt > best:
+			best = dt
+			bp = a
+	if bp == Vector3.INF:
+		_say("لا نقطة تعلّق أمامك")
+		return
+	f_grap = true
+	gp_on = true
+	gp_t = bp
+	gp_time = 0.0
+	climbing = false
+	_play("3_Grapple_And_MagClimb_Deploy")
+
+func _interact() -> void:
+	var best := -1
+	var bd := 1e9
+	for i in inter.size():
+		var d := pl.global_position.distance_to(inter[i][1] as Vector3)
+		if d < (inter[i][2] as float) and d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		return
+	var it: Array = inter[best]
+	if it.size() > 5:
+		(it[5] as Callable).call()
+		shake = maxf(shake, 0.12)
+		return
+	_dplay(it[0])
+	_say(it[3])
+	if String(it[0]).begins_with("5_"): f_chest = true
+	if String(it[0]).begins_with("8_"): f_valve = true
+	shake = 0.25
+	if String(it[0]).begins_with("8_") and not flood_started:
+		flood_started = true
+		get_tree().create_timer(1.2).timeout.connect(func(): _dplay("2_Collapsing_Bridge_And_Flood"); _dplay_extra("3_Flood_Escape_Lifts"))
+
+func _dplay(nm: String) -> void:
+	if danim != null and danim.has_animation(nm):
+		danim.play(nm)
+
+func _dplay_extra(nm: String) -> void:
+	# الحركة الواحدة فقط تعمل في المشغّل الواحد؛ نُلحق الثانية بعد الأولى
+	if danim != null and danim.has_animation(nm):
+		danim.queue(nm)
+
+func _play(nm: String, spd := 1.0) -> void:
+	if anim == null or not anim.has_animation(nm):
+		return
+	if anim.current_animation != nm or not anim.is_playing():
+		anim.play(nm)
+	anim.speed_scale = spd
+
+func _climbable(p: Vector3) -> bool:
+	var hw := _wall(1.0)
+	if not hw.is_empty() and hw.collider != null and hw.collider.has_meta("climb"):
+		return true
+	for c in climb_pts:
+		var cp: Vector3 = c
+		if Vector2(p.x - cp.x, p.z - cp.z).length() < 4.5 and p.y < cp.y + 6.0:
+			return true
+	return false
+
+func _wall(h: float) -> Dictionary:
+	var f := _face()
+	var o := pl.global_position + Vector3(0, h, 0)
+	var q := PhysicsRayQueryParameters3D.create(o, o + f * 0.75, 1, [pl.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+func _physics_process(dt: float) -> void:
+	var iv := in_vec + _kb()
+	if test:
+		iv = test_in
+	if iv.length() > 1.0:
+		iv = iv.normalized()
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	var rt := Vector3(cos(yaw), 0, -sin(yaw))
+	var dir := fwd * iv.y + rt * iv.x
+	dash_cd = maxf(0.0, dash_cd - dt)
+	if dir.length() > 0.1 and not climbing:
+		mdl_yaw = lerp_angle(mdl_yaw, atan2(-dir.x, -dir.z), minf(1.0, dt * 9.0))
+	if gp_on:
+		gp_time += dt
+		var to := gp_t - (pl.global_position + Vector3(0, 0.6, 0))
+		if to.length() < 1.6 or gp_time > 2.2:
+			gp_on = false
+			pl.velocity = Vector3(0, 5.0, 0) + to.normalized() * 2.0
+		else:
+			pl.velocity = to.normalized() * 20.0
+	elif climbing:
+		_climb(iv, dt)
+	elif dash_t > 0.0:
+		dash_t -= dt
+		pl.velocity.x = dash_dir.x * 16.0
+		pl.velocity.z = dash_dir.z * 16.0
+		pl.velocity.y = 0.0
+	else:
+		var hv := Vector2(pl.velocity.x, pl.velocity.z)
+		var onf := pl.is_on_floor()
+		var tgt := Vector2(dir.x, dir.z) * SPD * clampf(iv.length() * 1.15, 0.0, 1.0)
+		var rate := 0.0
+		if onf:
+			rate = 9.0 if tgt.length() > 0.1 else 14.0
+		else:
+			rate = 3.2 if tgt.length() > 0.1 else 0.8
+		hv = hv.lerp(tgt, minf(1.0, dt * rate))
+		pl.velocity.x = hv.x
+		pl.velocity.z = hv.y
+		coyote = 0.12 if onf else maxf(0.0, coyote - dt)
+		jbuf = maxf(0.0, jbuf - dt)
+		if jump_q:
+			jbuf = 0.13
+		if onf:
+			air_jumps = 0
+			pl.velocity.y = -1.0
+			if was_air:
+				land_dip = 0.12
+		else:
+			pl.velocity.y -= GRAV * dt * (1.5 if pl.velocity.y < 0.0 else 1.0)
+			if pl.velocity.y > 0.0 and not jump_held and not test:
+				pl.velocity.y -= GRAV * dt * 1.2
+		was_air = not onf
+		if jbuf > 0.0 and (onf or coyote > 0.0):
+			f_jump = true
+			pl.velocity.y = JUMP
+			jbuf = 0.0
+			coyote = 0.0
+			_play("2_Parkour_Suspension_Jump")
+		elif jump_q and not onf and air_jumps < 1:
+			f_djump = true
+			air_jumps += 1
+			pl.velocity.y = JUMP * 0.9
+			jbuf = 0.0
+			_play("2_Parkour_Suspension_Jump")
+		if iv.y > 0.2 and not pl.is_on_floor() or iv.y > 0.5:
+			var h := _wall(0.6)
+			if not h.is_empty() and _climbable(h["position"] as Vector3):
+				climbing = true
+				f_climb = true
+				climb_n = h["normal"] as Vector3
+	jump_q = false
+	pl.move_and_slide()
+	for ci in pl.get_slide_collision_count():
+		var cc := pl.get_slide_collision(ci)
+		var rbp := cc.get_collider() as RigidBody3D
+		if rbp != null:
+			rbp.sleeping = false
+			var pv := Vector3(pl.velocity.x, 0.0, pl.velocity.z)
+			rbp.linear_velocity = rbp.linear_velocity.lerp(pv * (1.0 / (1.0 + rbp.mass * 0.03)), 0.35)
+	if pl.is_on_floor():
+		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
+	mech.rotation.y = mdl_yaw
+	if climbing:
+		_play("3_Grapple_And_MagClimb_Deploy")
+	elif gp_on or dash_t > 0.0:
+		pass
+	elif pl.is_on_floor():
+		var sp := Vector2(pl.velocity.x, pl.velocity.z).length()
+		if sp > 0.3:
+			_play("1_Drive_Wheels_Spin", clampf(sp / SPD, 0.3, 1.6))
+		elif anim != null and anim.current_animation.begins_with("1_"):
+			anim.pause()
+	if pl.global_position.y < -20.0:
+		pl.global_position = Vector3(0, 1.0, 44)
+		pl.velocity = Vector3.ZERO
+	_world_triggers(dt)
+
+func _climb(iv: Vector2, dt: float) -> void:
+	var lo := _wall(0.5)
+	var hi := _wall(1.0)
+	if jump_q:
+		pl.velocity = climb_n * 5.5 + Vector3(0, 5.5, 0)
+		climbing = false
+		return
+	if lo.is_empty() and hi.is_empty():
+		climbing = false
+		return
+	if hi.is_empty() and iv.y > 0.0:
+		# بلغنا الحافة: ارتقِ فوقها
+		var lg := MechClimb.ledge_free(get_world_3d().direct_space_state, pl.global_position, _face(), 1)
+		if lg["ok"]:
+			pl.global_position = lg["target"]
+			pl.velocity = Vector3.ZERO
+			climbing = false
+			_say("تسلّقت الحافة")
+		else:
+			pl.velocity = Vector3(0, 0.5, 0)
+		return
+	if pl.is_on_floor() and iv.y < -0.1:
+		climbing = false
+		return
+	var up := 0.0
+	if iv.y > 0.1: up = 3.4
+	elif iv.y < -0.1: up = -3.0
+	var side := Vector3(cos(yaw), 0, -sin(yaw)) * iv.x * 1.6
+	pl.velocity = Vector3(0, up, 0) + side - climb_n * 1.5
+
+func _world_triggers(dt: float) -> void:
+	for a in autos:
+		var near := pl.global_position.distance_to(a[1] as Vector3) < (a[2] as float)
+		if near and not a[3]:
+			_dplay(a[0])
+		a[3] = near
+	var inside := false
+	for z in walk_zones:
+		var p := pl.global_position - (z[0] as Vector3)
+		var h := z[1] as Vector3
+		if absf(p.x) < h.x and absf(p.z) < h.z and absf(p.y) < 3.0:
+			inside = true
+	if inside and not in_walk:
+		_dplay("7_Tabletop_Walk_And_Water_Reaction")
+	in_walk = inside
+
+func _tut_ok() -> bool:
+	match tut:
+		0: return moved > 6.0
+		1: return look_acc > 1.0
+		2: return f_jump
+		3: return f_djump
+		4: return f_dash
+		5: return f_climb
+		6: return f_grap
+		7: return f_chest
+		8: return f_valve
+		9: return pl.global_position.y > 4.5
+	return false
+
+func _tut_target() -> Vector3:
+	match tut:
+		5:
+			if climb_pts.size() > 0: return (climb_pts[0] as Vector3) + Vector3(2.0, -1.5, 0)
+		6:
+			if anchors.size() > 0: return anchors[0]
+		7: return chest_p
+		8: return valve_p
+	return Vector3.INF
+
+func _tut_tick(dt: float) -> void:
+	if tut >= TUT.size():
+		return
+	if tut_wait >= 0.0:
+		tut_wait -= dt
+		if tut_wait < 0.0:
+			tut += 1
+			tut_wait = -1.0
+			moved = 0.0
+			look_acc = 0.0
+			f_jump = false; f_djump = false; f_dash = false; f_climb = false; f_grap = false; f_chest = false; f_valve = false
+			if tut >= TUT.size():
+				_say("اكتمل التدريب — الحي مفتوح لك")
+		return
+	if _tut_ok():
+		tut_wait = 1.1
+
+func _process(dt: float) -> void:
+	msg_t = maxf(0.0, msg_t - dt)
+	ctx_idx = -1
+	var bd := 1e9
+	for i in inter.size():
+		var d := pl.global_position.distance_to(inter[i][1] as Vector3)
+		if d < (inter[i][2] as float) and d < bd:
+			bd = d
+			ctx_idx = i
+	_tut_tick(dt)
+	ui.queue_redraw()
+	var head := pl.global_position + Vector3(0, 0.85, 0)
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+	if tps:
+		mech.visible = true
+		var want := head + b * Vector3(0, 0, 3.4)
+		var cdir := b * Vector3(0, 0, 1)
+		var cd := CameraArm.resolve(get_world_3d().direct_space_state, head, cdir, 3.4, 1)
+		var h := {} if cd >= 3.39 else {"hit": true}
+		var pos := head + cdir * cd
+		if not cam_init:
+			cam_p = pos
+			cam_init = true
+		cam_p = cam_p.lerp(pos, 1.0 - exp(-dt * 16.0))
+		if not h.is_empty():
+			cam_p = pos
+		cam.global_position = cam_p
+	else:
+		mech.visible = false
+		cam.global_position = pl.global_position + Vector3(0, 0.62, 0) + _face() * 0.25
+	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
+	# اهتزاز الكاميرا (Head Bob) لوزن الآلة
+	var bob_val := 0.0
+	if pl.is_on_floor() and spd > 0.1:
+		t_t += dt * spd * 1.8
+		bob_val = sin(t_t) * 0.04
+		cam.global_position += b.x * cos(t_t * 0.5) * 0.02
+	
+	cam.global_position.y += bob_val - land_dip * 0.6
+	cam.global_basis = b
+	# ميلان الكاميرا عند الالتفاف
+	cam.rotate_object_local(Vector3.FORWARD, -look_v.x * 0.05)
+	look_v = look_v.lerp(Vector2.ZERO, dt * 10.0)
+	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0)
+	fov_now = lerpf(fov_now, tf, 1.0 - exp(-dt * 8.0))
+	cam.fov = fov_now
+	if shake > 0.0:
+		shake = maxf(0.0, shake - dt)
+		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.12
+	if gp_on:
+		var a := pl.global_position + Vector3(0, 0.5, 0)
+		var d := gp_t - a
+		gp_line.visible = true
+		gp_line.global_position = a + d * 0.5
+		if d.length() > 0.1:
+			gp_line.look_at(gp_t, Vector3.UP)
+			gp_line.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+		gp_line.scale = Vector3(1, d.length(), 1)
+	else:
+		gp_line.visible = false
+	if test:
+		_autotest(dt)
+
+func _shot(name: String) -> void:
+	get_viewport().get_texture().get_image().save_png("/tmp/mir_%s.png" % name)
+
+func _free_near(p: Vector3, rmax := 5.0) -> Vector3:
+	var sh := CapsuleShape3D.new()
+	sh.radius = 0.45
+	sh.height = 1.0
+	var space := get_world_3d().direct_space_state
+	for r in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]:
+		if r > rmax:
+			break
+		for k in 8:
+			var a := TAU * k / 8.0
+			var c: Vector3 = p + Vector3(cos(a), 0, sin(a)) * float(r)
+			var q := PhysicsRayQueryParameters3D.create(c + Vector3(0, 1.5, 0), c + Vector3(0, -3, 0), 1)
+			var h := space.intersect_ray(q)
+			if h.is_empty():
+				continue
+			var fp: Vector3 = h["position"]
+			var sq := PhysicsShapeQueryParameters3D.new()
+			sq.shape = sh
+			sq.transform = Transform3D(Basis(), fp + Vector3(0, 0.6, 0))
+			if space.intersect_shape(sq, 1).is_empty():
+				return fp + Vector3(0, 0.05, 0)
+	return p
+
+func _tp(p: Vector3, y: float) -> void:
+	pl.global_position = p
+	pl.velocity = Vector3.ZERO
+	yaw = y
+	mdl_yaw = y
+
+var tt_last := -1
+var tt_t := 0.0
+var fired := {}
+func _at(t: float, k: String) -> bool:
+	if tt_t >= t and not fired.has(k):
+		fired[k] = true
+		return true
+	return false
+
+func _wall_spot() -> Vector3:
+	for dz in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0]:
+		var cand := _free_near(Vector3(-10.5, 0.3, -6.5 + dz), 0.0)
+		if cand.x < -10.0 and cand.x > -11.0:
+			return cand
+	return Vector3(-10.5, 0.3, -6.5)
+
+func _autotest(dt: float) -> void:
+	t_t += dt
+	if tut != tt_last:
+		print("TEST tut=", tut, " t=", snappedf(t_t, 0.1))
+		tt_last = tut
+		tt_t = 0.0
+		fired = {}
+		test_in = Vector2.ZERO
+	tt_t += dt
+	if t_t > 170.0:
+		print("TEST timeout tut=", tut)
+		get_tree().quit()
+	match tut:
+		0:
+			test_in = Vector2(0, 1)
+		1:
+			look_acc += 0.05
+		2:
+			if _at(0.3, "j"):
+				jump_q = true
+		3:
+			if _at(0.3, "j1"):
+				jump_q = true
+			elif fired.has("j1") and not pl.is_on_floor() and _at(0.0, "j2"):
+				jump_q = true
+		4:
+			if _at(0.3, "d"):
+				_dash()
+		5:
+			if _at(0.0, "tp"):
+				_tp(_wall_spot(), PI / 2.0)
+			elif tt_t > 0.5:
+				test_in = Vector2(0, 1)
+			if _at(2.5, "shot"):
+				_shot("climb")
+		6:
+			if _at(0.0, "tp"):
+				_tp(_free_near(Vector3(4.0, 0.3, 10.0)), 0.0)
+				pitch = 0.45
+			elif _at(0.8, "g"):
+				_grapple()
+		7:
+			if _at(0.0, "tp"):
+				_tp(_free_near(chest_p + Vector3(0, 0, 2.0), 3.0), PI)
+				pitch = -0.15
+			elif _at(0.8, "ctx"):
+				print("TEST ctx_idx=", ctx_idx)
+				_shot("ctx")
+			elif _at(1.2, "i"):
+				_interact()
+		8:
+			if _at(0.0, "tp"):
+				_tp(_free_near(valve_p + Vector3(0, 0, 2.0), 3.0), PI)
+			elif _at(0.8, "i"):
+				_interact()
+		9:
+			if _at(0.0, "tp"):
+				_tp(_free_near(Vector3(4.0, 0.3, 10.0)), 0.0)
+				pitch = 0.45
+			elif _at(0.8, "g"):
+				_grapple()
+			elif _at(4.0, "shot"):
+				_shot("escape")
+		_:
+			if tt_t > 1.5:
+				_shot("done")
+				print("TEST all done, y=", pl.global_position.y)
+				get_tree().quit()
