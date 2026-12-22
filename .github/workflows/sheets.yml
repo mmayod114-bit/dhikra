@@ -1,0 +1,17 @@
+name: sheets
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q pillow
+          python3 -u tools/sheets.py
+          cd sheets && git init -q && git checkout -q -b asset-sheets && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm sheets && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" asset-sheets
