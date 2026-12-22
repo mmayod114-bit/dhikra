@@ -24,7 +24,7 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 		if not ResourceLoader.exists(path):
 			stats["missing"] += 1
 			continue
-		var parts := BiomeWorld._mesh_of(load(path) as PackedScene)
+		var parts := _parts(load(path) as PackedScene)
 		if parts.is_empty():
 			stats["missing"] += 1
 			continue
@@ -49,6 +49,26 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 		_add(host, parts, root, cat == "houses" or cat == "ruins" or cat == "caves")
 		stats["placed"] += 1
 	return stats
+
+# كل الشبكات بتحويلها التراكمي (نماذج Sketchfab متعددة العقد)
+static func _parts(ps: PackedScene) -> Array:
+	var out: Array = []
+	if ps == null:
+		return out
+	var n: Node = ps.instantiate()
+	var stack: Array = [[n, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var node: Node = e[0]
+		var xf: Transform3D = e[1]
+		if node is Node3D:
+			xf = xf * (node as Node3D).transform
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			out.append([(node as MeshInstance3D).mesh, (node as MeshInstance3D).get_surface_override_material(0), xf])
+		for c in node.get_children():
+			stack.append([c, xf])
+	n.free()
+	return out
 
 static func _spot(rng: RandomNumberGenerator, c: Vector2, ring: Array, rad: float, taken: Array) -> Variant:
 	for _t in 60:
