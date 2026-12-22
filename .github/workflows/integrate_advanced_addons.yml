@@ -1,0 +1,28 @@
+name: Integrate Advanced GitHub Addons
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run Fetch & Integration Script
+        run: |
+          python3 tools/fetch_advanced_addons.py
+      - name: Commit Addons & Project Settings
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f mirage/addons/ mirage/project.godot mirage/CREDITS.txt
+          git commit -m "feat(addons): integrate ProtonScatter, SpatialGardener, HTerrain and SimpleGrass" || exit 0
+          git pull --rebase -q
+          git push -q
