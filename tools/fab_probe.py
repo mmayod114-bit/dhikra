@@ -23,7 +23,11 @@ def req(url, data=None, headers=None, method=None):
         return 0, str(e)
 
 import os
-code = os.environ.get("EPIC_AUTH_CODE", "").strip()
+import re
+raw = os.environ.get("EPIC_AUTH_CODE", "")
+m = re.findall(r"[0-9a-f]{32}", raw)
+code = m[0] if m else raw.strip()
+print("secret_len", len(raw), "hex32_found", bool(m))
 if not code:
     print("NO_CODE: set secret EPIC_AUTH_CODE"); sys.exit(1)
 s, t = req(ACC + "token", {"grant_type": "authorization_code", "code": code, "token_type": "eg1"}, {"Authorization": B})
