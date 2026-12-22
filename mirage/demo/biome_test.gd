@@ -33,6 +33,7 @@ func _ready() -> void:
 	cam.fov = 70
 	add_child(cam)
 	shots = [
+		[Vector3(70, BiomeWorld.h_at(70, 75) + 12.0, 75), Vector3(112, BiomeWorld.h_at(112, 117) + 1.0, 117), 10.0, "b_town"],
 		[Vector3(0, 220, 420), Vector3(0, 0, 0), 12.0, "b_aerial"],
 		[Vector3(90, BiomeWorld.h_at(90, 90) + 1.7, 90), Vector3(130, BiomeWorld.h_at(130, 130) + 1.0, 140), 9.0, "b_ground"],
 		[Vector3(-140, BiomeWorld.h_at(-140, 160) + 1.5, 160), Vector3(-200, BiomeWorld.h_at(-200, 220) + 2.0, 240), 7.5, "b_dawn"],

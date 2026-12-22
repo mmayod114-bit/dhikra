@@ -1,0 +1,81 @@
+class_name Settlement
+## قرية وسوق وأطلال من الأصول المعتمدة فقط (data/approved_assets.json).
+
+# أكبر بُعد بالأمتار لنماذج Sketchfab (مقاساتها غير موحدة)؛ نماذج Poly Haven بمقياسها الحقيقي.
+const SIZE := {"houses": 10.0, "market": 3.2, "interior": 1.6, "ruins": 8.0, "caves": 14.0, "nature": 4.0}
+const RING := {"market": [3.0, 14.0], "interior": [6.0, 16.0], "houses": [20.0, 46.0], "ruins": [62.0, 90.0], "caves": [96.0, 130.0], "nature": [50.0, 70.0]}
+
+static func build(host: Node3D, center: Vector2) -> Dictionary:
+	var stats := {"placed": 0, "missing": 0}
+	var f := FileAccess.open("res://data/approved_assets.json", FileAccess.READ)
+	if f == null:
+		return stats
+	var list: Variant = JSON.parse_string(f.get_as_text())
+	if not list is Array:
+		return stats
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var taken: Array = [] # [Vector2, radius]
+	for a: Dictionary in list:
+		var id := str(a["id"])
+		var cat := str(a["category"])
+		var sk: bool = a["source"] == "sketchfab"
+		var path := "res://assets/lib/sk_%s/scene.gltf" % id if sk else "res://assets/lib/ph_%s/%s.gltf" % [id, id]
+		if not ResourceLoader.exists(path):
+			stats["missing"] += 1
+			continue
+		var parts := BiomeWorld._mesh_of(load(path) as PackedScene)
+		if parts.is_empty():
+			stats["missing"] += 1
+			continue
+		var bb := AABB()
+		for i in parts.size():
+			var box: AABB = (parts[i][2] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
+			bb = box if i == 0 else bb.merge(box)
+		var sc := 1.0
+		if sk:
+			sc = float(SIZE.get(cat, 3.0)) / maxf(bb.get_longest_axis_size(), 0.001)
+		var rad := maxf(bb.size.x, bb.size.z) * sc * 0.5
+		var spot: Variant = _spot(rng, center, RING.get(cat, [20.0, 60.0]), rad, taken)
+		if spot == null:
+			continue
+		var p: Vector2 = spot
+		taken.append([p, rad])
+		var y := BiomeWorld.h_at(p.x, p.y)
+		var face := atan2(center.x - p.x, center.y - p.y) # نحو ساحة السوق
+		var basis := Basis(Vector3.UP, face).scaled(Vector3.ONE * sc)
+		var mid := Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
+		var root := Transform3D(basis, Vector3(p.x, y - 0.05, p.y) - basis * mid)
+		_add(host, parts, root, cat == "houses" or cat == "ruins" or cat == "caves")
+		stats["placed"] += 1
+	return stats
+
+static func _spot(rng: RandomNumberGenerator, c: Vector2, ring: Array, rad: float, taken: Array) -> Variant:
+	for _t in 60:
+		var p := c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(ring[0], ring[1])
+		if BiomeWorld.h_at(p.x, p.y) < BiomeWorld.WL + 0.6 or BiomeWorld.slope_at(p.x, p.y) > 0.3:
+			continue
+		if taken.all(func(t: Array) -> bool: return p.distance_to(t[0]) > rad + float(t[1]) + 0.8):
+			return p
+	return null
+
+static func _add(host: Node3D, parts: Array, root: Transform3D, exact: bool) -> void:
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = pt[0]
+		mi.transform = root * (pt[2] as Transform3D)
+		if pt[1] != null:
+			mi.material_override = pt[1]
+		mi.visibility_range_end = 450.0
+		host.add_child(mi)
+		# تصادم مطابق للمباني (يمكن دخولها) ومبسّط للأغراض الصغيرة
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		if exact:
+			cs.shape = (pt[0] as Mesh).create_trimesh_shape()
+			body.set_meta("climb", true)
+		else:
+			cs.shape = (pt[0] as Mesh).create_convex_shape(true, true)
+		body.add_child(cs)
+		mi.add_child(body)

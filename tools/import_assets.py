@@ -13,3 +13,7 @@ for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
         z.extractall(dst)
     os.remove(f"/tmp/imp/{zname}")
     print("IMPORTED", a["category"], a["title"])
+
+with open("mirage/data/CREDITS.txt", "w", encoding="utf-8") as c:
+    for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
+        c.write(f"{a['title']} | {a.get('author', 'Poly Haven')} | {a['license']} | {a.get('url', 'https://polyhaven.com/a/' + a['id'])}\n")
