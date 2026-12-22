@@ -1,0 +1,23 @@
+name: sk_fetch
+on:
+  workflow_dispatch:
+    inputs:
+      per:
+        description: "models per query"
+        default: "3"
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: python3 -u tools/sk_fetch.py out ${{ inputs.per }} | tee out.log
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view assetssk >/dev/null 2>&1 || gh release create assetssk -t assetssk -n "sketchfab cc0"
+          ls out/*.zip >/dev/null 2>&1 && gh release upload assetssk out/*.zip out/list.json --clobber || true
