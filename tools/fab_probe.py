@@ -22,28 +22,15 @@ def req(url, data=None, headers=None, method=None):
     except Exception as e:
         return 0, str(e)
 
-s, t = req(ACC + "token", {"grant_type": "client_credentials"}, {"Authorization": B})
-print("client_credentials", s)
+import os
+code = os.environ.get("EPIC_AUTH_CODE", "").strip()
+if not code:
+    print("NO_CODE: set secret EPIC_AUTH_CODE"); sys.exit(1)
+s, t = req(ACC + "token", {"grant_type": "authorization_code", "code": code, "token_type": "eg1"}, {"Authorization": B})
+print("authorization_code", s)
 if s != 200:
     print(t[:300]); sys.exit(1)
-cc = json.loads(t)["access_token"]
-s, t = req(ACC + "deviceAuthorization", b"", {"Authorization": "bearer " + cc})
-print("deviceAuthorization", s)
-if s != 200:
-    print(t[:300]); sys.exit(1)
-d = json.loads(t)
-print("OPEN_THIS_LINK_AND_APPROVE:", d["verification_uri_complete"], "CODE:", d["user_code"], flush=True)
-end = time.time() + int(d.get("expires_in", 600))
-tok = None
-while time.time() < end:
-    time.sleep(int(d.get("interval", 5)))
-    s, t = req(ACC + "token", {"grant_type": "device_code", "device_code": d["device_code"]}, {"Authorization": B})
-    if s == 200:
-        tok = json.loads(t); break
-    if "authorization_pending" not in t:
-        print("poll", s, t[:200]); break
-if not tok:
-    print("NO_LOGIN"); sys.exit(1)
+tok = json.loads(t)
 print("LOGIN_OK account_id_len", len(tok.get("account_id", "")))
 H = {"Authorization": "bearer " + tok["access_token"]}
 cands = [

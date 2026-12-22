@@ -6,4 +6,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -u tools/fab_probe.py
+      - env:
+          EPIC_AUTH_CODE: ${{ secrets.EPIC_AUTH_CODE }}
+        run: python3 -u tools/fab_probe.py
