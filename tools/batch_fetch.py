@@ -14,8 +14,10 @@ BATCHES = {
     "nature":  (r"tree|trunk|stump|bush|shrub|grass|dead_", ["palm tree", "desert plants", "dead tree"]),
 }
 # the game forbids living beings, statues, music, alcohol
-BAN = re.compile(r"\b(skull|skeleton|bones?|human|character|animal|dragon|person|people|man|men|woman|women|girl|boy|zombie|monster|creature|statues?|figures?|figurine|buddha|sculpture|bust|idol|deity|horse|camel|donkey|dog|cat|bird|fish|guitar|drums?|piano|violin|flute|oud|music\w*|instrument|wine|beer|liquor|whisk\w*|cross|church|shrine|temple|digimon|quake|spaceship|sci-?fi)\b", re.I)
+BAN = re.compile(r"\b(skull|skeleton|bones?|human|character|animal|dragon|person|people|man|men|woman|women|girl|boy|zombie|monster|creature|statues?|figures?|figurine|buddha|sculpture|bust|idol|deity|horse|camel|donkey|dog|cat|bird|fish|guitar|drums?|piano|violin|flute|oud|music\w*|instrument|wine|beer|liquor|whisk\w*|cross|church|shrine|temple|digimon|quake|spaceship|sci-?fi|goat|boc|cap de|chess|synagog\w*|synagoga|altar|crypt|mosque|chapel|alien|aladdin|agrabah|carnival|sword|shield|blade|harpoon|gun|rifle|military|weapons?|knife|sceptre|credit card|dartboard|football)\b", re.I)
 PH_PER, SK_PER, MAX_MB = 14, 3, 60
+# rejected ids: never fetch again
+BLOCK = {"040977361f1a412195b3fc8b17808332", "189d92da96e147e0924c0c0dc5e17d3f", "273090b5f60f4681a5b7f35af19b0a5b", "2e5778e55de141519b30892609120645", "46823a4f35a14733afb4f6ecfa70a539", "4efb5f99eaf94398a6ef9fa65b91c59d", "8b81c25af4e048a19c86db399c7c0395", "90219f1b776a42218f2441ca9f3f04c1", "95d4e2a916a248c78dcd75f2e8800321", "9b2c5e718b714964afb8482cc702d386", "a82890cdeb9f4032aba416547711a3d2", "b6f8415ea5d44bc8afb32bcea1676dbb", "bb006373e3014522b9014c65c42f2498", "cb526b7ea56e43e5b93093967726ec7f", "d717a761393a4a61b6d00139f4f2b093", "dcc3c49d4dca42228c4eec2c33521bbf", "e5ebe1c2c0ae456fb1ae02cfc0d6989a", "chess_set"}
 TOK = os.environ.get("SKETCHFAB_TOKEN", "")
 
 def get(url, auth=False):
@@ -46,7 +48,7 @@ def polyhaven(batch, rx, have, assets, rows):
     n = 0
     for k in hits:
         if n >= PH_PER: break
-        if f"{k}.zip" in have:
+        if k in BLOCK or f"{k}.zip" in have:
             continue
         try:
             f = json.load(get(f"https://api.polyhaven.com/files/{k}"))["gltf"]
@@ -87,7 +89,7 @@ def sketchfab(batch, queries, have, rows):
         for m in sk_call("https://api.sketchfab.com/v3/search?" + p).get("results", []):
             if n >= SK_PER: break
             text = m["name"] + " " + " ".join(t.get("name", "") for t in m.get("tags", []))
-            if BAN.search(text) or m.get("isAgeRestricted"):
+            if BAN.search(text) or m.get("isAgeRestricted") or m["uid"] in BLOCK:
                 continue
             uid = m["uid"]
             if f"sk_{uid}.zip" in have:
@@ -118,7 +120,7 @@ def save_catalog(rows):
     old = []
     if gh("release", "download", "assetssk", "-p", "catalog.json", "-D", "cat", "--clobber").returncode == 0:
         old = json.load(open("cat/catalog.json", encoding="utf-8"))
-    d = {r["id"]: r for r in old + rows}
+    d = {r["id"]: r for r in old + rows if r["id"] not in BLOCK}
     os.makedirs("cat", exist_ok=True)
     json.dump(list(d.values()), open("cat/catalog.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gh("release", "upload", "assetssk", "cat/catalog.json", "--clobber")
