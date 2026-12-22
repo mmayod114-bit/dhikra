@@ -8,6 +8,9 @@ const SC := 0.6
 
 var pl: CharacterBody3D
 var mech: Node3D
+var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
+const MECH_H := 1.75
+const MECH_W := 0.8
 var cam: Camera3D
 var yaw := 0.0
 var pitch := -0.2
@@ -271,16 +274,26 @@ func _player(sp: Vector3) -> void:
 	pl.position = sp + Vector3(0, 0.3, 0)
 	var cs := CollisionShape3D.new()
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.42
-	sh.height = 0.95
+	sh.radius = 0.35
+	sh.height = MECH_H
 	cs.shape = sh
-	cs.position.y = 0.48
+	cs.position.y = MECH_H * 0.5
 	pl.add_child(cs)
 	pl.floor_snap_length = 0.35
 	var ps = load("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") if ResourceLoader.exists("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") else load("res://assets/player_mech.glb")
 	mech = ps.instantiate()
-	mech.scale = Vector3.ONE * SC
-	mech.position.y = 0.36 * SC
+	# طول إنسان، وعرض لا يتجاوز MECH_W
+	var bb := AABB()
+	var parts := Settlement._parts(ps)
+	for i in parts.size():
+		var box: AABB = (parts[i][2] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
+		bb = box if i == 0 else bb.merge(box)
+	if bb.size.y > 0.01:
+		var sy := MECH_H / bb.size.y
+		var sw := minf(sy, MECH_W / maxf(maxf(bb.size.x, bb.size.z), 0.01))
+		mech_sc = Vector3(sw, sy, sw)
+		mech.position.y = -bb.position.y * sy
+	mech.scale = mech_sc
 	pl.add_child(mech)
 	for a in mech.find_children("*", "AnimationPlayer", true, false):
 		anim = a
@@ -719,11 +732,11 @@ func _physics_process(dt: float) -> void:
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
 	if climbing:
 		_mech_up = Vector3.UP
-		mech.basis = Basis(Vector3.UP, mdl_yaw).scaled(Vector3.ONE * SC)
+		mech.basis = Basis(Vector3.UP, mdl_yaw) * Basis.from_scale(mech_sc)
 	else:
 		var up_t := pl.get_floor_normal() if pl.is_on_floor() else Vector3.UP
 		_mech_up = _mech_up.slerp(up_t, minf(1.0, dt * 7.0)).normalized()
-		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw)).scaled(Vector3.ONE * SC)
+		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw)) * Basis.from_scale(mech_sc)
 	if climbing:
 		_play("3_Grapple_And_MagClimb_Deploy")
 	elif gp_on or dash_t > 0.0:
@@ -837,11 +850,11 @@ func _process(dt: float) -> void:
 			ctx_idx = i
 	_tut_tick(dt)
 	ui.queue_redraw()
-	var head := pl.global_position + Vector3(0, 0.85, 0)
+	var head := pl.global_position + Vector3(0, 1.55, 0)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 	if tps:
 		mech.visible = true
-		var want := head + b * Vector3(0, 0, 3.4)
+		var want := head + b * Vector3(0, 0, 4.2)
 		var cdir := b * Vector3(0, 0, 1)
 		var cd := CameraArm.resolve(get_world_3d().direct_space_state, head, cdir, 3.4, 1)
 		var h := {} if cd >= 3.39 else {"hit": true}
@@ -855,7 +868,7 @@ func _process(dt: float) -> void:
 		cam.global_position = cam_p
 	else:
 		mech.visible = false
-		cam.global_position = pl.global_position + Vector3(0, 0.62, 0) + _face() * 0.25
+		cam.global_position = pl.global_position + Vector3(0, 1.62, 0) + _face() * 0.3
 	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
 	# اهتزاز الكاميرا (Head Bob) لوزن الآلة
 	var bob_val := 0.0
@@ -894,8 +907,8 @@ func _shot(name: String) -> void:
 
 func _free_near(p: Vector3, rmax := 5.0) -> Vector3:
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.45
-	sh.height = 1.0
+	sh.radius = 0.4
+	sh.height = MECH_H
 	var space := get_world_3d().direct_space_state
 	for r in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]:
 		if r > rmax:
@@ -910,7 +923,7 @@ func _free_near(p: Vector3, rmax := 5.0) -> Vector3:
 			var fp: Vector3 = h["position"]
 			var sq := PhysicsShapeQueryParameters3D.new()
 			sq.shape = sh
-			sq.transform = Transform3D(Basis(), fp + Vector3(0, 0.6, 0))
+			sq.transform = Transform3D(Basis(), fp + Vector3(0, MECH_H * 0.5 + 0.1, 0))
 			if space.intersect_shape(sq, 1).is_empty():
 				return fp + Vector3(0, 0.05, 0)
 	return p

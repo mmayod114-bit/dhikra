@@ -1,0 +1,30 @@
+name: mass_fetch
+# دفعات متتالية: عند انتهاء دفعة تبدأ التالية تلقائياً، وعند حدّ الطلبات تُستأنف مجدولةً.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: mass_fetch
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: python3 -u tools/mass_fetch.py
+      - if: steps.f.outputs.done == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable mass_fetch.yml -R ${{ github.repository }}
+      - if: steps.f.outputs.done == '0' && steps.f.outputs.new != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mass_fetch.yml -R ${{ github.repository }} --ref main
