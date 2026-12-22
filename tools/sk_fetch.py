@@ -7,7 +7,7 @@ PER = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 os.makedirs(OUT, exist_ok=True)
 TOK = os.environ.get("SKETCHFAB_TOKEN", "")
 Q = ["cave", "cave entrance", "tunnel", "mine tunnel", "rock arch", "cliff rock face", "canyon", "catacomb", "underground cellar", "stone ruins", "rock formation", "boulder"]
-BAN = ("skull", "human", "character", "animal", "dragon", "person", "girl", "man ", "woman", "zombie", "monster", "creature", "bone")
+BAN = ("skull", "human", "character", "animal", "dragon", "person", "girl", "man ", "woman", "zombie", "monster", "creature", "bone", "statue", "figure", "buddha", "guardian", "sculpture", "bust", "deity", "idol", "skeleton", "vessel", "meteorite", "fossil", "point cloud")
 
 def get(url, auth=False):
     h = {"User-Agent": "mirage-bake"}
@@ -15,9 +15,9 @@ def get(url, auth=False):
     return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=90)
 
 picked, seen = [], set()
-for q in Q:
-    p = urllib.parse.urlencode({"type": "models", "q": q, "downloadable": "true", "license": "cc0", "sort_by": "-likeCount",
-                                "archives_max_face_count": 120000, "archives_flag": "gltf", "count": 24})
+for q, lic in [(q, l) for q in Q for l in ("by", "cc0")]:
+    p = urllib.parse.urlencode({"type": "models", "q": q, "downloadable": "true", "license": lic, "sort_by": "-likeCount",
+                                "archives_max_face_count": 120000, "archives_flag": "gltf", "count": 40})
     try:
         r = json.load(get("https://api.sketchfab.com/v3/search?" + p))
     except Exception as e:
@@ -33,7 +33,7 @@ print("CANDIDATES", len(picked), "TOKEN_PRESENT", bool(TOK))
 ok = []
 for q, m in picked:
     uid = m["uid"]
-    row = {"id": uid, "title": m["name"], "category": q, "license": m.get("license", {}).get("label", "CC0"),
+    row = {"id": uid, "title": m["name"], "category": q, "license": (m.get("license") or {}).get("label", lic.upper()),
            "author": m.get("user", {}).get("displayName", ""), "faces": m.get("faceCount"), "url": m.get("viewerUrl")}
     if not TOK:
         print("LIST", q, "|", m["name"], m.get("faceCount"), row["author"]); continue
