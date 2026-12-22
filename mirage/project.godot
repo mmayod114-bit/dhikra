@@ -31,4 +31,5 @@ shading/overrides/force_lambert_over_burley=true
 
 [editor_plugins]
 
+enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg", "res://addons/voxel_tools/plugin.cfg", "res://addons/effekseer/plugin.cfg", "res://addons/proton_scatter/plugin.cfg", "res://addons/spatial_gardener/plugin.cfg", "res://addons/simple_grass_textured/plugin.cfg", "res://addons/godot_heightmap_plugin/plugin.cfg")
 enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg", "res://addons/voxel_tools/plugin.cfg", "res://addons/effekseer/plugin.cfg")
