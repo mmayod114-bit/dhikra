@@ -1,0 +1,22 @@
+name: batch_fetch
+on:
+  workflow_dispatch:
+    inputs:
+      batches:
+        description: "houses market interior ruins caves nature (empty = all)"
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: batch_fetch
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          BATCHES: ${{ inputs.batches }}
+        run: python3 -u tools/batch_fetch.py $BATCHES
