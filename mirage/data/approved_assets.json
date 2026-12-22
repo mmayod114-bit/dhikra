@@ -22,17 +22,6 @@
   ]
  },
  {
-  "id": "rollershutter_window_01",
-  "title": "Rollershutter Window 01",
-  "category": "houses",
-  "license": "CC0",
-  "source": "polyhaven",
-  "sizeMB": 8.0,
-  "formats": [
-   "glTF"
-  ]
- },
- {
   "id": "wicker_basket_01",
   "title": "Wicker Basket 01",
   "category": "houses",
@@ -61,28 +50,6 @@
   "license": "CC0",
   "source": "polyhaven",
   "sizeMB": 8.9,
-  "formats": [
-   "glTF"
-  ]
- },
- {
-  "id": "rollershutter_window_02",
-  "title": "Rollershutter Window 02",
-  "category": "houses",
-  "license": "CC0",
-  "source": "polyhaven",
-  "sizeMB": 7.3,
-  "formats": [
-   "glTF"
-  ]
- },
- {
-  "id": "rollershutter_window_03",
-  "title": "Rollershutter Window 03",
-  "category": "houses",
-  "license": "CC0",
-  "source": "polyhaven",
-  "sizeMB": 8.0,
   "formats": [
    "glTF"
   ]
