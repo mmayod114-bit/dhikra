@@ -1,0 +1,30 @@
+========================================================================
+                      مشروع المنقِّب (mirage) - لائحة المصادر والاعتمادات
+========================================================================
+
+تلتزم اللعبة بالكامل بالترخيص المفتوح والصارم (CC0 / MIT / Apache 2.0 / Zlib)
+ودون أي استخدام لأي أسرار أو مواد محمية أو مخالفات شرعية.
+
+------------------------------------------------------------------------
+1. الأصول ثلاثية الأبعاد والخامات والأجواء (3D Assets, Textures & HDRIs):
+------------------------------------------------------------------------
+- Poly Haven (https://polyhaven.com): CC0 Textures, HDRIs, and 3D Props/Vegetation.
+- ambientCG (https://ambientcg.com): CC0 PBR Materials.
+- ShareTextures (https://sharetextures.com): CC0 Architecture Textures.
+- OpenTopography / Tangram Heightmapper: Open Heightmap Terrain Data.
+
+------------------------------------------------------------------------
+2. المحركات والإضافات المفتوحة المصدر المدمجة (Open Source Engine & Addons):
+------------------------------------------------------------------------
+- Redot Engine (Godot 4.5 Fork) - MIT License.
+- Godot Jolt Physics (godot-jolt) - MIT License.
+- Recast & Detour Navigation - Zlib License.
+- Terrain3D (TokisanGames/Terrain3D) - MIT License.
+- ProtonScatter (HungryProton/proton_scatter) - MIT License.
+- Spatial Gardener (dreadpon/godot_spatial_gardener) - MIT License.
+- SimpleGrassTextured (IcterusGames/SimpleGrassTextured) - MIT License.
+- HTerrain / Heightmap Plugin (Zylann/godot_heightmap_plugin) - MIT License.
+- Voxel Tools (Zylann/godot_voxel) - MIT License.
+- Effekseer Engine (EffekseerForGodot4) - MIT License (مع حظر المؤثرات الخرافية).
+
+========================================================================
