@@ -321,45 +321,6 @@
   ]
  },
  {
-  "id": "65cc5d4d9e454486a5d0b1aed09d0caf",
-  "title": "Merchant's Shop",
-  "category": "market",
-  "license": "CC-BY",
-  "source": "sketchfab",
-  "author": "KristinaBeresten",
-  "url": "https://sketchfab.com/3d-models/none-65cc5d4d9e454486a5d0b1aed09d0caf",
-  "sizeMB": 47.2,
-  "formats": [
-   "glTF"
-  ]
- },
- {
-  "id": "43246b1645584eada1409a2908b7ba09",
-  "title": "Roman Pottery workshop - free download",
-  "category": "market",
-  "license": "CC-BY",
-  "source": "sketchfab",
-  "author": "Andy Woodhead",
-  "url": "https://sketchfab.com/3d-models/none-43246b1645584eada1409a2908b7ba09",
-  "sizeMB": 29.1,
-  "formats": [
-   "glTF"
-  ]
- },
- {
-  "id": "f8d95e9ae0324e69b257a5e50adeca0e",
-  "title": "GREEK JAR",
-  "category": "market",
-  "license": "CC-BY",
-  "source": "sketchfab",
-  "author": "Davide Specchi",
-  "url": "https://sketchfab.com/3d-models/none-f8d95e9ae0324e69b257a5e50adeca0e",
-  "sizeMB": 1.8,
-  "formats": [
-   "glTF"
-  ]
- },
- {
   "id": "f07d6fe25b75453a81bb21d7bcf4bf9b",
   "title": "Metal / Ceramic Jars with floral gold",
   "category": "market",
@@ -469,19 +430,6 @@
   ]
  },
  {
-  "id": "105c85f4668245208fe71cac4861cf8c",
-  "title": "Ancient Ruins",
-  "category": "ruins",
-  "license": "CC-BY",
-  "source": "sketchfab",
-  "author": "Maksim Batyrev",
-  "url": "https://sketchfab.com/3d-models/none-105c85f4668245208fe71cac4861cf8c",
-  "sizeMB": 34.7,
-  "formats": [
-   "glTF"
-  ]
- },
- {
   "id": "c0ce836f20054484850866c7385b750c",
   "title": "Stylized Ancient Archway",
   "category": "ruins",
@@ -542,19 +490,6 @@
   "author": "BNArtCo",
   "url": "https://sketchfab.com/3d-models/none-7f47f2e514184f8ebeb30aea3dc86a2a",
   "sizeMB": 34.9,
-  "formats": [
-   "glTF"
-  ]
- },
- {
-  "id": "31f2e88017574702bb2c1c1e286dc747",
-  "title": "Free Modular Low Poly Dungeon Pack",
-  "category": "ruins",
-  "license": "CC-BY",
-  "source": "sketchfab",
-  "author": "RgsDev",
-  "url": "https://sketchfab.com/3d-models/none-31f2e88017574702bb2c1c1e286dc747",
-  "sizeMB": 0.6,
   "formats": [
    "glTF"
   ]
