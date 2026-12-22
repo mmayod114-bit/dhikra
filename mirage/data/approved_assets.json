@@ -1,0 +1,684 @@
+[
+ {
+  "id": "wooden_picnic_table",
+  "title": "Wooden Picnic Table",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 17.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "stone_fire_pit",
+  "title": "Stone Fire Pit",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 9.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rollershutter_window_01",
+  "title": "Rollershutter Window 01",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.0,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wicker_basket_01",
+  "title": "Wicker Basket 01",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_stool_01",
+  "title": "Wooden Stool 01",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 3.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "watering_can_metal_01",
+  "title": "Watering Can Metal 01",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rollershutter_window_02",
+  "title": "Rollershutter Window 02",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 7.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rollershutter_window_03",
+  "title": "Rollershutter Window 03",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.0,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "2563eceda94a4ff8b429c82ffda23fae",
+  "title": "Old russian house",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Yury Misiyuk",
+  "url": "https://sketchfab.com/3d-models/none-2563eceda94a4ff8b429c82ffda23fae",
+  "sizeMB": 29.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "d4a91430978f44498fb835bba5755123",
+  "title": "Abounded House 2.0",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "_NotyGuy_ (open for work)",
+  "url": "https://sketchfab.com/3d-models/none-d4a91430978f44498fb835bba5755123",
+  "sizeMB": 35.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "64f09376d1a44ffd8716d7cc5f28db9c",
+  "title": "Shanty | House | Building | Enterable",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "YadroGames",
+  "url": "https://sketchfab.com/3d-models/none-64f09376d1a44ffd8716d7cc5f28db9c",
+  "sizeMB": 59.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "f72b3723f2a34b6691455947fef598d6",
+  "title": "Old Building",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "YadroGames",
+  "url": "https://sketchfab.com/3d-models/none-f72b3723f2a34b6691455947fef598d6",
+  "sizeMB": 29.0,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "3eb9e3b600264e2f99100fc43619497e",
+  "title": "Medieval house | Generic Textures | Game ready",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "by__Rx",
+  "url": "https://sketchfab.com/3d-models/none-3eb9e3b600264e2f99100fc43619497e",
+  "sizeMB": 4.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "4ec56df1c24d422ea85d1cfbf21bbe8c",
+  "title": "Medieval house",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Young_Wizard",
+  "url": "https://sketchfab.com/3d-models/none-4ec56df1c24d422ea85d1cfbf21bbe8c",
+  "sizeMB": 8.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "cf179aa6dc0944f1974ce3f7812031a6",
+  "title": "Medieval House 3",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Animau3D",
+  "url": "https://sketchfab.com/3d-models/none-cf179aa6dc0944f1974ce3f7812031a6",
+  "sizeMB": 11.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "c50babb583374543b34f9cc2a122c243",
+  "title": "Desert House - Game Ready Building",
+  "category": "houses",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Webster3D",
+  "url": "https://sketchfab.com/3d-models/none-c50babb583374543b34f9cc2a122c243",
+  "sizeMB": 17.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "treasure_chest",
+  "title": "Treasure Chest",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 12.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_crate_01",
+  "title": "Wooden Crate 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_lantern_01",
+  "title": "Wooden Lantern 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 13.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_bucket_02",
+  "title": "Wooden Bucket 02",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "jug_01",
+  "title": "Jug 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 4.7,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_bucket_01",
+  "title": "Wooden Bucket 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_barrels_01",
+  "title": "Wooden Barrels 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 23.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_crate_02",
+  "title": "Wooden Crate 02",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 8.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wicker_basket_02",
+  "title": "Wicker Basket 02",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 10.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "tool_cart",
+  "title": "Tool Cart",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 9.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "cb20f7fb78f84347a1bb3b72403c9944",
+  "title": "Medieval Market Stall Asset 4/4",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Uğur Yakışık",
+  "url": "https://sketchfab.com/3d-models/none-cb20f7fb78f84347a1bb3b72403c9944",
+  "sizeMB": 46.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "62f298ff9a46473085bd9342f8276e51",
+  "title": "Medieval tent",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "rakutin",
+  "url": "https://sketchfab.com/3d-models/none-62f298ff9a46473085bd9342f8276e51",
+  "sizeMB": 32.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "5336687bb3014f64833f86c0ab3238d5",
+  "title": "Arabian market",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Jack Court-Chandler",
+  "url": "https://sketchfab.com/3d-models/none-5336687bb3014f64833f86c0ab3238d5",
+  "sizeMB": 13.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "841287177d964568b360109e70ed7a4b",
+  "title": "Medival Merchant Cart",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Loukey",
+  "url": "https://sketchfab.com/3d-models/none-841287177d964568b360109e70ed7a4b",
+  "sizeMB": 40.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "65cc5d4d9e454486a5d0b1aed09d0caf",
+  "title": "Merchant's Shop",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "KristinaBeresten",
+  "url": "https://sketchfab.com/3d-models/none-65cc5d4d9e454486a5d0b1aed09d0caf",
+  "sizeMB": 47.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "43246b1645584eada1409a2908b7ba09",
+  "title": "Roman Pottery workshop - free download",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Andy Woodhead",
+  "url": "https://sketchfab.com/3d-models/none-43246b1645584eada1409a2908b7ba09",
+  "sizeMB": 29.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "f8d95e9ae0324e69b257a5e50adeca0e",
+  "title": "GREEK JAR",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Davide Specchi",
+  "url": "https://sketchfab.com/3d-models/none-f8d95e9ae0324e69b257a5e50adeca0e",
+  "sizeMB": 1.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "f07d6fe25b75453a81bb21d7bcf4bf9b",
+  "title": "Metal / Ceramic Jars with floral gold",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "ferofluid",
+  "url": "https://sketchfab.com/3d-models/none-f07d6fe25b75453a81bb21d7bcf4bf9b",
+  "sizeMB": 4.7,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "5ae3c72285474862a89d69c2f2ad2246",
+  "title": "Crates And Barrels",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "SpatialNeglect",
+  "url": "https://sketchfab.com/3d-models/none-5ae3c72285474862a89d69c2f2ad2246",
+  "sizeMB": 56.0,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "e12fde1101b84b6da40056336a7b309d",
+  "title": "Wooden Crate",
+  "category": "market",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "YadroGames",
+  "url": "https://sketchfab.com/3d-models/none-e12fde1101b84b6da40056336a7b309d",
+  "sizeMB": 6.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_table_02",
+  "title": "Wooden Table 02",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 1.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "round_wooden_table_01",
+  "title": "Round Wooden Table 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 1.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "GothicCabinet_01",
+  "title": "Gothic Cabinet 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 1.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "e53a5ef2faf84edcaddf49d4d27f366c",
+  "title": "Old Wooden Table",
+  "category": "interior",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Coozy",
+  "url": "https://sketchfab.com/3d-models/none-e53a5ef2faf84edcaddf49d4d27f366c",
+  "sizeMB": 51.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "788cc9b477684951934ff8b1ebb978e1",
+  "title": "Warehouse Shelving Unit",
+  "category": "interior",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "jimbogies",
+  "url": "https://sketchfab.com/3d-models/none-788cc9b477684951934ff8b1ebb978e1",
+  "sizeMB": 9.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "stone_01",
+  "title": "Stone 01",
+  "category": "ruins",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 9.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "105c85f4668245208fe71cac4861cf8c",
+  "title": "Ancient Ruins",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Maksim Batyrev",
+  "url": "https://sketchfab.com/3d-models/none-105c85f4668245208fe71cac4861cf8c",
+  "sizeMB": 34.7,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "c0ce836f20054484850866c7385b750c",
+  "title": "Stylized Ancient Archway",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Vladyslav Yakovenko",
+  "url": "https://sketchfab.com/3d-models/none-c0ce836f20054484850866c7385b750c",
+  "sizeMB": 9.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "9665607354b245baa240387ad22f78b6",
+  "title": "Lowpoly Classical Archway",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Archiflux",
+  "url": "https://sketchfab.com/3d-models/none-9665607354b245baa240387ad22f78b6",
+  "sizeMB": 4.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "53227ffa850443d5ad7cbba531b4ab81",
+  "title": "Ruins on The Law, Scotland",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Mikhail Volkov",
+  "url": "https://sketchfab.com/3d-models/none-53227ffa850443d5ad7cbba531b4ab81",
+  "sizeMB": 12.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "2e87f00f53b447a58c87f4eee9801e0b",
+  "title": "Destroyed wall",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "ivan_aladin",
+  "url": "https://sketchfab.com/3d-models/none-2e87f00f53b447a58c87f4eee9801e0b",
+  "sizeMB": 18.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "7f47f2e514184f8ebeb30aea3dc86a2a",
+  "title": "Ruined wall05",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "BNArtCo",
+  "url": "https://sketchfab.com/3d-models/none-7f47f2e514184f8ebeb30aea3dc86a2a",
+  "sizeMB": 34.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "31f2e88017574702bb2c1c1e286dc747",
+  "title": "Free Modular Low Poly Dungeon Pack",
+  "category": "ruins",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "RgsDev",
+  "url": "https://sketchfab.com/3d-models/none-31f2e88017574702bb2c1c1e286dc747",
+  "sizeMB": 0.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "sand_rocks_small_01",
+  "title": "Sand Rocks Small 01",
+  "category": "caves",
+  "license": "CC0",
+  "source": "polyhaven",
+  "sizeMB": 22.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "50e57198f23a4fa6a9a265ee1da10d15",
+  "title": "Cave",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "michael_grodkowski",
+  "url": "https://sketchfab.com/3d-models/none-50e57198f23a4fa6a9a265ee1da10d15",
+  "sizeMB": 4.1,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "d4af744ae72d4eaa9dd9ddf8a8addfb0",
+  "title": "Tunnel",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Helsingr",
+  "url": "https://sketchfab.com/3d-models/none-d4af744ae72d4eaa9dd9ddf8a8addfb0",
+  "sizeMB": 46.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "9022ca0e48924aad96123389d5322a7d",
+  "title": "Tunnel Road",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "Low poly 3d Models",
+  "url": "https://sketchfab.com/3d-models/none-9022ca0e48924aad96123389d5322a7d",
+  "sizeMB": 2.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "f3e0a67b9ca243b09119177649f21e17",
+  "title": "Stone Pack",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "ashkan.fancy",
+  "url": "https://sketchfab.com/3d-models/none-f3e0a67b9ca243b09119177649f21e17",
+  "sizeMB": 35.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "ea4a511423bd4a1dab2fe32665edd67e",
+  "title": "Stone Entrance",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "DJMaesen",
+  "url": "https://sketchfab.com/3d-models/none-ea4a511423bd4a1dab2fe32665edd67e",
+  "sizeMB": 58.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "c17775043b0a485e844d5f7a2aacce24",
+  "title": "New Castle Door",
+  "category": "caves",
+  "license": "CC-BY",
+  "source": "sketchfab",
+  "author": "farooq.smurf",
+  "url": "https://sketchfab.com/3d-models/none-c17775043b0a485e844d5f7a2aacce24",
+  "sizeMB": 1.2,
+  "formats": [
+   "glTF"
+  ]
+ }
+]

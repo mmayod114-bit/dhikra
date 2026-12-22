@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Download approved assets (mirage/data/approved_assets.json) from release assets into mirage/assets/lib."""
+import json, os, subprocess, zipfile
+for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
+    tag, zname = ("assetssk", f"sk_{a['id']}.zip") if a["source"] == "sketchfab" else ("assetsph", f"{a['id']}.zip")
+    dst = f"mirage/assets/lib/{'sk' if a['source'] == 'sketchfab' else 'ph'}_{a['id']}"
+    if os.path.isdir(dst):
+        continue
+    r = subprocess.run(["gh", "release", "download", tag, "-p", zname, "-D", "/tmp/imp", "--clobber"])
+    if r.returncode:
+        print("MISSING", a["id"]); continue
+    with zipfile.ZipFile(f"/tmp/imp/{zname}") as z:
+        z.extractall(dst)
+    os.remove(f"/tmp/imp/{zname}")
+    print("IMPORTED", a["category"], a["title"])
