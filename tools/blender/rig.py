@@ -190,7 +190,7 @@ for s, side in (("L", -1), ("R", 1)):
     wheel(ax, "FWheel_" + s, 0.29, 0.15, side)
     base = node("Tool_" + s, body, (side * 0.33, 0.30, 0.50))  # ذراع أدوات مطوية على الظهر
     cyl(base, 0.05, 0.07, (0, 0, 0), STEEL, "x")
-    rod(base, (-side * 0.09, -0.03, 0), (0, 0, 0), 0.024, DARK)
+    rod(base, (-side * 0.32, -0.03, 0), (0, 0, 0), 0.024, DARK)
     box(base, (0.05, 0.065, 0.36), (0, 0, -0.18), DARK)
     box(base, (0.058, 0.074, 0.16), (0, 0, -0.17), PAINT)
     rod(base, (0, 0.055, -0.04), (0, 0.055, -0.30), 0.012)
@@ -266,7 +266,8 @@ pose("Body", -1.45)
 pose("Mast", 1.45)
 for s, side in (("L", -1), ("R", 1)):
     pose("FArm_" + s, 1.15, side * 0.12)
-    pose("Tool_" + s, 2.55)
-    pose("Fore_" + s, -0.95)
+    pose("Tool_" + s, -1.2)
+    pose("Fore_" + s, 2.2)
+    bpy.data.objects["Tool_" + s].location.x = side * 0.62
 shot("robot.png", (2.2, 1.6, 2.9), (0, 0.85, -0.25))
 shot("robot_side.png", (3.6, 1.1, -0.3), (0, 0.85, -0.3))

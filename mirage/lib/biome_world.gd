@@ -439,6 +439,12 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
+float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 vec3 two(sampler2D t, vec2 uv) {
 	return mix(texture(t, uv).rgb, texture(t, uv * 0.173 + vec2(0.37, 0.61)).rgb, 0.42);
 }
@@ -458,7 +464,18 @@ void fragment() {
 	vec3 m = mix(two(t_mud, uv), two(t_gravel, uv * 1.1), smoothstep(0.3, 0.7, lush.y));
 	vec4 w = pow(max(splat, vec4(0.0001)), vec4(2.2));
 	w /= (w.x + w.y + w.z + w.w);
+	// رقع تراب وحصى داخل العشب بحواف متكسّرة
+	float n1 = vn(wpos.xz * 0.055), n2 = vn(wpos.xz * 0.21), n3 = vn(wpos.xz * 1.3);
+	vec3 soil = mix(two(t_mud, uv * 1.7) * vec3(1.25, 1.05, 0.85), two(t_gravel, uv * 1.6), smoothstep(0.35, 0.65, n2));
+	g = mix(g, soil, smoothstep(0.54, 0.72, n1 * 0.62 + n2 * 0.28 + n3 * 0.18));
+	g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.16) * (0.82 + 0.34 * vn(wpos.xz * 0.013));
 	vec3 col = g * w.x + r * w.y + s * w.z + m * w.w;
+	// بروز دقيق من إضاءة الخامة نفسها
+	float bh = dot(col, vec3(0.333)) * 0.22 * (1.0 - smoothstep(20.0, 70.0, length(VERTEX)));
+	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+	vec3 r1x = cross(dpy, NORMAL), r2x = cross(NORMAL, dpx);
+	float det = dot(dpx, r1x);
+	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(bh) * r1x + dFdy(bh) * r2x));
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.8, w.y);
 	SPECULAR = 0.2;
@@ -480,17 +497,19 @@ static func _grass_mesh() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var nr := PackedVector3Array()
-	for k in range(3):
-		var a := k * PI / 3.0
+	var idx := PackedInt32Array()
+	for k in range(9):
+		var a := k * 2.4
 		var d := Vector3(cos(a), 0, sin(a))
-		var bend := Vector3(-d.z, 0, d.x) * 0.06
-		v.append_array([-d * 0.07, d * 0.07, bend + Vector3(0, 0.34, 0) - d * 0.035, bend + Vector3(0, 0.34, 0) + d * 0.035, bend * 2.0 + Vector3(0, 0.62, 0)])
-		uv.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.55), Vector2(1, 0.55), Vector2(0.5, 1)])
+		var side := Vector3(-d.z, 0, d.x)
+		var o := d * (0.02 + 0.016 * k)
+		var ht := 0.20 + 0.028 * ((k * 5) % 9)
+		var bend := d * ht * 0.45
+		var b := v.size()
+		v.append_array([o - side * 0.016, o + side * 0.016, o + bend * 0.3 + Vector3(0, ht * 0.62, 0) - side * 0.009, o + bend * 0.3 + Vector3(0, ht * 0.62, 0) + side * 0.009, o + bend + Vector3(0, ht, 0)])
+		uv.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.6), Vector2(1, 0.6), Vector2(0.5, 1)])
 		for q in range(5):
 			nr.append(Vector3.UP)
-	var idx := PackedInt32Array()
-	for k in range(3):
-		var b := k * 5
 		idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -516,7 +535,7 @@ void vertex() {
 }
 void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ALBEDO = COLOR.rgb * mix(0.42, 1.0, UV.y);
+	ALBEDO = COLOR.rgb * mix(0.72, 1.12, UV.y);
 	ROUGHNESS = 1.0;
 }
 """

@@ -322,6 +322,7 @@ func _btns() -> Dictionary:
 		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
+		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
 		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
 		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
 		"left":  [Vector2(70,  s.y - 120), 35.0, "◀"],
@@ -418,6 +419,8 @@ func _press(k: String) -> void:
 		tps = not tps
 	elif k == "dash":
 		_dash()
+	elif k == "mode" and not climbing:
+		(mech as MechRig).toggle()
 	elif k == "grap":
 		_grapple()
 	elif k == "ctx":
@@ -521,6 +524,7 @@ func _input(ev: InputEvent) -> void:
 		var k := (ev as InputEventKey).keycode
 		if k == KEY_SPACE: _press("jump")
 		elif k == KEY_V: _press("view")
+		elif k == KEY_T: _press("mode")
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
 		elif k == KEY_E: _press("ctx")
@@ -663,7 +667,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		var hv := Vector2(pl.velocity.x, pl.velocity.z)
 		var onf := pl.is_on_floor()
-		var tgt := Vector2(dir.x, dir.z) * SPD * clampf(iv.length() * 1.15, 0.0, 1.0)
+		var tgt := Vector2(dir.x, dir.z) * SPD * (1.0 if (mech as MechRig).robot else 1.7) * clampf(iv.length() * 1.15, 0.0, 1.0)
 		var rate := 0.0
 		if onf:
 			rate = 9.0 if tgt.length() > 0.1 else 14.0
