@@ -8,7 +8,7 @@ spec = importlib.util.spec_from_file_location("bf", os.path.join(os.path.dirname
 src = open(spec.origin, encoding="utf-8").read().rsplit("\nmain()", 1)[0]  # reuse helpers without running its main
 bf = importlib.util.module_from_spec(spec); exec(compile(src, spec.origin, "exec"), bf.__dict__)
 
-TARGET, BATCH, PER_RELEASE, MINUTES, MAX_MB, PER_QUERY = 1600, 100, 950, 150, 60, 25
+TARGET, BATCH, PER_RELEASE, MINUTES, MAX_MB, PER_QUERY = 9500, 100, 950, 150, 60, 150
 TEX_RX = r"wood|bark|plank|brick|plaster|sand|ground|rock|stone|soil|mud|gravel|grass|forest|leaf|moss|roof|tile|metal|concrete|wall|floor|fabric|cobble"
 QUERIES = ["palm tree", "olive tree", "tree", "dead tree", "tree stump", "wooden log", "bush", "shrub", "grass clump", "cactus", "succulent", "flower plant",
  "reeds", "vine plant", "desert plant", "hand tools", "old tools", "blacksmith tools", "farming tools", "carpentry tools", "workbench", "anvil", "shovel",
@@ -129,10 +129,33 @@ def sketchfab():
                 time.sleep(3)
     return True
 
+def ambientcg():
+    off = 0
+    while total() < TARGET:
+        if over(): return False
+        page = json.load(bf.get("https://ambientcg.com/api/v2/full_json?" + urllib.parse.urlencode(
+            {"type": "Material", "limit": 100, "offset": off, "sort": "Popular", "include": "downloadData,tagData"})))
+        items = page.get("foundAssets", [])
+        if not items: return True
+        off += len(items)
+        for a in items:
+            if over(): return False
+            k = a["assetId"]; zname = f"acg_{k}.zip"
+            if zname in have or bf.BAN.search(k + " " + " ".join(a.get("tags", []))): continue
+            try:
+                dls = a["downloadFolders"]["default"]["downloadFiletypeCategories"]["zip"]["downloads"]
+                d = next(x for x in dls if x["attribute"] == "1K-JPG")
+                path = f"out/{zname}"
+                with open(path, "wb") as fh: fh.write(bf.get(d.get("downloadLink") or d["fullDownloadPath"]).read())
+                put(path, {"id": k, "title": k, "category": "textures", "license": "CC0", "source": "ambientcg"})
+            except Exception as e:
+                print("FAIL acg", k, str(e)[:80])
+    return True
+
 os.makedirs("out", exist_ok=True)
 done = False
 try:
-    a = polyhaven("models"); b = a and polyhaven("textures"); c = b and sketchfab()
+    a = polyhaven("models"); b = a and polyhaven("textures") and ambientcg(); c = b and sketchfab()
     done = bool(c) or total() >= TARGET
 except bf.Limited:
     print("RATE_LIMITED: next scheduled run resumes")
