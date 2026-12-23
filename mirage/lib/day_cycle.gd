@@ -99,7 +99,7 @@ func _apply() -> void:
 	sun.light_color = (s[0] as Color) * (float(s[1]) * dim)
 	sun.shadow_opacity = 1.0 - cloud * 0.6
 	env.background_energy_multiplier = float(s[2]) * (1.0 - cloud * 0.35)
-	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25)
+	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25) * (1.0 if is_day else 2.5)
 	# ضباب: لا نلمسه إن كانت عاصفة رملية (كثافة عالية) تتحكّم به
 	if env.fog_density < 0.004:
 		env.fog_enabled = true

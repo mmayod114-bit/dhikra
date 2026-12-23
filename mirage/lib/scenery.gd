@@ -21,7 +21,9 @@ varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec2 wave(vec2 p, vec2 d, float f, float s) { return d * f * cos(dot(p, d) * f + TIME * s); }
 void fragment() {
-	vec2 g = wave(wp.xz, vec2(0.8, 0.6), 0.9, 1.3) * 0.06 + wave(wp.xz, vec2(-0.5, 0.87), 1.7, 1.9) * 0.035 + wave(wp.xz, vec2(0.2, -0.98), 3.3, 2.7) * 0.018;
+	vec2 q = wp.xz + vec2(sin(wp.z * 0.23 + TIME * 0.4) + sin(wp.x * 0.11), cos(wp.x * 0.19 - TIME * 0.3) + cos(wp.z * 0.07)) * 1.7;
+	float far = 1.0 - smoothstep(35.0, 160.0, length(VERTEX));
+	vec2 g = (wave(q, vec2(0.8, 0.6), 0.9, 1.3) * 0.03 + wave(q, vec2(-0.5, 0.87), 1.7, 1.9) * 0.02 + wave(q, vec2(0.2, -0.98), 3.3, 2.7) * 0.012) * far;
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
