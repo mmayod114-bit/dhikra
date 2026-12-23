@@ -1,0 +1,17 @@
+name: blender-rig
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy >/dev/null
+      - run: mkdir -p out && blender -b --python-exit-code 1 -P tools/blender/rig.py -- "$PWD/out"
+      - name: publish to branch rig-build
+        run: |
+          cd out && git init -q && git checkout -qb rig-build && git add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm rig
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" rig-build

@@ -1,0 +1,272 @@
+# آلة/مركبة قابلة للتحول: بلا رأس ولا وجه. الإحداثيات هنا بنظام المحرك (Y لأعلى، المقدمة +Z).
+import bpy, bmesh, math, sys
+from mathutils import Vector
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def B(p):
+    return Vector((p[0], -p[2], p[1]))
+
+def mat(n, c, metal, rough, emit=0.0):
+    m = bpy.data.materials.new(n)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*c, 1)
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    if emit:
+        k = "Emission Color" if "Emission Color" in b.inputs else "Emission"
+        b.inputs[k].default_value = (*c, 1)
+        b.inputs["Emission Strength"].default_value = emit
+    return m
+
+PAINT = mat("paint", (0.62, 0.33, 0.03), 0.35, 0.38)
+DARK = mat("gunmetal", (0.025, 0.028, 0.034), 0.8, 0.38)
+STEEL = mat("steel", (0.33, 0.35, 0.38), 0.95, 0.26)
+COPPER = mat("copper", (0.48, 0.19, 0.07), 0.95, 0.3)
+RUBBER = mat("rubber", (0.008, 0.008, 0.009), 0.0, 0.85)
+HAZ = mat("hazard", (0.75, 0.09, 0.01), 0.2, 0.45)
+LAMP = mat("lamp", (0.85, 0.92, 1.0), 0, 0.2, 4.0)
+LED = mat("led", (0.02, 0.8, 0.4), 0, 0.2, 3.0)
+
+def node(name, parent, pos):
+    o = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(o)
+    o.parent = parent
+    o.location = B(pos)
+    return o
+
+def obj(parent, pos, bm, m, bevel=0.008):
+    me = bpy.data.meshes.new("m")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(m)
+    o = bpy.data.objects.new("g", me)
+    bpy.context.collection.objects.link(o)
+    o.parent = parent
+    o.location = B(pos)
+    if bevel:
+        md = o.modifiers.new("bv", "BEVEL")
+        md.width = bevel
+        md.segments = 2
+        md.limit_method = "ANGLE"
+        for p in me.polygons:
+            p.use_smooth = True
+        if hasattr(me, "use_auto_smooth"):
+            me.use_auto_smooth = True
+            me.auto_smooth_angle = 0.6
+        elif hasattr(me, "set_sharp_from_angle"):
+            me.set_sharp_from_angle(angle=0.6)
+    return o
+
+def box(p, size, pos, m=PAINT, bevel=0.012, rx=0.0, taper=1.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        v.co.x *= size[0]
+        v.co.y *= size[2]
+        v.co.z *= size[1]
+        if v.co.y < 0:  # الطرف الأمامي أنحف
+            v.co.x *= taper
+            v.co.z *= taper
+    o = obj(p, pos, bm, m, min(bevel, min(size) * 0.3))
+    o.rotation_euler = (rx, 0, 0)
+    return o
+
+def cyl(p, r, h, pos, m=STEEL, axis="y", seg=28, bevel=0.006):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h)
+    o = obj(p, pos, bm, m, min(bevel, r * 0.25, h * 0.25))
+    o.rotation_euler = {"y": (0, 0, 0), "x": (0, math.pi / 2, 0), "z": (math.pi / 2, 0, 0)}[axis]
+    return o
+
+def rod(p, a, b, r, m=STEEL):
+    va, vb = B(a), B(b)
+    d = vb - va
+    o = cyl(p, r, d.length, (0, 0, 0), m, "y", 14)
+    o.location = (va + vb) / 2
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = d.to_track_quat("Z", "Y")
+    return o
+
+def ring(p, R, r, pos, m):  # حلقة محورها X
+    vs, fs, A, C = [], [], 40, 8
+    for i in range(A):
+        a = math.tau * i / A
+        for j in range(C):
+            c = math.tau * j / C
+            rr = R + r * math.cos(c)
+            vs.append(B((r * math.sin(c), rr * math.cos(a), rr * math.sin(a))))
+    for i in range(A):
+        for j in range(C):
+            a, b = i * C + j, ((i + 1) % A) * C + j
+            fs.append((a, b, ((i + 1) % A) * C + (j + 1) % C, i * C + (j + 1) % C))
+    bm = bmesh.new()
+    V = [bm.verts.new(v) for v in vs]
+    for f in fs:
+        bm.faces.new([V[k] for k in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(p, pos, bm, m, 0)
+    for q in o.data.polygons:
+        q.use_smooth = True
+    return o
+
+def wheel(parent, name, r, w, side):
+    s = node(name, parent, (0, 0, 0))
+    cyl(s, r * 0.91, w * 0.94, (0, 0, 0), RUBBER, "x", 44, 0.02)
+    for x in (-w * 0.43, w * 0.43):
+        ring(s, r * 0.80, r * 0.12, (x, 0, 0), RUBBER)
+        ring(s, r * 0.60, r * 0.045, (x * 1.06, 0, 0), STEEL)
+    for i in range(26):  # مداس متعرج
+        for half, off in ((-1, 0.0), (1, 0.5)):
+            a = math.tau * (i + off) / 26
+            box(s, (w * 0.54, r * 0.10, r * 0.13), (half * w * 0.25, math.cos(a) * r * 0.94, math.sin(a) * r * 0.94), RUBBER, 0.006, rx=a)
+    cyl(s, r * 0.58, w * 0.98, (0, 0, 0), DARK, "x", 40)
+    f = side * w * 0.52
+    for i in range(6):
+        a = math.tau * i / 6
+        box(s, (0.022, r * 0.42, r * 0.11), (f, math.cos(a) * r * 0.34, math.sin(a) * r * 0.34), PAINT, 0.006, rx=a)
+        cyl(s, r * 0.05, 0.03, (f * 1.03, math.cos(a + 0.52) * r * 0.44, math.sin(a + 0.52) * r * 0.44), STEEL, "x", 8)
+    cyl(s, r * 0.20, w * 1.16, (0, 0, 0), STEEL, "x", 24)
+    cyl(s, r * 0.09, w * 1.28, (0, 0, 0), COPPER, "x", 6)
+
+root = node("Rig", None, (0, 0, 0))
+body = node("Body", root, (0, 0.30, -0.45))  # محور العجلتين الخلفيتين
+# الهيكل
+box(body, (0.46, 0.16, 1.02), (0, 0.05, 0.45), DARK, 0.03)
+box(body, (0.52, 0.17, 0.52), (0, 0.20, 0.34), PAINT, 0.045)
+box(body, (0.50, 0.11, 0.34), (0, 0.17, 0.78), PAINT, 0.035, rx=-0.28, taper=0.82)
+box(body, (0.40, 0.05, 0.86), (0, -0.05, 0.48), PAINT, 0.02)  # درع سفلي يصير الواجهة عند الوقوف
+box(body, (0.24, 0.035, 0.36), (0, -0.085, 0.42), DARK)
+for i in range(7):
+    box(body, (0.18, 0.018, 0.022), (0, -0.108, 0.28 + i * 0.047), STEEL, 0.004)
+box(body, (0.30, 0.03, 0.10), (0, -0.08, 0.80), HAZ, 0.008)
+for x in (-0.245, 0.245):
+    box(body, (0.035, 0.10, 0.90), (x, 0.06, 0.45), STEEL, 0.008)
+    for i in range(7):
+        cyl(body, 0.014, 0.016, (x * 1.09, 0.06, 0.06 + i * 0.13), STEEL, "x", 8)
+    rod(body, (x * 0.92, 0.36, 0.05), (x * 0.92, 0.36, 0.55), 0.017)
+    rod(body, (x * 0.92, 0.36, 0.55), (x * 0.92, 0.25, 0.68), 0.017)
+    rod(body, (x * 0.92, 0.27, 0.06), (x * 0.92, 0.36, 0.05), 0.017)
+    rod(body, (x * 0.8, 0.02, 0.0), (x * 0.8, 0.12, 0.34), 0.012, COPPER)
+for i in range(8):
+    box(body, (0.30, 0.014, 0.022), (0, 0.292, 0.14 + i * 0.038), DARK, 0.004)
+for x in (-0.11, 0.11):
+    cyl(body, 0.082, 0.30, (x, 0.19, -0.02), COPPER, "z")
+    for z in (-0.14, -0.02, 0.10):
+        cyl(body, 0.089, 0.022, (x, 0.19, z), DARK, "z")
+cyl(body, 0.055, 0.80, (0, 0, 0), STEEL, "x")  # المحور
+# المقدمة: ونش وشريط إضاءة غير متناظر
+cyl(body, 0.062, 0.24, (-0.06, 0.04, 1.00), DARK, "x")
+for i in range(9):
+    cyl(body, 0.070, 0.012, (-0.15 + i * 0.022, 0.04, 1.00), STEEL, "x")
+box(body, (0.42, 0.05, 0.06), (0, 0.13, 0.98), DARK)
+box(body, (0.19, 0.028, 0.012), (-0.08, 0.13, 1.012), LAMP, 0.004)
+for x in (0.09, 0.135, 0.18):
+    box(body, (0.026, 0.026, 0.012), (x, 0.13, 1.012), LAMP, 0.004)
+rod(body, (-0.06, 0.04, 1.06), (-0.06, -0.04, 1.08), 0.012)
+# صاري الاستشعار
+mast = node("Mast", body, (-0.13, 0.29, 0.52))
+cyl(mast, 0.05, 0.05, (0, 0.02, 0), DARK)
+cyl(mast, 0.02, 0.17, (0, 0.12, 0))
+dish = node("Scan", mast, (0, 0.22, 0))
+box(dish, (0.20, 0.035, 0.07), (0, 0, 0), DARK)
+box(dish, (0.21, 0.008, 0.04), (0, 0.022, 0), STEEL, 0.002)
+box(dish, (0.03, 0.02, 0.01), (0.07, 0, 0.038), LED, 0.003)
+rod(body, (0.17, 0.28, 0.08), (0.17, 0.60, 0.04), 0.006, DARK)
+for s, side in (("L", -1), ("R", 1)):
+    hub = node("RHub_" + s, body, (side * 0.43, 0, 0))  # عجلة خلفية على نابض
+    box(hub, (0.04, 0.09, 0.17), (-side * 0.10, 0.01, 0.04), DARK)
+    for i in range(9):
+        cyl(hub, 0.042, 0.012, (-side * 0.11, 0.06 + i * 0.022, 0.12), COPPER)
+    cyl(hub, 0.02, 0.24, (-side * 0.11, 0.15, 0.12))
+    wheel(hub, "RWheel_" + s, 0.30, 0.17, side)
+    fa = node("FArm_" + s, body, (side * 0.30, 0.07, 0.66))  # ذراع العجلة الأمامية
+    cyl(fa, 0.075, 0.09, (0, 0, 0), STEEL, "x")
+    cyl(fa, 0.035, 0.11, (0, 0, 0), COPPER, "x", 8)
+    box(fa, (0.06, 0.09, 0.34), (side * 0.05, -0.035, 0.14), PAINT, rx=0.22)
+    rod(fa, (side * 0.02, 0.07, 0.03), (side * 0.05, -0.02, 0.24), 0.022, DARK)
+    ax = node("FAxle_" + s, fa, (side * 0.15, -0.07, 0.30))
+    rod(ax, (-side * 0.11, 0, 0), (0, 0, 0), 0.032)
+    wheel(ax, "FWheel_" + s, 0.29, 0.15, side)
+    base = node("Tool_" + s, body, (side * 0.33, 0.30, 0.50))  # ذراع أدوات مطوية على الظهر
+    cyl(base, 0.05, 0.07, (0, 0, 0), STEEL, "x")
+    rod(base, (-side * 0.09, -0.03, 0), (0, 0, 0), 0.024, DARK)
+    box(base, (0.05, 0.065, 0.36), (0, 0, -0.18), DARK)
+    box(base, (0.058, 0.074, 0.16), (0, 0, -0.17), PAINT)
+    rod(base, (0, 0.055, -0.04), (0, 0.055, -0.30), 0.012)
+    fore = node("Fore_" + s, base, (side * 0.055, 0, -0.36))
+    cyl(fore, 0.042, 0.06, (0, 0, 0), COPPER, "x")
+    box(fore, (0.042, 0.052, 0.30), (0, 0, 0.16), PAINT)
+    rod(fore, (0, -0.04, 0.03), (0, -0.04, 0.27), 0.009)
+    tip = node("Tip_" + s, fore, (0, 0, 0.33))
+    if side > 0:  # مثقاب ومنشار قرصي
+        cyl(tip, 0.048, 0.09, (0, 0, 0), DARK, "z")
+        dr = node("Drill", tip, (0, 0, 0.05))
+        cyl(dr, 0.036, 0.04, (0, 0, 0.02), STEEL, "z")
+        cyl(dr, 0.022, 0.16, (0, 0, 0.12), COPPER, "z", 20, 0.002)
+        for i in range(14):
+            a = i * 1.35
+            rr = 0.030 * (1 - i / 16)
+            box(dr, (0.016, 0.008, 0.012), (math.cos(a) * rr, math.sin(a) * rr, 0.05 + i * 0.01), STEEL, 0.002)
+        sw = node("Saw", fore, (0.045, 0, 0.20))
+        cyl(sw, 0.085, 0.008, (0, 0, 0), STEEL, "x", 40, 0.001)
+        for i in range(24):
+            a = math.tau * i / 24
+            box(sw, (0.008, 0.018, 0.012), (0, math.cos(a) * 0.09, math.sin(a) * 0.09), STEEL, 0.001, rx=a + 0.4)
+        cyl(sw, 0.022, 0.026, (0, 0, 0), HAZ, "x")
+    else:  # كماشة ثلاثية ومشعل لحام
+        cyl(tip, 0.05, 0.05, (0, 0, 0), STEEL, "z")
+        for i in range(3):
+            a = math.tau * i / 3 + 0.3
+            c, sn = math.cos(a), math.sin(a)
+            rod(tip, (c * 0.03, sn * 0.03, 0.02), (c * 0.078, sn * 0.078, 0.10), 0.012, DARK)
+            rod(tip, (c * 0.078, sn * 0.078, 0.10), (c * 0.030, sn * 0.030, 0.17), 0.009)
+        rod(fore, (-0.045, 0, 0.10), (-0.045, 0, 0.34), 0.013, COPPER)
+        cyl(fore, 0.008, 0.02, (-0.045, 0, 0.35), LED, "z")
+
+out = sys.argv[sys.argv.index("--") + 1]
+bpy.ops.export_scene.gltf(filepath=out + "/rig.glb", export_format="GLB", export_apply=True, export_yup=True)
+
+# معاينة بالوضعين
+def pose(n, x, z=0.0):
+    o = bpy.data.objects[n]
+    o.rotation_mode = "XYZ"
+    o.rotation_euler = (x, -z, 0)
+
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+sc.cycles.samples = 40
+sc.cycles.use_denoising = False
+sc.render.resolution_x, sc.render.resolution_y = 900, 700
+w = bpy.data.worlds.new("w")
+sc.world = w
+w.use_nodes = True
+w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.42, 0.52, 1)
+bm = bmesh.new()
+bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=8)
+obj(None, (0, -0.015, 0), bm, mat("floor", (0.19, 0.15, 0.10), 0, 0.9), 0)
+sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN"))
+sc.collection.objects.link(sun)
+sun.data.energy = 3.5
+sun.rotation_euler = (0.8, 0.5, 0.3)
+cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+sc.collection.objects.link(cam)
+sc.camera = cam
+cam.data.lens = 55
+
+def shot(name, eye, at):
+    cam.location = B(eye)
+    cam.rotation_euler = (B(at) - B(eye)).to_track_quat("-Z", "Y").to_euler()
+    sc.render.filepath = out + "/" + name
+    bpy.ops.render.render(write_still=True)
+
+shot("vehicle.png", (2.3, 1.5, 2.3), (0, 0.35, 0.05))
+# وضع الآلة الواقفة (نفس قيم mech_rig.gd)
+pose("Body", -1.45)
+pose("Mast", 1.45)
+for s, side in (("L", -1), ("R", 1)):
+    pose("FArm_" + s, 1.15, side * 0.12)
+    pose("Tool_" + s, 2.55)
+    pose("Fore_" + s, -0.95)
+shot("robot.png", (2.2, 1.6, 2.9), (0, 0.85, -0.25))
+shot("robot_side.png", (3.6, 1.1, -0.3), (0, 0.85, -0.3))
