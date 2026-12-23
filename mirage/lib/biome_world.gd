@@ -467,8 +467,8 @@ void fragment() {
 	// رقع تراب وحصى داخل العشب بحواف متكسّرة
 	float n1 = vn(wpos.xz * 0.055), n2 = vn(wpos.xz * 0.21), n3 = vn(wpos.xz * 1.3);
 	vec3 soil = mix(two(t_mud, uv * 1.7) * vec3(1.25, 1.05, 0.85), two(t_gravel, uv * 1.6), smoothstep(0.35, 0.65, n2));
-	g = mix(g, soil, smoothstep(0.54, 0.72, n1 * 0.62 + n2 * 0.28 + n3 * 0.18));
-	g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.16) * (0.82 + 0.34 * vn(wpos.xz * 0.013));
+	g = mix(g, soil, smoothstep(0.44, 0.6, n1 * 0.62 + n2 * 0.28 + n3 * 0.18));
+	g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.34) * vec3(0.84, 0.82, 0.78) * (0.7 + 0.5 * vn(wpos.xz * 0.045));
 	vec3 col = g * w.x + r * w.y + s * w.z + m * w.w;
 	// بروز دقيق من إضاءة الخامة نفسها
 	float bh = dot(col, vec3(0.333)) * 0.22 * (1.0 - smoothstep(20.0, 70.0, length(VERTEX)));
