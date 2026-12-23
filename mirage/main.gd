@@ -9,8 +9,8 @@ const SC := 0.6
 var pl: CharacterBody3D
 var mech: Node3D
 var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
-const MECH_H := 1.75
-const MECH_W := 0.8
+const MECH_H := 1.2
+const MECH_LEN := 2.0
 var cam: Camera3D
 var yaw := 0.0
 var pitch := -0.2
@@ -274,7 +274,7 @@ func _player(sp: Vector3) -> void:
 	pl.position = sp + Vector3(0, 0.3, 0)
 	var cs := CollisionShape3D.new()
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.35
+	sh.radius = 0.55
 	sh.height = MECH_H
 	cs.shape = sh
 	cs.position.y = MECH_H * 0.5
@@ -282,17 +282,17 @@ func _player(sp: Vector3) -> void:
 	pl.floor_snap_length = 0.35
 	var ps = load("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") if ResourceLoader.exists("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") else load("res://assets/player_mech.glb")
 	mech = ps.instantiate()
-	# طول إنسان، وعرض لا يتجاوز MECH_W
+	# بحجم شخص: طولها لا يتجاوز MECH_LEN
 	var bb := AABB()
 	var parts := Settlement._parts(ps)
 	for i in parts.size():
 		var box: AABB = (parts[i][2] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
 		bb = box if i == 0 else bb.merge(box)
 	if bb.size.y > 0.01:
-		var sy := MECH_H / bb.size.y
-		var sw := minf(sy, MECH_W / maxf(maxf(bb.size.x, bb.size.z), 0.01))
-		mech_sc = Vector3(sw, sy, sw)
-		mech.position.y = -bb.position.y * sy
+		# مقياس موحّد: لا ضغط للعجلات
+		var k := minf(1.75 / bb.size.y, MECH_LEN / maxf(maxf(bb.size.x, bb.size.z), 0.01))
+		mech_sc = Vector3.ONE * k
+		mech.position.y = -bb.position.y * k
 	mech.scale = mech_sc
 	pl.add_child(mech)
 	for a in mech.find_children("*", "AnimationPlayer", true, false):
