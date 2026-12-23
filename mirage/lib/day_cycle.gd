@@ -38,6 +38,11 @@ const KEYS := [
 func setup(we: WorldEnvironment, s: DirectionalLight3D) -> void:
 	env = we.environment
 	sun = s
+	# توهّج ناعم للأضواء والماء
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.0
 	_apply()
 
 func set_time(h: float) -> void:
@@ -87,6 +92,8 @@ func _apply() -> void:
 	var is_day := hour > 5.6 and hour < 18.8
 	var elev := lerpf(8.0, 62.0, sin(day_t * PI)) if is_day else 32.0
 	var az := lerpf(-100.0, 100.0, day_t) if is_day else 40.0
+	if is_inside_tree():
+		get_tree().call_group("night_lights", "set_visible", not is_day)
 	sun.rotation = Vector3(deg_to_rad(-elev), deg_to_rad(az), 0.0)
 	var dim := 1.0 - cloud * 0.55
 	sun.light_color = (s[0] as Color) * (float(s[1]) * dim)

@@ -9,7 +9,7 @@ const SC := 0.6
 var pl: CharacterBody3D
 var mech: Node3D
 var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
-const MECH_H := 1.75
+const MECH_H := 1.2
 var cam: Camera3D
 var yaw := 0.0
 var pitch := -0.2
@@ -273,7 +273,7 @@ func _player(sp: Vector3) -> void:
 	pl.position = sp + Vector3(0, 0.3, 0)
 	var cs := CollisionShape3D.new()
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.4
+	sh.radius = 0.5
 	sh.height = MECH_H
 	cs.shape = sh
 	cs.position.y = MECH_H * 0.5
@@ -893,7 +893,7 @@ func _shot(name: String) -> void:
 
 func _free_near(p: Vector3, rmax := 5.0) -> Vector3:
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.4
+	sh.radius = 0.5
 	sh.height = MECH_H
 	var space := get_world_3d().direct_space_state
 	for r in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]:

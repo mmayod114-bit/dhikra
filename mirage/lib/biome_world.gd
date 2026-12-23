@@ -160,7 +160,7 @@ static func _pit(x: float, z: float) -> float:
 static func height(x: float, z: float) -> float:
 	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
 	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
-	return _height0(x, z) + (_pit(x, z) if not _pits.is_empty() else 0.0) * smoothstep(60.0, 200.0, sqrt(dx * dx + dz * dz))
+	return Scenery.carve(x, z, _height0(x, z), _rect.get_center()) + (_pit(x, z) if not _pits.is_empty() else 0.0) * smoothstep(60.0, 200.0, sqrt(dx * dx + dz * dz))
 
 static func _height0(x: float, z: float) -> float:
 	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
@@ -690,17 +690,10 @@ static func _trees_rocks(host: Node3D, center: Vector2, rng: RandomNumberGenerat
 static func _water(host: Node3D, c: Vector2) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(N * CELL, N * CELL)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.08, 0.30, 0.34, 0.78)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.04
-	m.metallic = 0.1
-	m.metallic_specular = 0.9
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
 	mi.name = "WorldWater"
 	mi.mesh = pm
-	mi.material_override = m
+	mi.material_override = Scenery.water_material()
 	mi.position = Vector3(c.x, WL, c.y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mi)
@@ -806,6 +799,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	if not OS.has_environment("WORLD_NONE"):
 		stats["landmarks"] = _landmarks(host, c, rng)
 		stats["town"] = Settlement.build(host, c + Vector2(110, 115))
+		stats["lamps"] = Scenery.lamps(host, c + Vector2(110, 115))
 	_bake_nav(host, mesh, c)
 	print("BIOME ", stats)
 	return stats

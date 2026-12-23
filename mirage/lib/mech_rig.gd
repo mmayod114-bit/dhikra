@@ -1,97 +1,84 @@
 class_name MechRig
 extends Node3D
-## الآلة الرئيسة: هيكل قائم بطول إنسان، بلا رأس ولا وجه. عجلتان في الأسفل وعجلتان عند طرفي الذراعين.
+## الآلة الرئيسة: زاحفة بحجم شخص لا تشبه الإنسان. عجلتان خلفيتان وعجلتان على ذراعي رافعة أماميتين.
 ## المقدمة +Z، وأسفل العجلتين عند y = 0.
 
 var _body: Node3D
-var _legs: Array[Node3D] = []
-var _knees: Array[Node3D] = []
-var _shoulders: Array[Node3D] = []
-var _elbows: Array[Node3D] = []
+var _booms: Array[Node3D] = []
+var _fores: Array[Node3D] = []
 var _wheels: Array[Node3D] = []
 var _hands: Array[Node3D] = []
+var _springs: Array[Node3D] = []
+var _scan: Node3D
 var _drill: Node3D
 var _t := 0.0
 var _mats := {}
 
 func _init() -> void:
-	_body = _pivot(self, Vector3(0, 0.86, 0))
-	_torso()
+	_body = _pivot(self, Vector3(0, 0.46, -0.22)) # يدور حول المحور الخلفي عند التسلق
+	_chassis()
 	for side: float in [-1.0, 1.0]:
-		_leg(side)
-		_arm(side)
+		_rear(side)
+		_boom(side)
 
-func _torso() -> void:
-	var b := _body
-	_box(b, Vector3(0.30, 0.14, 0.24), Vector3(0, 0.02, 0), "dark")     # الحوض
-	_cyl(b, 0.055, 0.56, Vector3(0, 0.02, 0), "steel", Vector3.RIGHT)   # محور الوركين
-	_cyl(b, 0.09, 0.16, Vector3(0, 0.16, 0), "steel")                   # وصلة الخصر
+func _chassis() -> void:
+	var c := _pivot(_body, Vector3(0, 0, 0.22))
+	_box(c, Vector3(0.56, 0.16, 0.92), Vector3(0, 0, 0), "dark")          # القاعدة
+	_box(c, Vector3(0.50, 0.16, 0.58), Vector3(0, 0.15, -0.10), "paint")  # صندوق المحرك
+	_box(c, Vector3(0.48, 0.05, 0.36), Vector3(0, 0.15, 0.33), "paint").rotation.x = 0.42 # مقدمة مائلة
+	_box(c, Vector3(0.40, 0.035, 0.02), Vector3(0, 0.03, 0.47), "lamp")   # شريط إضاءة
+	for x: float in [-0.29, 0.29]:
+		_box(c, Vector3(0.03, 0.10, 0.80), Vector3(x, 0.02, 0), "steel")
+		for i in 6:
+			_cyl(c, 0.013, 0.025, Vector3(x * 1.05, 0.02, -0.34 + i * 0.136), "copper", Vector3.RIGHT)
+		_cyl(c, 0.018, 0.60, Vector3(x * 0.86, 0.27, -0.08), "steel", Vector3.BACK) # قضيب حماية
+		for z: float in [-0.37, 0.21]:
+			_cyl(c, 0.014, 0.08, Vector3(x * 0.86, 0.235, z), "steel")
+	for i in 6:
+		_box(c, Vector3(0.30, 0.008, 0.028), Vector3(0, 0.235, -0.34 + i * 0.055), "dark") # فتحات تبريد
+	for x: float in [-0.12, 0.12]:
+		_cyl(c, 0.07, 0.34, Vector3(x, 0.06, -0.50), "copper", Vector3.RIGHT)  # خلايا الطاقة
+	_cyl(c, 0.085, 0.06, Vector3(0, 0.26, 0.06), "steel")                  # قاعدة المكشاف
+	_cyl(c, 0.028, 0.32, Vector3(0, 0.44, 0.06), "dark")
+	_scan = _pivot(c, Vector3(0, 0.62, 0.06))
+	_box(_scan, Vector3(0.28, 0.035, 0.06), Vector3.ZERO, "steel")          # هوائي دوار مسطح
+	_cyl(_scan, 0.022, 0.03, Vector3(0.13, 0.03, 0), "led")
+	_cyl(c, 0.006, 0.30, Vector3(-0.20, 0.38, -0.34), "dark")
+	_drill = _pivot(c, Vector3(0, -0.07, 0.50))
+	_cyl(_drill, 0.05, 0.10, Vector3(0, 0, -0.02), "steel", Vector3.BACK)
+	_cone(_drill, 0.045, 0.18, Vector3(0, 0, 0.11), "copper").rotation.x = -PI * 0.5
 	for i in 3:
-		_cyl(b, 0.105, 0.018, Vector3(0, 0.11 + i * 0.045, 0), "rubber")
-	_box(b, Vector3(0.40, 0.42, 0.26), Vector3(0, 0.45, 0), "paint")    # الصدر
-	_box(b, Vector3(0.34, 0.10, 0.28), Vector3(0, 0.29, 0), "dark")
-	_box(b, Vector3(0.26, 0.22, 0.02), Vector3(0, 0.49, 0.14), "dark")  # لوحة أمامية
-	for i in 5:
-		_box(b, Vector3(0.22, 0.012, 0.012), Vector3(0, 0.41 + i * 0.038, 0.153), "steel")
-	_box(b, Vector3(0.34, 0.025, 0.02), Vector3(0, 0.64, 0.135), "lamp") # شريط الإضاءة
-	for x: float in [-0.17, 0.17]:
-		for y: float in [0.33, 0.60]:
-			_cyl(b, 0.014, 0.02, Vector3(x, y, 0.135), "steel", Vector3.BACK)
-	_box(b, Vector3(0.30, 0.34, 0.14), Vector3(0, 0.46, -0.19), "dark") # حقيبة الطاقة
-	for x: float in [-0.08, 0.08]:
-		_cyl(b, 0.052, 0.34, Vector3(x, 0.46, -0.27), "copper")
-		_cyl(b, 0.058, 0.03, Vector3(x, 0.63, -0.27), "steel")
-		_cyl(b, 0.058, 0.03, Vector3(x, 0.29, -0.27), "steel")
-	# سطح الأكتاف: عتاد غير متناظر بدل الرأس
-	_box(b, Vector3(0.44, 0.04, 0.28), Vector3(0, 0.68, -0.01), "steel")
-	_box(b, Vector3(0.13, 0.05, 0.10), Vector3(-0.09, 0.725, -0.05), "dark")
-	_cyl(b, 0.007, 0.34, Vector3(-0.17, 0.87, -0.08), "dark")
-	_cyl(b, 0.016, 0.02, Vector3(-0.17, 1.04, -0.08), "led")
-	_cyl(b, 0.045, 0.06, Vector3(0.12, 0.73, -0.04), "copper")          # مكشاف دوار
-	for x: float in [-0.19, 0.19]:
-		_cyl(b, 0.012, 0.40, Vector3(x, 0.44, -0.13), "rubber")
+		_box(_drill, Vector3(0.09 - i * 0.022, 0.014, 0.014), Vector3(0, 0, 0.07 + i * 0.045), "steel").rotation.z = i * 1.1
 
-func _leg(side: float) -> void:
-	var hip := _pivot(_body, Vector3(side * 0.27, 0.02, 0))
-	_cyl(hip, 0.075, 0.09, Vector3.ZERO, "steel", Vector3.RIGHT)
-	_box(hip, Vector3(0.09, 0.36, 0.12), Vector3(0, -0.18, 0), "paint")
-	_box(hip, Vector3(0.095, 0.20, 0.03), Vector3(0, -0.18, 0.07), "dark")
-	var knee := _pivot(hip, Vector3(0, -0.36, 0))
-	_cyl(knee, 0.062, 0.12, Vector3.ZERO, "steel", Vector3.RIGHT)
-	_box(knee, Vector3(0.07, 0.30, 0.09), Vector3(0, -0.15, 0), "dark")
-	_cyl(knee, 0.022, 0.26, Vector3(0, -0.13, -0.075), "steel")         # مخمد
-	_cyl(knee, 0.034, 0.13, Vector3(0, -0.07, -0.075), "copper")
-	var axle := _pivot(knee, Vector3(side * 0.06, -0.30, 0))
-	_cyl(knee, 0.026, 0.10, Vector3(side * 0.03, -0.30, 0), "steel", Vector3.RIGHT)
-	_wheels.append(_wheel(axle, 0.215, 0.13, 16))
-	_legs.append(hip)
-	_knees.append(knee)
+func _rear(side: float) -> void:
+	var p := _pivot(_body, Vector3(side * 0.33, 0, 0))
+	_cyl(p, 0.075, 0.12, Vector3.ZERO, "steel", Vector3.RIGHT)
+	var arm := _pivot(p, Vector3(side * 0.05, 0, 0))
+	arm.rotation.x = 0.9
+	_box(arm, Vector3(0.06, 0.32, 0.10), Vector3(0, -0.16, 0), "paint")
+	var spring := _pivot(arm, Vector3(side * 0.02, -0.14, 0.085))
+	_cyl(spring, 0.018, 0.22, Vector3.ZERO, "steel")
+	for i in 6:
+		_cyl(spring, 0.034, 0.012, Vector3(0, -0.07 + i * 0.028, 0), "copper")
+	_springs.append(spring)
+	var axle := _pivot(arm, Vector3(side * 0.10, -0.33, 0))
+	_wheels.append(_wheel(axle, 0.235, 0.15, 18))
 
-func _arm(side: float) -> void:
-	var sh := _pivot(_body, Vector3(side * 0.27, 0.58, 0))
-	_cyl(sh, 0.085, 0.14, Vector3.ZERO, "steel", Vector3.RIGHT)
-	_box(sh, Vector3(0.11, 0.10, 0.17), Vector3(side * 0.03, 0.05, 0), "paint")
-	_box(sh, Vector3(0.065, 0.30, 0.075), Vector3(side * 0.04, -0.17, 0), "paint")
-	_cyl(sh, 0.018, 0.26, Vector3(side * 0.04, -0.16, -0.06), "steel")
-	var el := _pivot(sh, Vector3(side * 0.04, -0.33, 0))
-	_cyl(el, 0.05, 0.10, Vector3.ZERO, "dark", Vector3.RIGHT)
-	_box(el, Vector3(0.085, 0.26, 0.09), Vector3(0, -0.13, 0), "dark")
-	_box(el, Vector3(0.09, 0.14, 0.095), Vector3(0, -0.12, 0), "paint")
-	var wrist := _pivot(el, Vector3(side * 0.035, -0.29, 0))
-	_hands.append(_wheel(wrist, 0.11, 0.075, 12))
-	if side > 0.0: # أداة الحفر في الجهة اليمنى
-		_drill = _pivot(el, Vector3(-0.07, -0.24, 0.02))
-		_cyl(_drill, 0.035, 0.08, Vector3(0, -0.04, 0), "steel")
-		_cone(_drill, 0.03, 0.16, Vector3(0, -0.16, 0), "copper")
-		for i in 3:
-			_box(_drill, Vector3(0.062 - i * 0.015, 0.012, 0.012), Vector3(0, -0.11 - i * 0.04, 0), "steel").rotation.y = i * 1.1
-	else: # كلّاب تسلق في الجهة اليسرى
-		for a: float in [-0.5, 0.0, 0.5]:
-			var f := _box(el, Vector3(0.016, 0.12, 0.022), Vector3(0.065 + a * 0.02, -0.26, a * 0.09), "steel")
-			f.rotation.x = -a * 0.6
-			_box(el, Vector3(0.016, 0.03, 0.06), Vector3(0.065 + a * 0.02, -0.325, a * 0.12 + 0.02), "steel")
-	_shoulders.append(sh)
-	_elbows.append(el)
+func _boom(side: float) -> void:
+	var sh := _pivot(_body, Vector3(side * 0.34, 0.02, 0.55))
+	_cyl(sh, 0.07, 0.11, Vector3.ZERO, "steel", Vector3.RIGHT)
+	_box(sh, Vector3(0.055, 0.31, 0.085), Vector3(side * 0.05, -0.15, 0), "paint")
+	_cyl(sh, 0.017, 0.24, Vector3(side * 0.05, -0.13, 0.065), "steel")   # مكبس
+	var el := _pivot(sh, Vector3(side * 0.05, -0.30, 0))
+	_cyl(el, 0.052, 0.09, Vector3.ZERO, "dark", Vector3.RIGHT)
+	_box(el, Vector3(0.05, 0.30, 0.07), Vector3(0, -0.15, 0), "dark")
+	_box(el, Vector3(0.056, 0.13, 0.076), Vector3(0, -0.13, 0), "paint")
+	var wrist := _pivot(el, Vector3(side * 0.08, -0.30, 0))
+	_hands.append(_wheel(wrist, 0.17, 0.11, 14))
+	for a: float in [-1.0, 0.0, 1.0]: # مخالب تثبيت فوق العجلة
+		_box(el, Vector3(0.014, 0.11, 0.018), Vector3(a * 0.03, -0.37, -0.20), "steel").rotation.x = 0.5
+	_booms.append(sh)
+	_fores.append(el)
 
 func _wheel(at: Node3D, r: float, w: float, treads: int) -> Node3D:
 	var spin := _pivot(at, Vector3.ZERO)
@@ -112,36 +99,29 @@ func _wheel(at: Node3D, r: float, w: float, treads: int) -> Node3D:
 ## تُستدعى كل إطار فيزيائي: السرعة الأفقية م/ث، والتسلق، والملامسة للأرض.
 func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_t += dt
-	var k := minf(1.0, dt * 9.0)
+	var k := minf(1.0, dt * 8.0)
 	var run := clampf(speed / 6.0, 0.0, 1.0)
-	_body.position.y = lerpf(_body.position.y, 0.86 - run * 0.05 + sin(_t * 2.2) * 0.004, k)
-	_body.rotation.x = lerp_angle(_body.rotation.x, 0.12 if climbing else run * 0.22, k)
+	var pitch := -0.55 if climbing else (-run * 0.04)
+	_body.rotation.x = lerp_angle(_body.rotation.x, pitch, k)
+	_body.position.y = lerpf(_body.position.y, 0.46 + sin(_t * 11.0) * 0.006 * run, k)
 	for i in 2:
 		var ph := _t * 7.0 + PI * i
-		var hip := -0.12 - run * 0.12
-		var knee := 0.24 + run * 0.20
-		var sh := 0.08 + run * 0.35
-		var el := -0.25 - run * 0.30
+		var sh := -1.35
+		var el := 0.65
 		if climbing:
-			hip = -0.55 - sin(ph) * 0.35
-			knee = 0.95 + sin(ph) * 0.45
-			sh = -2.55 + sin(ph) * 0.45
-			el = -0.35 - maxf(0.0, -sin(ph)) * 0.6
+			sh = -2.45 + sin(ph) * 0.45
+			el = 0.25 + maxf(0.0, -sin(ph)) * 0.8
 		elif not grounded:
-			hip = -0.55
-			knee = 1.05
-			sh = -0.7
-			el = -0.9
-		_legs[i].rotation.x = lerp_angle(_legs[i].rotation.x, hip, k)
-		_knees[i].rotation.x = lerp_angle(_knees[i].rotation.x, knee, k)
-		_shoulders[i].rotation.x = lerp_angle(_shoulders[i].rotation.x, sh, k)
-		_elbows[i].rotation.x = lerp_angle(_elbows[i].rotation.x, el, k)
-	var roll := (3.0 if climbing else speed / 0.215) * dt
-	for wh in _wheels:
+			sh = -1.7
+			el = 0.3
+		_booms[i].rotation.x = lerp_angle(_booms[i].rotation.x, sh, k)
+		_fores[i].rotation.x = lerp_angle(_fores[i].rotation.x, el, k)
+		_springs[i].scale.y = 1.0 + sin(_t * 9.0 + i * 2.0) * 0.08 * run
+	var roll := (3.0 if climbing else speed / 0.22) * dt
+	for wh in _wheels + _hands:
 		wh.rotate_x(roll)
-	for h in _hands:
-		h.rotate_x(roll * (1.6 if climbing else 0.0))
-	_drill.rotate_y((18.0 if climbing else 0.0) * dt)
+	_scan.rotate_y(1.4 * dt)
+	_drill.rotate_z((18.0 if climbing else 0.0) * dt)
 
 func _pivot(p: Node3D, pos: Vector3) -> Node3D:
 	var n := Node3D.new()
@@ -208,5 +188,5 @@ func _cyl(p: Node3D, r: float, h: float, pos: Vector3, key: String, axis := Vect
 func _cone(p: Node3D, r: float, h: float, pos: Vector3, key: String) -> MeshInstance3D:
 	var mi := _cyl(p, r, h, pos, key)
 	var c := mi.mesh as CylinderMesh
-	c.bottom_radius = 0.002
+	c.top_radius = 0.002
 	return mi

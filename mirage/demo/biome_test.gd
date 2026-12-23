@@ -41,6 +41,8 @@ func _ready() -> void:
 		[Vector3(60, BiomeWorld.h_at(60, 60) + 0.6, 60), Vector3(80, BiomeWorld.h_at(80, 80) + 0.2, 90), 10.0, "b_close"],
 		[Vector3(0, 90, 150), Vector3(0, 40, -450), 11.0, "b_mount"],
 		[Vector3(150, 40, 180), Vector3(0, 0, 0), 23.0, "b_night"],
+		[Vector3(-95, 16, 150), Vector3(-150, -4, 95), 17.0, "b_lake"],
+		[Vector3(85, BiomeWorld.h_at(85, 90) + 9.0, 90), Vector3(110, BiomeWorld.h_at(110, 115) + 1.5, 115), 20.5, "b_lamps"],
 	]
 func _process(_d: float) -> void:
 	fr += 1
