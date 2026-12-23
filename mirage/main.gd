@@ -9,8 +9,7 @@ const SC := 0.6
 var pl: CharacterBody3D
 var mech: Node3D
 var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
-const MECH_H := 1.2
-const MECH_LEN := 2.0
+const MECH_H := 1.75
 var cam: Camera3D
 var yaw := 0.0
 var pitch := -0.2
@@ -274,29 +273,15 @@ func _player(sp: Vector3) -> void:
 	pl.position = sp + Vector3(0, 0.3, 0)
 	var cs := CollisionShape3D.new()
 	var sh := CapsuleShape3D.new()
-	sh.radius = 0.55
+	sh.radius = 0.4
 	sh.height = MECH_H
 	cs.shape = sh
 	cs.position.y = MECH_H * 0.5
 	pl.add_child(cs)
 	pl.floor_snap_length = 0.35
-	var ps = load("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") if ResourceLoader.exists("res://assets/machines/lead_character/LEAD_CORE_01_APEX_VANGUARD_PRO_MAX_ULTRA.glb") else load("res://assets/player_mech.glb")
-	mech = ps.instantiate()
-	# بحجم شخص: طولها لا يتجاوز MECH_LEN
-	var bb := AABB()
-	var parts := Settlement._parts(ps)
-	for i in parts.size():
-		var box: AABB = (parts[i][2] as Transform3D) * (parts[i][0] as Mesh).get_aabb()
-		bb = box if i == 0 else bb.merge(box)
-	if bb.size.y > 0.01:
-		# مقياس موحّد: لا ضغط للعجلات
-		var k := minf(1.75 / bb.size.y, MECH_LEN / maxf(maxf(bb.size.x, bb.size.z), 0.01))
-		mech_sc = Vector3.ONE * k
-		mech.position.y = -bb.position.y * k
-	mech.scale = mech_sc
+	mech = MechRig.new()
+	mech_sc = Vector3.ONE
 	pl.add_child(mech)
-	for a in mech.find_children("*", "AnimationPlayer", true, false):
-		anim = a
 	if anim != null:
 		for nm in anim.get_animation_list():
 			anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR if String(nm).begins_with("1_") else Animation.LOOP_NONE
@@ -730,6 +715,7 @@ func _physics_process(dt: float) -> void:
 			rbp.linear_velocity = rbp.linear_velocity.lerp(pv * (1.0 / (1.0 + rbp.mass * 0.03)), 0.35)
 	if pl.is_on_floor():
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
+	(mech as MechRig).animate(Vector2(pl.velocity.x, pl.velocity.z).length(), climbing, pl.is_on_floor(), dt)
 	if climbing:
 		_mech_up = Vector3.UP
 		mech.basis = Basis(Vector3.UP, mdl_yaw) * Basis.from_scale(mech_sc)
