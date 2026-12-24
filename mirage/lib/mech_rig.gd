@@ -8,12 +8,16 @@ var _m := 1.0                ## 0 مركبة، 1 واقفة
 var _t := 0.0
 var _n := {}
 var _dust: CPUParticles3D
+var _bot: Node3D
+var _parts: Array = [] # [عقدة، موضع الوقوف]
+var _walk := 0.0
+var _sparks: CPUParticles3D
 
 func _init() -> void:
 	var g: Node3D = (load("res://assets/rig.glb") as PackedScene).instantiate()
 	add_child(g)
 	for k in ["Body", "Mast", "Scan", "Drill", "Saw", "FArm_L", "FArm_R", "Tool_L", "Tool_R", "Fore_L", "Fore_R",
-			"RWheel_L", "RWheel_R", "FWheel_L", "FWheel_R", "Wing_L", "Wing_R", "Crane", "Blade", "Hammer", "Top", "Mid", "Digger", "Elbow"]:
+			"RWheel_L", "RWheel_R", "FWheel_L", "FWheel_R", "Wing_L", "Wing_R", "Crane", "Blade", "Hammer", "Top", "Mid", "Digger", "Elbow", "Shield", "Blade2", "Fan", "Engine"]:
 		var nd := g.find_child(k, true, false) as Node3D
 		if nd == null:
 			push_error("MechRig: عقدة مفقودة " + k)
@@ -60,6 +64,29 @@ func _init() -> void:
 	_dust.color = Color(0.55, 0.46, 0.34, 0.4)
 	_dust.emitting = false
 	add_child(_dust)
+	_sparks = CPUParticles3D.new() # شرر أثناء التحوّل
+	var sq := BoxMesh.new()
+	sq.size = Vector3(0.012, 0.05, 0.012)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(1.0, 0.75, 0.25)
+	sq.material = sm
+	_sparks.mesh = sq
+	_sparks.amount = 40
+	_sparks.lifetime = 0.45
+	_sparks.position = Vector3(0, 0.7, 0)
+	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_sparks.emission_sphere_radius = 0.4
+	_sparks.direction = Vector3(0, 1, 0)
+	_sparks.spread = 180.0
+	_sparks.initial_velocity_min = 1.0
+	_sparks.initial_velocity_max = 3.0
+	_sparks.particle_flag_align_y = true
+	_sparks.emitting = false
+	add_child(_sparks)
+	_bot = find_child("Bot", true, false)
+	for c in _bot.get_children():
+		_parts.append([c, (c as Node3D).position])
 	animate(0.0, false, true, 10.0)
 
 func toggle() -> void:
@@ -93,6 +120,41 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	var dig := smoothstep(0.7, 1.0, _m)
 	(_n["Digger"] as Node3D).rotation.x = -0.9 * dig + (sin(_t * 5.0) * 0.25 if climbing else 0.0)
 	(_n["Elbow"] as Node3D).rotation.x = 1.3 * dig
+	# الترس ينتقل من جانب المركبة إلى الأمام، والنصل يخرج للجانب
+	var sw := smoothstep(0.45, 0.95, _m)
+	var shield: Node3D = _n["Shield"]
+	shield.position = Vector3(-0.36, 0.24, 0.30).lerp(Vector3(-0.66, -0.02, 0.20), sw)
+	shield.rotation.z = 1.5708 * sw
+	var blade: Node3D = _n["Blade2"]
+	blade.position = Vector3(0.36, 0.22, 0.10).lerp(Vector3(0.66, -0.06, 0.16), sw)
+	blade.rotation.z = TAU * sw # دورة كاملة أثناء الإشهار
+	blade.rotation.x = (sin(_t * 9.0) * 0.5 if climbing else 0.0)
+	(_n["Fan"] as Node3D).rotate_z((6.0 + speed * 4.0) * dt)
+	var moving := _m > 0.02 and _m < 0.98
+	_sparks.emitting = moving
+	# ارتداد المحرك واهتزازه أثناء التحوّل
+	(_n["Engine"] as Node3D).position.y = 0.34 + (sin(_t * 45.0) * 0.012 if moving else 0.0)
+	# عند منتصف التحوّل تنفصل الصفائح من قلب المركبة وتتركّب بالتتابع من القدمين إلى الرأس
+	var bot_on := _m > 0.45
+	for c in _bot.get_parent().get_children():
+		(c as Node3D).visible = (c == _bot) == bot_on
+	if bot_on:
+		_walk += dt * speed * 1.6
+		var k := clampf((_m - 0.45) / 0.55, 0.0, 1.0)
+		for i in _parts.size():
+			var n: Node3D = _parts[i][0]
+			var to: Vector3 = _parts[i][1]
+			var delay := clampf(to.y / 1.8, 0.0, 1.0) * 0.45
+			var e := smoothstep(delay, delay + 0.55, k)
+			n.position = Vector3(to.x * 0.25, 0.35, to.z * 0.3).lerp(to, e)
+			n.rotation = Vector3((1.0 - e) * 2.6, (1.0 - e) * signf(to.x) * 1.8, 0.0)
+			var nm := String(n.name)
+			if climbing and (nm.begins_with("P_arm") or nm.begins_with("P_forearm") or nm.begins_with("P_sword") or nm.begins_with("P_shield")):
+				n.position.y += sin(_t * 8.0 + signf(to.x) * PI * 0.5) * 0.09
+		for nm2: String in ["BWheel_L", "BWheel_R", "SWheel_L", "SWheel_R"]:
+			var bw := _bot.find_child(nm2, true, false) as Node3D
+			if bw != null:
+				bw.rotation.x = _walk / 0.2
 	_dust.emitting = grounded and speed > 1.5
 	for i in 2:
 		var s: String = ["L", "R"][i]

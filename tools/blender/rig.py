@@ -358,6 +358,145 @@ for x in (-0.268, 0.268):
     star(body, (x, 0.19, 0.46), 0.055, "x")
 star(top, (0, 0.050, 0.72), 0.10, "y")
 
+# ===== هيئة الوقوف: آلة مصفّحة على هيئة المرجع، برأس برجي آلي بلا وجه =====
+bot = node("Bot", body.parent, (0, 0, 0))
+def plate_xy(p, pts, z, th, m, bv=0.012):  # صفيحة أمامية: مقطع (x,y) بسماكة على z
+    bm = bmesh.new()
+    V = [bm.verts.new(B((x, y, z - th / 2))) for x, y in pts]
+    f = bm.faces.new(V)
+    ex = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, vec=B((0, 0, th)), verts=[v for v in ex["geom"] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(p, (0, 0, 0), bm, m, bv)
+def trimmed(p, pts, z, th):  # صفيحة فيروزية بإطار ذهبي ونتوءات
+    cx, cy = sum(a for a, _ in pts) / len(pts), sum(b for _, b in pts) / len(pts)
+    plate_xy(p, pts, z, th, GOLD)
+    plate_xy(p, [(cx + (x - cx) * 0.84, cy + (y - cy) * 0.84) for x, y in pts], z + th * 0.35, th, PAINT)
+    for x, y in pts:
+        cyl(p, 0.012, 0.012, (cx + (x - cx) * 0.92, cy + (y - cy) * 0.92, z + th * 0.62), GOLD, "z", 10)
+def gem(p, pos, r):  # نجمة هندسية ثمانية أمامية
+    for a, s, m, d in ((0.0, 1.4, GOLD, 0.008), (math.pi / 4, 1.4, GOLD, 0.012), (0.0, 0.8, PAINT, 0.018), (math.pi / 4, 0.45, COPPER, 0.024)):
+        o = box(p, (r * s, r * s, d), pos, m, 0.002)
+        o.rotation_euler = (0, a, 0)
+def filigree(p, pos, r):
+    for i in range(16):
+        a, b = math.tau * i / 16, math.tau * (i + 1) / 16
+        rr = r * (1.0 if i % 2 else 0.78); rn = r * (0.78 if i % 2 else 1.0)
+        rod(p, (pos[0] + math.cos(a) * rr, pos[1] + math.sin(a) * rr, pos[2]), (pos[0] + math.cos(b) * rn, pos[1] + math.sin(b) * rn, pos[2]), 0.006, GOLD)
+    gem(p, pos, r * 0.42)
+
+for s, sd in (("L", -1), ("R", 1)):
+    # ساق: فخذ وركبة وقصبة مصفّحة وقدم بعجلة
+    th = node("P_thigh_" + s, bot, (sd * 0.20, 0.74, 0))
+    box(th, (0.14, 0.34, 0.16), (0, 0, 0), DARK, 0.03)
+    trimmed(th, [(-0.09, 0.14), (0.09, 0.14), (0.07, -0.13), (-0.07, -0.13)], 0.10, 0.03)
+    for x in (-0.085, 0.085):
+        rod(th, (x, 0.16, -0.04), (x, -0.18, -0.04), 0.018, STEEL)
+    shn = node("P_shin_" + s, bot, (sd * 0.25, 0.33, 0.02))
+    cyl(shn, 0.085, 0.20, (0, 0.19, 0), COPPER, "x")
+    box(shn, (0.19, 0.32, 0.20), (0, -0.02, 0), PAINT, 0.04)
+    trimmed(shn, [(-0.11, 0.17), (0.0, 0.25), (0.11, 0.17), (0.085, -0.17), (-0.085, -0.17)], 0.115, 0.035)
+    gem(shn, (0, 0.06, 0.16), 0.045)
+    for i in range(3):
+        box(shn, (0.12, 0.018, 0.02), (0, -0.08 - i * 0.035, 0.15), DARK, 0.003)
+    for x in (-0.11, 0.11):
+        rod(shn, (x, 0.14, -0.07), (x, -0.16, -0.09), 0.022, STEEL)
+    ft = node("P_foot_" + s, bot, (sd * 0.28, 0.09, 0.04))
+    box(ft, (0.20, 0.13, 0.34), (0, -0.02, 0.05), DARK, 0.035)
+    box(ft, (0.17, 0.06, 0.20), (0, 0.06, 0.09), PAINT, 0.02)
+    box(ft, (0.21, 0.03, 0.05), (0, -0.01, 0.23), GOLD, 0.008)
+    wl = wheel(ft, "BWheel_" + s, 0.18, 0.11, sd); wl.location = B((sd * 0.155, 0.08, -0.05))
+    # كتف: درع مزخرف وعجلة كبيرة
+    sh_ = node("P_shoulder_" + s, bot, (sd * 0.46, 1.52, 0))
+    cyl(sh_, 0.10, 0.20, (-sd * 0.06, 0, 0), STEEL, "x")
+    box(sh_, (0.26, 0.10, 0.30), (sd * 0.04, 0.12, 0), PAINT, 0.04)
+    box(sh_, (0.28, 0.025, 0.32), (sd * 0.04, 0.175, 0), GOLD, 0.008)
+    trimmed(sh_, [(-0.13, 0.13), (0.15, 0.13), (0.12, -0.07), (0.0, -0.13), (-0.11, -0.05)], 0.16, 0.035)
+    gem(sh_, (0, 0.02, 0.21), 0.055)
+    wl = wheel(sh_, "SWheel_" + s, 0.26, 0.15, sd); wl.location = B((sd * 0.24, 0.14, -0.10))
+    # ذراع وساعد مصفّح وقبضة
+    ar = node("P_arm_" + s, bot, (sd * 0.54, 1.22, 0.02))
+    box(ar, (0.12, 0.28, 0.13), (0, 0.06, 0), DARK, 0.03)
+    for x in (-0.07, 0.07):
+        rod(ar, (x, 0.2, 0.02), (x, -0.08, 0.04), 0.016, COPPER)
+    cyl(ar, 0.075, 0.17, (0, -0.11, 0.02), GOLD, "x")
+    fa_ = node("P_forearm_" + s, bot, (sd * 0.59, 0.96, 0.09))
+    box(fa_, (0.18, 0.27, 0.19), (0, 0, 0), PAINT, 0.045)
+    trimmed(fa_, [(-0.10, 0.13), (0.10, 0.13), (0.075, -0.13), (-0.075, -0.13)], 0.11, 0.028)
+    filigree(fa_, (0, 0, 0.15), 0.06)
+    box(fa_, (0.20, 0.035, 0.21), (0, -0.15, 0), GOLD, 0.01)
+    box(fa_, (0.13, 0.10, 0.11), (0, -0.23, 0.02), DARK, 0.02)
+    for i in range(4):
+        box(fa_, (0.026, 0.09, 0.035), (-0.048 + i * 0.032, -0.25, 0.09), STEEL, 0.008)
+    # عوادم ظهرية
+    ex_ = node("P_exhaust_" + s, bot, (sd * 0.27, 1.62, -0.24))
+    rod(ex_, (0, -0.25, 0), (sd * 0.04, 0.18, -0.02), 0.045, STEEL)
+    cyl(ex_, 0.058, 0.09, (sd * 0.045, 0.22, -0.022), GOLD, "y")
+
+# خصر
+w = node("P_waist", bot, (0, 0.99, 0))
+box(w, (0.34, 0.14, 0.22), (0, 0, 0), DARK, 0.04)
+trimmed(w, [(-0.16, 0.06), (0.16, 0.06), (0.06, -0.14), (-0.06, -0.14)], 0.13, 0.03)
+gem(w, (0, -0.02, 0.18), 0.045)
+for x in (-0.19, 0.19):
+    cyl(w, 0.085, 0.07, (x, -0.02, 0), GOLD, "x")
+ab = node("P_abdomen", bot, (0, 1.14, 0))
+box(ab, (0.22, 0.20, 0.17), (0, 0, 0), STEEL, 0.03)
+for i in range(4):
+    box(ab, (0.27 + i * 0.015, 0.028, 0.21), (0, -0.07 + i * 0.048, 0), DARK if i % 2 else GOLD, 0.008)
+# صدر مصفّح بلوحين مزخرفين
+ch = node("P_chest", bot, (0, 1.42, 0))
+box(ch, (0.54, 0.36, 0.30), (0, 0, -0.02), PAINT, 0.07)
+for sd in (-1, 1):
+    trimmed(ch, [(sd * 0.012, 0.19), (sd * 0.33, 0.16), (sd * 0.29, -0.06), (sd * 0.012, -0.11)][::sd], 0.15, 0.045)
+    filigree(ch, (sd * 0.15, 0.045, 0.21), 0.085)
+    for i in range(3):
+        box(ch, (0.08, 0.022, 0.03), (sd * 0.17, -0.10 - i * 0.034, 0.135), DARK, 0.004)
+trimmed(ch, [(-0.09, -0.11), (0.09, -0.11), (0.0, -0.22)], 0.16, 0.035)
+gem(ch, (0, -0.015, 0.20), 0.06)
+# محرك ومروحة على الظهر
+bk = node("P_engine", bot, (0, 1.44, -0.24))
+box(bk, (0.32, 0.30, 0.12), (0, 0, 0), DARK, 0.03)
+for i in range(4):
+    for x in (-0.09, 0.09):
+        cyl(bk, 0.035, 0.08, (x, -0.10 + i * 0.068, -0.08), STEEL, "z")
+        cyl(bk, 0.04, 0.014, (x, -0.10 + i * 0.068, -0.11), GOLD, "z")
+# الرأس: برج رصد آلي (بلا وجه ولا عيون) قبة مضلّعة وفتحات تهوية من كل الجهات
+hd = node("P_turret", bot, (0, 1.73, 0))
+cyl(hd, 0.13, 0.05, (0, -0.10, 0), STEEL, "y", 12)
+cyl(hd, 0.105, 0.13, (0, -0.02, 0), DARK, "y", 8)
+for k in range(8):
+    a = math.tau * k / 8
+    rod(hd, (math.sin(a) * 0.12, -0.085, math.cos(a) * 0.12), (math.sin(a) * 0.12, 0.05, math.cos(a) * 0.12), 0.013, GOLD)
+for j in range(3):
+    cyl(hd, 0.116, 0.012, (0, -0.055 + j * 0.036, 0), STEEL, "y", 8)
+cyl(hd, 0.145, 0.03, (0, 0.065, 0), GOLD, "y", 24)
+for j, (r, y) in enumerate(((0.125, 0.095), (0.11, 0.122), (0.088, 0.146), (0.06, 0.167), (0.03, 0.183))):
+    cyl(hd, r, 0.03, (0, y, 0), STEEL if j % 2 == 0 else GOLD, "y", 16)
+rod(hd, (0, 0.18, 0), (0, 0.29, 0), 0.009, GOLD)
+cyl(hd, 0.022, 0.022, (0, 0.235, 0), COPPER, "y")
+# السيف: في القبضة اليمنى مائلًا أمام الآلة
+sb = node("P_sword", bot, (0.56, 0.72, 0.22))
+pts = [(0.08, 0.05), (0.30, 0.07), (0.52, 0.11), (0.74, 0.09), (0.98, -0.07), (0.72, -0.02), (0.50, -0.02), (0.28, -0.045), (0.08, -0.05)]
+plate_xy(sb, [(-x, y) for x, y in pts], 0, 0.02, STEEL, 0.004)
+plate_xy(sb, [(-0.10, 0.015), (-0.45, 0.04), (-0.68, 0.04), (-0.45, 0.012), (-0.10, -0.012)], 0.004, 0.022, GOLD, 0.002)
+box(sb, (0.04, 0.22, 0.06), (-0.06, 0, 0), GOLD, 0.012)
+cyl(sb, 0.028, 0.17, (0.04, 0, 0), DARK, "x")
+cyl(sb, 0.042, 0.045, (0.14, 0, 0), GOLD, "x")
+for c in sb.children:
+    pass
+# الترس على الساعد الأيسر
+sd_ = node("P_shield", bot, (-0.70, 0.98, 0.24))
+cyl(sd_, 0.30, 0.04, (0, 0, 0), GOLD, "z", 48, 0.01)
+cyl(sd_, 0.265, 0.052, (0, 0, 0), STEEL, "z", 48)
+cyl(sd_, 0.20, 0.062, (0, 0, 0), GOLD, "z", 48)
+cyl(sd_, 0.182, 0.070, (0, 0, 0), PAINT, "z", 48)
+filigree(sd_, (0, 0, 0.045), 0.155)
+cyl(sd_, 0.055, 0.11, (0, 0, 0), GOLD, "z", 24, 0.03)
+for i in range(18):
+    a = math.tau * i / 18
+    cyl(sd_, 0.013, 0.07, (math.cos(a) * 0.233, math.sin(a) * 0.233, 0), GOLD, "z", 10)
+
 out = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.export_scene.gltf(filepath=out + "/rig.glb", export_format="GLB", export_apply=True, export_yup=True)
 
@@ -394,6 +533,11 @@ def shot(name, eye, at):
     sc.render.filepath = out + "/" + name
     bpy.ops.render.render(write_still=True)
 
+def show(o, v):
+    o.hide_render = not v
+    for c in o.children:
+        show(c, v)
+show(bot, False)
 shot("vehicle.png", (2.3, 1.5, 2.3), (0, 0.35, 0.05))
 # وضع الآلة الواقفة (نفس قيم mech_rig.gd)
 pose("Body", -1.45)
@@ -417,5 +561,7 @@ for s, side in (("L", -1), ("R", 1)):
     pose("Tool_" + s, -1.2)
     pose("Fore_" + s, 2.2)
     bpy.data.objects["Tool_" + s].location.x = side * 0.62
-shot("robot.png", (2.8, 1.9, 3.7), (0, 1.1, -0.25))
-shot("robot_side.png", (4.8, 1.3, -0.3), (0, 1.1, -0.3))
+for c in bot.parent.children:
+    show(c, c == bot)
+shot("robot.png", (1.5, 1.45, 3.9), (0, 1.0, 0))
+shot("robot_side.png", (4.3, 1.3, 0.4), (0, 1.0, 0))
