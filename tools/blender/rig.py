@@ -246,7 +246,7 @@ for s, side in (("L", -1), ("R", 1)):
     cyl(wg, 0.036, 0.04, (side * 0.14, 0, 0.255), DARK, "z")
     cyl(wg, 0.027, 0.012, (side * 0.14, 0, 0.28), LAMP, "z")
 # رافعة ظهرية بخطاف
-cr = node("Crane", top, (0.0, 0.31, 0.10))
+cr = node("Crane", top, (0.0, 0.56, 0.02))
 cyl(cr, 0.07, 0.05, (0, 0, 0), GOLD, "y")
 box(cr, (0.07, 0.07, 0.52), (0, 0.055, 0.24), PAINT)
 box(cr, (0.045, 0.045, 0.34), (0, 0.055, 0.62), STEEL)
@@ -293,6 +293,71 @@ box(elbow, (0.27, 0.02, 0.02), (0, -0.065, 0.47), GOLD, 0.003)
 for i in range(5):
     box(elbow, (0.025, 0.02, 0.07), (-0.1 + i * 0.05, -0.055, 0.50), STEEL, 0.003)
 
+def star(p, pos, r, axis):  # زخرفة هندسية ثمانية
+    d = {"x": (1, 0, 0), "y": (0, 1, 0)}[axis]
+    for k, (a, m, t) in enumerate(((0.0, GOLD, 0.008), (math.pi / 4, GOLD, 0.010), (0.0, PAINT, 0.014), (math.pi / 4, GOLD, 0.018))):
+        s = r * (1.4 if k < 2 else (0.8 if k == 2 else 0.45))
+        o = box(p, (t, s, s) if axis == "x" else (s, t, s), pos, m, 0.002)
+        o.rotation_euler = (a, 0, 0) if axis == "x" else (0, 0, a)
+    cyl(p, r * 0.14, 0.03, pos, COPPER, axis)
+
+# محرك ظاهر بمروحة وعوادم ملتوية
+en = node("Engine", top, (0, 0.34, 0.34))
+box(en, (0.24, 0.11, 0.34), (0, 0.04, 0), DARK, 0.02)
+for x in (-0.085, 0.085):
+    for i in range(4):
+        z = -0.12 + i * 0.08
+        cyl(en, 0.032, 0.07, (x, 0.12, z), STEEL, "y")
+        cyl(en, 0.037, 0.012, (x, 0.135, z), GOLD, "y")
+        rod(en, (x, 0.12, z), (x * 2.0, 0.08, z - 0.02), 0.017, STEEL)
+        rod(en, (x * 2.0, 0.08, z - 0.02), (x * 2.0, -0.02, z - 0.07), 0.017, STEEL)
+for i in range(4):
+    rod(en, (-0.085, 0.16, -0.12 + i * 0.08), (0.085, 0.16, -0.10 + i * 0.08), 0.006, COPPER)
+box(en, (0.30, 0.27, 0.05), (0, 0.09, 0.20), DARK, 0.02)
+fan = node("Fan", en, (0, 0.09, 0.235))
+for i in range(7):
+    a = math.tau * i / 7
+    o = box(fan, (0.038, 0.10, 0.006), (-math.sin(a) * 0.06, math.cos(a) * 0.06, 0), STEEL, 0.002)
+    o.rotation_euler = (0, -a, 0)
+cyl(fan, 0.028, 0.03, (0, 0, 0.008), GOLD, "z")
+for r in (0.12, 0.075):
+    for i in range(24):
+        a, b = math.tau * i / 24, math.tau * (i + 1) / 24
+        rod(en, (math.cos(a) * r, 0.09 + math.sin(a) * r, 0.255), (math.cos(b) * r, 0.09 + math.sin(b) * r, 0.255), 0.005, GOLD)
+# ترس دائري مزخرف
+sh = node("Shield", top, (-0.36, 0.24, 0.30))
+cyl(sh, 0.23, 0.035, (0, 0, 0), GOLD, "x", 48, 0.008)
+cyl(sh, 0.20, 0.046, (0, 0, 0), PAINT, "x", 48)
+cyl(sh, 0.15, 0.054, (0, 0, 0), GOLD, "x", 48)
+cyl(sh, 0.135, 0.060, (0, 0, 0), DARK, "x", 48)
+star(sh, (-0.036, 0, 0), 0.115, "x")
+for i in range(16):
+    a = math.tau * i / 16
+    cyl(sh, 0.011, 0.062, (0, math.cos(a) * 0.175, math.sin(a) * 0.175), GOLD, "x", 10)
+# نصل معقوف
+sw = node("Blade2", top, (0.36, 0.22, 0.10))
+def plate(p, pts, th, m):  # مقطع في مستوى (z, y) بسماكة على x
+    bm = bmesh.new()
+    V = [bm.verts.new(B((-th / 2, y, z))) for z, y in pts]
+    f = bm.faces.new(V)
+    ex = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, vec=(th, 0, 0), verts=[v for v in ex["geom"] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(p, (0, 0, 0), bm, m, 0.002)
+plate(sw, [(0.10, -0.045), (0.34, -0.06), (0.56, -0.09), (0.72, -0.05), (0.84, 0.07), (0.66, 0.02), (0.50, 0.035), (0.30, 0.045), (0.10, 0.04)], 0.016, STEEL)
+plate(sw, [(0.12, -0.012), (0.45, -0.03), (0.66, -0.02), (0.45, 0.004), (0.12, 0.016)], 0.022, GOLD)
+box(sw, (0.05, 0.17, 0.035), (0, 0, 0.09), GOLD, 0.008)
+cyl(sw, 0.024, 0.15, (0, 0, 0.0), DARK, "z")
+cyl(sw, 0.036, 0.04, (0, 0, -0.09), GOLD, "z")
+# شبك أمامي وزخارف الجوانب
+box(body, (0.30, 0.17, 0.03), (0, 0.11, 0.965), DARK)
+for i in range(9):
+    box(body, (0.012, 0.15, 0.012), (-0.12 + i * 0.03, 0.11, 0.99), STEEL, 0.003)
+for x in (-0.268, 0.268):
+    star(body, (x, 0.19, 0.20), 0.055, "x")
+    star(body, (x, 0.19, 0.46), 0.055, "x")
+star(top, (0, 0.050, 0.72), 0.10, "y")
+
 out = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.export_scene.gltf(filepath=out + "/rig.glb", export_format="GLB", export_apply=True, export_yup=True)
 
@@ -335,6 +400,10 @@ pose("Body", -1.45)
 pose("Mast", 1.45)
 pose("Crane", 0.55)
 pose("Digger", -0.9)
+pose("Shield", 0, 1.5708)
+bpy.data.objects["Shield"].location = B((-0.66, -0.02, 0.20))
+pose("Blade2", 0, 0)
+bpy.data.objects["Blade2"].location = B((0.66, -0.06, 0.16))
 pose("Elbow", 1.3)
 bpy.data.objects["Top"].location.y = -0.0 + 0.0
 bpy.data.objects["Top"].location = B((0, 0, 0.72))
