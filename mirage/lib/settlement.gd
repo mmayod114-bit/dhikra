@@ -92,7 +92,7 @@ static func _street(host: Node3D, c: Vector2) -> void:
 		var path := "res://assets/tex_street/" + fn.trim_suffix(".import")
 		if "_Color" in path and ResourceLoader.exists(path):
 			m.albedo_texture = load(path)
-			m.albedo_color = Color(0.9, 0.86, 0.8)
+			m.albedo_color = Color(0.55, 0.62, 0.56) # يعادل وردية الحجر
 		elif "_NormalGL" in path and ResourceLoader.exists(path):
 			m.normal_enabled = true
 			m.normal_texture = load(path)
