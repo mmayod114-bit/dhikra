@@ -50,7 +50,7 @@ func _ready() -> void:
 		var f := Vector2(p["farm"][0], p["farm"][1])
 		var cv := Vector2(p["cave"][0], p["cave"][1])
 		shots[-1] = [Vector3(f.x + 38, BiomeWorld.h_at(f.x, f.y) + 22.0, f.y + 42), Vector3(f.x, BiomeWorld.h_at(f.x, f.y), f.y), 10.0, "b_farm"]
-		shots.insert(0, [Vector3(cv.x + 12, BiomeWorld.h_at(cv.x + 12, cv.y) + 2.2, cv.y), Vector3(cv.x - 12, BiomeWorld.h_at(cv.x, cv.y) + 1.0, cv.y), 12.0, "b_cave"]))
+		shots.insert(0, [Vector3(cv.x + 12, BiomeWorld.h_at(cv.x + 12, cv.y) + 2.2, cv.y), Vector3(cv.x - 12, BiomeWorld.h_at(cv.x, cv.y) + 1.0, cv.y), 12.0, "b_cave"])
 		shots.insert(0, shots.pop_at(shots.size() - 1))
 func _process(_d: float) -> void:
 	fr += 1
