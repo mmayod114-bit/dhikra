@@ -140,12 +140,12 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 		(c as Node3D).visible = (c == _bot) == bot_on
 	if bot_on:
 		_walk += dt * speed * 1.6
-		var k := clampf((_m - 0.45) / 0.55, 0.0, 1.0)
+		var built := clampf((_m - 0.45) / 0.55, 0.0, 1.0)
 		for i in _parts.size():
 			var n: Node3D = _parts[i][0]
 			var to: Vector3 = _parts[i][1]
 			var delay := clampf(to.y / 1.8, 0.0, 1.0) * 0.45
-			var e := smoothstep(delay, delay + 0.55, k)
+			var e := smoothstep(delay, delay + 0.55, built)
 			n.position = Vector3(to.x * 0.25, 0.35, to.z * 0.3).lerp(to, e)
 			n.rotation = Vector3((1.0 - e) * 2.6, (1.0 - e) * signf(to.x) * 1.8, 0.0)
 			var nm := String(n.name)
