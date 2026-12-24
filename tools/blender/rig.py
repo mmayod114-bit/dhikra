@@ -19,7 +19,9 @@ def mat(n, c, metal, rough, emit=0.0):
         b.inputs["Emission Strength"].default_value = emit
     return m
 
-PAINT = mat("paint", (0.62, 0.33, 0.03), 0.35, 0.38)
+PAINT = mat("paint", (0.010, 0.085, 0.125), 0.75, 0.22)
+GOLD = mat("gold", (0.80, 0.52, 0.14), 1.0, 0.24)
+GLASS = mat("solar", (0.006, 0.012, 0.05), 0.6, 0.08)
 DARK = mat("gunmetal", (0.025, 0.028, 0.034), 0.8, 0.38)
 STEEL = mat("steel", (0.33, 0.35, 0.38), 0.95, 0.26)
 COPPER = mat("copper", (0.48, 0.19, 0.07), 0.95, 0.3)
@@ -224,6 +226,47 @@ for s, side in (("L", -1), ("R", 1)):
         rod(fore, (-0.045, 0, 0.10), (-0.045, 0, 0.34), 0.013, COPPER)
         cyl(fore, 0.008, 0.02, (-0.045, 0, 0.35), LED, "z")
 
+# حواف ذهبية وفواصل ألواح
+for x in (-0.262, 0.262):
+    box(body, (0.012, 0.016, 0.50), (x, 0.285, 0.34), GOLD, 0.003)
+    box(body, (0.012, 0.014, 0.34), (x * 0.96, 0.21, 0.78), GOLD, 0.003, rx=-0.28)
+    for i in range(3):  # عادم
+        cyl(body, 0.026, 0.26 - i * 0.03, (x * 0.62, 0.40 - i * 0.015, 0.10 + i * 0.062), STEEL, "y")
+        cyl(body, 0.030, 0.03, (x * 0.62, 0.53 - i * 0.03, 0.10 + i * 0.062), GOLD, "y")
+box(body, (0.30, 0.008, 0.012), (0, 0.29, 0.56), GOLD, 0.002)
+# دروع جانبية تنفتح (بألواح شمسية وكشافات)
+for s, side in (("L", -1), ("R", 1)):
+    wg = node("Wing_" + s, body, (side * 0.27, 0.27, 0.34))
+    box(wg, (0.20, 0.035, 0.46), (side * 0.10, 0, 0), PAINT, 0.014)
+    box(wg, (0.022, 0.045, 0.48), (side * 0.205, 0, 0), GOLD, 0.006)
+    for i in range(2):
+        for j in range(4):
+            box(wg, (0.075, 0.006, 0.095), (side * (0.055 + i * 0.085), 0.021, -0.16 + j * 0.108), GLASS, 0.002)
+    cyl(wg, 0.036, 0.04, (side * 0.14, 0, 0.255), DARK, "z")
+    cyl(wg, 0.027, 0.012, (side * 0.14, 0, 0.28), LAMP, "z")
+# رافعة ظهرية بخطاف
+cr = node("Crane", body, (0.0, 0.31, 0.10))
+cyl(cr, 0.07, 0.05, (0, 0, 0), GOLD, "y")
+box(cr, (0.07, 0.07, 0.52), (0, 0.055, 0.24), PAINT)
+box(cr, (0.045, 0.045, 0.34), (0, 0.055, 0.62), STEEL)
+rod(cr, (0, 0.0, 0.05), (0, 0.03, 0.30), 0.016, COPPER)
+cyl(cr, 0.035, 0.08, (0, 0.055, 0.79), DARK, "x")
+rod(cr, (0, 0.03, 0.80), (0, -0.09, 0.80), 0.005, STEEL)
+rod(cr, (0, -0.09, 0.80), (0.035, -0.13, 0.80), 0.011, GOLD)
+rod(cr, (0.035, -0.13, 0.80), (0, -0.155, 0.83), 0.011, GOLD)
+# شفرة جرف أمامية ومطرقة هوائية
+bl = node("Blade", body, (0, -0.04, 1.04))
+for x in (-0.14, 0.14):
+    rod(bl, (x, 0.02, -0.06), (x, -0.03, 0.08), 0.018, STEEL)
+box(bl, (0.62, 0.13, 0.03), (0, -0.05, 0.10), DARK, 0.01)
+box(bl, (0.63, 0.022, 0.045), (0, -0.115, 0.11), GOLD, 0.004)
+for i in range(9):
+    box(bl, (0.03, 0.05, 0.02), (-0.28 + i * 0.07, -0.14, 0.115), STEEL, 0.003)
+hm = node("Hammer", body, (0, -0.09, 0.14))
+cyl(hm, 0.045, 0.20, (0, 0, 0.06), GOLD, "z")
+cyl(hm, 0.028, 0.14, (0, 0, -0.08), STEEL, "z")
+cyl(hm, 0.012, 0.09, (0, 0, -0.18), DARK, "z")
+
 out = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.export_scene.gltf(filepath=out + "/rig.glb", export_format="GLB", export_apply=True, export_yup=True)
 
@@ -264,6 +307,9 @@ shot("vehicle.png", (2.3, 1.5, 2.3), (0, 0.35, 0.05))
 # وضع الآلة الواقفة (نفس قيم mech_rig.gd)
 pose("Body", -1.45)
 pose("Mast", 1.45)
+pose("Crane", 0.55)
+pose("Wing_L", 0, 0.55)
+pose("Wing_R", 0, -0.55)
 for s, side in (("L", -1), ("R", 1)):
     pose("FArm_" + s, 1.15, side * 0.12)
     pose("Tool_" + s, -1.2)

@@ -43,6 +43,13 @@ func setup(we: WorldEnvironment, s: DirectionalLight3D) -> void:
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.0
+	# تدرّج سينمائي
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 4.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.06
 	_apply()
 
 func set_time(h: float) -> void:
