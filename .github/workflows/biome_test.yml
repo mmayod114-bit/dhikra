@@ -35,7 +35,7 @@ jobs:
           rm -rf addons; sed -i '/^\[editor_plugins\]/,/^$/d' project.godot; sed -i '/^\[autoload\]/,/^$/{/addons/d}' project.godot
           timeout 1500 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true
           grep -iE "error|parse" /tmp/imp.log | head -20 || true
-          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ../redot.linuxbsd.editor.x86_64 --path . --rendering-driver opengl3 --resolution 1280x720 res://demo/biome_test.tscn > /tmp/run.log 2>&1 || true
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ../redot.linuxbsd.editor.x86_64 --path . --rendering-driver opengl3 --resolution 1280x720 res://demo/biome_test.tscn > /tmp/run.log 2>&1 || true
           grep -E "BIOME|^H |ERROR|SCRIPT|Parse" /tmp/run.log | head -40
           ls -la /tmp/b_*.png || true
       - name: نشر اللقطات على فرع
