@@ -88,6 +88,14 @@ static func _street(host: Node3D, c: Vector2) -> void:
 	m.albedo_texture = BiomeWorld._role_tex("gravel", "gravel")
 	m.albedo_color = Color(0.72, 0.68, 0.62)
 	m.roughness = 0.95
+	for fn in DirAccess.get_files_at("res://assets/tex_street"):
+		var path := "res://assets/tex_street/" + fn.trim_suffix(".import")
+		if "_Color" in path and ResourceLoader.exists(path):
+			m.albedo_texture = load(path)
+			m.albedo_color = Color(0.9, 0.86, 0.8)
+		elif "_NormalGL" in path and ResourceLoader.exists(path):
+			m.normal_enabled = true
+			m.normal_texture = load(path)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = m

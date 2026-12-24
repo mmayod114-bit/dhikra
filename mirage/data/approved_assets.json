@@ -582,5 +582,281 @@
   "formats": [
    "glTF"
   ]
+ },
+ {
+  "id": "metal_tool_chest",
+  "title": "Metal Tool Chest",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "steel_frame_shelves_02",
+  "title": "Steel Frame Shelves 02",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 0.5,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "worn_metal_rack",
+  "title": "Worn Metal Rack",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "utility_box_01",
+  "title": "Utility Box 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "utility_box_02",
+  "title": "Utility Box 02",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "power_box_01",
+  "title": "Power Box 01",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "old_tyre",
+  "title": "Old Tyre",
+  "category": "market",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rusted_wheel_rim_01",
+  "title": "Rusted Wheel Rim 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rusted_wheel_rim_02",
+  "title": "Rusted Wheel Rim 02",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_ladder",
+  "title": "Wooden Ladder",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_ladder_02",
+  "title": "Wooden Ladder 02",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "rusted_spade_01",
+  "title": "Rusted Spade 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_axe_03",
+  "title": "Wooden Axe 03",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_broom",
+  "title": "Wooden Broom",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 3.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "brass_blowtorch",
+  "title": "Brass Blowtorch",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "tire_pump",
+  "title": "Tire Pump",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.6,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "handsaw_wood",
+  "title": "Handsaw Wood",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "wooden_hammer_01",
+  "title": "Wooden Hammer 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.9,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "korean_fire_extinguisher_01",
+  "title": "Korean Fire Extinguisher 01",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.4,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "vintage_oil_lamp",
+  "title": "Vintage Oil Lamp",
+  "category": "interior",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 1.8,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "covered_car",
+  "title": "Covered Car",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.2,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "exterior_aircon_unit",
+  "title": "Exterior Aircon Unit",
+  "category": "houses",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 7.3,
+  "formats": [
+   "glTF"
+  ]
+ },
+ {
+  "id": "lateral_sea_marker",
+  "title": "Lateral Sea Marker",
+  "category": "nature",
+  "license": "CC0",
+  "source": "polyhaven",
+  "release": "mass-1",
+  "sizeMB": 2.3,
+  "formats": [
+   "glTF"
+  ]
  }
 ]
