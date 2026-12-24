@@ -43,7 +43,14 @@ func _ready() -> void:
 		[Vector3(150, 40, 180), Vector3(0, 0, 0), 23.0, "b_night"],
 		[Vector3(-95, 16, 150), Vector3(-150, -4, 95), 17.0, "b_lake"],
 		[Vector3(85, BiomeWorld.h_at(85, 90) + 9.0, 90), Vector3(110, BiomeWorld.h_at(110, 115) + 1.5, 115), 20.5, "b_lamps"],
+		[Vector3(90, 60, 150), Vector3(90, 0, 225), 10.0, "b_farm"],
 	]
+	if st.has("places"):
+		var p: Dictionary = st["places"]
+		var f := Vector2(p["farm"][0], p["farm"][1])
+		var cv := Vector2(p["cave"][0], p["cave"][1])
+		shots[-1] = [Vector3(f.x + 38, BiomeWorld.h_at(f.x, f.y) + 22.0, f.y + 42), Vector3(f.x, BiomeWorld.h_at(f.x, f.y), f.y), 10.0, "b_farm"]
+		shots.append([Vector3(cv.x + 12, BiomeWorld.h_at(cv.x + 12, cv.y) + 2.2, cv.y), Vector3(cv.x - 12, BiomeWorld.h_at(cv.x, cv.y) + 1.0, cv.y), 12.0, "b_cave"])
 func _process(_d: float) -> void:
 	fr += 1
 	var idx := fr / 12 - 1

@@ -3,6 +3,7 @@
 import json, os, subprocess, zipfile
 for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
     tag, zname = ("assetssk", f"sk_{a['id']}.zip") if a["source"] == "sketchfab" else (a.get("release", "assetsph"), f"{a['id']}.zip")
+    tag = a.get("release", tag)
     dst = f"mirage/assets/lib/{'sk' if a['source'] == 'sketchfab' else 'ph'}_{a['id']}"
     if os.path.isdir(dst):
         continue

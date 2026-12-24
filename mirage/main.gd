@@ -6,6 +6,7 @@ const GRAV := 22.0
 const JUMP := 6.8
 const SC := 0.6
 
+var moods: Moods
 var pl: CharacterBody3D
 var mech: Node3D
 var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
@@ -322,6 +323,7 @@ func _btns() -> Dictionary:
 		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
+		"sky": [Vector2(s.x - 56, 134), 34.0, "أجواء"],
 		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
 		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
 		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
@@ -421,6 +423,11 @@ func _press(k: String) -> void:
 		_dash()
 	elif k == "mode" and not climbing:
 		(mech as MechRig).toggle()
+	elif k == "sky":
+		if moods == null:
+			moods = Moods.new()
+			add_child(moods)
+		_say(moods.next(get_node("DayCycle") as DayCycle))
 	elif k == "grap":
 		_grapple()
 	elif k == "ctx":
@@ -525,6 +532,7 @@ func _input(ev: InputEvent) -> void:
 		if k == KEY_SPACE: _press("jump")
 		elif k == KEY_V: _press("view")
 		elif k == KEY_T: _press("mode")
+		elif k == KEY_U: _press("sky")
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
 		elif k == KEY_E: _press("ctx")

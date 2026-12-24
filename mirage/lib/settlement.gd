@@ -23,6 +23,8 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 	for a: Dictionary in list:
 		var id := str(a["id"])
 		var cat := str(a["category"])
+		if cat == "farm" or cat == "scatter":
+			continue
 		var sk: bool = a["source"] == "sketchfab"
 		var path := "res://assets/lib/sk_%s/scene.gltf" % id if sk else "res://assets/lib/ph_%s/%s.gltf" % [id, id]
 		if not ResourceLoader.exists(path):
