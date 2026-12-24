@@ -19,7 +19,7 @@ def mat(n, c, metal, rough, emit=0.0):
         b.inputs["Emission Strength"].default_value = emit
     return m
 
-PAINT = mat("paint", (0.010, 0.085, 0.125), 0.75, 0.22)
+PAINT = mat("paint", (0.025, 0.20, 0.27), 0.4, 0.28)
 GOLD = mat("gold", (0.80, 0.52, 0.14), 1.0, 0.24)
 GLASS = mat("solar", (0.006, 0.012, 0.05), 0.6, 0.08)
 DARK = mat("gunmetal", (0.025, 0.028, 0.034), 0.8, 0.38)
@@ -310,6 +310,8 @@ pose("Mast", 1.45)
 pose("Crane", 0.55)
 pose("Wing_L", 0, 0.55)
 pose("Wing_R", 0, -0.55)
+for s, side in (("L", -1), ("R", 1)):
+    bpy.data.objects["Wing_" + s].location.x = side * 0.62
 for s, side in (("L", -1), ("R", 1)):
     pose("FArm_" + s, 1.15, side * 0.12)
     pose("Tool_" + s, -1.2)
