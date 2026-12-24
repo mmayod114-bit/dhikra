@@ -18,7 +18,7 @@ for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
 if not os.path.isdir("mirage/assets/tex_street"):
     if subprocess.run(["gh", "release", "download", "mass-4", "-p", "acg_PavingStones031.zip", "-D", "/tmp/imp", "--clobber"]).returncode == 0:
         with zipfile.ZipFile("/tmp/imp/acg_PavingStones031.zip") as z:
-            z.extractall("mirage/assets/tex_street")
+            z.extractall("mirage/assets/tex_street", [n for n in z.namelist() if n.lower().endswith(".jpg")])
 
 with open("mirage/data/CREDITS.txt", "w", encoding="utf-8") as c:
     for a in json.load(open("mirage/data/approved_assets.json", encoding="utf-8")):
