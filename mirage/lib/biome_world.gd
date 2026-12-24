@@ -818,6 +818,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	if not OS.has_environment("WORLD_NONE"):
 		stats["landmarks"] = _landmarks(host, c, rng)
 		stats["town"] = Settlement.build(host, c + Vector2(110, 115))
+		Scenery.stream(host, c)
 		stats["lamps"] = Scenery.lamps(host, c + Vector2(110, 115))
 	_bake_nav(host, mesh, c)
 	print("BIOME ", stats)

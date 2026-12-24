@@ -13,7 +13,7 @@ func _init() -> void:
 	var g: Node3D = (load("res://assets/rig.glb") as PackedScene).instantiate()
 	add_child(g)
 	for k in ["Body", "Mast", "Scan", "Drill", "Saw", "FArm_L", "FArm_R", "Tool_L", "Tool_R", "Fore_L", "Fore_R",
-			"RWheel_L", "RWheel_R", "FWheel_L", "FWheel_R", "Wing_L", "Wing_R", "Crane", "Blade", "Hammer"]:
+			"RWheel_L", "RWheel_R", "FWheel_L", "FWheel_R", "Wing_L", "Wing_R", "Crane", "Blade", "Hammer", "Top", "Mid", "Digger", "Elbow"]:
 		var nd := g.find_child(k, true, false) as Node3D
 		if nd == null:
 			push_error("MechRig: عقدة مفقودة " + k)
@@ -86,6 +86,13 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	(_n["Crane"] as Node3D).rotation.x = -0.55 * smoothstep(0.6, 1.0, _m) # ترتفع آخرًا
 	(_n["Blade"] as Node3D).rotation.x = 1.2 * smoothstep(0.0, 0.4, _m)   # تنطوي أولًا
 	(_n["Hammer"] as Node3D).position.z = 0.14 + (absf(sin(_t * 30.0)) * 0.05 if climbing else 0.0)
+	# العمود التلسكوبي: يطول الجسم من ارتفاع مركبة إلى قامة شخص
+	var up := smoothstep(0.3, 0.9, _m)
+	(_n["Top"] as Node3D).position.z = 0.72 * up
+	(_n["Mid"] as Node3D).position.z = 0.36 * up
+	var dig := smoothstep(0.7, 1.0, _m)
+	(_n["Digger"] as Node3D).rotation.x = -0.9 * dig + (sin(_t * 5.0) * 0.25 if climbing else 0.0)
+	(_n["Elbow"] as Node3D).rotation.x = 1.3 * dig
 	_dust.emitting = grounded and speed > 1.5
 	for i in 2:
 		var s: String = ["L", "R"][i]

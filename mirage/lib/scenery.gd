@@ -10,7 +10,33 @@ static func carve(x: float, z: float, h: float, c: Vector2) -> float:
 		var r: float = l[1]
 		if d < r * 1.8:
 			h = lerpf(h, BiomeWorld.WL - float(l[2]), smoothstep(r * 1.8, r * 0.55, d))
+	var dz := z - (c.y + 115.0)
+	if absf(dz) < 120.0:
+		var off := absf(x - stream_x(dz, c))
+		h -= 2.4 * smoothstep(9.0, 2.0, off) * smoothstep(120.0, 90.0, absf(dz))
 	return h
+
+static func stream_x(dz: float, c: Vector2) -> float:
+	return c.x + 36.0 + sin(dz * 0.045) * 9.0 + sin(dz * 0.11) * 3.0
+
+static func stream(host: Node3D, c: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev: Array = []
+	for i in 73:
+		var dz := -105.0 + i * 210.0 / 72.0
+		var x := stream_x(dz, c)
+		var z := c.y + 115.0 + dz
+		var y := BiomeWorld.h_at(x, z) + 0.9
+		var cur := [Vector3(x - 3.6, y, z), Vector3(x + 3.6, y, z)]
+		if not prev.is_empty():
+			for v: Vector3 in [prev[0], prev[1], cur[0], prev[1], cur[1], cur[0]]:
+				st.add_vertex(v)
+		prev = cur
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = water_material()
+	host.add_child(mi)
 
 static func water_material() -> ShaderMaterial:
 	var sh := Shader.new()

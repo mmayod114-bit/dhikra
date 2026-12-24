@@ -16,6 +16,10 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 71
 	var taken: Array = [] # [Vector2, radius]
+	var slot := {"houses": 0, "market": 0}
+	_street(host, center)
+	for k in range(-5, 6): # الشارع محجوز
+		taken.append([center + Vector2(0, k * 9.0), 3.0])
 	for a: Dictionary in list:
 		var id := str(a["id"])
 		var cat := str(a["category"])
@@ -36,19 +40,58 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 		if sk:
 			sc = float(SIZE.get(cat, 3.0)) / maxf(bb.get_longest_axis_size(), 0.001)
 		var rad := maxf(bb.size.x, bb.size.z) * sc * 0.5
-		var spot: Variant = _spot(rng, center, RING.get(cat, [20.0, 60.0]), rad, taken)
+		var spot: Variant = null
+		var lined := slot.has(cat) and not (cat == "houses" and rad < 2.0)
+		if lined:
+			var i: int = slot[cat]
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var off := (6.0 + rad) if cat == "houses" else 4.6
+			var step := 17.0 if cat == "houses" else 5.5
+			var along := ((i / 2 + 1) / 2) * step * (1.0 if (i / 2) % 2 == 1 else -1.0)
+			var q := center + Vector2(side * off, along)
+			if absf(along) < 60.0 and BiomeWorld.h_at(q.x, q.y) > BiomeWorld.WL + 0.6:
+				spot = q
+				slot[cat] = i + 1
+		if spot == null:
+			lined = false
+			spot = _spot(rng, center, RING.get(cat, [20.0, 60.0]), rad, taken)
 		if spot == null:
 			continue
 		var p: Vector2 = spot
 		taken.append([p, rad])
 		var y := BiomeWorld.h_at(p.x, p.y)
 		var face := atan2(center.x - p.x, center.y - p.y) # نحو ساحة السوق
+		if lined:
+			face = PI * 0.5 if p.x < center.x else -PI * 0.5 # الواجهة نحو الشارع
 		var basis := Basis(Vector3.UP, face).scaled(Vector3.ONE * sc)
 		var mid := Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
 		var root := Transform3D(basis, Vector3(p.x, y - 0.05, p.y) - basis * mid)
 		_add(host, parts, root, cat == "houses" or cat == "ruins" or cat == "caves")
 		stats["placed"] += 1
 	return stats
+
+static func _street(host: Node3D, c: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 100:
+		for j in 4:
+			var q: Array = []
+			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+				var x := c.x - 3.6 + (j + d.x) * 1.8
+				var z := c.y - 60.0 + (i + d.y) * 1.2
+				q.append(Vector3(x, BiomeWorld.h_at(x, z) + 0.09, z))
+			for k: int in [0, 1, 2, 1, 3, 2]:
+				st.set_uv(Vector2((q[k] as Vector3).x, (q[k] as Vector3).z) * 0.3)
+				st.add_vertex(q[k])
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = BiomeWorld._role_tex("gravel", "gravel")
+	m.albedo_color = Color(0.72, 0.68, 0.62)
+	m.roughness = 0.95
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	host.add_child(mi)
 
 # كل الشبكات بتحويلها التراكمي (نماذج Sketchfab متعددة العقد)
 static func _parts(ps: PackedScene) -> Array:

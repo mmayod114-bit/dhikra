@@ -166,8 +166,9 @@ box(body, (0.19, 0.028, 0.012), (-0.08, 0.13, 1.012), LAMP, 0.004)
 for x in (0.09, 0.135, 0.18):
     box(body, (0.026, 0.026, 0.012), (x, 0.13, 1.012), LAMP, 0.004)
 rod(body, (-0.06, 0.04, 1.06), (-0.06, -0.04, 1.08), 0.012)
+top = node("Top", body, (0, 0, 0))
 # صاري الاستشعار
-mast = node("Mast", body, (-0.13, 0.29, 0.52))
+mast = node("Mast", top, (-0.13, 0.29, 0.52))
 cyl(mast, 0.05, 0.05, (0, 0.02, 0), DARK)
 cyl(mast, 0.02, 0.17, (0, 0.12, 0))
 dish = node("Scan", mast, (0, 0.22, 0))
@@ -182,7 +183,7 @@ for s, side in (("L", -1), ("R", 1)):
         cyl(hub, 0.042, 0.012, (-side * 0.11, 0.06 + i * 0.022, 0.12), COPPER)
     cyl(hub, 0.02, 0.24, (-side * 0.11, 0.15, 0.12))
     wheel(hub, "RWheel_" + s, 0.30, 0.17, side)
-    fa = node("FArm_" + s, body, (side * 0.30, 0.07, 0.66))  # ذراع العجلة الأمامية
+    fa = node("FArm_" + s, top, (side * 0.30, 0.07, 0.66))  # ذراع العجلة الأمامية
     cyl(fa, 0.075, 0.09, (0, 0, 0), STEEL, "x")
     cyl(fa, 0.035, 0.11, (0, 0, 0), COPPER, "x", 8)
     box(fa, (0.06, 0.09, 0.34), (side * 0.05, -0.035, 0.14), PAINT, rx=0.22)
@@ -190,7 +191,7 @@ for s, side in (("L", -1), ("R", 1)):
     ax = node("FAxle_" + s, fa, (side * 0.15, -0.07, 0.30))
     rod(ax, (-side * 0.11, 0, 0), (0, 0, 0), 0.032)
     wheel(ax, "FWheel_" + s, 0.29, 0.15, side)
-    base = node("Tool_" + s, body, (side * 0.33, 0.30, 0.50))  # ذراع أدوات مطوية على الظهر
+    base = node("Tool_" + s, top, (side * 0.33, 0.30, 0.50))  # ذراع أدوات مطوية على الظهر
     cyl(base, 0.05, 0.07, (0, 0, 0), STEEL, "x")
     rod(base, (-side * 0.32, -0.03, 0), (0, 0, 0), 0.024, DARK)
     box(base, (0.05, 0.065, 0.36), (0, 0, -0.18), DARK)
@@ -236,7 +237,7 @@ for x in (-0.262, 0.262):
 box(body, (0.30, 0.008, 0.012), (0, 0.29, 0.56), GOLD, 0.002)
 # دروع جانبية تنفتح (بألواح شمسية وكشافات)
 for s, side in (("L", -1), ("R", 1)):
-    wg = node("Wing_" + s, body, (side * 0.27, 0.27, 0.34))
+    wg = node("Wing_" + s, top, (side * 0.27, 0.27, 0.34))
     box(wg, (0.20, 0.035, 0.46), (side * 0.10, 0, 0), PAINT, 0.014)
     box(wg, (0.022, 0.045, 0.48), (side * 0.205, 0, 0), GOLD, 0.006)
     for i in range(2):
@@ -245,7 +246,7 @@ for s, side in (("L", -1), ("R", 1)):
     cyl(wg, 0.036, 0.04, (side * 0.14, 0, 0.255), DARK, "z")
     cyl(wg, 0.027, 0.012, (side * 0.14, 0, 0.28), LAMP, "z")
 # رافعة ظهرية بخطاف
-cr = node("Crane", body, (0.0, 0.31, 0.10))
+cr = node("Crane", top, (0.0, 0.31, 0.10))
 cyl(cr, 0.07, 0.05, (0, 0, 0), GOLD, "y")
 box(cr, (0.07, 0.07, 0.52), (0, 0.055, 0.24), PAINT)
 box(cr, (0.045, 0.045, 0.34), (0, 0.055, 0.62), STEEL)
@@ -266,6 +267,31 @@ hm = node("Hammer", body, (0, -0.09, 0.14))
 cyl(hm, 0.045, 0.20, (0, 0, 0.06), GOLD, "z")
 cyl(hm, 0.028, 0.14, (0, 0, -0.08), STEEL, "z")
 cyl(hm, 0.012, 0.09, (0, 0, -0.18), DARK, "z")
+
+# عمود تلسكوبي: يختبئ داخل الهيكل في وضع المركبة
+mid = node("Mid", body, (0, 0, 0))
+box(mid, (0.30, 0.10, 0.62), (0, 0.11, 0.52), STEEL, 0.015)
+for x in (-0.19, 0.19):
+    rod(mid, (x, 0.11, 0.12), (x, 0.11, 0.88), 0.028, COPPER)
+for i in range(5):
+    box(mid, (0.32, 0.112, 0.018), (0, 0.11, 0.30 + i * 0.11), GOLD, 0.003)
+box(top, (0.38, 0.13, 0.46), (0, 0.13, 0.62), PAINT, 0.03)
+box(top, (0.44, 0.05, 0.14), (0, 0.13, 0.86), DARK, 0.012)
+box(top, (0.30, 0.012, 0.30), (0, 0.062, 0.62), GOLD, 0.003)
+for i in range(6):
+    box(top, (0.22, 0.02, 0.018), (0, 0.052, 0.54 + i * 0.034), DARK, 0.003)
+# ذراع حفر بدلو، تنفتح من الظهر
+dg = node("Digger", top, (0, 0.21, 0.55))
+cyl(dg, 0.06, 0.12, (0, 0, 0), GOLD, "x")
+box(dg, (0.06, 0.06, 0.44), (0, 0.02, -0.22), PAINT)
+rod(dg, (0, 0.08, -0.02), (0, 0.06, -0.30), 0.016, STEEL)
+elbow = node("Elbow", dg, (0, 0.02, -0.44))
+cyl(elbow, 0.045, 0.09, (0, 0, 0), COPPER, "x")
+box(elbow, (0.05, 0.05, 0.38), (0, 0, 0.20), PAINT)
+box(elbow, (0.26, 0.10, 0.09), (0, -0.01, 0.43), DARK, 0.012)
+box(elbow, (0.27, 0.02, 0.02), (0, -0.065, 0.47), GOLD, 0.003)
+for i in range(5):
+    box(elbow, (0.025, 0.02, 0.07), (-0.1 + i * 0.05, -0.055, 0.50), STEEL, 0.003)
 
 out = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.export_scene.gltf(filepath=out + "/rig.glb", export_format="GLB", export_apply=True, export_yup=True)
@@ -308,6 +334,11 @@ shot("vehicle.png", (2.3, 1.5, 2.3), (0, 0.35, 0.05))
 pose("Body", -1.45)
 pose("Mast", 1.45)
 pose("Crane", 0.55)
+pose("Digger", -0.9)
+pose("Elbow", 1.3)
+bpy.data.objects["Top"].location.y = -0.0 + 0.0
+bpy.data.objects["Top"].location = B((0, 0, 0.72))
+bpy.data.objects["Mid"].location = B((0, 0, 0.36))
 pose("Wing_L", 0, 0.55)
 pose("Wing_R", 0, -0.55)
 for s, side in (("L", -1), ("R", 1)):
@@ -317,5 +348,5 @@ for s, side in (("L", -1), ("R", 1)):
     pose("Tool_" + s, -1.2)
     pose("Fore_" + s, 2.2)
     bpy.data.objects["Tool_" + s].location.x = side * 0.62
-shot("robot.png", (2.2, 1.6, 2.9), (0, 0.85, -0.25))
-shot("robot_side.png", (3.6, 1.1, -0.3), (0, 0.85, -0.3))
+shot("robot.png", (2.8, 1.9, 3.7), (0, 1.1, -0.25))
+shot("robot_side.png", (4.8, 1.3, -0.3), (0, 1.1, -0.3))
