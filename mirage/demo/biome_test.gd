@@ -52,6 +52,14 @@ func _ready() -> void:
 		shots[-1] = [Vector3(f.x + 38, BiomeWorld.h_at(f.x, f.y) + 22.0, f.y + 42), Vector3(f.x, BiomeWorld.h_at(f.x, f.y), f.y), 10.0, "b_farm"]
 		shots.insert(0, [Vector3(cv.x + 12, BiomeWorld.h_at(cv.x + 12, cv.y) + 2.2, cv.y), Vector3(cv.x - 12, BiomeWorld.h_at(cv.x, cv.y) + 1.0, cv.y), 12.0, "b_cave"])
 		shots.insert(0, shots.pop_at(shots.size() - 1))
+		var k := 0
+		for at: Array in p["sites"].slice(0, 2):
+			var v := Vector2(at[0], at[1])
+			var h := BiomeWorld.h_at(v.x, v.y)
+			shots.insert(k, [Vector3(v.x + 45, h + (48.0 if k == 0 else 28.0), v.y + 70), Vector3(v.x, h, v.y), 10.0, "b_city%d" % k])
+			k += 1
+		var s := Vector2(p["sites"][0][0], p["sites"][0][1])
+		shots.insert(2, [Vector3(s.x - 40, BiomeWorld.h_at(s.x - 40, s.y - 13) + 2.2, s.y - 13), Vector3(s.x + 20, BiomeWorld.h_at(s.x, s.y - 13) + 2.0, s.y - 13), 17.0, "b_street"])
 func _process(_d: float) -> void:
 	fr += 1
 	var idx := fr / 12 - 1

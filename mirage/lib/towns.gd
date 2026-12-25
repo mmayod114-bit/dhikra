@@ -1,0 +1,121 @@
+class_name Towns
+## مدينة وقرى وغابات من طقم بلندر (assets/town.glb) بتكرار MultiMesh خفيف.
+
+static func kit() -> Dictionary:
+	var d := {}
+	if not ResourceLoader.exists("res://assets/town.glb"):
+		return d
+	var n: Node = (load("res://assets/town.glb") as PackedScene).instantiate()
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		d[str(mi.name)] = mi.mesh
+	n.free()
+	return d
+
+static func put(batch: Dictionary, k: String, p: Vector2, yaw: float, s := 1.0) -> void:
+	var cell := "%s|%d|%d" % [k, floori(p.x / 80.0), floori(p.y / 80.0)]
+	if not batch.has(cell):
+		batch[cell] = []
+	batch[cell].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, BiomeWorld.h_at(p.x, p.y), p.y)))
+
+static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
+	var total := 0
+	for cell: String in batch:
+		var name := cell.get_slice("|", 0)
+		if not k.has(name):
+			continue
+		var list: Array = batch[cell]
+		var mesh: Mesh = k[name]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		var mid := Vector3.ZERO
+		for t: Transform3D in list:
+			mid += t.origin / list.size()
+		for i in list.size():
+			var t: Transform3D = list[i]
+			t.origin -= mid
+			mm.set_instance_transform(i, t)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = mid
+		var big := name.begins_with("H_") or name in ["BigHouse", "Tower", "Wall", "Gate"]
+		var tree := name.begins_with("Tree") or name.begins_with("Palm")
+		mi.visibility_range_end = 650.0 if big else (300.0 if tree else 120.0)
+		host.add_child(mi)
+		total += list.size()
+		if big and name != "Gate" or name.begins_with("Stall") or name in ["Well", "Cart"]:
+			var box := mesh.get_aabb()
+			for t: Transform3D in list:
+				var body := StaticBody3D.new()
+				body.collision_layer = 1
+				body.set_meta("climb", true)
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				sh.size = box.size * t.basis.get_scale()
+				cs.shape = sh
+				body.transform = Transform3D(t.basis.orthonormalized(), t * box.get_center())
+				body.add_child(cs)
+				host.add_child(body)
+	return total
+
+static func _dry(p: Vector2) -> bool:
+	return BiomeWorld.h_at(p.x, p.y) > BiomeWorld.WL + 0.8
+
+# شوارع متوازية: بيوت متقابلة وأغراض أمامها، وساحة سوق في الوسط
+static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, walls: bool, rng: RandomNumberGenerator) -> void:
+	var houses := ["H_mud", "H_plaster", "H_brick", "H_stone", "H_tall", "H_shop", "H_shop2", "H_mud", "H_plaster"]
+	var props := ["Jar", "Crate", "Barrel", "Bench", "Cart", "Hay", "Jar", "Crate"]
+	var half := Vector2(cols * 6.0, rows * 13.0)
+	for r in rows:
+		var street := c.y - half.y + 13.0 + r * 26.0
+		for i in cols:
+			var x := c.x - half.x + 6.0 + i * 12.0
+			if absf(x - c.x) < 13.0 and absf(street - c.y) < 15.0:
+				continue
+			for side: float in [-1.0, 1.0]:
+				var p := Vector2(x + rng.randf_range(-0.8, 0.8), street + side * 8.5)
+				if _dry(p):
+					put(batch, houses[rng.randi() % houses.size()], p, 0.0 if side < 0 else PI, rng.randf_range(0.92, 1.08))
+				for n in 2:
+					var q := Vector2(x + rng.randf_range(-5, 5), street + side * rng.randf_range(3.0, 4.6))
+					if _dry(q):
+						put(batch, props[rng.randi() % props.size()], q, rng.randf() * TAU)
+			if i % 2 == 0:
+				put(batch, "Lamp", Vector2(x + 6.0, street + 2.6), 0.0)
+			if i % 3 == 1:
+				put(batch, "Palm%d" % (rng.randi() % 2), Vector2(x + 6.0, street - 4.5), rng.randf() * TAU)
+	put(batch, "Well", c, 0.0, 1.2)
+	for k in 6:
+		put(batch, "Stall%d" % (k % 3), c + Vector2(-8.0 + (k % 3) * 8.0, -7.0 if k < 3 else 7.0), 0.0 if k < 3 else PI)
+	if walls:
+		var h := half + Vector2(8, 8)
+		for side: float in [-1.0, 1.0]:
+			for i in int(h.x * 2 / 10.0) + 1:
+				var x := c.x - h.x + 5.0 + i * 10.0
+				var p := Vector2(minf(x, c.x + h.x - 5.0), c.y + side * h.y)
+				if _dry(p):
+					put(batch, "Wall", p, 0.0)
+			for i in int(h.y * 2 / 10.0) + 1:
+				var z := minf(c.y - h.y + 5.0 + i * 10.0, c.y + h.y - 5.0)
+				var p := Vector2(c.x + side * h.x, z)
+				if _dry(p):
+					put(batch, "Gate" if absf(z - c.y) < 6.0 else "Wall", p, PI * 0.5)
+			for s2: float in [-1.0, 1.0]:
+				put(batch, "Tower", c + Vector2(side * h.x, s2 * h.y), 0.0)
+
+static func forests(batch: Dictionary, c: Vector2, avoid: Array, rng: RandomNumberGenerator) -> int:
+	var count := 0
+	for g in 260:
+		var centre := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 420.0
+		var kind := rng.randi() % 4
+		for i in 16:
+			var p := centre + Vector2(rng.randf_range(-16, 16), rng.randf_range(-16, 16))
+			if not _dry(p) or BiomeWorld.slope_at(p.x, p.y) > 0.4:
+				continue
+			if avoid.any(func(a: Array) -> bool: return p.distance_to(a[0]) < a[1]):
+				continue
+			var name := "Palm%d" % (i % 2) if kind == 3 else "Tree%d" % (kind if i % 4 else (kind + 1) % 3)
+			put(batch, name, p, rng.randf() * TAU, rng.randf_range(0.7, 1.35))
+			count += 1
+	return count

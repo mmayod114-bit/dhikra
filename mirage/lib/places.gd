@@ -72,13 +72,15 @@ static func _path(host: Node3D, pts: Array, width: float) -> void:
 	host.add_child(mi)
 
 # أنسب بقعة مستوية يابسة قرب النقطة المطلوبة
-static func _flat(want: Vector2) -> Vector2:
+static func _flat(want: Vector2, reach := 4, avoid: Array = []) -> Vector2:
 	var best := want
 	var score := 1e9
-	for i in range(-4, 5):
-		for j in range(-4, 5):
+	for i in range(-reach, reach + 1):
+		for j in range(-reach, reach + 1):
 			var p := want + Vector2(i, j) * 10.0
-			var s := 0.0
+			var s := Vector2(i, j).length() * 0.01
+			if avoid.any(func(a: Array) -> bool: return p.distance_to(a[0]) < a[1]):
+				continue
 			for o: Vector2 in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]:
 				var q := p + o
 				s += BiomeWorld.slope_at(q.x, q.y) + (10.0 if BiomeWorld.h_at(q.x, q.y) < BiomeWorld.WL + 1.0 else 0.0)
@@ -92,13 +94,25 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 909
 	var town := c + Vector2(110, 115)
-	var farm := _flat(town + Vector2(-20, 105))
-	var cave := _flat(farm + Vector2(-95, 45))
+	var farm := _flat(town + Vector2(-20, 105), 10, [[town, 90.0]])
+	var cave := _flat(farm + Vector2(-95, 45), 5, [[town, 90.0], [farm, 60.0]])
+	var avoid: Array = [[town, 80.0], [farm, 48.0], [cave, 40.0]]
+	var kit := Towns.kit()
+	var batch := {}
+	var sites: Array = []
+	for e in [[Vector2(-190, -70), 8, 4, true, 75.0], [Vector2(250, -80), 4, 2, false, 40.0], [Vector2(-50, -240), 4, 2, false, 40.0], [Vector2(-230, 180), 4, 2, false, 40.0]]:
+		var at := _flat(c + e[0], 8, avoid)
+		Towns.settlement(batch, at, e[1], e[2], e[3], rng)
+		avoid.append([at, e[4]])
+		sites.append(at)
+		_path(host, [town, town.lerp(at, 0.5) + Vector2(12, -9), at], 3.0)
 	var stats := {"palms": 0, "trees": 0, "farm": [farm.x, farm.y], "cave": [cave.x, cave.y]}
 
 	# المزرعة: منزل كبير، صفوف نخيل، بئر، سياج
-	_put(host, _load(all, "bcd3f88fb0ca4a6488a2fc6da3499895"), farm, 20.0, PI, true)
-	_put(host, _load(all, "e25baeaeb249409e81c6a5126008c8b8"), farm + Vector2(13, -9), 2.6, 0.0, true)
+	Towns.put(batch, "BigHouse", farm, 0.0)
+	Towns.put(batch, "Well", farm + Vector2(13, 11), 0.0)
+	for n in ["Cart", "Hay", "Hay", "Jar", "Jar", "Crate", "Barrel", "Bench"]:
+		Towns.put(batch, n, farm + Vector2(rng.randf_range(-13, 13), rng.randf_range(8, 14)), rng.randf() * TAU)
 	var palms: Array = []
 	for id in ["d05c8ffb6ec64a7184c4b673e21f7224", "e8c0ea53410947b0b7f20d33702f4098", "4e7b4ac7b9e04b5fb2370abe683e8223", "18be79cb272f42aab63d2f816efcbf00"]:
 		var m := _load(all, id)
@@ -111,12 +125,11 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 			var p := farm + Vector2(i, j) * 8.5 + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 			_put(host, palms[rng.randi() % palms.size()], p, rng.randf_range(6.5, 9.5), rng.randf() * TAU, false)
 			stats["palms"] += 1
-	var fence := _load(all, "cfafba1e761d44448b3d37d04a30b018")
 	for k in range(-6, 7):
 		for side: float in [-30.0, 30.0]:
-			_put(host, fence, farm + Vector2(k * 4.6, side), 4.6, 0.0, false)
+			Towns.put(batch, "Fence", farm + Vector2(k * 4.6, side), 0.0)
 			if absi(k) > 1:
-				_put(host, fence, farm + Vector2(side, k * 4.6), 4.6, PI * 0.5, false)
+				Towns.put(batch, "Fence", farm + Vector2(side, k * 4.6), PI * 0.5)
 
 	# أشجار وشجيرات متنوعة في تجمعات
 	var kinds: Array = []
@@ -128,7 +141,7 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 		var g := c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 260.0)
 		for _i in 6:
 			var p := g + Vector2(rng.randf_range(-12, 12), rng.randf_range(-12, 12))
-			if kinds.is_empty() or p.distance_to(town) < 70.0 or p.distance_to(farm) < 45.0 or BiomeWorld.h_at(p.x, p.y) < BiomeWorld.WL + 0.8 or BiomeWorld.slope_at(p.x, p.y) > 0.35:
+			if kinds.is_empty() or p.distance_to(town) < 70.0 or p.distance_to(farm) < 45.0 or p.distance_to(cave) < 40.0 or BiomeWorld.h_at(p.x, p.y) < BiomeWorld.WL + 0.8 or BiomeWorld.slope_at(p.x, p.y) > 0.35:
 				continue
 			var k: Array = kinds[rng.randi() % kinds.size()]
 			_put(host, k[0], p, float(k[1]) * rng.randf_range(0.8, 1.3), rng.randf() * TAU, false)
@@ -143,6 +156,9 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 		var p: Vector2 = way[i]
 		_lantern(host, Vector3(p.x + 1.6, BiomeWorld.h_at(p.x + 1.6, p.y), p.y), Color(1.0, 0.66, 0.3), 9.0)
 	_cave(host, all, cave, rng)
+	stats["forest"] = Towns.forests(batch, c, avoid, rng)
+	stats["kit"] = Towns.flush(host, kit, batch)
+	stats["sites"] = sites.map(func(v: Vector2) -> Array: return [v.x, v.y])
 	return stats
 
 static func _glow(col: Color, e: float) -> StandardMaterial3D:
@@ -186,13 +202,19 @@ static func _cave(host: Node3D, all: Dictionary, c: Vector2, rng: RandomNumberGe
 			var grow := 1.0 + 0.55 * sin(PI * clampf(i / 20.0, 0.0, 1.0)) # القاعة أوسع في الوسط
 			var bump := 1.0 + 0.35 * noise.get_noise_3d(x, a * 9.0, c.y)
 			ring.append(Vector3(x, y + sin(a) * 4.6 * grow * bump, c.y + cos(a) * 4.8 * grow * bump))
+		# جدار يهبط حتى الأرض من الجانبين فلا تبقى فجوة
+		for j: int in [0, 16]:
+			var q: Vector3 = ring[j]
+			ring[j] = Vector3(q.x, minf(q.y, BiomeWorld.h_at(q.x, q.z) - 2.5), q.z)
+		ring.insert(1, Vector3(ring[0].x, y, ring[0].z))
+		ring.insert(17, Vector3(ring[17].x, y, ring[17].z))
 		rings.append(ring)
 	for i in 20:
-		for j in 16:
+		for j in 18:
 			for v: Vector3 in [rings[i][j], rings[i + 1][j], rings[i][j + 1], rings[i][j + 1], rings[i + 1][j], rings[i + 1][j + 1]]:
 				st.add_vertex(v)
 	var back := Vector3(c.x - 18.5, BiomeWorld.h_at(c.x - 18.0, c.y), c.y)
-	for j in 16:
+	for j in 18:
 		for v: Vector3 in [back, rings[0][j], rings[0][j + 1]]:
 			st.add_vertex(v)
 	st.generate_normals()
@@ -227,7 +249,7 @@ static func _cave(host: Node3D, all: Dictionary, c: Vector2, rng: RandomNumberGe
 		pm.bottom_radius = rng.randf_range(0.1, 0.24)
 		pm.height = rng.randf_range(0.5, 1.5)
 		pm.radial_segments = 6
-		pm.material = _glow([Color(0.2, 0.75, 0.9), Color(0.55, 0.35, 0.95), Color(0.95, 0.7, 0.2)][i % 3], 1.8)
+		pm.material = _glow([Color(0.1, 0.55, 0.75), Color(0.4, 0.2, 0.8), Color(0.8, 0.5, 0.1)][i % 3], 0.8)
 		cr.mesh = pm
 		cr.position = Vector3(p.x, BiomeWorld.h_at(p.x, p.y) + pm.height * 0.3, p.y)
 		cr.rotation = Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5))
