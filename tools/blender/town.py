@@ -28,6 +28,15 @@ def tex(name, wanted, words, tint=(1, 1, 1)):
         p = f"{out}/{name}_{key}.jpg"
         open(p, "wb").write(get(f[key]["1k"]["jpg"]["url"]))
         img = bpy.data.images.load(p)
+        if key == "Diffuse" and tint != (1, 1, 1):
+            import numpy as np
+            a = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+            lum = a[:, :3].mean(axis=1, keepdims=True)
+            a[:, :3] = np.clip((lum / max(float(lum.mean()), 0.05)) ** 0.7 * np.array(tint, dtype=np.float32), 0, 1)
+            img.pixels = a.ravel().tolist()
+            img.file_format = "JPEG"
+            img.filepath_raw = p
+            img.save()
         img.pack()
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = img
@@ -54,7 +63,7 @@ def flat(name, c, rough=0.8, emit=0.0):
     return m
 
 def leaves(name, base, palm=False):
-    N = 128
+    N = 256 if palm else 128
     px = [0.0] * (N * N * 4)
     for i in range(N * N):
         px[i*4:i*4+3] = base
@@ -66,13 +75,13 @@ def leaves(name, base, palm=False):
                 v = -(x - cx) * sa + (y - cy) * ca
                 if (u / rx) ** 2 + (v / ry) ** 2 <= 1:
                     px[(y*N+x)*4:(y*N+x)*4+4] = [base[0]*shade, base[1]*shade, base[2]*shade, 1.0]
-    if palm:  # سعفة: ساق وسطي ووريقات مائلة
-        for x in range(4, 124, 4):
-            w = 56 * math.sin(math.pi * x / 132) + 6
+    if palm:  # سعفة: ساق وسطي ووريقات رفيعة كثيرة
+        for x in range(6, 248, 7):
+            w = 118 * math.sin(math.pi * x / 270) + 10
             for s in (1, -1):
-                blob(x + 8, 64 + s * w * 0.5, s * 1.1, w * 0.55, 2.6, random.uniform(0.75, 1.25))
-        for x in range(2, 126, 2):
-            blob(x, 64, 0, 3, 1.6, 1.3)
+                blob(x + 17, 128 + s * w * 0.5, s * 1.0, w * 0.58, 2.7, random.uniform(0.8, 1.5))
+        for x in range(2, 252, 2):
+            blob(x, 128, 0, 3, 2.2, 1.6)
     else:
         for _ in range(150):
             r, t = 56 * math.sqrt(random.random()), random.random() * 6.283
@@ -99,9 +108,9 @@ def leaves(name, base, palm=False):
     m.use_backface_culling = False
     return m
 
-PLASTER = tex("plaster", ["beige_wall_001", "painted_plaster_wall"], ["plaster"])
-MUD = tex("mud", ["clay_plaster", "brown_mud_02"], ["mud"])
-STONE = tex("stone", ["sandstone_blocks_05", "rock_wall_08"], ["wall"])
+PLASTER = tex("plaster", ["beige_wall_001", "painted_plaster_wall"], ["plaster"], (0.76, 0.62, 0.44))
+MUD = tex("mud", ["clay_plaster", "brown_mud_02"], ["mud"], (0.66, 0.50, 0.33))
+STONE = tex("stone", ["sandstone_blocks_05", "rock_wall_08"], ["wall"], (0.72, 0.60, 0.43))
 BRICK = tex("brick", ["red_brick_03", "brick_wall_02"], ["brick"])
 WOOD = tex("wood", ["weathered_brown_planks", "wood_planks"], ["planks"])
 BARK = tex("bark", ["bark_brown_02", "bark_willow"], ["bark"])
@@ -112,7 +121,7 @@ LAMP = flat("lampglow", (1.0, 0.62, 0.25), 0.5, 3.0)
 STRAW = flat("straw", (0.45, 0.32, 0.08))
 LEAF = leaves("leaf_a", (0.09, 0.2, 0.04))
 LEAF2 = leaves("leaf_b", (0.2, 0.26, 0.06))
-FROND = leaves("frond", (0.11, 0.24, 0.06), True)
+FROND = leaves("frond", (0.17, 0.27, 0.07), True)
 
 class M:
     def __init__(s):
@@ -181,17 +190,55 @@ def windows(m, w, d, z, n):
             if z < 2 and k == n//2 and s < 0:
                 continue
             m.box(x-0.45, y-0.03, z, x+0.45, y+0.03, z+1.0, DARK)
+            for t in range(1, 4):
+                m.box(x-0.45, y-0.05, z+t*0.25-0.02, x+0.45, y+0.05, z+t*0.25+0.02, WOOD)
+            m.box(x-0.24, y-0.05, z, x-0.2, y+0.05, z+1.0, WOOD)
+            m.box(x+0.2, y-0.05, z, x+0.24, y+0.05, z+1.0, WOOD)
+            arch(m, x, y, z+1.0, 0.62, wall_of[0])
             m.box(x-0.6, y+s*0.0-0.1, z-0.12, x+0.6, y+0.1, z, WOOD)
             m.box(x-0.04, y-0.06, z, x+0.04, y+0.06, z+1.0, WOOD)
             for side in (-0.68, 0.46):
                 m.box(x+side, y-0.07, z, x+side+0.22, y+0.07, z+1.0, WOOD)
 
+wall_of = [PLASTER]
+
+def arch(m, x, y, z, r, mat, th=0.14):
+    for k in range(7):
+        a, b = math.pi*k/7, math.pi*(k+1)/7
+        m.prism((x+r*math.cos(a), y, z+r*0.6*math.sin(a)), (x+r*math.cos(b), y, z+r*0.6*math.sin(b)), th/2, th/2, mat, 5)
+
+def merlons(m, w, d, top, wall):
+    for k in range(int(w/1.0)):
+        x = -w/2 + 0.15 + k*1.0
+        for y in (-d/2, d/2-0.25):
+            m.box(x, y, top, x+0.55, y+0.25, top+0.3, wall)
+            m.box(x+0.15, y, top+0.3, x+0.4, y+0.25, top+0.5, wall)
+    for k in range(1, int(d/1.0)):
+        y = -d/2 + 0.15 + k*1.0
+        for x in (-w/2, w/2-0.25):
+            m.box(x, y, top, x+0.25, y+0.55, top+0.3, wall)
+
+def dome(m, x, y, z, r, mat):
+    for k in range(5):
+        a, b = 1.45*k/5, 1.45*(k+1)/5
+        m.prism((x, y, z+r*math.sin(a)), (x, y, z+r*math.sin(b)), r*math.cos(a), r*math.cos(b), mat, 14)
+
+def windtower(m, x, y, z, wall):
+    m.box(x-0.9, y-0.9, z, x+0.9, y+0.9, z+1.4, wall)
+    for dx in (-0.85, 0.0, 0.85):
+        for dy in (-0.85, 0.85):
+            m.box(x+dx-0.1, y+dy-0.1, z+1.4, x+dx+0.1, y+dy+0.1, z+2.6, wall)
+    m.box(x-0.3, y-0.3, z+1.4, x+0.3, y+0.3, z+2.6, DARK)
+    m.box(x-1.05, y-1.05, z+2.6, x+1.05, y+1.05, z+2.9, wall)
+
 def block(m, w, d, h, wall, z=0.0, parapet=True):
+    wall_of[0] = wall
     m.box(-w/2, -d/2, z-1.6 if z == 0 else z, w/2, d/2, z+h, wall)
     top = z + h
     if parapet:
         for x0, y0, x1, y1 in ((-w/2,-d/2,w/2,-d/2+0.25), (-w/2,d/2-0.25,w/2,d/2), (-w/2,-d/2,-w/2+0.25,d/2), (w/2-0.25,-d/2,w/2,d/2)):
             m.box(x0, y0, top, x1, y1, top+0.6, wall)
+        merlons(m, w, d, top+0.6, wall)
     for k in range(int(w/1.2)):
         x = -w/2 + 0.6 + k*1.2
         m.prism((x, -d/2-0.35, top-0.25), (x, -d/2, top-0.25), 0.08, 0.08, WOOD, 6)
@@ -200,8 +247,12 @@ def door(m, d, x=0.0, h=2.2):
     m.box(x-0.8, -d/2-0.08, 0, x+0.8, -d/2+0.02, h+0.15, STONE)
     m.box(x-0.6, -d/2-0.12, 0, x+0.6, -d/2-0.02, h, WOOD)
     m.box(x-0.95, -d/2-0.6, -0.4, x+0.95, -d/2, 0.12, STONE)
+    arch(m, x, -d/2-0.1, h+0.1, 0.8, STONE, 0.24)
+    for t in (0.5, 1.1, 1.7):
+        for dx in (-0.4, 0.0, 0.4):
+            m.box(x+dx-0.04, -d/2-0.15, t, x+dx+0.04, -d/2-0.12, t+0.08, DARK)
 
-def house(name, w, d, floors, wall, pitched=False, awning=None, extra=False):
+def house(name, w, d, floors, wall, pitched=False, awning=None, extra=False, top_kind=None):
     m = M()
     block(m, w, d, 3.0*floors, wall, 0.0, not pitched)
     door(m, d)
@@ -210,6 +261,12 @@ def house(name, w, d, floors, wall, pitched=False, awning=None, extra=False):
         if i:
             m.box(-w/2-0.08, -d/2-0.08, 3.0*i-0.12, w/2+0.08, d/2+0.08, 3.0*i+0.08, STONE)
     top = 3.0*floors
+    if top_kind == "wind":
+        windtower(m, w*0.22, d*0.15, top, wall)
+        windtower(m, -w*0.25, d*0.15, top, wall)
+    elif top_kind == "dome":
+        m.prism((0, 0, top), (0, 0, top+0.8), w*0.27, w*0.27, wall, 14)
+        dome(m, 0, 0, top+0.8, w*0.27, wall)
     if pitched:
         a, b, r = w/2+0.4, d/2+0.4, top+2.0
         m.face([(-a,-b,top), (a,-b,top), (a,0,r), (-a,0,r)], ROOF)
@@ -228,24 +285,32 @@ house("H_mud", 6, 5, 1, MUD)
 house("H_plaster", 8, 6, 2, PLASTER, extra=True)
 house("H_brick", 7, 6, 2, BRICK, pitched=True)
 house("H_stone", 9, 7, 1, STONE, extra=True)
-house("H_tall", 7, 7, 3, PLASTER, extra=True)
+house("H_tall", 7, 7, 3, PLASTER, top_kind="wind")
+house("H_dome", 8, 7, 1, PLASTER, top_kind="dome")
 house("H_shop", 8, 5, 1, MUD, awning=CLOTH[0])
 house("H_shop2", 7, 5, 2, BRICK, awning=CLOTH[1])
 house("BigHouse", 18, 11, 2, PLASTER, awning=CLOTH[2], extra=True)
 
-m = M(); block(m, 4.5, 4.5, 11, STONE)
-for x in (-1.8, 1.8):
-    for y in (-1.8, 1.8):
-        m.box(x-0.15, y-0.15, 11, x+0.15, y+0.15, 13, WOOD)
-m.box(-2.6, -2.6, 13, 2.6, 2.6, 13.3, ROOF); door(m, 4.5); m.done("Tower")
-m = M(); m.box(-5, -0.6, -2, 5, 0.6, 3.6, STONE)
-for k in range(5):
-    m.box(-4.7+k*2.1, -0.6, 3.6, -3.6+k*2.1, 0.6, 4.4, STONE)
+def ring_merlons(m, r, z, mat, n=12):
+    for k in range(n):
+        t = 6.283*k/n
+        x, y = r*math.cos(t), r*math.sin(t)
+        m.box(x-0.3, y-0.3, z, x+0.3, y+0.3, z+0.7, mat)
+
+m = M(); m.prism((0,0,-2), (0,0,9), 2.9, 2.4, MUD, 16); m.prism((0,0,9), (0,0,9.5), 2.8, 2.8, MUD, 16)
+ring_merlons(m, 2.5, 9.5, MUD)
+for k in range(6):
+    t = 6.283*k/6
+    m.box(2.45*math.cos(t)-0.15, 2.45*math.sin(t)-0.15, 7.2, 2.45*math.cos(t)+0.15, 2.45*math.sin(t)+0.15, 8.1, DARK)
+m.done("Tower")
+m = M(); m.box(-5, -0.6, -2, 5, 0.6, 3.6, MUD); m.box(-5, -0.75, 3.4, 5, 0.75, 3.65, MUD)
+for k in range(8):
+    m.box(-4.85+k*1.25, -0.65, 3.65, -4.15+k*1.25, -0.25, 4.35, MUD)
 m.done("Wall")
 m = M()
 for x in (-5, 3):
-    m.box(x, -1, -2, x+2, 1, 6, STONE)
-m.box(-3, -0.8, 4.4, 3, 0.8, 6, STONE); m.box(-3.2, -1, 4.1, 3.2, 1, 4.4, WOOD); m.done("Gate")
+    m.box(x, -1, -2, x+2, 1, 6, MUD)
+m.box(-3, -0.8, 4.4, 3, 0.8, 6, MUD); arch(m, 0, -0.85, 3.0, 3.0, STONE, 0.5); m.box(-3.2, -1, 4.1, 3.2, 1, 4.4, WOOD); m.done("Gate")
 m = M(); m.prism((0,0,-0.5), (0,0,0.9), 1.1, 1.1, STONE, 12); m.prism((0,0,0.9), (0,0,0.91), 0.85, 0.85, DARK, 12)
 for x in (-1, 1):
     m.prism((x,0,0), (x,0,2.4), 0.09, 0.09, WOOD)
@@ -288,6 +353,112 @@ for z in (0.45, 0.9):
 m.done("Fence")
 m = M(); m.prism((-0.8,0,0.55),(0.8,0,0.55),0.65,0.65,STRAW,12); m.done("Hay")
 
+TENT_D = flat("tent_dark", (0.03, 0.025, 0.02), 0.95)
+TENT_L = flat("tent_light", (0.42, 0.33, 0.2), 0.95)
+GREEN = flat("veg", (0.05, 0.16, 0.03), 0.9)
+REED = flat("reed", (0.28, 0.27, 0.09), 0.9)
+RUG2 = flat("rug_line", (0.55, 0.42, 0.22))
+
+def pot(m, x, y, s, mat):
+    for z0, z1, r0, r1 in ((0, .45, .2, .4), (.45, .8, .4, .18), (.8, .95, .18, .23)):
+        m.prism((x,y,z0*s), (x,y,z1*s), r0*s, r1*s, mat, 10)
+
+def sack(m, x, y, fill):
+    m.prism((x,y,0), (x,y,0.3), 0.28, 0.34, TENT_L, 9); m.prism((x,y,0.3), (x,y,0.55), 0.34, 0.27, TENT_L, 9)
+    m.prism((x,y,0.55), (x,y,0.68), 0.25, 0.05, fill, 9)
+
+def rug(m, x0, y0, x1, y1, mat):
+    m.box(x0, y0, -0.05, x1, y1, 0.06, mat)
+    for t in (0.2, 0.5, 0.8):
+        x = x0 + (x1-x0)*t
+        m.box(x-0.07, y0+0.1, 0.06, x+0.07, y1-0.1, 0.066, RUG2)
+
+m = M(); rug(m, -1.6, -1.1, 1.6, 0.6, CLOTH[0])
+for i, (x, y) in enumerate([(-1.2,0), (-0.5,0.15), (0.2,-0.05)]):
+    sack(m, x, y, [STRAW, CLOTH[0], BARK][i])
+for x, y, s in ((0.9,0.2,1.2), (1.35,-0.35,0.8), (-1.1,-0.7,0.7), (0.5,-0.6,0.55)):
+    pot(m, x, y, s, MUD)
+for k, x in enumerate((-0.4, 0.05)):
+    m.prism((x,0.65,0), (x,0.55,1.6), 0.18, 0.18, CLOTH[k+1], 9)
+m.done("Goods")
+m = M()
+for x, y, s in ((0,0,1.3), (0.6,0.2,0.9), (-0.55,0.15,1.0), (0.2,-0.55,0.7)):
+    pot(m, x, y, s, MUD)
+m.done("Pots")
+m = M(); rug(m, -2.4, -1.8, 2.4, 1.8, CLOTH[0])
+for x in (-2.3, 1.7):
+    m.box(x, -1.4, 0.06, x+0.6, 1.4, 0.45, CLOTH[1]); m.box(x+(0 if x < 0 else 0.45), -1.4, 0.45, x+(0.15 if x < 0 else 0.6), 1.4, 0.85, CLOTH[2])
+m.box(-0.7,-0.45,0.35,0.7,0.45,0.45,WOOD)
+for x in (-0.6, 0.55):
+    for y in (-0.35, 0.3):
+        m.box(x, y, 0.06, x+0.06, y+0.06, 0.35, WOOD)
+pot(m, 0.3, 0.1, 0.35, ROOF); pot(m, -0.2, -0.1, 0.25, ROOF)
+for x in (-2.7, 2.7):
+    for y in (-2.1, 2.1):
+        m.prism((x,y,-0.4), (x,y,2.7), 0.09, 0.08, WOOD, 6)
+for k in range(16):
+    m.box(-2.9+k*0.37, -2.3, 2.7, -2.66+k*0.37, 2.3, 2.76, STRAW)
+m.done("Majlis")
+m = M(); m.box(-1,-0.5,0.35,1,0.5,0.5,WOOD); m.box(-0.95,-0.45,0.5,0.95,0.45,0.62,CLOTH[2]); m.box(-0.9,-0.35,0.62,-0.55,0.35,0.74,CLOTH[1])
+for x in (-1.0, 0.9):
+    for y in (-0.5, 0.4):
+        m.box(x, y, -0.1, x+0.1, y+0.1, 0.35, WOOD)
+for z in (0.0, 0.55, 1.1, 1.65):
+    m.box(1.5,-0.25,z,2.7,0.25,z+0.07,WOOD)
+    pot(m, 1.85, 0, 0.0001, MUD)
+    m.box(1.7,-0.18,z+0.07,2.05,0.18,z+0.32,TENT_L); m.box(2.2,-0.15,z+0.07,2.5,0.15,z+0.38,MUD)
+for x in (1.5, 2.64):
+    m.box(x,-0.25,-0.1,x+0.06,0.25,1.75,WOOD)
+m.done("Furniture")
+m = M()
+for k in range(10):
+    x0, x1 = -2.5+k*0.5, -2.0+k*0.5
+    mat = TENT_D if k % 2 else TENT_L
+    for y, s in ((-2.2, -1), (2.2, 1)):
+        h0, h1 = 2.3 - 0.35*abs(x0)/2.5, 2.3 - 0.35*abs(x1)/2.5
+        m.face([(x0,y,0.9), (x1,y,0.9), (x1,0,h1), (x0,0,h0)], mat)
+        if s > 0:
+            m.face([(x0,y,-0.3), (x1,y,-0.3), (x1,y,0.9), (x0,y,0.9)], mat)
+for x in (-2.5, 2.5):
+    m.face([(x,-2.2,-0.3), (x,0,-0.3), (x,0,1.95), (x,-2.2,0.9)], TENT_D)
+    m.face([(x,0,-0.3), (x,2.2,-0.3), (x,2.2,0.9), (x,0,1.95)], TENT_D)
+for x in (-2.4, 0, 2.4):
+    m.prism((x,-2.2,-0.3), (x,-2.2,0.95), 0.06, 0.06, WOOD, 6)
+rug(m, -1.8, -1.6, 1.8, 1.4, CLOTH[0]); pot(m, 1.2, 0.8, 0.9, MUD); sack(m, -1.3, 0.9, STRAW)
+m.done("Tent")
+m = M()
+for x0, y0, x1, y1 in ((-5,-4,5,-3.6), (-5,3.6,5,4), (-5,-4,-4.6,4), (4.6,-4,5,4)):
+    m.box(x0, y0, -1.5, x1, y1, 0.9, MUD)
+for r in range(6):
+    y = -3.0 + r*1.15
+    m.box(-4.2, y-0.32, -0.2, 4.2, y+0.32, 0.1, BARK)
+    for k in range(13):
+        x = -3.9 + k*0.65
+        m.prism((x,y,0.05), (x,y,0.25+0.2*random.random()), 0.24, 0.05, GREEN, 6)
+m.done("Garden")
+m = M()
+for k in range(30):
+    a, r = random.random()*6.283, random.random()*0.5
+    m.prism((math.cos(a)*r*0.3, math.sin(a)*r*0.3, -0.1), (math.cos(a)*r*1.6, math.sin(a)*r*1.6, 0.35+random.random()*0.45), 0.025, 0.004, REED, 4)
+m.done("Shrub")
+m = M()
+for k in range(40):
+    x, y = random.uniform(-0.9, 0.9), random.uniform(-0.9, 0.9)
+    m.prism((x,y,-0.4), (x+random.uniform(-.2,.2), y+random.uniform(-.2,.2), 1.0+random.random()*0.9), 0.03, 0.008, REED if k % 4 else GREEN, 4)
+m.done("Reeds")
+m = M()
+hull = [(-4.5,0.1), (-3,1.0), (0,1.35), (2.8,1.0), (4.6,0.1)]
+for (x0,w0), (x1,w1) in zip(hull, hull[1:]):
+    for s in (-1, 1):
+        q = [(x0,s*w0*0.55,-0.4), (x1,s*w1*0.55,-0.4), (x1,s*w1,0.7), (x0,s*w0,0.7)]
+        m.face(q if s < 0 else q[::-1], BARK)
+    m.face([(x0,-w0*0.9,0.45), (x1,-w1*0.9,0.45), (x1,w1*0.9,0.45), (x0,w0*0.9,0.45)], WOOD)
+m.prism((0.3,0,0.4), (0.3,0,6.2), 0.11, 0.07, WOOD)
+m.prism((-2.2,0,3.0), (2.6,0,7.0), 0.06, 0.04, WOOD)
+tri = [(-2.2,0.05,3.0), (2.6,0.05,7.0), (2.2,0.05,1.5)]
+m.face(tri, TENT_L); m.face(tri[::-1], TENT_L)
+m.done("Boat")
+
 def rv(s):
     return [random.uniform(-s, s) for _ in range(3)]
 
@@ -316,15 +487,15 @@ for i, height in enumerate([6.5, 9.0]):
         p = (0.09*k*k*0.35, 0, height*k/6)
         m.prism(prev, p, 0.27-0.012*k, 0.25-0.012*k, BARK)
         prev = p
-    for k in range(14):
+    for k in range(22):
         a = k*2.4
         up = 0.9 - (k % 3)*0.55
         dx, dy = math.cos(a), math.sin(a)
         side = (-dy, dx, 0)
         pts = [(prev[0]+dx*r, prev[1]+dy*r, prev[2]+z) for r, z in ((0, 0), (1.1, up), (2.2, up*1.1-0.35), (3.2, up*0.6-1.2))]
         for j in range(3):
-            q = [tuple(pts[j][n]-side[n]*0.6 for n in range(3)), tuple(pts[j+1][n]-side[n]*0.6 for n in range(3)),
-                 tuple(pts[j+1][n]+side[n]*0.6 for n in range(3)), tuple(pts[j][n]+side[n]*0.6 for n in range(3))]
+            q = [tuple(pts[j][n]-side[n]*0.75 for n in range(3)), tuple(pts[j+1][n]-side[n]*0.75 for n in range(3)),
+                 tuple(pts[j+1][n]+side[n]*0.75 for n in range(3)), tuple(pts[j][n]+side[n]*0.75 for n in range(3))]
             m.face(q, FROND, [(j/3, 0), ((j+1)/3, 0), ((j+1)/3, 1), (j/3, 1)])
     m.done("Palm%d" % i)
 
@@ -333,12 +504,12 @@ bpy.ops.export_scene.gltf(filepath=out + "/town.glb", export_format="GLB", expor
 # معاينة
 x = y = 0.0
 for k, o in enumerate(bpy.context.scene.collection.objects):
-    o.location = ((k % 7)*16, (k // 7)*18, 0)
+    o.location = ((k % 8)*14, (k // 8)*15, 0)
 sc = bpy.context.scene
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 sc.collection.objects.link(cam)
 sc.camera = cam
-cam.location = (48, -75, 62)
+cam.location = (49, -70, 68)
 cam.rotation_euler = (math.radians(58), 0, 0)
 cam.data.lens = 35
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))

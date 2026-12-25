@@ -45,12 +45,12 @@ static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.position = mid
-		var big := name.begins_with("H_") or name in ["BigHouse", "Tower", "Wall", "Gate"]
+		var big := name.begins_with("H_") or name in ["BigHouse", "Tower", "Wall", "Gate", "Boat"]
 		var tree := name.begins_with("Tree") or name.begins_with("Palm")
 		mi.visibility_range_end = 650.0 if big else (300.0 if tree else 120.0)
 		host.add_child(mi)
 		total += list.size()
-		if big and name != "Gate" or name.begins_with("Stall") or name in ["Well", "Cart"]:
+		if big and name != "Gate" and name != "Boat" or name.begins_with("Stall") or name in ["Well", "Cart"]:
 			var box := mesh.get_aabb()
 			for t: Transform3D in list:
 				var body := StaticBody3D.new()
@@ -70,8 +70,8 @@ static func _dry(p: Vector2) -> bool:
 
 # شوارع متوازية: بيوت متقابلة وأغراض أمامها، وساحة سوق في الوسط
 static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, walls: bool, rng: RandomNumberGenerator) -> void:
-	var houses := ["H_mud", "H_plaster", "H_brick", "H_stone", "H_tall", "H_shop", "H_shop2", "H_mud", "H_plaster"]
-	var props := ["Jar", "Crate", "Barrel", "Bench", "Cart", "Hay", "Jar", "Crate"]
+	var houses := ["H_mud", "H_plaster", "H_brick", "H_stone", "H_tall", "H_shop", "H_shop2", "H_mud", "H_plaster", "H_dome", "H_tall"]
+	var props := ["Pots", "Crate", "Barrel", "Bench", "Cart", "Hay", "Jar", "Goods", "Goods", "Pots", "Furniture"]
 	var half := Vector2(cols * 6.0, rows * 13.0)
 	for r in rows:
 		var street := c.y - half.y + 13.0 + r * 26.0
@@ -83,7 +83,9 @@ static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, wall
 				var p := Vector2(x + rng.randf_range(-0.8, 0.8), street + side * 8.5)
 				if _dry(p):
 					put(batch, houses[rng.randi() % houses.size()], p, 0.0 if side < 0 else PI, rng.randf_range(0.92, 1.08))
-				for n in 2:
+				if rng.randf() < 0.6:
+					put(batch, "Goods", p + Vector2(rng.randf_range(-2, 2), -side * 4.4), 0.0 if side < 0 else PI)
+				for n in 3:
 					var q := Vector2(x + rng.randf_range(-5, 5), street + side * rng.randf_range(3.0, 4.6))
 					if _dry(q):
 						put(batch, props[rng.randi() % props.size()], q, rng.randf() * TAU)
@@ -92,6 +94,17 @@ static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, wall
 			if i % 3 == 1:
 				put(batch, "Palm%d" % (rng.randi() % 2), Vector2(x + 6.0, street - 4.5), rng.randf() * TAU)
 	put(batch, "Well", c, 0.0, 1.2)
+	put(batch, "Majlis", c + Vector2(-9.5, 0), 0.0)
+	put(batch, "Majlis", c + Vector2(9.5, 0), PI)
+	# مخيم وحدائق خارج البلدة
+	for i in 3:
+		var t := c + Vector2(half.x + 17.0, -14.0 + i * 11.0)
+		if _dry(t):
+			put(batch, "Tent", t, PI * 0.5 + rng.randf_range(-0.2, 0.2))
+	for i in 2:
+		var g := c + Vector2(-half.x - 17.0, -8.0 + i * 11.0)
+		if _dry(g):
+			put(batch, "Garden", g, 0.0)
 	for k in 6:
 		put(batch, "Stall%d" % (k % 3), c + Vector2(-8.0 + (k % 3) * 8.0, -7.0 if k < 3 else 7.0), 0.0 if k < 3 else PI)
 	if walls:
@@ -109,6 +122,24 @@ static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, wall
 					put(batch, "Gate" if absf(z - c.y) < 6.0 else "Wall", p, PI * 0.5)
 			for s2: float in [-1.0, 1.0]:
 				put(batch, "Tower", c + Vector2(side * h.x, s2 * h.y), 0.0)
+
+# شجيرات صحراوية، قصب على الشواطئ، وقوارب في المياه العميقة
+static func scrub(batch: Dictionary, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var boats: Array[Vector2] = []
+	for i in 14000:
+		var p := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 420.0
+		var d := BiomeWorld.h_at(p.x, p.y) - BiomeWorld.WL
+		if d > 1.2 and i < 3500:
+			put(batch, "Shrub", p, rng.randf() * TAU, rng.randf_range(0.6, 1.5))
+		elif d > -0.3 and d < 0.6:
+			put(batch, "Reeds", p, rng.randf() * TAU, rng.randf_range(0.7, 1.2))
+		elif d < -1.6 and boats.size() < 9 and boats.all(func(b: Vector2) -> bool: return b.distance_to(p) > 45.0):
+			boats.append(p)
+			put(batch, "Boat", p, rng.randf() * TAU)
+			var cell := "Boat|%d|%d" % [floori(p.x / 80.0), floori(p.y / 80.0)]
+			var t: Transform3D = batch[cell].back()
+			t.origin.y = BiomeWorld.WL
+			batch[cell][-1] = t
 
 static func forests(batch: Dictionary, c: Vector2, avoid: Array, rng: RandomNumberGenerator) -> int:
 	var count := 0

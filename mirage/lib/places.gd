@@ -160,6 +160,13 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 		_lantern(host, Vector3(p.x + 1.6, BiomeWorld.h_at(p.x + 1.6, p.y), p.y), Color(1.0, 0.66, 0.3), 9.0)
 	_cave(host, all, cave, rng)
 	stats["forest"] = Towns.forests(batch, c, avoid, rng)
+	Towns.scrub(batch, c, rng)
+	for i in 3:
+		Towns.put(batch, "Tent", farm + Vector2(-42, -12 + i * 12), PI * 0.5)
+	Towns.put(batch, "Majlis", farm + Vector2(-17, 13), 0.0)
+	Towns.put(batch, "Garden", farm + Vector2(19, -17), 0.0)
+	Towns.put(batch, "Goods", farm + Vector2(-5, 8), 0.0)
+	Towns.put(batch, "Goods", farm + Vector2(5, 8), 0.0)
 	stats["kit"] = Towns.flush(host, kit, batch)
 	stats["sites"] = sites.map(func(v: Vector2) -> Array: return [v.x, v.y])
 	return stats

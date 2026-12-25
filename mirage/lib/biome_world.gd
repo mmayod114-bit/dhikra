@@ -582,6 +582,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				var keep := smoothstep(-0.05, 0.9, lush) * (1.0 - smoothstep(0.3, 0.62, sl))
 				var patch := _n_var.get_noise_2d(x * 1.7, z * 1.7) * 0.5 + 0.5
 				keep *= clampf(patch * 1.5, 0.15, 1.0)
+				keep *= 1.0 - 0.82 * smoothstep(WL + 1.2, WL + 5.0, h)
 				if rng.randf() > keep:
 					continue
 				var sc := rng.randf_range(0.4, 0.72) * lerpf(0.75, 1.2, lush)
@@ -773,6 +774,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 			var rock := clampf(smoothstep(0.16, 0.4, slope) + smoothstep(18.0, 40.0, h) * 0.5, 0.0, 1.0)
 			var wet := smoothstep(WL + 1.6, WL - 0.1, h)
 			var dry := smoothstep(0.15, -0.35, m) * (1.0 - rock)
+			dry = maxf(dry, (1.0 - rock) * smoothstep(WL + 1.2, WL + 5.0, h) * 0.9) # صحراء بعيدًا عن الماء
 			var mud := clampf(wet + smoothstep(-6.0, -3.0, -h) * 0.0, 0.0, 1.0)
 			var grass := (1.0 - rock) * (1.0 - dry) * (1.0 - mud)
 			cols[k] = Color(grass, rock, dry, mud)
