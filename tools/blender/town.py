@@ -26,7 +26,10 @@ def tex(name, wanted, words, tint=(1, 1, 1), res="1k"):
     b.inputs["Roughness"].default_value = 0.9
     for key, sock in (("Diffuse", "Base Color"), ("nor_gl", "Normal")):
         p = f"{out}/{name}_{key}.jpg"
-        open(p, "wb").write(get(f[key][res]["jpg"]["url"]))
+        fk = key if key in f else next((k for k in sorted(f) if k.lower().startswith(("col", "diff"))), None)
+        if fk is None:
+            continue
+        open(p, "wb").write(get(f[fk][res]["jpg"]["url"]))
         img = bpy.data.images.load(p)
         if key == "Diffuse" and tint != (1, 1, 1):
             import numpy as np
