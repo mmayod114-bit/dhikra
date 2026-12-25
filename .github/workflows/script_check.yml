@@ -12,6 +12,8 @@ jobs:
       - run: |
           curl -sL -o g.zip https://github.com/Redot-Engine/redot-engine/releases/download/redot-26.3-stable/Redot_v26.3-stable_linux_x64.zip
           unzip -q g.zip; chmod +x redot.linuxbsd.editor.x86_64
+          git fetch -q origin assets-core && mkdir -p /tmp/core && git archive origin/assets-core | tar -x -C /tmp/core
+          cat /tmp/core/district.glb.part* > mirage/assets/district.glb
           cd mirage
           rm -rf addons; sed -i '/^\[editor_plugins\]/,/^$/d' project.godot; sed -i '/^\[autoload\]/,/^$/{/addons/d}' project.godot
           timeout 600 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true

@@ -41,7 +41,7 @@ func spawn(around: Vector3, count := 12) -> void:
 			l.name = "Light"
 			b.add_child(l)
 		var p := around + Vector3(3.0 + (i % 4) * 1.4, 0, -2.0 + (i / 4) * 1.6)
-		p.y = BiomeWorld.h_at(p.x, p.z) + sh.size.y * 0.5 + 0.2
+		p.y = around.y + sh.size.y * 0.5 + 0.3 # يسقط على ما تحته
 		b.position = p
 		b.sleeping = true
 		add_child(b)
