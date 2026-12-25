@@ -8,6 +8,12 @@ static func kit() -> Dictionary:
 	var n: Node = (load("res://assets/town.glb") as PackedScene).instantiate()
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		d[str(mi.name)] = mi.mesh
+		# ورق ينفذ منه الضوء فلا يسودّ من الأسفل
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if m != null and m.cull_mode == BaseMaterial3D.CULL_DISABLED:
+				m.backlight_enabled = true
+				m.backlight = Color(0.6, 0.7, 0.35)
 	n.free()
 	return d
 

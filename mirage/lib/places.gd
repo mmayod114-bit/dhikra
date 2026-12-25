@@ -105,6 +105,9 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 		Towns.settlement(batch, at, e[1], e[2], e[3], rng)
 		avoid.append([at, e[4]])
 		sites.append(at)
+		for r in int(e[2]):
+			var z: float = at.y - e[2] * 13.0 + 13.0 + r * 26.0
+			_path(host, [Vector2(at.x - e[1] * 6.0, z), Vector2(at.x + e[1] * 6.0, z)], 4.5)
 		_path(host, [town, town.lerp(at, 0.5) + Vector2(12, -9), at], 3.0)
 	var stats := {"palms": 0, "trees": 0, "farm": [farm.x, farm.y], "cave": [cave.x, cave.y]}
 
