@@ -15,7 +15,7 @@ static func kit() -> Dictionary:
 				m.backlight_enabled = true
 				m.backlight = Color(0.6, 0.7, 0.35)
 			elif m != null and not m.emission_enabled:
-				m.albedo_color = m.albedo_color * Color(0.82, 0.8, 0.78) # تخفيف سطوع الجدران
+				m.albedo_color = m.albedo_color * Color(0.92, 0.9, 0.88)
 	n.free()
 	return d
 

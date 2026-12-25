@@ -26,9 +26,9 @@ const KEYS := [
 	[0.0, Color(0.35, 0.45, 0.8), 0.16, 0.12, 0.35, Color(0.07, 0.09, 0.16)],
 	[4.8, Color(0.4, 0.48, 0.8), 0.18, 0.18, 0.4, Color(0.12, 0.14, 0.22)],
 	[5.8, Color(1.0, 0.52, 0.30), 0.55, 0.55, 0.6, Color(0.85, 0.52, 0.40)],
-	[7.5, Color(1.0, 0.80, 0.58), 0.95, 1.1, 0.85, Color(0.80, 0.72, 0.62)],
-	[12.0, Color(1.0, 0.96, 0.88), 1.0, 1.7, 0.95, Color(0.86, 0.81, 0.72)],
-	[16.5, Color(1.0, 0.88, 0.66), 0.97, 1.5, 0.9, Color(0.82, 0.74, 0.62)],
+	[7.5, Color(1.0, 0.78, 0.54), 1.15, 0.95, 0.62, Color(0.80, 0.72, 0.62)],
+	[12.0, Color(1.0, 0.91, 0.76), 1.25, 1.25, 0.66, Color(0.86, 0.81, 0.72)],
+	[16.5, Color(1.0, 0.82, 0.58), 1.2, 1.1, 0.65, Color(0.82, 0.74, 0.62)],
 	[18.2, Color(1.0, 0.58, 0.28), 0.75, 0.9, 0.7, Color(0.90, 0.55, 0.38)],
 	[19.2, Color(0.78, 0.40, 0.42), 0.35, 0.4, 0.5, Color(0.45, 0.30, 0.38)],
 	[20.5, Color(0.35, 0.45, 0.8), 0.17, 0.15, 0.38, Color(0.10, 0.12, 0.20)],
@@ -45,7 +45,7 @@ func setup(we: WorldEnvironment, s: DirectionalLight3D) -> void:
 	env.glow_hdr_threshold = 1.0
 	# تدرّج سينمائي
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.9
 	env.tonemap_white = 4.0
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
@@ -97,7 +97,7 @@ func _apply() -> void:
 	# المسار: شروق ~6 غروب ~18.5؛ ليلًا يبقى «قمر» بزاوية ثابتة
 	var day_t := clampf((hour - 5.6) / 13.2, 0.0, 1.0)
 	var is_day := hour > 5.6 and hour < 18.8
-	var elev := lerpf(8.0, 62.0, sin(day_t * PI)) if is_day else 32.0
+	var elev := lerpf(8.0, 46.0, sin(day_t * PI)) if is_day else 32.0
 	var az := lerpf(-100.0, 100.0, day_t) if is_day else 40.0
 	if is_inside_tree():
 		get_tree().call_group("night_lights", "set_visible", not is_day)

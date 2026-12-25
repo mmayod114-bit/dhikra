@@ -149,6 +149,15 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 			n.position = Vector3(to.x * 0.25, 0.35, to.z * 0.3).lerp(to, e)
 			n.rotation = Vector3((1.0 - e) * 2.6, (1.0 - e) * signf(to.x) * 1.8, 0.0)
 			var nm := String(n.name)
+			# خطو: الساقان تتبادلان، والذراعان بعكسهما
+			if grounded and not climbing and run > 0.02:
+				var ph2 := _walk * 2.2 + (PI if to.x > 0.0 else 0.0)
+				if nm.begins_with("P_thigh") or nm.begins_with("P_shin") or nm.begins_with("P_foot"):
+					var amp := 0.5 if nm.begins_with("P_thigh") else 1.0
+					n.position.z += sin(ph2) * 0.16 * run * amp
+					n.position.y += maxf(0.0, cos(ph2)) * 0.09 * run * amp
+				elif nm.begins_with("P_arm") or nm.begins_with("P_forearm"):
+					n.position.z -= sin(ph2) * 0.08 * run
 			if climbing and (nm.begins_with("P_arm") or nm.begins_with("P_forearm") or nm.begins_with("P_sword") or nm.begins_with("P_shield")):
 				n.position.y += sin(_t * 8.0 + signf(to.x) * PI * 0.5) * 0.09
 		for nm2: String in ["BWheel_L", "BWheel_R", "SWheel_L", "SWheel_R"]:

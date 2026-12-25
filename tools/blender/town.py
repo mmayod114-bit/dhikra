@@ -13,10 +13,10 @@ def slug(wanted, words):
     for s in wanted:
         if s in ASSETS:
             return s
-    hits = [s for s in ASSETS if all(w in s for w in words)]
+    hits = [s for s in ASSETS if all(w in s for w in words)] or ["rock_wall_08"]
     return sorted(hits)[0]
 
-def tex(name, wanted, words, tint=(1, 1, 1)):
+def tex(name, wanted, words, tint=(1, 1, 1), res="1k"):
     s = slug(wanted, words)
     f = json.loads(get("https://api.polyhaven.com/files/" + s))
     m = bpy.data.materials.new(name)
@@ -26,13 +26,13 @@ def tex(name, wanted, words, tint=(1, 1, 1)):
     b.inputs["Roughness"].default_value = 0.9
     for key, sock in (("Diffuse", "Base Color"), ("nor_gl", "Normal")):
         p = f"{out}/{name}_{key}.jpg"
-        open(p, "wb").write(get(f[key]["1k"]["jpg"]["url"]))
+        open(p, "wb").write(get(f[key][res]["jpg"]["url"]))
         img = bpy.data.images.load(p)
         if key == "Diffuse" and tint != (1, 1, 1):
             import numpy as np
             a = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
             lum = a[:, :3].mean(axis=1, keepdims=True)
-            a[:, :3] = np.clip((lum / max(float(lum.mean()), 0.05)) ** 0.7 * np.array(tint, dtype=np.float32), 0, 1)
+            a[:, :3] = np.clip((lum / max(float(lum.mean()), 0.05)) ** 1.1 * np.array(tint, dtype=np.float32), 0, 1)
             img.pixels = a.ravel().tolist()
             img.file_format = "JPEG"
             img.filepath_raw = p
@@ -108,17 +108,20 @@ def leaves(name, base, palm=False):
     m.use_backface_culling = False
     return m
 
-PLASTER = tex("plaster", ["beige_wall_001", "painted_plaster_wall"], ["plaster"], (0.76, 0.62, 0.44))
-MUD = tex("mud", ["clay_plaster", "brown_mud_02"], ["mud"], (0.66, 0.50, 0.33))
+PLASTER = tex("plaster", ["worn_plaster_wall", "beige_wall_001", "painted_plaster_wall"], ["plaster"], (0.74, 0.60, 0.43), "2k")
+MUD = tex("mud", ["cracked_concrete_wall", "clay_plaster", "brown_mud_02"], ["plaster"], (0.66, 0.49, 0.32), "2k")
 STONE = tex("stone", ["sandstone_blocks_05", "rock_wall_08"], ["wall"], (0.72, 0.60, 0.43))
 BRICK = tex("brick", ["red_brick_03", "brick_wall_02"], ["brick"])
 WOOD = tex("wood", ["weathered_brown_planks", "wood_planks"], ["planks"])
 BARK = tex("bark", ["bark_brown_02", "bark_willow"], ["bark"])
 ROOF = tex("roof", ["clay_roof_tiles_02", "roof_tiles_14"], ["roof"])
+CLAY = tex("clay", ["red_sandstone_wall", "clay_floor_001"], ["clay"], (0.62, 0.34, 0.2))
+FABRIC = ["fabric_pattern_07", "fabric_pattern_05"]
+THATCH = tex("thatch", ["thatch_roof_angled", "reed_roof_03"], ["thatch"], (0.6, 0.45, 0.2))
 DARK = flat("dark", (0.015, 0.012, 0.01), 0.6)
-CLOTH = [flat("cloth%d" % i, c) for i, c in enumerate([(0.35, 0.06, 0.04), (0.04, 0.16, 0.22), (0.55, 0.38, 0.1)])]
+CLOTH = [tex("cloth%d" % i, FABRIC, ["fabric"], c) for i, c in enumerate([(0.35, 0.06, 0.04), (0.04, 0.16, 0.22), (0.55, 0.38, 0.1)])]
 LAMP = flat("lampglow", (1.0, 0.62, 0.25), 0.5, 3.0)
-STRAW = flat("straw", (0.45, 0.32, 0.08))
+STRAW = THATCH
 LEAF = leaves("leaf_a", (0.09, 0.2, 0.04))
 LEAF2 = leaves("leaf_b", (0.2, 0.26, 0.06))
 FROND = leaves("frond", (0.17, 0.27, 0.07), True)
@@ -235,6 +238,12 @@ def block(m, w, d, h, wall, z=0.0, parapet=True):
     wall_of[0] = wall
     m.box(-w/2, -d/2, z-1.6 if z == 0 else z, w/2, d/2, z+h, wall)
     top = z + h
+    if z == 0:  # قاعدة حجرية وبقع طين متساقط يظهر تحتها الآجر
+        m.box(-w/2-0.1, -d/2-0.1, -0.6, w/2+0.1, d/2+0.1, 0.45, STONE)
+        for _ in range(3):
+            x, pz = random.uniform(-w/2+0.2, w/2-1.3), random.choice([0.45, h-0.7, h*0.5])
+            y = random.choice([-d/2, d/2])
+            m.box(x, y-0.025, pz, x+random.uniform(0.5, 1.1), y+0.025, pz+random.uniform(0.25, 0.55), BRICK)
     if parapet:
         for x0, y0, x1, y1 in ((-w/2,-d/2,w/2,-d/2+0.25), (-w/2,d/2-0.25,w/2,d/2), (-w/2,-d/2,-w/2+0.25,d/2), (w/2-0.25,-d/2,w/2,d/2)):
             m.box(x0, y0, top, x1, y1, top+0.6, wall)
@@ -333,7 +342,7 @@ m = M(); m.prism((0,0,0),(0,0,0.55),0.34,0.44,WOOD,10); m.prism((0,0,0.55),(0,0,
 for z in (0.2, 0.85):
     m.prism((0,0,z),(0,0,z+0.07),0.43,0.43,DARK,10)
 m.done("Barrel")
-m = M(); m.prism((0,0,0),(0,0,0.5),0.22,0.42,MUD,10); m.prism((0,0,0.5),(0,0,0.95),0.42,0.16,MUD,10); m.prism((0,0,0.95),(0,0,1.1),0.16,0.21,MUD,10); m.done("Jar")
+m = M(); m.prism((0,0,0),(0,0,0.5),0.22,0.42,CLAY,10); m.prism((0,0,0.5),(0,0,0.95),0.42,0.16,CLAY,10); m.prism((0,0,0.95),(0,0,1.1),0.16,0.21,CLAY,10); m.done("Jar")
 m = M(); m.box(-1,-0.3,0.4,1,0.3,0.52,WOOD); m.box(-1,0.22,0.52,1,0.3,1.0,WOOD)
 for x in (-0.85, 0.75):
     m.box(x,-0.28,-0.1,x+0.1,0.28,0.4,BARK)
@@ -353,8 +362,8 @@ for z in (0.45, 0.9):
 m.done("Fence")
 m = M(); m.prism((-0.8,0,0.55),(0.8,0,0.55),0.65,0.65,STRAW,12); m.done("Hay")
 
-TENT_D = flat("tent_dark", (0.03, 0.025, 0.02), 0.95)
-TENT_L = flat("tent_light", (0.42, 0.33, 0.2), 0.95)
+TENT_D = tex("tent_dark", FABRIC, ["fabric"], (0.09, 0.07, 0.05))
+TENT_L = tex("tent_light", FABRIC, ["fabric"], (0.62, 0.5, 0.32))
 GREEN = flat("veg", (0.05, 0.16, 0.03), 0.9)
 REED = flat("reed", (0.28, 0.27, 0.09), 0.9)
 RUG2 = flat("rug_line", (0.55, 0.42, 0.22))
@@ -377,13 +386,13 @@ m = M(); rug(m, -1.6, -1.1, 1.6, 0.6, CLOTH[0])
 for i, (x, y) in enumerate([(-1.2,0), (-0.5,0.15), (0.2,-0.05)]):
     sack(m, x, y, [STRAW, CLOTH[0], BARK][i])
 for x, y, s in ((0.9,0.2,1.2), (1.35,-0.35,0.8), (-1.1,-0.7,0.7), (0.5,-0.6,0.55)):
-    pot(m, x, y, s, MUD)
+    pot(m, x, y, s, CLAY)
 for k, x in enumerate((-0.4, 0.05)):
     m.prism((x,0.65,0), (x,0.55,1.6), 0.18, 0.18, CLOTH[k+1], 9)
 m.done("Goods")
 m = M()
 for x, y, s in ((0,0,1.3), (0.6,0.2,0.9), (-0.55,0.15,1.0), (0.2,-0.55,0.7)):
-    pot(m, x, y, s, MUD)
+    pot(m, x, y, s, CLAY)
 m.done("Pots")
 m = M(); rug(m, -2.4, -1.8, 2.4, 1.8, CLOTH[0])
 for x in (-2.3, 1.7):
@@ -424,7 +433,7 @@ for x in (-2.5, 2.5):
     m.face([(x,0,-0.3), (x,2.2,-0.3), (x,2.2,0.9), (x,0,1.95)], TENT_D)
 for x in (-2.4, 0, 2.4):
     m.prism((x,-2.2,-0.3), (x,-2.2,0.95), 0.06, 0.06, WOOD, 6)
-rug(m, -1.8, -1.6, 1.8, 1.4, CLOTH[0]); pot(m, 1.2, 0.8, 0.9, MUD); sack(m, -1.3, 0.9, STRAW)
+rug(m, -1.8, -1.6, 1.8, 1.4, CLOTH[0]); pot(m, 1.2, 0.8, 0.9, CLAY); sack(m, -1.3, 0.9, STRAW)
 m.done("Tent")
 m = M()
 for x0, y0, x1, y1 in ((-5,-4,5,-3.6), (-5,3.6,5,4), (-5,-4,-4.6,4), (4.6,-4,5,4)):

@@ -255,6 +255,21 @@ static func _ph(nm: String) -> Array:
 		if ResourceLoader.exists(p):
 			out = _mesh_of(load(p) as PackedScene)
 			break
+	# توحيد لون الصخور الداكنة والخشب اليابس مع أرض الصحراء
+	var tint := Color.WHITE
+	if nm.contains("rock") or nm.contains("boulder") or nm.contains("cliff") or nm.contains("stones"):
+		tint = Color(1.45, 1.2, 0.92)
+	elif nm.contains("dead") or nm.contains("debris"):
+		tint = Color(0.85, 0.68, 0.5)
+	if tint != Color.WHITE:
+		for pt: Array in out:
+			var src := pt[1] as BaseMaterial3D
+			if src == null:
+				src = (pt[0] as Mesh).surface_get_material(0) as BaseMaterial3D
+			if src != null:
+				var m := src.duplicate() as BaseMaterial3D
+				m.albedo_color = m.albedo_color * tint
+				pt[1] = m
 	_phc[nm] = out
 	return out
 
@@ -606,7 +621,7 @@ static func _veg(host: Node3D, center: Vector2, rng: RandomNumberGenerator) -> i
 				if kind == "":
 					var r3 := rng.randf()
 					if lush < 0.4 and r3 < 0.035:
-						kind = ["didelta_spinosa", "othonna_cerarioides", "leipoldtia_schultzei", "cheiridopsis_succulent", "crystalline_iceplant", "dry_branches_medium_01"][rng.randi() % 6]
+						kind = ["didelta_spinosa", "othonna_cerarioides", "leipoldtia_schultzei", "cheiridopsis_succulent", "didelta_spinosa", "othonna_cerarioides"][rng.randi() % 6]
 					elif lush > 0.5 and h < WL + 3.0 and r3 > 0.97:
 						kind = "moss_01"
 					elif lush > 0.6 and r3 > 0.992:

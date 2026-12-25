@@ -7,6 +7,7 @@ const JUMP := 6.8
 const SC := 0.6
 
 var moods: Moods
+var carry: Carry
 var pl: CharacterBody3D
 var mech: Node3D
 var mech_sc := Vector3.ONE * SC # يُحسب من أبعاد النموذج (حجم إنسان)
@@ -170,7 +171,7 @@ func _env() -> void:
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_max_distance = 140.0
 	add_child(sun)
 	_sun = sun
 
@@ -324,6 +325,8 @@ func _btns() -> Dictionary:
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
 		"sky": [Vector2(s.x - 56, 134), 34.0, "أجواء"],
+		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
+		"use": [Vector2(s.x - 345, s.y - 180), 36.0, "استعمل"],
 		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
 		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
 		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
@@ -428,6 +431,10 @@ func _press(k: String) -> void:
 			moods = Moods.new()
 			add_child(moods)
 		_say(moods.next(get_node("DayCycle") as DayCycle))
+	elif k == "take" and carry != null:
+		_say(carry.toggle(pl.global_position, _face()))
+	elif k == "use" and carry != null:
+		_say(carry.use(pl.global_position))
 	elif k == "grap":
 		_grapple()
 	elif k == "ctx":
@@ -535,6 +542,8 @@ func _input(ev: InputEvent) -> void:
 		elif k == KEY_U: _press("sky")
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
+		elif k == KEY_F: _press("take")
+		elif k == KEY_R: _press("use")
 		elif k == KEY_E: _press("ctx")
 
 func _kb() -> Vector2:
@@ -646,6 +655,12 @@ func _wall(h: float) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 func _physics_process(dt: float) -> void:
+	if carry == null and pl != null and pl.is_inside_tree():
+		carry = Carry.new()
+		add_child(carry)
+		carry.spawn(pl.global_position)
+	if carry != null:
+		carry.follow(pl.global_position, _face(), mdl_yaw)
 	var iv := in_vec + _kb()
 	if test:
 		iv = test_in
