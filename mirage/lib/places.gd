@@ -63,7 +63,7 @@ static func _path(host: Node3D, pts: Array, width: float) -> void:
 	st.generate_normals()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = BiomeWorld._role_tex("mud", "mud")
-	m.albedo_color = Color(0.95, 0.85, 0.68)
+	m.albedo_color = Color(0.82, 0.82, 0.76)
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()

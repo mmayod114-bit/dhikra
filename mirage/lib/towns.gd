@@ -14,6 +14,8 @@ static func kit() -> Dictionary:
 			if m != null and m.cull_mode == BaseMaterial3D.CULL_DISABLED:
 				m.backlight_enabled = true
 				m.backlight = Color(0.6, 0.7, 0.35)
+			elif m != null and not m.emission_enabled:
+				m.albedo_color = m.albedo_color * Color(0.82, 0.8, 0.78) # تخفيف سطوع الجدران
 	n.free()
 	return d
 
