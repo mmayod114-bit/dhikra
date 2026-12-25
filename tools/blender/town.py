@@ -456,7 +456,9 @@ for (x0,w0), (x1,w1) in zip(hull, hull[1:]):
 m.prism((0.3,0,0.4), (0.3,0,6.2), 0.11, 0.07, WOOD)
 m.prism((-2.2,0,3.0), (2.6,0,7.0), 0.06, 0.04, WOOD)
 tri = [(-2.2,0.05,3.0), (2.6,0.05,7.0), (2.2,0.05,1.5)]
-m.face(tri, TENT_L); m.face(tri[::-1], TENT_L)
+SAIL = flat("sail", (0.7, 0.62, 0.45), 0.9)
+SAIL.use_backface_culling = False
+m.face(tri, SAIL)
 m.done("Boat")
 
 def rv(s):
