@@ -29,13 +29,13 @@ def tex(name, wanted, words, tint=(1, 1, 1), res="1k"):
         fk = key if key in f else next((k for k in sorted(f) if k.lower().startswith(("col", "diff"))), None)
         if fk is None:
             continue
-        open(p, "wb").write(get(f[fk][res]["jpg"]["url"]))
+        open(p, "wb").write(get(f[fk][res if key == "Diffuse" else "1k"]["jpg"]["url"]))
         img = bpy.data.images.load(p)
         if key == "Diffuse" and tint != (1, 1, 1):
             import numpy as np
             a = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
             lum = a[:, :3].mean(axis=1, keepdims=True)
-            a[:, :3] = np.clip((lum / max(float(lum.mean()), 0.05)) ** 1.1 * np.array(tint, dtype=np.float32), 0, 1)
+            a[:, :3] = np.clip((lum / max(float(lum.mean()), 0.05)) ** 0.45 * np.array(tint, dtype=np.float32), 0, 1)
             img.pixels = a.ravel().tolist()
             img.file_format = "JPEG"
             img.filepath_raw = p
