@@ -20,4 +20,6 @@ jobs:
             timeout 120 ../redot.linuxbsd.editor.x86_64 --headless --path . --check-only --script res://$f 2>&1 | grep -E "ERROR|at:" | head -8 || true
           done
           echo "== run"
-          timeout 200 ../redot.linuxbsd.editor.x86_64 --headless --path . --quit-after 300 2>&1 | grep -A2 -E "SCRIPT ERROR|Parse Error" | head -30 || true
+          timeout 200 ../redot.linuxbsd.editor.x86_64 --headless --path . --quit-after 300 > /tmp/g.log 2>&1 || true
+          grep -E -m3 -A8 "SCRIPT ERROR|Parse Error" /tmp/g.log || true
+          echo "errors: $(grep -c "SCRIPT ERROR" /tmp/g.log)"
