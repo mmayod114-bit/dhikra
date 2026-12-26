@@ -1,0 +1,10 @@
+Models from Sketchfab (CC BY / CC0):
+datepalm_a: PlantCatalog - https://sketchfab.com/3d-models/02db9bbd8ed648a6b7aa4c7871fbe142
+datepalm_b: PlantCatalog - https://sketchfab.com/3d-models/18be79cb272f42aab63d2f816efcbf00
+fanpalm_a: PlantCatalog - https://sketchfab.com/3d-models/14b85df9232b46438998e0eb48e8c3f5
+fanpalm_b: PlantCatalog - https://sketchfab.com/3d-models/3a7986af93024e7c927369883e061851
+fig_a: PlantCatalog - https://sketchfab.com/3d-models/13cf76872d954c5a9184feea6dc5fd38
+fig_b: PlantCatalog - https://sketchfab.com/3d-models/910e43cf573d442685c4f3bc495a7e20
+fern: patriciateal - https://sketchfab.com/3d-models/0237b39ed63741c1a802d33811fdaaa8
+shrub: Stuffin3D.com - https://sketchfab.com/3d-models/0be2f8a77d5c4c119e3c0384c4d3ee55
+tree: Sereib - https://sketchfab.com/3d-models/6bdc8e61d3c441af872d6fb3f20fd99b
