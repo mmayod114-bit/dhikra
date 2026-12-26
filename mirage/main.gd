@@ -8,6 +8,8 @@ const SC := 0.6
 
 var moods: Moods
 var combat: Combat
+var react: React
+var mapui: MapUI
 var carry: Carry
 var pl: CharacterBody3D
 var mech: Node3D
@@ -328,6 +330,9 @@ func _btns() -> Dictionary:
 		"sky": [Vector2(s.x - 56, 134), 34.0, "أجواء"],
 		"fire": [Vector2(s.x - 465, s.y - 70), 46.0, "أطلق"],
 		"slash": [Vector2(s.x - 465, s.y - 190), 40.0, "سيف"],
+		"wpn": [Vector2(s.x - 465, s.y - 295), 36.0, "سلاح"],
+		"guard": [Vector2(s.x - 575, s.y - 130), 40.0, "صدّ"],
+		"map": [Vector2(s.x - 56, 214), 34.0, "خريطة"],
 		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
 		"use": [Vector2(s.x - 345, s.y - 180), 36.0, "استعمل"],
 		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
@@ -436,6 +441,12 @@ func _press(k: String) -> void:
 		_say(moods.next(get_node("DayCycle") as DayCycle))
 	elif k == "fire" and combat != null:
 		combat.fire(pl.global_position, _face())
+	elif k == "wpn" and combat != null:
+		_say(combat.arsenal.cycle())
+	elif k == "guard" and combat != null:
+		combat.arsenal.guard()
+	elif k == "map" and mapui != null:
+		mapui.toggle()
 	elif k == "slash" and combat != null:
 		combat.slash(pl.global_position, _face())
 	elif k == "take" and carry != null:
@@ -456,6 +467,8 @@ func _press(k: String) -> void:
 		in_vec.x = 1.0
 
 func _input(ev: InputEvent) -> void:
+	if mapui != null and mapui.open:
+		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -677,8 +690,16 @@ func _physics_process(dt: float) -> void:
 		combat = Combat.new()
 		add_child(combat)
 		combat.setup(self, World.footprint(root_map).get_center())
+		react = React.new()
+		react.centre = World.footprint(root_map).get_center()
+		add_child(react)
+		mapui = MapUI.new()
+		mapui.centre = react.centre
+		mapui.player = pl
+		add_child(mapui)
 	if combat != null:
 		combat.tick(dt, pl.global_position)
+		react.tick(dt, pl.global_position, _face(), pl.is_on_floor(), Vector2(pl.velocity.x, pl.velocity.z).length())
 	if carry != null:
 		carry.follow(pl.global_position, _face(), mdl_yaw)
 	var iv := in_vec + _kb()

@@ -10,6 +10,8 @@ const BASES := [
 ]
 
 var host: Node
+var arsenal: Arsenal
+var arena: Arena
 var hp := 100.0
 var units: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
@@ -22,6 +24,10 @@ var _calm := 0.0
 
 func setup(h: Node, c: Vector2) -> void:
 	host = h
+	arsenal = Arsenal.new()
+	add_child(arsenal)
+	arena = Arena.new()
+	add_child(arena)
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -123,30 +129,54 @@ func _bolt(from: Vector3, dir: Vector3, mine: bool, dmg: float) -> void:
 	shots.append({"n": mi, "v": dir.normalized() * (55.0 if mine else 24.0), "life": 2.0, "mine": mine, "dmg": dmg})
 
 func fire(from: Vector3, fwd: Vector3) -> void:
-	if _cool > 0.0:
+	var id := arsenal.ranged
+	var w: Dictionary = Arsenal.ALL[id]
+	if _cool > 0.0 or not arsenal.ready_for(id):
 		return
-	_cool = 0.25
+	arsenal.spend(id)
+	_cool = w["cool"]
 	var muzzle := from + Vector3.UP * 0.5 + fwd * 0.8
 	var u := nearest(from + fwd * 18.0, 22.0)
 	var dir := fwd
 	if not u.is_empty():
 		dir = (u["n"] as Node3D).position + Vector3.UP * (2.5 if u["kind"] == "boss" else 0.6) - muzzle
-	_bolt(muzzle, dir, true, 20.0)
+	for k in int(w["shots"]):
+		_bolt(muzzle, dir.rotated(Vector3.UP, (k - (int(w["shots"]) - 1) * 0.5) * 0.09), true, w["dmg"])
+	React.hit(self, muzzle, w["col"])
 	host.shake = maxf(host.shake, 0.12)
 
 func slash(from: Vector3, fwd: Vector3) -> void:
-	if _cool > 0.0:
+	var id := arsenal.melee
+	var w: Dictionary = Arsenal.ALL[id]
+	if _cool > 0.0 or not arsenal.ready_for(id):
 		return
-	_cool = 0.45
-	var arc := _box(self, Vector3(2.4, 0.08, 0.5), from + fwd * 1.6 + Vector3.UP * 0.4, _mat(Color(0.75, 0.95, 1.0), 0.0, 0.2, 3.0))
-	arc.rotation.y = atan2(fwd.x, fwd.z)
-	get_tree().create_timer(0.12).timeout.connect(arc.queue_free)
+	arsenal.spend(id)
+	_cool = w["cool"]
+	var heavy: bool = w["kind"] == "ring" or arsenal.combo == 2
+	if w["kind"] == "ring":
+		React.ring(self, Vector3(from.x, BiomeWorld.h_at(from.x, from.z), from.z), w["reach"], Color(1.0, 0.6, 0.25, 0.95), 0.35)
+		host.shake = maxf(host.shake, 0.5)
+	elif arsenal.combo == 2:
+		React.ring(self, from + fwd * 2.5 + Vector3.DOWN, 3.0, Color(0.85, 0.7, 0.45, 0.8), 0.3)
+	var f2 := Vector2(fwd.x, fwd.z).normalized()
+	var landed := false
 	for u in units.duplicate():
 		var d: Vector3 = (u["n"] as Node3D).position - from
-		var reach := 6.5 if u["kind"] == "boss" else 3.6
-		if Vector2(d.x, d.z).length() < reach and absf(d.y) < 5.0 and Vector2(d.x, d.z).normalized().dot(Vector2(fwd.x, fwd.z).normalized()) > 0.2:
-			_damage(u, 45.0)
-	host.shake = maxf(host.shake, 0.2)
+		var reach: float = float(w["reach"]) + (2.8 if u["kind"] == "boss" else 0.0)
+		if Vector2(d.x, d.z).length() < reach and absf(d.y) < 5.0 and Vector2(d.x, d.z).normalized().dot(f2) > float(w["dot"]):
+			React.hit(self, (u["n"] as Node3D).position + Vector3.UP * (2.0 if u["kind"] == "boss" else 0.8) - fwd * 0.6, w["col"], heavy)
+			_damage(u, float(w["dmg"]) * (1.5 if arsenal.combo == 2 else 1.0))
+			landed = true
+	if landed and heavy:
+		_hit_stop()
+	host.shake = maxf(host.shake, 0.3 if landed else 0.1)
+
+## تجميد قصير (55ms) على الضربات الثقيلة دون تكدّس
+func _hit_stop() -> void:
+	if Engine.time_scale < 1.0:
+		return
+	Engine.time_scale = 0.08
+	get_tree().create_timer(0.055, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
 func _damage(u: Dictionary, dmg: float) -> void:
 	u["hp"] -= dmg
@@ -154,10 +184,13 @@ func _damage(u: Dictionary, dmg: float) -> void:
 		return
 	units.erase(u)
 	var n := u["n"] as Node3D
+	React.hit(self, n.position + Vector3.UP, Color(1.0, 0.55, 0.15), true)
 	_break_apart(n.position + Vector3.UP, 16 if u["kind"] == "boss" else 6, n.scale.x)
 	n.queue_free()
 	if u["kind"] == "boss":
-		host._say("سقط " + str(u["base"]["boss"]) + " — تحرّر " + str(u["base"]["name"]))
+		arena.end()
+		var got := arsenal.unlock(BASES.find(u["base"]))
+		host._say("سقط " + str(u["base"]["boss"]) + " — غنمت: " + got)
 
 # حطام بفيزياء حقيقية (Jolt) يتدحرج ثم يختفي
 func _break_apart(at: Vector3, count: int, s: float) -> void:
@@ -191,10 +224,11 @@ func tick(dt: float, me: Vector3) -> void:
 		var to := me - n.position
 		var dist := to.length()
 		var boss: bool = u["kind"] == "boss"
+		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0:
+			arena.begin(u)
+			host._say("ساحة " + str(u["base"]["boss"]))
 		if dist > (50.0 if boss else 35.0):
 			continue
-		if boss:
-			target = "  |  %s %d%%" % [u["base"]["boss"], int(100.0 * u["hp"] / u["max"])]
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z), dt * (1.5 if boss else 4.0))
 		var keep := 12.0 if boss else (9.0 if u["kind"] == "drone" else 7.0)
 		var flat := Vector3(to.x, 0, to.z)
@@ -222,16 +256,37 @@ func tick(dt: float, me: Vector3) -> void:
 					hit = true
 					break
 		elif not hit and m.position.distance_to(me + Vector3.UP * 0.4) < 1.1:
-			hp -= s["dmg"]
-			_calm = 0.0
-			host.shake = maxf(host.shake, 0.25)
+			_hurt(s["dmg"], me, m.position)
 			hit = true
 		if hit:
 			shots.erase(s)
 			m.queue_free()
+	arena.tick(dt, me)
+	var slam := arena.slam_damage(me)
+	if slam > 0.0:
+		_hurt(slam, me, me + Vector3.DOWN)
+	arsenal.follow(dt, me, host._face())
 	if hp <= 0.0:
+		arena.end()
+		for u in units:
+			if u["kind"] == "boss":
+				u["hp"] = u["max"]
 		hp = 100.0
 		host.pl.global_position = _home + Vector3.UP
 		host.pl.velocity = Vector3.ZERO
 		host._say("تعطّلت الآلة — عدت إلى نقطة البداية")
-	_hud.text = "الدرع %d%%%s" % [int(hp), target]
+	_hud.text = "الدرع %d%%  |  الحرارة %d%%  |  %s%s" % [int(hp), int(arsenal.heat), Arsenal.ALL[arsenal.melee]["name"], target]
+
+## الصدّ: في اللحظة الأولى يردّ الضربة كاملة، وبعدها يخففها
+func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
+	if arsenal.guard_t > 0.0:
+		var parry := arsenal.guard_age < 0.28
+		React.hit(self, me + (from - me).normalized() + Vector3.UP * 0.5, Color(0.3, 0.95, 1.0), parry)
+		if parry:
+			React.ring(self, me + Vector3.UP * 0.4, 2.5, Color(0.3, 0.95, 1.0, 0.9), 0.25)
+			arsenal.heat = maxf(0.0, arsenal.heat - 15.0)
+			return
+		dmg *= 0.25
+	hp -= dmg
+	_calm = 0.0
+	host.shake = maxf(host.shake, 0.25)
