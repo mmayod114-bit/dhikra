@@ -32,6 +32,14 @@ static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 		if not k.has(name):
 			continue
 		var list: Array = batch[cell]
+		# الأشجار والنخيل: النماذج الجاهزة (Hero) بدل مجسمات العدّة
+		if name.begins_with("Tree") or name.begins_with("Palm"):
+			var ids := [749, 750, 751, 752, 753, 754] if name.begins_with("Palm") else [755, 756, 757, 758, 759, 760]
+			var parts := BiomeWorld._mesh_of(Interact.hero(ids[absi(cell.hash()) % ids.size()]))
+			if not parts.is_empty():
+				BiomeWorld._mm_parts(host, parts, list, 300.0, true)
+				total += list.size()
+				continue
 		var mesh: Mesh = k[name]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
