@@ -672,7 +672,7 @@ func _physics_process(dt: float) -> void:
 		add_child(AutoScale.new())
 		var zn := Zones.new()
 		zn.centre = World.footprint(root_map).get_center()
-		zn.dc = find_children("*", "DayCycle", true, false).pop_front()
+		zn.dc = get_node_or_null("DayCycle") as DayCycle
 		add_child(zn)
 		combat = Combat.new()
 		add_child(combat)
