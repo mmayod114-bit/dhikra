@@ -11,8 +11,12 @@ const ALL := {
 	"hammer": {"name": "المطرقة السداسية", "kind": "ring", "dmg": 70.0, "reach": 6.0, "dot": -1.0, "cool": 1.2, "heat": 18.0, "col": Color(1.0, 0.45, 0.15)},
 	"saw": {"name": "منشار القطع", "kind": "arc", "dmg": 16.0, "reach": 3.0, "dot": 0.5, "cool": 0.12, "heat": 2.5, "col": Color(1.0, 0.55, 0.1)},
 	"cannon": {"name": "مدفع القذائف", "kind": "bolt", "dmg": 30.0, "shots": 3, "cool": 0.9, "heat": 22.0, "col": Color(1.0, 0.35, 0.1)},
+	"shears": {"name": "مقص التفكيك", "kind": "arc", "dmg": 32.0, "reach": 3.4, "dot": 0.35, "cool": 0.28, "heat": 4.0, "col": Color(0.3, 0.95, 0.9)},
+	"plow": {"name": "الدرع الكاسح", "kind": "thrust", "dmg": 65.0, "reach": 4.5, "dot": 0.6, "cool": 1.0, "heat": 14.0, "col": Color(1.0, 0.7, 0.25)},
+	"tuner": {"name": "مطرقة التردد", "kind": "ring", "dmg": 45.0, "reach": 8.5, "dot": -1.0, "cool": 1.1, "heat": 20.0, "col": Color(0.3, 0.95, 1.0)},
+	"stake": {"name": "دافع الأوتاد", "kind": "thrust", "dmg": 130.0, "reach": 3.2, "dot": 0.8, "cool": 1.6, "heat": 30.0, "col": Color(1.0, 0.25, 0.05)},
 }
-const REWARDS := [["axe", "lance"], ["hammer", "saw"], ["cannon"]] # مكافأة كل زعيم بترتيب BASES
+const REWARDS := [["axe", "lance", "shears"], ["hammer", "saw", "plow"], ["cannon", "tuner", "stake"], []] # مكافأة كل زعيم بترتيب BASES
 
 var owned: Array = ["sword", "launcher"]
 var melee := "sword"

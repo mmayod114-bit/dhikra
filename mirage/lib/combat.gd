@@ -14,6 +14,9 @@ var arsenal: Arsenal
 var arena: Arena
 var alert: Alert
 var board: Board
+var cine: Cine
+var _hex_done := false
+const LAST := {"boss": "مُجَمِّع الطاقة السداسي", "hp": 1600, "at": Vector2(0, -330)}
 var hp := 100.0
 var units: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
@@ -21,6 +24,7 @@ var _cool := 0.0
 var _hud: Label
 var _metal: StandardMaterial3D
 var _dark: StandardMaterial3D
+var _centre := Vector2.ZERO
 var _home := Vector3.INF
 var _calm := 0.0
 
@@ -35,6 +39,9 @@ func setup(h: Node, c: Vector2) -> void:
 	board = Board.new()
 	add_child(board)
 	board.setup(h, c)
+	cine = Cine.new()
+	add_child(cine)
+	_centre = c
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -199,7 +206,7 @@ func _damage(u: Dictionary, dmg: float) -> void:
 	if u["kind"] == "boss":
 		arena.end()
 		var got := arsenal.unlock(BASES.find(u["base"]))
-		host._say("سقط " + str(u["base"]["boss"]) + " — غنمت: " + got)
+		host._say("سقط " + str(u["base"]["boss"]) + ("" if got == "" else " — غنمت: " + got))
 
 # حطام بفيزياء حقيقية (Jolt) يتدحرج ثم يختفي
 func _break_apart(at: Vector3, count: int, s: float) -> void:
@@ -228,6 +235,9 @@ func tick(dt: float, me: Vector3) -> void:
 	if _calm > 6.0:
 		hp = minf(100.0, hp + 6.0 * dt)
 	var target := ""
+	cine.health(hp)
+	if not _hex_done and not units.any(func(u): return u["kind"] == "boss"):
+		_summon()
 	board.tick(dt, me)
 	if alert.tick(dt, me, Vector2(host.pl.velocity.x, host.pl.velocity.z).length(), units, host.yaw):
 		_reinforce(me)
@@ -236,6 +246,8 @@ func tick(dt: float, me: Vector3) -> void:
 		var to := me - n.position
 		var dist := to.length()
 		var boss: bool = u["kind"] == "boss"
+		if u.has("core") and not (n as Hexcore).ready_to_fight:
+			continue
 		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0:
 			arena.begin(u)
 			host._say("ساحة " + str(u["base"]["boss"]))
@@ -245,7 +257,7 @@ func tick(dt: float, me: Vector3) -> void:
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z), dt * (1.5 if boss else 4.0))
 		var keep := 12.0 if boss else (9.0 if u["kind"] == "drone" else 7.0)
 		var flat := Vector3(to.x, 0, to.z)
-		if flat.length() > keep and n.position.distance_to(u["home"]) < 40.0:
+		if not u.has("core") and flat.length() > keep and n.position.distance_to(u["home"]) < 40.0:
 			n.position += flat.normalized() * dt * (2.0 if boss else 3.5)
 			n.position.y = BiomeWorld.h_at(n.position.x, n.position.z) + (4.0 if u["kind"] == "drone" else 0.0)
 		u["cool"] -= dt
@@ -314,3 +326,13 @@ func _reinforce(me: Vector3) -> void:
 	for i in (2 if alert.level == 2 else 3):
 		var kind := "drone" if alert.level == 2 else "walker"
 		_unit(kind, from + Vector2(i * 4.0, 0), 35.0 if alert.level == 2 else 110.0, BASES[0])
+
+## يظهر بعد سقوط القادة الثلاثة
+func _summon() -> void:
+	_hex_done = true
+	var at := _centre + (LAST["at"] as Vector2)
+	var core := Hexcore.new()
+	core.position = Vector3(at.x, BiomeWorld.h_at(at.x, at.y), at.y)
+	add_child(core)
+	units.append({"n": core, "kind": "boss", "core": true, "hp": float(LAST["hp"]), "max": float(LAST["hp"]), "home": core.position, "base": LAST, "cool": 4.0})
+	host._say("استيقظ مُجَمِّع الطاقة السداسي في الشمال")

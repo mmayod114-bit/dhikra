@@ -1,0 +1,20 @@
+name: review-sheet
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil >/dev/null
+      - run: python3 tools/review_sheet.py pick
+      - run: blender -b -P tools/review_sheet.py -- render
+      - run: /usr/bin/python3 tools/review_sheet.py sheet
+      - run: |
+          mkdir /tmp/b && cp review/sheet.jpg review/chosen.json /tmp/b/ && cd /tmp/b && git init -q -b asset-review
+          git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm review
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" asset-review

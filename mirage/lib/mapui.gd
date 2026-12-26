@@ -19,7 +19,7 @@ var _target := -1
 func _ready() -> void:
 	layer = 8
 	_places = [["مقر الرمال", Combat.BASES[0]["at"]], ["مقر الغابة", Combat.BASES[1]["at"]], ["مقر الحديد", Combat.BASES[2]["at"]],
-		["المرتفعات الخضراء", Highlands.AT], ["وادي الأعمدة", Karst.AT], ["المدينة", Vector2(-190, -70)]]
+		["المرتفعات الخضراء", Highlands.AT], ["وادي الأعمدة", Karst.AT], ["المدينة", Vector2(-190, -70)], ["مُجَمِّع الطاقة", Combat.LAST["at"]]]
 	link = Link.new()
 	add_child(link)
 	_root = ColorRect.new()

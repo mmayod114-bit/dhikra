@@ -716,6 +716,26 @@ m.prism((0, 0, 0.65), (0, 0, 1.0), 0.05, 0.05, IRON)
 m.prism((0, 0, 1.0), (0, 0, 1.25), 0.06, 0.0, GOLD)
 m.done("W_launcher")
 
+m = M(); grip(m, 0.3)
+for s in (1, -1):
+    plate(m, [(s*0.03, 0.3), (s*0.17, 0.45), (s*0.14, 1.0), (s*0.03, 1.35), (s*0.05, 0.9)], 0.04, TEAL, GOLD)
+plate(m, ring(0, 0.42, 0.1, 8), 0.13, GOLD)
+m.done("W_shears")
+m = M(); grip(m, 0.3)
+plate(m, [(-0.6, 0.3), (0.6, 0.3), (0.45, 0.9), (0, 1.35), (-0.45, 0.9)], 0.1, IRON, GOLD)
+plate(m, [(-0.3, 0.45), (0.3, 0.45), (0, 1.05)], 0.16, TEAL, GOLD)
+m.done("W_plow")
+m = M(); grip(m, 1.1)
+for x in (-0.22, 0.22):
+    m.box(x - 0.06, -0.07, 1.05, x + 0.06, 0.07, 1.65, TEAL)
+m.box(-0.3, -0.1, 0.95, 0.3, 0.1, 1.12, GOLD)
+m.done("W_tuner")
+m = M(); grip(m, 0.2)
+m.box(-0.18, -0.15, 0.1, 0.18, 0.15, 0.75, IRON)
+m.prism((0, 0, 0.75), (0, 0, 1.35), 0.09, 0.09, GOLD, 6)
+m.prism((0, 0, 1.35), (0, 0, 1.75), 0.09, 0.0, TEAL, 6)
+m.done("W_stake")
+
 bpy.ops.export_scene.gltf(filepath=out + "/town.glb", export_format="GLB", export_yup=True, export_image_format="AUTO")
 
 # معاينة

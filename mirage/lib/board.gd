@@ -53,6 +53,8 @@ func _glow(mesh: Mesh, col: Color) -> MeshInstance3D:
 	return mi
 
 func known(base: int) -> bool:
+	if base < 0:
+		return false
 	var n := 0
 	for i: int in got:
 		n += 1 if CLUES[i][2] == base else 0
