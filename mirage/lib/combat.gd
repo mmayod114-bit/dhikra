@@ -15,6 +15,7 @@ var arena: Arena
 var alert: Alert
 var board: Board
 var cine: Cine
+var tactics: Tactics
 var _hex_done := false
 const LAST := {"boss": "مُجَمِّع الطاقة السداسي", "hp": 1600, "at": Vector2(0, -330)}
 var hp := 100.0
@@ -39,6 +40,9 @@ func setup(h: Node, c: Vector2) -> void:
 	board = Board.new()
 	add_child(board)
 	board.setup(h, c)
+	tactics = Tactics.new()
+	tactics.combat = self
+	add_child(tactics)
 	cine = Cine.new()
 	add_child(cine)
 	_centre = c
@@ -179,7 +183,10 @@ func slash(from: Vector3, fwd: Vector3) -> void:
 		var reach: float = float(w["reach"]) + (2.8 if u["kind"] == "boss" else 0.0)
 		if Vector2(d.x, d.z).length() < reach and absf(d.y) < 5.0 and Vector2(d.x, d.z).normalized().dot(f2) > float(w["dot"]):
 			React.hit(self, (u["n"] as Node3D).position + Vector3.UP * (2.0 if u["kind"] == "boss" else 0.8) - fwd * 0.6, w["col"], heavy)
-			_damage(u, float(w["dmg"]) * (1.5 if arsenal.combo == 2 else 1.0))
+			if tactics.silent(u):
+				finish(u, true)
+			else:
+				_damage(u, float(w["dmg"]) * (1.5 if arsenal.combo == 2 else 1.0))
 			landed = true
 	if landed and heavy:
 		_hit_stop()
@@ -192,13 +199,23 @@ func _hit_stop() -> void:
 	Engine.time_scale = 0.08
 	get_tree().create_timer(0.055, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
+## تعطيل فوري لا يكشفك
+func finish(u: Dictionary, quiet: bool) -> void:
+	u["hp"] = 0.0
+	_destroy(u, quiet)
+
 func _damage(u: Dictionary, dmg: float) -> void:
 	var b := BASES.find(u["base"])
 	u["hp"] -= dmg * (1.5 if u["kind"] == "boss" and board.known(b) else 1.0)
 	alert.expose()
-	if u["hp"] > 0.0 or not units.has(u):
+	if u["hp"] <= 0.0:
+		_destroy(u, false)
+
+func _destroy(u: Dictionary, quiet: bool) -> void:
+	if not units.has(u):
 		return
 	units.erase(u)
+	tactics.downed(u, quiet)
 	var n := u["n"] as Node3D
 	React.hit(self, n.position + Vector3.UP, Color(1.0, 0.55, 0.15), true)
 	_break_apart(n.position + Vector3.UP, 16 if u["kind"] == "boss" else 6, n.scale.x)
@@ -239,6 +256,9 @@ func tick(dt: float, me: Vector3) -> void:
 	if not _hex_done and not units.any(func(u): return u["kind"] == "boss"):
 		_summon()
 	board.tick(dt, me)
+	tactics.scan_cool -= dt
+	var ray := PhysicsRayQueryParameters3D.create(me + Vector3.UP * 1.5, me + Vector3.UP * 12.0, 1)
+	alert.cover = not host.pl.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	if alert.tick(dt, me, Vector2(host.pl.velocity.x, host.pl.velocity.z).length(), units, host.yaw):
 		_reinforce(me)
 	for u in units:
@@ -252,6 +272,16 @@ func tick(dt: float, me: Vector3) -> void:
 			arena.begin(u)
 			host._say("ساحة " + str(u["base"]["boss"]))
 		var engaged: bool = alert.found or (boss and not arena.active.is_empty())
+		# يبحث عند آخر موضع رُصدت فيه
+		if not engaged and alert.sus > 0.35 and alert.blind_t <= 0.0 and not u.has("core") and dist < 35.0:
+			var go := alert.last - n.position
+			go.y = 0.0
+			if go.length() > 2.0 and n.position.distance_to(u["home"]) < 40.0:
+				n.rotation.y = lerp_angle(n.rotation.y, atan2(go.x, go.z), dt * 3.0)
+				n.position += go.normalized() * dt * 2.0
+				n.position.y = BiomeWorld.h_at(n.position.x, n.position.z) + (4.0 if u["kind"] == "drone" else 0.0)
+			else:
+				n.rotation.y += dt * 1.2
 		if not engaged or alert.blind_t > 0.0 or dist > (50.0 if boss else 35.0):
 			continue
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z), dt * (1.5 if boss else 4.0))
@@ -300,7 +330,7 @@ func tick(dt: float, me: Vector3) -> void:
 		host.pl.global_position = _home + Vector3.UP
 		host.pl.velocity = Vector3.ZERO
 		host._say("تعطّلت الآلة — عدت إلى نقطة البداية")
-	_hud.text = "الدرع %d%%  |  الحرارة %d%%  |  %s%s" % [int(hp), int(arsenal.heat), Arsenal.ALL[arsenal.melee]["name"], target]
+	_hud.text = "الدرع %d%%  |  الحرارة %d%%  |  %s%s" % [int(hp), int(arsenal.heat), Arsenal.ALL[arsenal.melee]["name"], target] + "\n" + tactics.line()
 
 ## الصدّ: في اللحظة الأولى يردّ الضربة كاملة، وبعدها يخففها
 func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
@@ -314,6 +344,7 @@ func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
 		dmg *= 0.25
 	hp -= dmg
 	alert.expose()
+	tactics.hurt()
 	_calm = 0.0
 	host.shake = maxf(host.shake, 0.25)
 

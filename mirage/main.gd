@@ -332,6 +332,8 @@ func _btns() -> Dictionary:
 		"slash": [Vector2(s.x - 465, s.y - 190), 40.0, "سيف"],
 		"wpn": [Vector2(s.x - 465, s.y - 295), 36.0, "سلاح"],
 		"guard": [Vector2(s.x - 575, s.y - 130), 40.0, "صدّ"],
+		"scan": [Vector2(s.x - 685, s.y - 130), 36.0, "رصد"],
+		"focus": [Vector2(s.x - 685, s.y - 235), 36.0, "تركيز"],
 		"smoke": [Vector2(s.x - 575, s.y - 235), 36.0, "دخان"],
 		"map": [Vector2(s.x - 56, 214), 34.0, "خريطة"],
 		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
@@ -446,6 +448,10 @@ func _press(k: String) -> void:
 		_say(combat.arsenal.cycle())
 	elif k == "guard" and combat != null:
 		combat.arsenal.guard()
+	elif k == "scan" and combat != null:
+		combat.tactics.scan(pl.global_position)
+	elif k == "focus" and combat != null:
+		combat.tactics.strike(pl.global_position, _face())
 	elif k == "smoke" and combat != null:
 		if not combat.alert.smoke(self, pl.global_position):
 			_say("الدخان يُعاد شحنه")
