@@ -258,7 +258,7 @@ static func _ph(nm: String) -> Array:
 	# توحيد لون الصخور الداكنة والخشب اليابس مع أرض الصحراء
 	var tint := Color.WHITE
 	if nm.contains("rock") or nm.contains("boulder") or nm.contains("cliff") or nm.contains("stones"):
-		tint = Color(1.45, 1.2, 0.92)
+		tint = Color(1.02, 0.95, 0.86)
 	elif nm.contains("dead") or nm.contains("debris"):
 		tint = Color(0.85, 0.68, 0.5)
 	if tint != Color.WHITE:

@@ -34,7 +34,8 @@ static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 		var list: Array = batch[cell]
 		# الأشجار والنخيل: النماذج الجاهزة (Hero) بدل مجسمات العدّة
 		if name.begins_with("Tree") or name.begins_with("Palm"):
-			var ids := [749, 750, 751, 752, 753, 754] if name.begins_with("Palm") else [755, 756, 757, 758, 759, 760]
+			# Palm1 = النخيل القصير الكثيف (المفضّل)
+			var ids := ([752, 753] if name == "Palm1" else [749, 750, 751, 752, 753, 754]) if name.begins_with("Palm") else [755, 756, 757, 758, 759, 760]
 			var parts := BiomeWorld._mesh_of(Interact.hero(ids[absi(cell.hash()) % ids.size()]))
 			if not parts.is_empty():
 				BiomeWorld._mm_parts(host, parts, list, 300.0, true)
@@ -166,5 +167,14 @@ static func forests(batch: Dictionary, c: Vector2, avoid: Array, rng: RandomNumb
 				continue
 			var name := "Palm%d" % (i % 2) if kind == 3 else "Tree%d" % (kind if i % 4 else (kind + 1) % 3)
 			put(batch, name, p, rng.randf() * TAU, rng.randf_range(0.7, 1.35))
+			count += 1
+	# واحات من النخيل القصير الكثيف في أنحاء الخريطة
+	for g in 170:
+		var centre := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 440.0
+		for i in 7:
+			var p := centre + Vector2(rng.randf_range(-11, 11), rng.randf_range(-11, 11))
+			if not _dry(p) or BiomeWorld.slope_at(p.x, p.y) > 0.35 or avoid.any(func(a: Array) -> bool: return p.distance_to(a[0]) < a[1]):
+				continue
+			put(batch, "Palm1", p, rng.randf() * TAU, rng.randf_range(0.8, 1.3))
 			count += 1
 	return count
