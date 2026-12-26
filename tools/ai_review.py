@@ -3,6 +3,7 @@ Writes ai/asset_review.json (id -> [verdict, note]) and ai/asset_review.md. Resu
 import io, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["ALL_SECRETS"] = json.dumps({k: v for k, v in os.environ.items() if k.startswith("GEMINI") and v})
 import ai_team  # noqa: E402  (Gemini only)
 from PIL import Image, ImageDraw  # noqa: E402
 
