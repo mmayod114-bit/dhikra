@@ -593,13 +593,22 @@ for img in bpy.data.images:
 # أشجار Poly Haven الحقيقية: نخفّف أوراقها (نبقي جزءًا من البطاقات ونكبّره) ونبسّط الجذع
 MODELS_SEEN = set()
 def tree_real(name, wanted, words, height, leaf_tris=3500, wood_tris=900):
-    ids = [s for s in wanted if s in MODELS] or sorted(s for s in MODELS if all(w in s.lower() for w in words) and s not in MODELS_SEEN)
-    if not ids:
-        print("TREE none", name)
-        return
-    MODELS_SEEN.add(ids[0])
+    ids = [s for s in wanted if s in MODELS] + sorted(s for s in MODELS if all(w in s.lower() for w in words) and s not in wanted)
     try:
-        g = json.loads(get("https://api.polyhaven.com/files/" + ids[0]))["gltf"]["1k"]["gltf"]
+        # لا نأخذ النماذج الضخمة: تبطئ البناء حتى تنتهي مهلته
+        for i in ids:
+            if i in MODELS_SEEN:
+                continue
+            g = json.loads(get("https://api.polyhaven.com/files/" + i))["gltf"]["1k"]["gltf"]
+            mb = sum(x.get("size", 0) for x in g.get("include", {}).values()) / 1e6
+            print("TREE size", i, round(mb, 1), flush=True)
+            if mb <= 35:
+                break
+        else:
+            print("TREE none", name, flush=True)
+            return
+        MODELS_SEEN.add(i)
+        ids = [i]
         d = f"{out}/t_{name}"
         files = dict(g.get("include", {}))
         files["model.gltf"] = g
@@ -701,13 +710,13 @@ def tree_real(name, wanted, words, height, leaf_tris=3500, wood_tris=900):
             bpy.data.objects.remove(old)
         o.name = name
         o.data.name = name
-        print("TREE", name, ids[0], total, "->", n, "grow", round(grow, 2))
+        print("TREE", name, ids[0], total, "->", n, "grow", round(grow, 2), flush=True)
     except Exception as e:
         print("TREE fail", name, e)
 
-tree_real("Tree0", ["island_tree_01", "tree_small_02"], ["tree"], 5.5)
-tree_real("Tree1", ["tree_small_02", "island_tree_02"], ["tree"], 4.0)
-tree_real("Tree2", ["pine_tree_01", "fir_tree_01", "pine_sapling_medium"], ["pine"], 8.0)
+tree_real("Tree0", ["tree_small_02", "island_tree_01"], ["tree"], 5.5)
+tree_real("Tree1", ["island_tree_02", "island_tree_03"], ["sapling"], 4.0)
+tree_real("Tree2", ["pine_sapling_medium", "fir_sapling_medium", "pine_sapling_small"], ["pine"], 8.0)
 
 # بيوت صينية: جدران بيضاء وأعمدة حمراء وأسقف قرميد داكنة منحنية
 TILE = tex("cntile", ["roof_tiles_14", "grey_roof_tiles", "clay_roof_tiles_02"], ["roof"], (0.34, 0.37, 0.4))
@@ -786,7 +795,8 @@ wd.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.65, 0.85, 1)
 sc.world = wd
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
-sc.cycles.samples = 16
+sc.cycles.samples = 4
+sc.render.resolution_percentage = 60
 sc.cycles.use_denoising = False
 sc.render.resolution_x, sc.render.resolution_y = 1280, 800
 sc.render.filepath = out + "/town.png"
