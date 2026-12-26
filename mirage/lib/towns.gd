@@ -50,6 +50,8 @@ static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 		var big := name.begins_with("H_") or name in ["BigHouse", "Tower", "Wall", "Gate", "Boat"]
 		var tree := name.begins_with("Tree") or name.begins_with("Palm")
 		mi.visibility_range_end = 650.0 if big else (300.0 if tree else 120.0)
+		if not big and not tree:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # أخف دون فرق ظاهر
 		host.add_child(mi)
 		total += list.size()
 		if big and name != "Gate" and name != "Boat" or name.begins_with("Stall") or name in ["Well", "Cart"]:
@@ -73,7 +75,7 @@ static func _dry(p: Vector2) -> bool:
 # شوارع متوازية: بيوت متقابلة وأغراض أمامها، وساحة سوق في الوسط
 static func settlement(batch: Dictionary, c: Vector2, cols: int, rows: int, walls: bool, rng: RandomNumberGenerator) -> void:
 	var houses := ["H_mud", "H_plaster", "H_brick", "H_stone", "H_tall", "H_shop", "H_shop2", "H_mud", "H_plaster", "H_dome", "H_tall"]
-	var props := ["Pots", "Crate", "Barrel", "Bench", "Cart", "Hay", "Jar", "Goods", "Goods", "Pots", "Furniture"]
+	var props := ["Pots", "Crate", "Barrel", "Bench", "Cart", "Hay", "Jar", "Goods", "Goods", "Pots", "Furniture", "Table", "Chair", "Chest", "Bucket", "Cabinet", "Chair"]
 	var half := Vector2(cols * 6.0, rows * 13.0)
 	for r in rows:
 		var street := c.y - half.y + 13.0 + r * 26.0
@@ -145,7 +147,7 @@ static func scrub(batch: Dictionary, c: Vector2, rng: RandomNumberGenerator) -> 
 
 static func forests(batch: Dictionary, c: Vector2, avoid: Array, rng: RandomNumberGenerator) -> int:
 	var count := 0
-	for g in 260:
+	for g in 330:
 		var centre := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 420.0
 		var kind := rng.randi() % 4
 		for i in 16:

@@ -160,7 +160,7 @@ static func _pit(x: float, z: float) -> float:
 static func height(x: float, z: float) -> float:
 	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
 	var dz := maxf(maxf(_rect.position.y - z, 0.0), z - _rect.end.y)
-	return Scenery.carve(x, z, _height0(x, z), _rect.get_center()) + (_pit(x, z) if not _pits.is_empty() else 0.0) * smoothstep(60.0, 200.0, sqrt(dx * dx + dz * dz))
+	return Highlands.shape(x, z, Scenery.carve(x, z, _height0(x, z), _rect.get_center()), _rect.get_center()) + (_pit(x, z) if not _pits.is_empty() else 0.0) * (1.0 - Highlands.mask(x, z, _rect.get_center())) * smoothstep(60.0, 200.0, sqrt(dx * dx + dz * dz))
 
 static func _height0(x: float, z: float) -> float:
 	var dx := maxf(maxf(_rect.position.x - x, 0.0), x - _rect.end.x)
@@ -446,11 +446,13 @@ uniform vec3 c_dense = vec3(0.86, 0.95, 0.78);
 uniform vec3 c_dry = vec3(1.0, 0.93, 0.8);
 varying vec4 splat;
 varying vec2 lush;
+varying float green;
 varying vec3 wpos;
 varying vec3 wn;
 void vertex() {
 	splat = COLOR;
 	lush = UV2;
+	green = UV.x;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -484,6 +486,14 @@ void fragment() {
 	vec3 soil = mix(two(t_mud, uv * 1.7) * vec3(0.82, 0.8, 0.76), two(t_gravel, uv * 1.6), smoothstep(0.35, 0.65, n2));
 	g = mix(g, soil, smoothstep(0.48, 0.7, n1 * 0.62 + n2 * 0.28 + n3 * 0.18));
 	g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.34) * vec3(0.84, 0.82, 0.78) * (0.7 + 0.5 * vn(wpos.xz * 0.045));
+	// المرتفعات: أخضر زاهٍ متدرّج، صخر داكن، ورقع ثلج في الأعالي
+	vec3 vivid = mix(vec3(0.075, 0.17, 0.012), vec3(0.26, 0.38, 0.035), smoothstep(0.3, 0.75, n1 * 0.7 + n2 * 0.3));
+	vivid *= 0.65 + dot(ga, vec3(0.333)) * 1.4;
+	g = mix(g, vivid, green);
+	r = mix(r, r * vec3(0.48, 0.5, 0.44), green);
+	float snow = green * smoothstep(30.0, 40.0, wpos.y) * smoothstep(0.62, 0.7, vn(wpos.xz * 0.07) * 0.8 + n2 * 0.2);
+	g = mix(g, vec3(0.82, 0.85, 0.9), snow);
+	r = mix(r, vec3(0.82, 0.85, 0.9), snow * 0.7);
 	vec3 col = g * w.x + r * w.y + s * w.z + m * w.w;
 	// بروز دقيق من إضاءة الخامة نفسها
 	float bh = dot(col, vec3(0.333)) * 0.22 * (1.0 - smoothstep(20.0, 70.0, length(VERTEX)));
@@ -689,6 +699,8 @@ static func _trees_rocks(host: Node3D, center: Vector2, rng: RandomNumberGenerat
 		var dzr := maxf(maxf(_rect.position.y - p.y, 0.0), p.y - _rect.end.y)
 		if sqrt(dxr * dxr + dzr * dzr) < 22.0:
 			continue
+		if Highlands.mask(p.x, p.y, center) > 0.3:
+			continue
 		var h := h_at(p.x, p.y)
 		if h < WL + 0.5 or h > 45.0:
 			continue
@@ -770,6 +782,8 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	nrm.resize((N + 1) * (N + 1))
 	cols.resize((N + 1) * (N + 1))
 	uv2.resize((N + 1) * (N + 1))
+	var guv := PackedVector2Array()
+	guv.resize((N + 1) * (N + 1))
 	for j in range(N + 1):
 		for i in range(N + 1):
 			var k := j * (N + 1) + i
@@ -790,6 +804,10 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 			var wet := smoothstep(WL + 1.6, WL - 0.1, h)
 			var dry := smoothstep(0.15, -0.35, m) * (1.0 - rock)
 			dry = maxf(dry, (1.0 - rock) * smoothstep(WL + 1.2, WL + 5.0, h) * 0.9) # صحراء بعيدًا عن الماء
+			var gm := Highlands.mask(x, z, c)
+			rock = lerpf(rock, smoothstep(0.24, 0.46, slope), gm)
+			dry *= 1.0 - gm
+			guv[k] = Vector2(gm, 0.0)
 			var mud := clampf(wet + smoothstep(-6.0, -3.0, -h) * 0.0, 0.0, 1.0)
 			var grass := (1.0 - rock) * (1.0 - dry) * (1.0 - mud)
 			cols[k] = Color(grass, rock, dry, mud)
@@ -805,6 +823,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 	arr[Mesh.ARRAY_NORMAL] = nrm
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_TEX_UV] = guv
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -837,6 +856,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 		stats["town"] = Settlement.build(host, c + Vector2(110, 115))
 		Scenery.stream(host, c)
 		stats["places"] = Places.build(host, c)
+		stats["highlands"] = Highlands.build(host, c)
 		stats["lamps"] = Scenery.lamps(host, c + Vector2(110, 115))
 	_bake_nav(host, mesh, c)
 	print("BIOME ", stats)

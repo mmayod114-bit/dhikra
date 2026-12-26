@@ -60,6 +60,11 @@ func _ready() -> void:
 			k += 1
 		var s := Vector2(p["sites"][0][0], p["sites"][0][1])
 		shots.insert(2, [Vector3(s.x - 40, BiomeWorld.h_at(s.x - 40, s.y - 13) + 2.2, s.y - 13), Vector3(s.x + 20, BiomeWorld.h_at(s.x, s.y - 13) + 2.0, s.y - 13), 17.0, "b_street"])
+	var g: Vector2 = BiomeWorld._rect.get_center() + Highlands.AT
+	shots.insert(0, [Vector3(g.x - 250, 75, g.y + 60), Vector3(g.x + 20, 12, g.y - 60), 10.0, "b_hl_cliff"])
+	shots.insert(1, [Vector3(g.x + 40, 42, g.y - 75), Vector3(g.x - 30, -2, g.y + 90), 9.0, "b_hl_lake"])
+	shots.insert(2, [Vector3(g.x - 185, BiomeWorld.h_at(g.x - 185, g.y - 40) + 9.0, g.y - 45), Vector3(g.x - 90, 0, g.y + 40), 11.0, "b_hl_stream"])
+
 func _process(_d: float) -> void:
 	fr += 1
 	var idx := fr / 12 - 1

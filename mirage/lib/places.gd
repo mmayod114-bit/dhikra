@@ -167,9 +167,40 @@ static func build(host: Node3D, c: Vector2) -> Dictionary:
 	Towns.put(batch, "Garden", farm + Vector2(19, -17), 0.0)
 	Towns.put(batch, "Goods", farm + Vector2(-5, 8), 0.0)
 	Towns.put(batch, "Goods", farm + Vector2(5, 8), 0.0)
+	_mist(host, c, rng)
 	stats["kit"] = Towns.flush(host, kit, batch)
 	stats["sites"] = sites.map(func(v: Vector2) -> Array: return [v.x, v.y])
 	return stats
+
+# ضباب خفيف يطفو بين الأشجار
+static func _mist(host: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.22))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = t
+	m.albedo_color = Color(0.85, 0.86, 0.82)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 6.0
+	m.distance_fade_max_distance = 25.0
+	var q := QuadMesh.new()
+	q.size = Vector2(22, 7)
+	q.material = m
+	for i in 90:
+		var p := c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, 380.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.position = Vector3(p.x, BiomeWorld.h_at(p.x, p.y) + 2.0, p.y)
+		mi.visibility_range_end = 200.0
+		host.add_child(mi)
 
 static func _glow(col: Color, e: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

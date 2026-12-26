@@ -7,6 +7,7 @@ const JUMP := 6.8
 const SC := 0.6
 
 var moods: Moods
+var combat: Combat
 var carry: Carry
 var pl: CharacterBody3D
 var mech: Node3D
@@ -325,6 +326,8 @@ func _btns() -> Dictionary:
 		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
 		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
 		"sky": [Vector2(s.x - 56, 134), 34.0, "أجواء"],
+		"fire": [Vector2(s.x - 465, s.y - 70), 46.0, "أطلق"],
+		"slash": [Vector2(s.x - 465, s.y - 190), 40.0, "سيف"],
 		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
 		"use": [Vector2(s.x - 345, s.y - 180), 36.0, "استعمل"],
 		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
@@ -431,6 +434,10 @@ func _press(k: String) -> void:
 			moods = Moods.new()
 			add_child(moods)
 		_say(moods.next(get_node("DayCycle") as DayCycle))
+	elif k == "fire" and combat != null:
+		combat.fire(pl.global_position, _face())
+	elif k == "slash" and combat != null:
+		combat.slash(pl.global_position, _face())
 	elif k == "take" and carry != null:
 		_say(carry.toggle(pl.global_position, _face()))
 	elif k == "use" and carry != null:
@@ -543,6 +550,8 @@ func _input(ev: InputEvent) -> void:
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
 		elif k == KEY_F: _press("take")
+		elif k == KEY_X: _press("fire")
+		elif k == KEY_C: _press("slash")
 		elif k == KEY_R: _press("use")
 		elif k == KEY_E: _press("ctx")
 
@@ -659,6 +668,13 @@ func _physics_process(dt: float) -> void:
 		carry = Carry.new()
 		add_child(carry)
 		carry.spawn(pl.global_position)
+	if combat == null and carry != null:
+		add_child(Perf.new())
+		combat = Combat.new()
+		add_child(combat)
+		combat.setup(self, World.footprint(root_map).get_center())
+	if combat != null:
+		combat.tick(dt, pl.global_position)
 	if carry != null:
 		carry.follow(pl.global_position, _face(), mdl_yaw)
 	var iv := in_vec + _kb()

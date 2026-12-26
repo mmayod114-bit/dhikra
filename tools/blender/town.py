@@ -1,5 +1,5 @@
 # طقم مدن وقرى وأشجار وأغراض بخامات Poly Haven — كل صنف كائن واحد ليُكرَّر بكفاءة
-import bpy, sys, os, json, math, random, urllib.request
+import bpy, sys, os, json, math, random, shutil, urllib.request
 out = sys.argv[sys.argv.index("--") + 1]
 random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -513,6 +513,74 @@ for i, height in enumerate([6.5, 9.0]):
             m.face(q, FROND, [(j/3, 0), ((j+1)/3, 0), ((j+1)/3, 1), (j/3, 1)])
     m.done("Palm%d" % i)
 
+MODELS = json.loads(get("https://api.polyhaven.com/assets?t=models"))
+
+def real(name, wanted, words, height, tris=1500):
+    ids = [s for s in wanted if s in MODELS] or sorted(s for s in MODELS if all(w in s.lower() for w in words))
+    if not ids:
+        print("MODEL none", name)
+        return
+    try:
+        g = json.loads(get("https://api.polyhaven.com/files/" + ids[0]))["gltf"]["1k"]["gltf"]
+        d = f"{out}/m_{name}"
+        files = dict(g.get("include", {}))
+        files["model.gltf"] = g
+        for path, info in files.items():
+            p = os.path.join(d, path)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "wb").write(get(info["url"]))
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=d + "/model.gltf")
+        new = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in new if o.type == "MESH"]
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if len(meshes) > 1:
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        for x in new:
+            if x.name in bpy.data.objects and x != o:
+                bpy.data.objects.remove(x)
+        n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+        if n > tris:
+            mod = o.modifiers.new("d", "DECIMATE")
+            mod.ratio = tris / n
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        vs = [v.co for v in o.data.vertices]
+        lo = [min(v[i] for v in vs) for i in range(3)]
+        hi = [max(v[i] for v in vs) for i in range(3)]
+        k = height / max(hi[2] - lo[2], 1e-3)
+        for v in o.data.vertices:
+            v.co = ((v.co.x - (lo[0]+hi[0])/2)*k, (v.co.y - (lo[1]+hi[1])/2)*k, (v.co.z - lo[2])*k)
+        for m in o.data.materials:
+            for node in m.node_tree.nodes:
+                if node.type == "TEX_IMAGE" and node.image and node.image.size[0] > 512:
+                    node.image.scale(512, 512)
+                    node.image.pack()
+        old = bpy.data.objects.get(name)
+        if old and old != o:
+            bpy.data.objects.remove(old)
+        o.name = name
+        o.data.name = name
+        print("MODEL", name, ids[0], n)
+    except Exception as e:
+        print("MODEL fail", name, e)
+
+real("Barrel", ["Barrel_01", "wooden_barrels_01"], ["barrel"], 1.1)
+real("Crate", ["wooden_crate_02", "wooden_crate_01"], ["crate"], 0.9)
+real("Jar", ["ceramic_vase_01", "antique_ceramic_vase_01"], ["vase"], 1.0)
+real("Bench", ["painted_wooden_bench", "wooden_bench"], ["bench"], 0.95)
+real("Pots", ["wicker_basket_01", "wicker_basket_02"], ["basket"], 0.6)
+real("Cabinet", ["GothicCabinet_01", "wooden_display_shelves_01"], ["shelves"], 1.9, 2500)
+real("Table", ["wooden_table_02", "WoodenTable_01"], ["table"], 0.85)
+real("Chair", ["WoodenChair_01", "painted_wooden_chair_01"], ["chair"], 1.1)
+real("Chest", ["treasure_chest"], ["chest"], 0.8, 2500)
+real("Bucket", ["wooden_bucket_01"], ["bucket"], 0.55)
+
 bpy.ops.export_scene.gltf(filepath=out + "/town.glb", export_format="GLB", export_yup=True, export_image_format="AUTO")
 
 # معاينة
@@ -543,4 +611,5 @@ sc.render.filepath = out + "/town.png"
 bpy.ops.render.render(write_still=True)
 for f in os.listdir(out):
     if f not in ("town.glb", "town.png"):
-        os.remove(os.path.join(out, f))
+        p = os.path.join(out, f)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
