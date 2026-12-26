@@ -590,6 +590,179 @@ for img in bpy.data.images:
         img.scale(w * 1024 // max(w, h), h * 1024 // max(w, h))
         img.pack()
 
+# أشجار Poly Haven الحقيقية: نخفّف أوراقها (نبقي جزءًا من البطاقات ونكبّره) ونبسّط الجذع
+MODELS_SEEN = set()
+def tree_real(name, wanted, words, height, leaf_tris=3500, wood_tris=900):
+    ids = [s for s in wanted if s in MODELS] or sorted(s for s in MODELS if all(w in s.lower() for w in words) and s not in MODELS_SEEN)
+    if not ids:
+        print("TREE none", name)
+        return
+    MODELS_SEEN.add(ids[0])
+    try:
+        g = json.loads(get("https://api.polyhaven.com/files/" + ids[0]))["gltf"]["1k"]["gltf"]
+        d = f"{out}/t_{name}"
+        files = dict(g.get("include", {}))
+        files["model.gltf"] = g
+        for path, info in files.items():
+            p = os.path.join(d, path)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "wb").write(get(info["url"]))
+        before = set(o.name for o in bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=d + "/model.gltf")
+        names = [o.name for o in bpy.data.objects if o.name not in before]
+        meshes = [bpy.data.objects[n] for n in names if bpy.data.objects[n].type == "MESH"]
+        V, F, UV, MI, mats = [], [], [], [], []
+        for o in meshes:
+            me, base = o.data, len(V)
+            V += [o.matrix_world @ v.co for v in me.vertices]
+            uvl = me.uv_layers.active.data if me.uv_layers else None
+            for p in me.polygons:
+                mat = me.materials[p.material_index]
+                if mat not in mats:
+                    mats.append(mat)
+                F.append([base + i for i in p.vertices])
+                UV.append([tuple(uvl[i].uv) for i in p.loop_indices] if uvl else [(0, 0)] * len(p.vertices))
+                MI.append(mats.index(mat))
+        root = list(range(len(V)))
+        def find(a):
+            while root[a] != a:
+                root[a] = root[root[a]]
+                a = root[a]
+            return a
+        for f in F:
+            r = find(f[0])
+            for i in f[1:]:
+                root[find(i)] = r
+        isl = {}
+        for k, f in enumerate(F):
+            isl.setdefault(find(f[0]), []).append(k)
+        cards = [v for v in isl.values() if len(v) <= 80]
+        wood = [k for v in isl.values() if len(v) > 80 for k in v]
+        random.shuffle(cards)
+        keep, n = [], 0
+        for v in cards:
+            if n >= leaf_tris:
+                break
+            keep.append(v)
+            n += sum(len(F[k]) - 2 for k in v)
+        total = sum(len(F[k]) - 2 for v in cards for k in v)
+        grow = min(3.2, max(1.0, (total / max(n, 1)) ** 0.5))
+        for x in names:
+            bpy.data.objects.remove(bpy.data.objects[x])
+        def make(nm, faces, pts):
+            used = sorted({i for k in faces for i in F[k]})
+            mp = {v: j for j, v in enumerate(used)}
+            me = bpy.data.meshes.new(nm)
+            me.from_pydata([pts[i] for i in used], [], [[mp[i] for i in F[k]] for k in faces])
+            for m in mats:
+                me.materials.append(m)
+            layer = me.uv_layers.new()
+            layer.data.foreach_set("uv", [c for k in faces for uv in UV[k] for c in uv])
+            me.polygons.foreach_set("material_index", [MI[k] for k in faces])
+            o = bpy.data.objects.new(nm, me)
+            bpy.context.scene.collection.objects.link(o)
+            return o
+        pts = list(V)
+        for v in keep:
+            ids_v = {i for k in v for i in F[k]}
+            c = sum((V[i] for i in ids_v), V[F[v[0]][0]] * 0) / len(ids_v)
+            for i in ids_v:
+                pts[i] = c + (V[i] - c) * grow
+        parts = [make("leaves", [k for v in keep for k in v], pts)] if keep else []
+        if wood:
+            w = make("wood", wood, pts)
+            wt = sum(len(F[k]) - 2 for k in wood)
+            if wt > wood_tris:
+                bpy.context.view_layer.objects.active = w
+                mod = w.modifiers.new("d", "DECIMATE")
+                mod.ratio = wood_tris / wt
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            parts.append(w)
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in parts:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        vs = [v.co for v in o.data.vertices]
+        lo = [min(v[i] for v in vs) for i in range(3)]
+        hi = [max(v[i] for v in vs) for i in range(3)]
+        k = height / max(hi[2] - lo[2], 1e-3)
+        for v in o.data.vertices:
+            v.co = ((v.co.x - (lo[0]+hi[0])/2)*k, (v.co.y - (lo[1]+hi[1])/2)*k, (v.co.z - lo[2])*k - 0.2)
+        for m in o.data.materials:
+            for node in m.node_tree.nodes:
+                if node.type == "TEX_IMAGE" and node.image and node.image.size[0] > 512:
+                    node.image.scale(512, 512)
+                    node.image.pack()
+        old = bpy.data.objects.get(name)
+        if old and old != o:
+            bpy.data.objects.remove(old)
+        o.name = name
+        o.data.name = name
+        print("TREE", name, ids[0], total, "->", n, "grow", round(grow, 2))
+    except Exception as e:
+        print("TREE fail", name, e)
+
+tree_real("Tree0", ["island_tree_01", "tree_small_02"], ["tree"], 5.5)
+tree_real("Tree1", ["tree_small_02", "island_tree_02"], ["tree"], 4.0)
+tree_real("Tree2", ["pine_tree_01", "fir_tree_01", "pine_sapling_medium"], ["pine"], 8.0)
+
+# بيوت صينية: جدران بيضاء وأعمدة حمراء وأسقف قرميد داكنة منحنية
+TILE = tex("cntile", ["roof_tiles_14", "grey_roof_tiles", "clay_roof_tiles_02"], ["roof"], (0.34, 0.37, 0.4))
+WHITE = tex("cnwall", ["white_plaster_02", "painted_plaster_wall"], ["plaster"], (1.0, 0.98, 0.94))
+WOOD = tex("cnwood", ["wood_planks_grey", "weathered_planks"], ["planks"], (0.45, 0.2, 0.14))
+STONE = tex("cnstone", ["stone_wall", "castle_wall_slates"], ["stone"], (0.75, 0.75, 0.73))
+
+def cn_roof(m, w, d, z, rise, lift):
+    nx, ny = 10, 6
+    def pt(u, v):
+        return (u * (w/2 + 0.9), v * (d/2 + 0.9), z + rise * (1 - abs(v)) ** 1.6 + lift * abs(u) ** 4 * abs(v) ** 2)
+    for i in range(nx):
+        for j in range(ny):
+            u0, u1 = -1 + 2*i/nx, -1 + 2*(i+1)/nx
+            v0, v1 = -1 + 2*j/ny, -1 + 2*(j+1)/ny
+            q = [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]
+            m.face(q, TILE, [(p[0]/2, p[1]/2) for p in q])
+    m.prism((-w/2 - 0.5, 0, z + rise + 0.05), (w/2 + 0.5, 0, z + rise + 0.05), 0.16, 0.16, TILE)
+
+def cn_block(m, w, d, z0, h, mat):
+    c = [(-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2)]
+    for i in range(4):
+        a, b = c[i], c[(i+1) % 4]
+        L = math.dist(a, b)
+        m.face([(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z0+h), (a[0], a[1], z0+h)], mat, [(0, 0), (L/2.5, 0), (L/2.5, h/2.5), (0, h/2.5)])
+
+for idx, (w, d, floors) in enumerate([(8.0, 5.5, 1), (7.0, 5.0, 2)]):
+    m = M()
+    cn_block(m, w + 0.8, d + 0.8, -0.8, 1.2, STONE)
+    z = 0.4
+    for fl in range(floors):
+        cn_block(m, w, d, z, 2.8, WHITE)
+        for k in range(5):
+            x = -w/2 + k * w / 4
+            for sy in (-1, 1):
+                m.prism((x, sy*(d/2 + 0.06), z), (x, sy*(d/2 + 0.06), z + 2.8), 0.11, 0.11, WOOD)
+                if k < 4:
+                    y = sy*(d/2 + 0.03)
+                    m.face([(x+0.45, y, z+0.9), (x+w/4-0.45, y, z+0.9), (x+w/4-0.45, y, z+2.1), (x+0.45, y, z+2.1)], WOOD)
+        z += 2.8
+        cn_roof(m, w, d, z, 0.7 if fl < floors - 1 else 2.0, 0.7)
+        z += 0.45
+        w, d = w - 0.9, d - 0.7
+    m.done("CnHouse%d" % idx)
+
+# جسر حجري مقوّس
+m = M()
+for i in range(16):
+    x0, x1 = -10 + 20*i/16, -10 + 20*(i+1)/16
+    z0, z1 = 3.2*(1 - (x0/10)**2), 3.2*(1 - (x1/10)**2)
+    m.face([(x0, -2, z0), (x1, -2, z1), (x1, 2, z1), (x0, 2, z0)], STONE, [(x0/2, 0), (x1/2, 0), (x1/2, 2), (x0/2, 2)])
+    for sy in (-2, 2):
+        m.face([(x0, sy, z0-0.7), (x1, sy, z1-0.7), (x1, sy, z1+0.8), (x0, sy, z0+0.8)], STONE, [(x0/2, 0), (x1/2, 0), (x1/2, 0.8), (x0/2, 0.8)])
+m.done("CnBridge")
+
 bpy.ops.export_scene.gltf(filepath=out + "/town.glb", export_format="GLB", export_yup=True, export_image_format="AUTO")
 
 # معاينة

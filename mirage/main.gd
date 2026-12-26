@@ -670,6 +670,10 @@ func _physics_process(dt: float) -> void:
 		carry.spawn(pl.global_position)
 	if combat == null and carry != null:
 		add_child(AutoScale.new())
+		var zn := Zones.new()
+		zn.centre = World.footprint(root_map).get_center()
+		zn.dc = find_children("*", "DayCycle", true, false).pop_front()
+		add_child(zn)
 		combat = Combat.new()
 		add_child(combat)
 		combat.setup(self, World.footprint(root_map).get_center())

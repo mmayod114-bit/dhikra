@@ -19,6 +19,7 @@ def score(i, kw_id, kw_tag=()):
         if k in tags: s += 1
     return s
 ROLES = {
+    "forest": ({"leaves": 6, "forest": 5, "forrest": 5, "snow": -9, "brick": -9}, ("ground", "forest")),
     "grass_a": ({"grass": 5, "aerial": 1, "leaf": -3, "snow": -9, "path": -1}, ("grass", "ground")),
     "grass_b": ({"dry": 4, "grass": 3, "arid": 3, "field": 2, "snow": -9}, ("grass", "dry")),
     "rock_a": ({"rock_": 4, "rocky": 3, "cliff": 3, "boulder": 2, "wall": 1, "snow": -9, "brick": -9}, ("rock", "outdoor")),

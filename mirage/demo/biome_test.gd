@@ -61,6 +61,12 @@ func _ready() -> void:
 		var s := Vector2(p["sites"][0][0], p["sites"][0][1])
 		shots.insert(2, [Vector3(s.x - 40, BiomeWorld.h_at(s.x - 40, s.y - 13) + 2.2, s.y - 13), Vector3(s.x + 20, BiomeWorld.h_at(s.x, s.y - 13) + 2.0, s.y - 13), 17.0, "b_street"])
 	var g: Vector2 = BiomeWorld._rect.get_center() + Highlands.AT
+	var kc: Vector2 = BiomeWorld._rect.get_center() + Karst.AT
+	var zn := Zones.new()
+	zn.centre = BiomeWorld._rect.get_center()
+	zn.dc = dc
+	add_child(zn)
+	shots.insert(0, [Vector3(kc.x + 110, BiomeWorld.h_at(kc.x, kc.y) + 24.0, kc.y + 120), Vector3(kc.x, BiomeWorld.h_at(kc.x, kc.y) + 14.0, kc.y), 8.0, "b_china"])
 	shots.insert(0, [Vector3(g.x - 250, 75, g.y + 60), Vector3(g.x + 20, 12, g.y - 60), 10.0, "b_hl_cliff"])
 	shots.insert(1, [Vector3(g.x + 40, 42, g.y - 75), Vector3(g.x - 30, -2, g.y + 90), 9.0, "b_hl_lake"])
 	shots.insert(2, [Vector3(g.x - 185, BiomeWorld.h_at(g.x - 185, g.y - 40) + 9.0, g.y - 45), Vector3(g.x - 90, 0, g.y + 40), 11.0, "b_hl_stream"])

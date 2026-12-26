@@ -179,21 +179,19 @@ static func build(host: Node3D, c: Vector2) -> int:
 	smi.mesh = st.commit()
 	smi.material_override = wm
 	host.add_child(smi)
-	# أزهار بيضاء وصفراء في المرج
-	var fl := [[], []]
-	for t in range(2600):
-		var p := g + Vector2(rng.randf_range(-200, -40), rng.randf_range(-45, 80))
-		var h := BiomeWorld.h_at(p.x, p.y)
-		if h < BiomeWorld.WL + 0.6 or stream_d(p - g) < 3.5:
+	# عشب وسرخس وأزهار Poly Haven الجاهزة
+	for spec in [["grass_medium_01", 900], ["grass_bermuda_01", 700], ["fern_02", 260], ["flower_gazania", 220], ["celandine_01", 220]]:
+		var parts := BiomeWorld._ph(spec[0])
+		if parts.is_empty():
 			continue
-		fl[t % 3 / 2].append(Transform3D(Basis(), Vector3(p.x, h + 0.25, p.y)))
-	var dot := SphereMesh.new()
-	dot.radius = 0.07
-	dot.height = 0.07
-	dot.radial_segments = 5
-	dot.rings = 2
-	_multi(host, dot, _mat(Color(0.95, 0.95, 0.9)), fl[0], false, 90.0)
-	_multi(host, dot, _mat(Color(0.95, 0.8, 0.15)), fl[1], false, 90.0)
+		var xfs := []
+		for t in range(int(spec[1] * BiomeWorld.DENS)):
+			var p := g + Vector2(rng.randf_range(-200, -30), rng.randf_range(-55, 110))
+			var h := BiomeWorld.h_at(p.x, p.y)
+			if h < BiomeWorld.WL + 0.6 or stream_d(p - g) < 3.0:
+				continue
+			xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 2.0)), Vector3(p.x, h - 0.03, p.y)))
+		BiomeWorld._mm_parts(host, parts, xfs, 110.0, false)
 	# أشجار: غابات على السفوح وصفوف حور بجانب الجدول وقوارب
 	var kit: Dictionary = Towns.kit()
 	var batch := {}

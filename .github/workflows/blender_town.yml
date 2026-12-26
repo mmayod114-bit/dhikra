@@ -2,6 +2,7 @@ name: blender-town
 on: workflow_dispatch
 permissions:
   contents: write
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,3 +16,13 @@ jobs:
           cd out && git init -q && git checkout -qb town-build && git add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm town
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" town-build
+      - name: تثبيت المجسمات في اللعبة وتشغيل التصوير
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git pull -q origin main
+          cp out/town.glb mirage/assets/town.glb
+          git add mirage/assets/town.glb
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "chore(mirage): town kit from blender" || exit 0
+          git push -q origin HEAD:main
+          gh workflow run biome_test.yml --ref main

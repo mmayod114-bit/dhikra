@@ -441,6 +441,7 @@ uniform sampler2D t_rock_b : source_color, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D t_sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_mud : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D t_forest : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float uv_scale = 0.14;
 uniform vec3 c_dense = vec3(0.86, 0.95, 0.78);
 uniform vec3 c_dry = vec3(1.0, 0.93, 0.8);
@@ -488,7 +489,8 @@ void fragment() {
 	g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.34) * vec3(0.84, 0.82, 0.78) * (0.7 + 0.5 * vn(wpos.xz * 0.045));
 	// المرتفعات: أخضر زاهٍ متدرّج، صخر داكن، ورقع ثلج في الأعالي
 	vec3 vivid = mix(vec3(0.075, 0.17, 0.012), vec3(0.26, 0.38, 0.035), smoothstep(0.3, 0.75, n1 * 0.7 + n2 * 0.3));
-	vivid *= 0.65 + dot(ga, vec3(0.333)) * 1.4;
+	vivid = mix(vivid * (0.65 + dot(ga, vec3(0.333)) * 1.4), ga * vec3(0.7, 1.05, 0.45), 0.45);
+	vivid = mix(vivid, two(t_forest, uv * 1.3) * 0.85, smoothstep(0.52, 0.68, vn(wpos.xz * 0.033 + vec2(7.0)) * 0.75 + n2 * 0.25));
 	g = mix(g, vivid, green);
 	r = mix(r, r * vec3(0.48, 0.5, 0.44), green);
 	float snow = green * smoothstep(30.0, 40.0, wpos.y) * smoothstep(0.62, 0.7, vn(wpos.xz * 0.07) * 0.8 + n2 * 0.2);
@@ -514,6 +516,7 @@ void fragment() {
 	mt.set_shader_parameter("t_rock_b", _role_tex("rock_b", "sandstone_cracks"))
 	mt.set_shader_parameter("t_sand", _role_tex("sand", "sandstone_cracks"))
 	mt.set_shader_parameter("t_mud", _role_tex("mud", "Ground083"))
+	mt.set_shader_parameter("t_forest", _role_tex("forest", "Ground083"))
 	mt.set_shader_parameter("t_gravel", _role_tex("gravel", "rocky_gravel"))
 	return mt
 
@@ -857,6 +860,7 @@ static func build(host: Node3D, rect: Rect2, seed_v := 11) -> Dictionary:
 		Scenery.stream(host, c)
 		stats["places"] = Places.build(host, c)
 		stats["highlands"] = Highlands.build(host, c)
+		stats["karst"] = Karst.build(host, c)
 		stats["lamps"] = Scenery.lamps(host, c + Vector2(110, 115))
 	_bake_nav(host, mesh, c)
 	print("BIOME ", stats)

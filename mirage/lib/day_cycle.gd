@@ -8,6 +8,7 @@ class_name DayCycle
 @export var auto_weather := true
 
 var env: Environment
+var zone := Color(0.7, 0.72, 0.74, 0.0) # لون ضباب المنطقة، وa = كثافة إضافية
 var sun: DirectionalLight3D
 var _wx := {"cloud": 0.0, "haze": 0.0, "fog": 0.0}
 var _wx_to := {"cloud": 0.0, "haze": 0.0, "fog": 0.0}
@@ -108,8 +109,8 @@ func _apply() -> void:
 	env.background_energy_multiplier = float(s[2]) * (1.0 - cloud * 0.35)
 	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25) * (1.0 if is_day else 2.5)
 	# ضباب: لا نلمسه إن كانت عاصفة رملية (كثافة عالية) تتحكّم به
-	if env.fog_density < 0.004:
+	if env.fog_density < 0.02:
 		env.fog_enabled = true
-		env.fog_light_color = (s[4] as Color).lerp(Color(0.7, 0.72, 0.74), cloud * 0.4)
-		env.fog_density = 0.0009 + float(_wx["haze"]) * 0.0025 + float(_wx["fog"]) * 0.0034
+		env.fog_light_color = (s[4] as Color).lerp(Color(0.7, 0.72, 0.74), cloud * 0.4).lerp(Color(zone.r, zone.g, zone.b), minf(zone.a * 250.0, 0.85))
+		env.fog_density = 0.0009 + float(_wx["haze"]) * 0.0025 + float(_wx["fog"]) * 0.0034 + zone.a
 		env.fog_aerial_perspective = 0.25
