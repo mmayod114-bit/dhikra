@@ -19,11 +19,11 @@ static func kit() -> Dictionary:
 	n.free()
 	return d
 
-static func put(batch: Dictionary, k: String, p: Vector2, yaw: float, s := 1.0) -> void:
+static func put(batch: Dictionary, k: String, p: Vector2, yaw: float, s := 1.0, lift := 0.0) -> void:
 	var cell := "%s|%d|%d" % [k, floori(p.x / 80.0), floori(p.y / 80.0)]
 	if not batch.has(cell):
 		batch[cell] = []
-	batch[cell].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, BiomeWorld.h_at(p.x, p.y), p.y)))
+	batch[cell].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, BiomeWorld.h_at(p.x, p.y) + lift, p.y)))
 
 static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 	var total := 0

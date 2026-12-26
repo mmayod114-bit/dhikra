@@ -212,10 +212,10 @@ static func build(host: Node3D, c: Vector2) -> int:
 		_n.frequency = 0.03
 		if _n.get_noise_2d(p.x, p.y) < 0.08 and not (near < 24.0 and rng.randf() < 0.45):
 			continue
-		Towns.put(batch, "Tree%d" % (rng.randi() % 3), Vector3(p.x, h - 0.1, p.y), rng.randf() * TAU, rng.randf_range(0.8, 1.5))
+		Towns.put(batch, "Tree%d" % (rng.randi() % 3), p, rng.randf() * TAU, rng.randf_range(0.8, 1.5), -0.1)
 		trees += 1
 	for bp in [Vector2(-10, 25), Vector2(20, 60), Vector2(-35, 55), Vector2(75, 30)]:
-		Towns.put(batch, "Boat", Vector3(g.x + bp.x, BiomeWorld.WL + 0.05, g.y + bp.y), rng.randf() * TAU, 1.3)
+		Towns.put(batch, "Boat", g + bp, rng.randf() * TAU, 1.3, BiomeWorld.WL + 0.05 - BiomeWorld.h_at(g.x + bp.x, g.y + bp.y))
 	Towns.flush(host, kit, batch)
 	_clouds(host, g, rng)
 	return taken.size()

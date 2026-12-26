@@ -669,7 +669,7 @@ func _physics_process(dt: float) -> void:
 		add_child(carry)
 		carry.spawn(pl.global_position)
 	if combat == null and carry != null:
-		add_child(Perf.new())
+		add_child(AutoScale.new())
 		combat = Combat.new()
 		add_child(combat)
 		combat.setup(self, World.footprint(root_map).get_center())

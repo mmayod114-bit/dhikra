@@ -17,7 +17,7 @@ jobs:
           cd mirage
           rm -rf addons; sed -i '/^\[editor_plugins\]/,/^$/d' project.godot; sed -i '/^\[autoload\]/,/^$/{/addons/d}' project.godot
           timeout 600 ../redot.linuxbsd.editor.x86_64 --headless --import --path . > /tmp/imp.log 2>&1 || true
-          for f in main.gd lib/carry.gd lib/mech_rig.gd lib/towns.gd lib/places.gd lib/moods.gd lib/combat.gd lib/perf.gd lib/highlands.gd lib/biome_world.gd; do
+          for f in main.gd lib/carry.gd lib/mech_rig.gd lib/towns.gd lib/places.gd lib/moods.gd lib/combat.gd lib/perf.gd lib/autoscale.gd lib/highlands.gd lib/biome_world.gd; do
             echo "== $f"
             timeout 120 ../redot.linuxbsd.editor.x86_64 --headless --path . --check-only --script res://$f 2>&1 | grep -E "ERROR|at:" | head -8 || true
           done

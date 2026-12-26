@@ -529,9 +529,10 @@ def real(name, wanted, words, height, tris=1500):
             p = os.path.join(d, path)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             open(p, "wb").write(get(info["url"]))
-        before = set(bpy.data.objects)
+        before = set(o.name for o in bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=d + "/model.gltf")
-        new = [o for o in bpy.data.objects if o not in before]
+        new = [o for o in bpy.data.objects if o.name not in before]
+        names = [o.name for o in new]
         meshes = [o for o in new if o.type == "MESH"]
         bpy.ops.object.select_all(action="DESELECT")
         for o in meshes:
@@ -542,8 +543,9 @@ def real(name, wanted, words, height, tris=1500):
         if len(meshes) > 1:
             bpy.ops.object.join()
         o = bpy.context.view_layer.objects.active
-        for x in new:
-            if x.name in bpy.data.objects and x != o:
+        for nm in names:
+            x = bpy.data.objects.get(nm)
+            if x and x != o:
                 bpy.data.objects.remove(x)
         n = sum(len(p.vertices) - 2 for p in o.data.polygons)
         if n > tris:
@@ -580,6 +582,13 @@ real("Table", ["wooden_table_02", "WoodenTable_01"], ["table"], 0.85)
 real("Chair", ["WoodenChair_01", "painted_wooden_chair_01"], ["chair"], 1.1)
 real("Chest", ["treasure_chest"], ["chest"], 0.8, 2500)
 real("Bucket", ["wooden_bucket_01"], ["bucket"], 0.55)
+
+# تخفيف الثقل: سقف لدقة الخامات
+for img in bpy.data.images:
+    w, h = img.size
+    if max(w, h) > 1024:
+        img.scale(w * 1024 // max(w, h), h * 1024 // max(w, h))
+        img.pack()
 
 bpy.ops.export_scene.gltf(filepath=out + "/town.glb", export_format="GLB", export_yup=True, export_image_format="AUTO")
 
