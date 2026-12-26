@@ -8,16 +8,9 @@ spec = importlib.util.spec_from_file_location("bf", os.path.join(os.path.dirname
 src = open(spec.origin, encoding="utf-8").read().rsplit("\nmain()", 1)[0]  # reuse helpers without running its main
 bf = importlib.util.module_from_spec(spec); exec(compile(src, spec.origin, "exec"), bf.__dict__)
 
-TARGET, BATCH, PER_RELEASE, MINUTES, MAX_MB, PER_QUERY = 9500, 100, 950, 150, 60, 150
+TARGET, BATCH, PER_RELEASE, MINUTES, MAX_MB, PER_QUERY = 12000, 100, 950, 180, 60, 300
 TEX_RX = r"wood|bark|plank|brick|plaster|sand|ground|rock|stone|soil|mud|gravel|grass|forest|leaf|moss|roof|tile|metal|concrete|wall|floor|fabric|cobble"
-QUERIES = ["palm tree", "olive tree", "tree", "dead tree", "tree stump", "wooden log", "bush", "shrub", "grass clump", "cactus", "succulent", "flower plant",
- "reeds", "vine plant", "desert plant", "hand tools", "old tools", "blacksmith tools", "farming tools", "carpentry tools", "workbench", "anvil", "shovel",
- "pickaxe", "rope", "ladder", "wheelbarrow", "wooden cart", "barrel", "crate", "sack", "basket", "clay pot", "amphora", "lantern", "torch", "bucket",
- "adobe house", "desert house", "mud house", "medieval house", "stone house", "hut", "market stall", "bazaar stall", "tent", "arabian building",
- "watchtower", "stone wall", "city wall", "gate", "wooden door", "window frame", "stairs", "wooden bridge", "well", "windmill", "watermill", "dock pier",
- "warehouse", "workshop building", "ruins", "ancient columns", "archway", "modular dungeon", "cave", "cave entrance", "tunnel", "mine", "cliff",
- "rock formation", "boulder", "stone pack", "rock arch", "canyon", "wooden boat", "fence", "scaffolding", "industrial pipes", "gears", "machinery parts",
- "solar panel", "generator", "cable spool", "metal container", "scrap metal", "water tank", "furniture", "wooden table", "shelf", "carpet", "cushion"]
+QUERIES = ['oak tree', 'pine tree', 'fir tree', 'palm tree', 'date palm', 'coconut palm', 'olive tree', 'willow tree', 'birch tree', 'maple tree', 'cypress tree', 'poplar tree', 'acacia tree', 'baobab tree', 'bamboo', 'fig tree', 'fruit tree', 'apple tree', 'orange tree', 'dead tree', 'young tree', 'sapling', 'tree stylized realistic', 'tree pack', 'forest trees', 'low poly tree', 'tree scan', 'photoscan tree', 'jungle tree', 'mangrove', 'tree stump', 'tree trunk', 'fallen log', 'roots', 'plant', 'plant pack', 'bush', 'shrub', 'fern', 'grass clump', 'tall grass', 'reeds', 'cattail', 'cactus', 'succulent', 'agave', 'aloe', 'flower', 'wildflowers', 'lavender', 'ivy', 'vine plant', 'moss', 'potted plant', 'desert plant', 'jungle plant', 'banana plant', 'monstera', 'water lily', 'crops', 'wheat', 'corn plant', 'leaf', 'leaves', 'fallen leaves', 'dry leaves', 'leaf pile', 'leaf pack', 'branch', 'twigs', 'forest floor', 'forest debris', 'bark', 'mushroom', 'pine cone', 'seeds']
 START = time.time()
 
 def over():
@@ -155,7 +148,7 @@ def ambientcg():
 os.makedirs("out", exist_ok=True)
 done = False
 try:
-    a = polyhaven("models"); b = a and polyhaven("textures") and ambientcg(); c = b and sketchfab()
+    c = polyhaven("models") and sketchfab()  # نباتات وأشجار وأوراق
     done = bool(c) or total() >= TARGET
 except bf.Limited:
     print("RATE_LIMITED: next scheduled run resumes")
