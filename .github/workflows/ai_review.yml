@@ -1,0 +1,27 @@
+name: ai-review
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency: ai-review
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - name: gemini team reviews thumbnails
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: python3 -u tools/ai_review.py
+      - name: commit results
+        if: always()
+        run: |
+          git add -f ai/asset_review.json ai/asset_review.md || exit 0
+          git -c user.name=ai-team -c user.email=ai-team@users.noreply.github.com commit -qm "ai-team asset review [skip ci]" || exit 0
+          git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main
