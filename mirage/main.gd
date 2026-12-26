@@ -332,6 +332,7 @@ func _btns() -> Dictionary:
 		"slash": [Vector2(s.x - 465, s.y - 190), 40.0, "سيف"],
 		"wpn": [Vector2(s.x - 465, s.y - 295), 36.0, "سلاح"],
 		"guard": [Vector2(s.x - 575, s.y - 130), 40.0, "صدّ"],
+		"smoke": [Vector2(s.x - 575, s.y - 235), 36.0, "دخان"],
 		"map": [Vector2(s.x - 56, 214), 34.0, "خريطة"],
 		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
 		"use": [Vector2(s.x - 345, s.y - 180), 36.0, "استعمل"],
@@ -445,6 +446,9 @@ func _press(k: String) -> void:
 		_say(combat.arsenal.cycle())
 	elif k == "guard" and combat != null:
 		combat.arsenal.guard()
+	elif k == "smoke" and combat != null:
+		if not combat.alert.smoke(self, pl.global_position):
+			_say("الدخان يُعاد شحنه")
 	elif k == "map" and mapui != null:
 		mapui.toggle()
 	elif k == "slash" and combat != null:
@@ -696,7 +700,12 @@ func _physics_process(dt: float) -> void:
 		mapui = MapUI.new()
 		mapui.centre = react.centre
 		mapui.player = pl
+		mapui.board = combat.board
 		add_child(mapui)
+		if OS.has_feature("android") or OS.has_feature("web"):
+			var intro := Intro.new()
+			intro.hud = combat._hud
+			add_child(intro)
 	if combat != null:
 		combat.tick(dt, pl.global_position)
 		react.tick(dt, pl.global_position, _face(), pl.is_on_floor(), Vector2(pl.velocity.x, pl.velocity.z).length())

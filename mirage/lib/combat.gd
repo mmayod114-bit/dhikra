@@ -12,6 +12,8 @@ const BASES := [
 var host: Node
 var arsenal: Arsenal
 var arena: Arena
+var alert: Alert
+var board: Board
 var hp := 100.0
 var units: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
@@ -28,6 +30,11 @@ func setup(h: Node, c: Vector2) -> void:
 	add_child(arsenal)
 	arena = Arena.new()
 	add_child(arena)
+	alert = Alert.new()
+	add_child(alert)
+	board = Board.new()
+	add_child(board)
+	board.setup(h, c)
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -179,7 +186,9 @@ func _hit_stop() -> void:
 	get_tree().create_timer(0.055, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
 func _damage(u: Dictionary, dmg: float) -> void:
-	u["hp"] -= dmg
+	var b := BASES.find(u["base"])
+	u["hp"] -= dmg * (1.5 if u["kind"] == "boss" and board.known(b) else 1.0)
+	alert.expose()
 	if u["hp"] > 0.0 or not units.has(u):
 		return
 	units.erase(u)
@@ -219,6 +228,9 @@ func tick(dt: float, me: Vector3) -> void:
 	if _calm > 6.0:
 		hp = minf(100.0, hp + 6.0 * dt)
 	var target := ""
+	board.tick(dt, me)
+	if alert.tick(dt, me, Vector2(host.pl.velocity.x, host.pl.velocity.z).length(), units, host.yaw):
+		_reinforce(me)
 	for u in units:
 		var n := u["n"] as Node3D
 		var to := me - n.position
@@ -227,7 +239,8 @@ func tick(dt: float, me: Vector3) -> void:
 		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0:
 			arena.begin(u)
 			host._say("ساحة " + str(u["base"]["boss"]))
-		if dist > (50.0 if boss else 35.0):
+		var engaged: bool = alert.found or (boss and not arena.active.is_empty())
+		if not engaged or alert.blind_t > 0.0 or dist > (50.0 if boss else 35.0):
 			continue
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z), dt * (1.5 if boss else 4.0))
 		var keep := 12.0 if boss else (9.0 if u["kind"] == "drone" else 7.0)
@@ -288,5 +301,16 @@ func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
 			return
 		dmg *= 0.25
 	hp -= dmg
+	alert.expose()
 	_calm = 0.0
 	host.shake = maxf(host.shake, 0.25)
+
+## الدرجة 2 ترسل طائرات مراقبة، والدرجة 3 آليات ثقيلة
+func _reinforce(me: Vector3) -> void:
+	host._say("اكتُشفت — درجة الخطر %d" % alert.level)
+	if alert.level < 2 or units.size() > 40:
+		return
+	var from := Vector2(me.x, me.z) + Vector2.from_angle(randf() * TAU) * 24.0
+	for i in (2 if alert.level == 2 else 3):
+		var kind := "drone" if alert.level == 2 else "walker"
+		_unit(kind, from + Vector2(i * 4.0, 0), 35.0 if alert.level == 2 else 110.0, BASES[0])

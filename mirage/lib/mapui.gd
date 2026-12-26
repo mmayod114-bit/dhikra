@@ -5,6 +5,8 @@ extends CanvasLayer
 var centre := Vector2.ZERO
 var player: Node3D
 var link: Link
+var board: Board
+var _web: Control
 var open := false
 var _root: Control
 var _map: Control
@@ -37,6 +39,11 @@ func _ready() -> void:
 	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map.draw.connect(_draw_map)
 	row.add_child(_map)
+	_web = Control.new()
+	_web.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_web.visible = false
+	_web.draw.connect(func(): board.paint(_web))
+	row.add_child(_web)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(360, 0)
 	row.add_child(scroll)
@@ -44,6 +51,10 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
+	_button("لوحة التحقيق / الخريطة", func():
+		_web.visible = not _web.visible
+		_map.visible = not _web.visible
+		_web.queue_redraw())
 	_title("المهام")
 	for i in _places.size():
 		_button(_places[i][0], func(): _pick(i))
