@@ -1,0 +1,18 @@
+name: bake-flora
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy >/dev/null
+      - run: blender -b --python-exit-code 1 -P tools/bake_flora.py
+      - run: |
+          git add mirage/assets/flora
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "chore(mirage): baked flora" || exit 0
+          git pull -q --rebase && git push -q

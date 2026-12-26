@@ -702,6 +702,9 @@ func _physics_process(dt: float) -> void:
 		mapui.player = pl
 		mapui.board = combat.board
 		add_child(mapui)
+		var flora := Flora.new()
+		flora.centre = react.centre
+		add_child(flora)
 		if OS.has_feature("android") or OS.has_feature("web"):
 			var intro := Intro.new()
 			intro.hud = combat._hud
