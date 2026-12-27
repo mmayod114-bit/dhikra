@@ -28,3 +28,4 @@
 - Effekseer Engine (EffekseerForGodot4) - MIT License (مع حظر المؤثرات الخرافية).
 
 ========================================================================
+Button icons: game-icons.net (Lorc, Delapouite, et al.), CC BY 3.0

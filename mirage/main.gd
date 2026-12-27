@@ -333,14 +333,12 @@ func _btns() -> Dictionary:
 func _draw_ui() -> void:
 	var b := _btns()
 	var tm := Time.get_ticks_msec() / 1000.0
-	pad.draw(ui, font, b, pressed)
-	if dash_cd > 0.0 and b.has("dash"):
-		var dd: Array = b["dash"]
-		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
+	pad.held.clear()
+	for f in btn_touch:
+		pad.held[btn_touch[f]] = true
+	pad.draw(ui, font, b, pressed, {"dash": clampf(dash_cd / 0.9, 0.0, 1.0)})
 	if joy_id >= 0:
-		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.10))
-		ui.draw_arc(joy_o, 70.0, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
-		ui.draw_circle(joy_p, 28.0, Color(1, 1, 1, 0.45))
+		pad.stick(ui, joy_o, joy_p)
 	elif not pad.open:
 		pad.stick(ui)
 	var c := ui.size * 0.5
