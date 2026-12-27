@@ -152,6 +152,7 @@ body{background:radial-gradient(1200px 500px at 85% -10%,rgba(90,169,255,.13),tr
   <h1 id="title">النائب</h1>
   <button class="ib" id="bHealth" aria-label="الحالة"><span class="dot" id="hd"></span></button>
   <button class="ib" id="bWork" aria-label="الورشة">🛠</button>
+  <button class="ib" id="bCloud" aria-label="الكمبيوتر السحابي">☁️</button>
   <button class="ib" id="bStudio" aria-label="الاستوديو">🧩</button>
   <button class="ib drw" id="bTeam" aria-label="الفريق">👥</button>
  </div>
@@ -423,6 +424,9 @@ function openStudio(tab0){
   sb.querySelector('#im').onchange=function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var j;try{j=JSON.parse(rd.result)}catch(x){toast('ملف JSON غير صالح',1);return}api('studio-import',{method:'POST',body:j,timeout:60000}).then(function(r){sb.querySelector('#dres').textContent='تم استيراد '+r.imported+' وتخطّي '+r.skipped}).catch(err)};rd.readAsText(f)}}
  tabs();draw();
 }
+$('bCloud').onclick=function(){var u='https://codespaces.new/mmayod114-bit/dhikra?quickstart=1&devcontainer_path=.devcontainer/';
+var d=document.createElement('div');d.className='modal';d.style.zIndex=60;d.innerHTML='<div class="c"><h3 style="margin:0 0 8px">☁️ الكمبيوتر السحابي</h3><div style="line-height:1.8;font-size:14px">تدخل بحساب GitHub. بعد الإقلاع افتح المنفذ 6080 (كلمة سطح المكتب: vscode). يُحفظ عملك كل 5 دقائق في فرع autosave، <b>والمستودع عام فلا تضع أسرارًا في ملفاته</b>. أوقف الجهاز عند الانتهاء حتى لا تنفد ساعاتك.</div><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" href="'+u+'devcontainer.json">🖥 سطح مكتب</a><a class="btn" target="_blank" rel="noopener" href="'+u+'unity%2Fdevcontainer.json">🎮 Unity 6</a><a class="btn s" target="_blank" rel="noopener" href="https://github.com/codespaces">أجهزتي / إيقاف</a><button class="btn s" data-x>إغلاق</button></div></div>';
+d.querySelector('[data-x]').onclick=function(){d.remove()};document.body.appendChild(d)};
 $('bStudio').onclick=function(){openStudio('mem')};
 
 function loadStatus(){api('status',{},false).then(function(j){var s=$('strip');s.innerHTML='';(j.runs||[]).forEach(function(r){var c=document.createElement('button');c.className='chip';var cls=r.status!=='completed'?'run':(r.conclusion==='success'?'ok':(r.conclusion==='action_required'?'wn':'er'));

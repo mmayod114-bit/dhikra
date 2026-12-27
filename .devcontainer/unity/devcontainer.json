@@ -1,0 +1,20 @@
+{
+  "name": "Unity 6 (مع سطح مكتب)",
+  "image": "unityci/editor:ubuntu-6000.3.27f1-android-3",
+  "hostRequirements": {
+    "cpus": 4
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/desktop-lite:1": {}
+  },
+  "forwardPorts": [
+    6080
+  ],
+  "portsAttributes": {
+    "6080": {
+      "label": "سطح المكتب",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "git config --global --add safe.directory '*'; nohup bash .devcontainer/autosave.sh >/tmp/autosave.log 2>&1 &"
+}
