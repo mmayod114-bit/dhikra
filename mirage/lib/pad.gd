@@ -36,7 +36,7 @@ func accept(k: String) -> bool:
 
 ## المفتاح -> [المركز، نصف القطر، الاسم]
 func layout(s: Vector2, ctx: String, quiet: bool) -> Dictionary:
-	var d := {"map": [Vector2(s.x - 56, 54), 34.0, "خريطة"]}
+	var d := {"map": [Vector2(s.x - 470, 52), 32.0, "خريطة"]}
 	if open:
 		var m := Vector2(s.x - 250, s.y - 200)
 		d["more"] = [m, 36.0, "✕"]

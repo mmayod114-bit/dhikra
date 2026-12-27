@@ -52,9 +52,9 @@ func setup(h: Node, c: Vector2) -> void:
 	add_child(layer)
 	_hud = Label.new()
 	_hud.position = Vector2(20, 98)
-	_hud.add_theme_font_size_override("font_size", 20)
+	_hud.add_theme_font_size_override("font_size", 16)
 	_hud.add_theme_color_override("font_outline_color", Color.BLACK)
-	_hud.add_theme_constant_override("outline_size", 6)
+	_hud.add_theme_constant_override("outline_size", 4)
 	layer.add_child(_hud)
 	var kit := Towns.kit()
 	for b: Dictionary in BASES:
