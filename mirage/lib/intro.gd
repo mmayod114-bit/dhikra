@@ -6,6 +6,7 @@ var hud: CanvasItem
 var _art: Control
 var _menu: VBoxContainer
 var _t := 0.0
+var _hidden: Array = []
 
 func _ready() -> void:
 	layer = 20
@@ -30,6 +31,11 @@ func _ready() -> void:
 			hud.visible = not hud.visible
 			(_menu.get_child(2) as Button).text = "المؤشرات: " + ("ظاهرة" if hud.visible else "مخفية"))
 	get_tree().paused = true
+	# تُخفى مؤشرات اللعب خلف القائمة (طبقة السينما 0 تبقى)
+	for l: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if l != self and l.layer > 0 and l.visible:
+			l.visible = false
+			_hidden.append(l)
 
 func _item(t: String, on: Callable) -> void:
 	var b := Button.new()
@@ -43,6 +49,9 @@ func _item(t: String, on: Callable) -> void:
 	_menu.add_child(b)
 
 func _close() -> void:
+	for l in _hidden:
+		if is_instance_valid(l):
+			l.visible = true
 	get_tree().paused = false
 	queue_free()
 

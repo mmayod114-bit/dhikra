@@ -320,52 +320,20 @@ func _ui() -> void:
 	ui.draw.connect(_draw_ui)
 	cl.add_child(ui)
 
+var pad := Pad.new()
+
 func _btns() -> Dictionary:
-	var s := ui.size
-	var d := {
-		"jump": [Vector2(s.x - 110, s.y - 110), 54.0, "قفز"],
-		"dash": [Vector2(s.x - 235, s.y - 70), 40.0, "اندفاع"],
-		"grap": [Vector2(s.x - 100, s.y - 235), 42.0, "خطّاف"],
-		"view": [Vector2(s.x - 56, 54), 36.0, "منظور"],
-		"sky": [Vector2(s.x - 56, 134), 34.0, "أجواء"],
-		"fire": [Vector2(s.x - 465, s.y - 70), 46.0, "أطلق"],
-		"slash": [Vector2(s.x - 465, s.y - 190), 40.0, "سيف"],
-		"wpn": [Vector2(s.x - 465, s.y - 295), 36.0, "سلاح"],
-		"guard": [Vector2(s.x - 575, s.y - 130), 40.0, "صدّ"],
-		"scan": [Vector2(s.x - 685, s.y - 130), 36.0, "رصد"],
-		"focus": [Vector2(s.x - 685, s.y - 235), 36.0, "تركيز"],
-		"smoke": [Vector2(s.x - 575, s.y - 235), 36.0, "دخان"],
-		"map": [Vector2(s.x - 56, 214), 34.0, "خريطة"],
-		"take": [Vector2(s.x - 345, s.y - 70), 40.0, "احمل/ارمِ"],
-		"use": [Vector2(s.x - 345, s.y - 180), 36.0, "استعمل"],
-		"mode": [Vector2(s.x - 225, s.y - 180), 40.0, "تحوّل"],
-		"up":    [Vector2(160, s.y - 180), 35.0, "▲"],
-		"down":  [Vector2(160, s.y - 60),  35.0, "▼"],
-		"left":  [Vector2(70,  s.y - 120), 35.0, "◀"],
-		"right": [Vector2(250, s.y - 120), 35.0, "▶"],
-	}
-	if ctx_idx >= 0:
-		d["ctx"] = [Vector2(s.x - 225, s.y - 175), 48.0, String(inter[ctx_idx][4])]
-	return d
+	var ctx := String(inter[ctx_idx][4]) if ctx_idx >= 0 else ""
+	var quiet := false
+	if combat != null and pl != null:
+		var u: Dictionary = combat.nearest(pl.global_position, 4.0)
+		quiet = not u.is_empty() and combat.tactics.silent(u)
+	return pad.layout(ui.size, ctx, quiet)
 
 func _draw_ui() -> void:
 	var b := _btns()
 	var tm := Time.get_ticks_msec() / 1000.0
-	for k in b:
-		var d: Array = b[k]
-		var main: bool = k == "ctx"
-		var is_move: bool = (k == "up" or k == "down" or k == "left" or k == "right")
-		var pr: float = float(pressed.get(k, 0.0))
-		if pr > 0.0:
-			pressed[k] = maxf(0.0, pr - 0.016)
-			ui.queue_redraw()
-		d = [d[0], d[1] * (1.0 - 0.1 * clampf(pr / 0.14, 0.0, 1.0)), d[2]]
-		var col := Color(1.0, 0.82, 0.25, 0.92) if main else (Color(1,1,1,0.2) if is_move else Color(0.05, 0.07, 0.1, 0.38))
-		ui.draw_circle(d[0], d[1], col)
-		ui.draw_arc(d[0], d[1], 0.0, TAU, 48, Color(1, 1, 1, 0.4) if is_move else (Color(1, 1, 1, 0.75) if not main else Color(1, 1, 1, 0.95)), 2.0, true)
-		var y_off: float = 10.0 if is_move else 7.0
-		var f_sz: int = 24 if is_move else 19
-		ui.draw_string(font, d[0] + Vector2(-float(d[1]), y_off), String(d[2]), HORIZONTAL_ALIGNMENT_CENTER, float(d[1]) * 2.0, f_sz, Color(0.08, 0.08, 0.1) if main else Color(1, 1, 1, 0.95))
+	pad.draw(ui, font, b, pressed)
 	if dash_cd > 0.0 and b.has("dash"):
 		var dd: Array = b["dash"]
 		ui.draw_arc(dd[0], dd[1] - 4.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - dash_cd / 0.9), 40, Color(1.0, 0.82, 0.25, 0.9), 3.0, true)
@@ -373,6 +341,8 @@ func _draw_ui() -> void:
 		ui.draw_circle(joy_o, 70.0, Color(1, 1, 1, 0.10))
 		ui.draw_arc(joy_o, 70.0, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
 		ui.draw_circle(joy_p, 28.0, Color(1, 1, 1, 0.45))
+	elif not pad.open:
+		pad.stick(ui)
 	var c := ui.size * 0.5
 	ui.draw_circle(c, 2.5, Color(1, 1, 1, 0.8))
 	if tut < TUT.size():
@@ -396,8 +366,8 @@ func _draw_ui() -> void:
 			ui.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(1.0, 0.82, 0.25, 0.95))
 			ui.draw_arc(p, r + 7.0, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
 			ui.draw_string(font, p + Vector2(-30, r + 24), "%d م" % int(cam.global_position.distance_to(tg)), HORIZONTAL_ALIGNMENT_CENTER, 60, 15, Color(1, 0.95, 0.7))
-	if ctx_idx >= 0 and cam != null:
-		var cb: Array = _btns()["ctx"]
+	if ctx_idx >= 0 and cam != null and b.has("ctx"):
+		var cb: Array = b["ctx"]
 		ui.draw_arc(cb[0], cb[1] + 7.0 + 3.0 * sin(tm * 6.0), 0.0, TAU, 48, Color(1.0, 0.82, 0.25, 0.8), 2.5, true)
 		var wp: Vector3 = inter[ctx_idx][1] + Vector3(0, 1.3, 0)
 		if not cam.is_position_behind(wp):
@@ -416,14 +386,19 @@ func _say(t: String) -> void:
 	msg_t = 2.6
 
 func _btn_at(p: Vector2) -> String:
-	var b := _btns()
-	for k in b:
-		var d: Array = b[k]
-		if p.distance_to(d[0]) <= d[1] + 10.0:
-			return k
-	return ""
+	var k := pad.pick(_btns(), p)
+	if k == "" and pad.open:
+		pad.set_open(false, ui) # لمسة خارج الحلقة تغلقها
+	return k
 
 func _press(k: String) -> void:
+	if not pad.accept(k):
+		return
+	if k == "more":
+		pad.set_open(not pad.open, ui)
+		return
+	if pad.open and k != "map":
+		pad.set_open(false, ui)
 	pressed[k] = 0.14
 	if not test:
 		Input.vibrate_handheld(18)

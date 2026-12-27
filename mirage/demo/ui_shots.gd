@@ -33,6 +33,10 @@ func _run() -> void:
 	intro._close()
 	await _frames(60)
 	await _shot("4_game")
+	m.pad.set_open(true, m.ui)
+	await _frames(20)
+	await _shot("4b_radial")
+	m.pad.set_open(false, m.ui)
 	if m.get("mapui") != null:
 		m.mapui.toggle()
 		await _frames(10)

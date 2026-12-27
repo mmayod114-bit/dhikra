@@ -12,8 +12,9 @@ void fragment() {
 	vec3 soft = (textureLod(screen, SCREEN_UV + vec2(px.x, 0.0), 0.0).rgb + textureLod(screen, SCREEN_UV - vec2(px.x, 0.0), 0.0).rgb
 		+ textureLod(screen, SCREEN_UV + vec2(0.0, px.y), 0.0).rgb + textureLod(screen, SCREEN_UV - vec2(0.0, px.y), 0.0).rgb) * 0.25;
 	c += (c - soft) * 0.35;
+	c = min(c, 0.82 + (c - 0.82) * 0.45);
 	vec3 glow = textureLod(screen, SCREEN_UV, 3.0).rgb * 0.6 + textureLod(screen, SCREEN_UV, 5.0).rgb * 0.4;
-	c += max(glow - 0.62, vec3(0.0)) * 0.9;
+	c += max(glow - 0.84, vec3(0.0)) * 0.45;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c *= mix(vec3(0.90, 0.98, 1.10), vec3(1.08, 1.01, 0.90), smoothstep(0.15, 0.75, l));
 	c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
