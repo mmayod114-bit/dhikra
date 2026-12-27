@@ -1,0 +1,190 @@
+# مراجعة الموارد
+
+روجع 2899 من 2994: {'ok': 2197, 'weak': 517, 'banned': 184, 'gone': 1}
+
+## محظور (يُحذف من الإصدارات)
+
+- `sk_7a8568fac009453b89e8136dc388856f.zip` (mass-4) مجسم بشري كرتوني
+- `sk_0e7fd4e1edb94dbe8ae9caa679dda32e.zip` (mass-4) شخصية كرتونية خيالية
+- `sk_39777c8346aa4316b4addb9bb1a972c1.zip` (mass-4) تمثال وجه بشري
+- `sk_494788a17a7e4c6d9ea62b43e2730607.zip` (mass-4) عنصر كرتوني وشخصية
+- `sk_c57f1d68456348238ecf40f80f3fb3be.zip` (mass-4) شخصية أنمي قتالية
+- `sk_36868988285f4b60b3e389e1aa1bab3f.zip` (mass-4) شخصيات كرتونية ومباني
+- `sk_3dc59560f2d24345bdbe65c44636453b.zip` (mass-4) مشهد حضري متكامل
+- `sk_08014e92a59244c992884091218230b8.zip` (mass-4) مخلوق شجري شبه إنسان
+- `sk_cdac82eb61ab4d83bf162b4c44b44d6d.zip` (mass-4) معبد آسيوي عائم
+- `sk_a5b47f042b854aa887523e49af8ee8d8.zip` (mass-4) مشهد جزيرة عائمة
+- `sk_6089ea8ee3f94b0f84eeed6ff6cb4b92.zip` (mass-4) ضفدع كرتوني يجلس
+- `sk_e225326137524a5a94ce8eb756370d47.zip` (mass-4) مخلوقات كرتونية ظريفة
+- `sk_249d8cb553a8469e9d645713f8e96ed1.zip` (mass-4) ضفدع أخضر حقيقي
+- `sk_7529dc05f04847b798f2ee89bc4dd5ca.zip` (mass-4) ضفدع يمد لسانه
+- `sk_4adfba6ed9f94855a9c8d582a4c96adc.zip` (mass-4) تمساح مكعب كرتوني
+- `sk_a041075e466f4ddeaf447a7d075d392e.zip` (mass-4) مخلوق أو حشرة
+- `sk_7e034c43642c4dd89edae5776f4f784c.zip` (mass-4) شخصية كرتونية حية
+- `sk_f8bb58f3c1a741468dcd0654a5519c0b.zip` (mass-4) شخصية كرتونية حية
+- `sk_c572f5724e20413faf9433e6a0a5d83e.zip` (mass-5) وردة بنفسجية فردية
+- `sk_748ebed1c5f244bb8f470c4ad5557431.zip` (mass-5) صورة فارغة سوداء
+- `sk_da6eecdaebe54d9ea06d7b52408809e9.zip` (mass-5) صورة فارغة سوداء
+- `sk_2a9b35d963c34e0c8926812e588ef215.zip` (mass-5) صورة فارغة سوداء
+- `sk_c276a92902c64aa7bd25cc22e411b733.zip` (mass-5) صورة فارغة سوداء
+- `sk_3551291d2c654b67a6dc6f2924734de5.zip` (mass-5) صورة فارغة سوداء
+- `sk_b11eabb4bd5b4c29955922f0257d9ddc.zip` (mass-5) صورة فارغة سوداء
+- `sk_53fc57039ada4414b5aa8eba6c663fe2.zip` (mass-5) مجسم إنسان بشري
+- `sk_01455c5f4cec45078b80eb5d307cab72.zip` (mass-5) تمثال أو فيل
+- `sk_ce2fce219f634f328abc6280b2409613.zip` (mass-5) فيل حيوان ضخم
+- `sk_67ec484b217647a8b7ba2994fbe2283c.zip` (mass-5) روبوت شبيه بالإنسان
+- `sk_d4ec3f99c6274465ab32f87ac05458e7.zip` (mass-5) مجسم روبوت معدني
+- `sk_53c7560e3f734991944587583eaff6dc.zip` (mass-5) مجسم روبوت بشري
+- `sk_bcd3f88fb0ca4a6488a2fc6da3499895.zip` (mass-5) شعار هندسي ملون
+- `sk_531803f3070b448ca4e5c853d697e370.zip` (mass-5) كائن فضائي مرعب
+- `sk_7d0076e00a4b48fa8e1f42d6e3384fc1.zip` (mass-5) كائن حي طائر
+- `sk_24aa6d5aad10497daf5508360f7a381e.zip` (mass-5) كائن حي غريب
+- `sk_d7d1da155cdb4792bd23c77df2a8e4e0.zip` (mass-5) مخلوق طائر ملون
+- `sk_76e4229e55774e389b1c62b1c47eba93.zip` (mass-5) مخلوق طائر أبيض
+- `sk_d86a83765d424c4695f566a75bad78eb.zip` (mass-5) مخلوق طائر أزرق
+- `sk_b4a0d916099646458115e3030a485eee.zip` (mass-5) مخلوق طائر أصفر
+- `sk_78b1dc692aae4b0895f71d0a513426c6.zip` (mass-5) كائن حي غريب
+- `sk_a71101ee714841d6ad586df07b235b07.zip` (mass-5) شخصية كرتونية مرسومة
+- `sk_4e46b9c6da114b2698249d920828934b.zip` (mass-5) كائن طائر أحمر
+- `sk_c46a6076f8854730857e73303fd747e3.zip` (mass-5) تنين طائر رمادي
+- `sk_226f87344796493d904940eb389588d2.zip` (mass-5) كائن طائر أبيض
+- `sk_005907b4ab8c4b5c89a39680053fc383.zip` (mass-5) تمثال خشبي بني
+- `sk_540b5299b3d24c439a508992a11c9c97.zip` (mass-5) كائن طائر أبيض
+- `sk_478c3b4e74da432f86de890685aab874.zip` (mass-5) كائن طائر أبيض
+- `sk_818b595f94574f728c3ff8c704092de8.zip` (mass-5) كائن طائر أبيض
+- `sk_6b58448c76bf400d8395e216242bc3ba.zip` (mass-5) كائن طائر بنفسجي
+- `sk_1c4497677fde44a6a62baeff0b270084.zip` (mass-5) كائن طائر أخضر
+- `sk_2438601f77d74dde80cc03a995e580f3.zip` (mass-5) كائن طائر أبيض
+- `sk_5c8d7ce9cf7c416492cfdf074974eee2.zip` (mass-5) كائن طائر بنفسجي
+- `sk_e948a2ef0e9f41cca4ea8d9e35bf63d6.zip` (mass-5) كائن حي مجنح
+- `sk_22cf2274b7f2409697bd1bb1e0ed8f3a.zip` (mass-5) شخصية كرتونية طائر
+- `sk_ca5a3699afbc4572bcf488a9a5e69286.zip` (mass-5) شخصية حيوان كرتوني
+- `sk_88c3a83366814e40804746c73af28355.zip` (mass-5) شخصية كرتونية بشرية
+- `sk_3f4715af93dd4e3cb0f63ce29483a9d1.zip` (mass-5) شخصية كرتونية مجسدة
+- `sk_a5d5ee7006cd4c0e86e18d9b6c574b42.zip` (mass-5) صبار كرتوني بوجه
+- `sk_bdc28ad13f194d5cb94aceb4112bdc8f.zip` (mass-5) صبار كرتوني بوجه
+- `sk_085497bcd33e4159b9fd54426a851da2.zip` (mass-5) صبار كرتوني بوجه
+- `sk_2a00280ed02c48a88ab825941b437471.zip` (mass-5) شخصية خيالية ضخمة
+- `sk_976b67b80efd4a7388ec85bfc4e39ecf.zip` (mass-5) صبار كرتوني بوجه
+- `sk_7484446ddb4f456a8282184e819d5a85.zip` (mass-5) صبار كرتوني بقلوب
+- `sk_b95c21cd17f94ce994f11d77f8e0b38d.zip` (mass-5) صبار بوجه كرتوني
+- `sk_69cb0c80e51a41a0b6fea471d2141922.zip` (mass-5) صبار بوجه وأطراف
+- `sk_3ca5ad3072534b41be29cb62978cd6af.zip` (mass-5) رأس حيوان وعظام
+- `sk_b0a0927eded34ce28b33e9808805d428.zip` (mass-5) صبار بشكل كرتوني
+- `sk_e0677deb21704193b182a7067659027c.zip` (mass-5) صبار بوجه وأذرع
+- `sk_05ab7ff7663143d197c9187e7b76ddff.zip` (mass-5) صبار بوجه ونظارات
+- `sk_420019167f414c499cd1cdb6c1341764.zip` (mass-5) صبار بشري كرتوني
+- `sk_09ac07867d894a85b88c88f6fda198f9.zip` (mass-5) نبات بعيون كرتونية
+- `sk_321473ac75b9431791ea9dde2f70c8ca.zip` (mass-5) مقاتل صبار بشري
+- `sk_8a8e9841476b4ceea1df27e36c4d5da7.zip` (mass-5) وحش صبار مرعب
+- `sk_bdcee54ca87146b5aa425afcfceebdc7.zip` (mass-5) مشهد ميكسيل بكسل
+- `sk_399736e6a96b4129ac3c40c9155e1154.zip` (mass-5) مشهد صحراوي بشري
+- `sk_0bee556d2f6a45169854ba4fa344f24c.zip` (mass-5) صبار بعيون متحركة
+- `sk_947057c4367b43379a0308140bf83be4.zip` (mass-5) صبار بوجه حيوان
+- `sk_b1bbe1c17e094d978eba0c55f25e4173.zip` (mass-5) صبار بوجه كرتوني
+- `sk_20914878365c43208b553e5d9e634450.zip` (mass-5) وجه كائن غريب
+- `sk_947431edc05b414d8df48fd13780ff2f.zip` (mass-5) صبار بشخصية كرتونية
+- `sk_1bb0cf7261174670ad1134093875e1d1.zip` (mass-5) نبتة آكلة لحوم
+- `sk_09651d451f14481283e132222f25d8c1.zip` (mass-5) نحلة حشرة طائرة
+- `sk_f5baa1daab844f69a4dc89afac098bb3.zip` (mass-5) أزهار ذات وجوه
+- `sk_7cb918d5854345a78a56d77202d4f1ab.zip` (mass-5) سلاح أو تمثال
+- `sk_a8923e7b4fd44c2c9ba7f006fb952626.zip` (mass-5) تمثال بشري حجري
+- `sk_f2f1dffe6eca412c8eefb081995e138b.zip` (mass-5) شخصية كرتونية بشرية
+- `sk_bf5e6c6adf3346fe9b8425be4e200c26.zip` (mass-5) شخصية كرتونية بيضاء
+- `sk_a5f593233e024599ab5990a5b3b1df06.zip` (mass-5) وجه كائن مرعب
+- `sk_c06503caa2a643bca3152c870d7b4218.zip` (mass-5) وجه كائن مرعب
+- `sk_cf70dbbb88e74561a45a49732d4d5c1a.zip` (mass-5) مخلوق نباتي غريب
+- `sk_6e4d45760ef641b3aaabc57ebd76b73e.zip` (mass-5) مخلوق كرتوني صغير
+- `sk_c6a3f9a0817d4721aaacccfd65a0b968.zip` (mass-5) نبات فضائي بعين
+- `sk_db1883e2b2e04edfba72fa35751a7694.zip` (mass-5) مؤشر فأرة كمبيوتر
+- `sk_16be9b6c201b41789945f001cd3b02f4.zip` (mass-5) شخصية رجل ثلاثية الأبعاد
+- `sk_02ebda14785f480b965da3fc2115cd7f.zip` (mass-5) شخصية رجل بشري
+- `sk_245848a72b274bccabcbbc0e41315607.zip` (mass-5) شخصيات حيوانات كرتونية
+- `sk_054cb4382efc4cc0836ab9d817665335.zip` (mass-5) أيدي بشرية مرفوعة
+- `sk_84b281490ba34620a4ed8bf0dd6c68be.zip` (mass-5) شخصية كرتونية سحرية
+- `sk_941b1d9aedcd4b3ca077e70b19691410.zip` (mass-5) نموذج شخصية بشرية
+- `sk_64319acc8adc400794971008674e8dbe.zip` (mass-5) شخصية كرتونية فتاة
+- `sk_3a02df4c30a34a5c9fa9a26f11e07753.zip` (mass-5) قبر حجري منقوش
+- `sk_1f96d2cb390b4d4790bfab9a860d3fea.zip` (mass-5) امرأة بفستان أخضر
+- `sk_81c4ca6fd9b340228a68587e25907e6a.zip` (mass-5) نموذج شخصية بشرية
+- `sk_159ccc0cd00a4990b48d57908bf79cfe.zip` (mass-5) كائن خيالي مجنح
+- `sk_ec466870e57b4198b57b854bf9d37beb.zip` (mass-5) مومياء بشرية مرعبة
+- `sk_bb58a16cdbe449ee860a1f28209f0510.zip` (mass-5) نموذج شخصية بشرية
+- `sk_ad648f1927ec456f9b43d01ef61b8a9e.zip` (mass-5) شخصية بشرية مرسومة
+- `sk_2e4442e10b194d549c0bf7b803ac3c59.zip` (mass-5) شخصية بشرية وقفة
+- `sk_8efab2b30822493f95f0684d86296942.zip` (mass-5) وجه حيوان نحتي
+- `sk_c808628aeda748d299cb70f8f7c97a49.zip` (mass-5) تمثال خشبي بشري
+- `sk_7eb936d8f0d241b1bee94c2d96b2f81d.zip` (mass-5) شخصية بشرية تجسيمية
+- `sk_d39f5a29555341e9829d16de88b1f611.zip` (mass-5) شخصية بشرية افتراضية
+- `sk_a3c466a22f264b9095ce362d4cef713d.zip` (mass-5) كائن حي كرتوني
+- `sk_22be3cf1afd246259607715763ca4403.zip` (mass-5) رائد فضاء بشري
+- `sk_13eda76a021e4d8d97760e47a4a03ef4.zip` (mass-5) شعار نصي تجاري
+- `sk_afd34edaca25444bb23161eaaeaa48a6.zip` (mass-5) تمثال بشري أبيض
+- `sk_47b8b125b9f240e9807e34dd98624936.zip` (mass-5) شخصية بابا نويل
+- `sk_c5a0d4104ed54ffa902065a77075febb.zip` (mass-5) شخصية راهب بشري
+- `sk_9da70d9cd22b4fa380bac2f79b16ce3a.zip` (mass-5) شخصية امرأة ثلاثية
+- `sk_5450ebce720d45f0a0ee3c893b998462.zip` (mass-5) شخصية كرتونية بشرية
+- `sk_9d034b609e7b413d9d80f53437cdda66.zip` (mass-5) شخصية كرتونية زومبي
+- `sk_5f272fcb542c43d9a82026f2fd3683f3.zip` (mass-5) شخصية مجسمة واقفة
+- `sk_bf94ded0da794fcca8eab9e0fb093245.zip` (mass-5) روبوت بشري الشكل
+- `sk_f21fef848caf4a078b59d95291f248b5.zip` (mass-5) وجه كرتوني حزين
+- `sk_446ed8707fc64d8082e7fd3e377634eb.zip` (mass-5) وجه كرتوني حزين
+- `sk_15bebb02d03e40659892d96c49c79aa2.zip` (mass-5) وجه كرتوني حزين
+- `sk_8fe7bca26e8b4049bd0e536988dfd595.zip` (mass-5) وجه كرتوني حزين
+- `sk_9a7cac19c5914711925cbcc89691808d.zip` (mass-6) مجسم كرتوني أخضر
+- `sk_8433fdbc8db34b2ab45cc7201ef68c06.zip` (mass-6) حيوان حمار واقف
+- `sk_fbef80527256492d8fa4a67b0c613db7.zip` (mass-6) كائن فضائي وردي
+- `sk_73d86f7b3fbf4363ad2464794fa0f5f1.zip` (mass-6) مقبض باب أسد
+- `sk_a03809443f5344d6a41a0533c5a74a9f.zip` (mass-6) شخصية كرتونية بشرية
+- `sk_341a5e895e5a412cb7310ab4d89aa333.zip` (mass-6) شخصية كرتونية بشرية
+- `sk_5da7e8eef53b4c79923497d683069cdc.zip` (mass-6) شخصية كرتونية بشرية
+- `sk_30bbfc13c0a24496bf06fd27c49ea6d3.zip` (mass-6) مروحة وجه كائن
+- `sk_615b9f942ec344ea9961e756cb26e1d5.zip` (mass-6) قناع وجه أحمر
+- `sk_a40a5ddcc50942689906db136ef61fed.zip` (mass-6) كتاب مقدس مرسوم
+- `sk_b54732b91372496f88ed47ad37735d32.zip` (mass-6) شخصية كرتونية بشرية
+- `sk_41b9105b822e49a98fc0a31bd3955378.zip` (mass-6) شخصية حداد بشري
+- `sk_82f2aa16c7b6499d9f96fd08b9558ee5.zip` (mass-6) وجه كرتوني بشري
+- `sk_342231214d6d4a3d914717335fe5e58b.zip` (mass-6) وجه كرتوني بشري
+- `sk_2c8f5ccffda24fe5876e1ea968888e8c.zip` (mass-6) وجه كرتوني بشري
+- `sk_9208e86c8c634db1b92194d54cca5bc8.zip` (mass-6) وجه كرتوني بشري
+- `sk_38a7415723fc4575a080c2fb8ec5326e.zip` (mass-6) وجه كرتوني بشري
+- `sk_bd295d6913f34f8fa93f89cf9e74ceb2.zip` (mass-6) وجه كرتوني بشري
+- `sk_2629ca3bc72a481c91daa067fd21f3bd.zip` (mass-6) مجسم بشري رمادي
+- `sk_a6665ae4eb9d4cd0a3dca6f684f8bb6f.zip` (mass-6) مجسم بشري خشبي
+- `sk_f6123f83e46345ccac727e35d91392ee.zip` (mass-6) شخصية كرتونية حية
+- `sk_b0bb1251c7834e37a245c3e29d55b237.zip` (mass-6) كائن حي كرتوني
+- `sk_bb83a8d0befb44d4ab7aefa48cb39964.zip` (mass-6) تمثال شجري كائني
+- `sk_b6de2aa3b6c1490692f8fccfefcb25f7.zip` (mass-6) كرسي عرش ملكي
+- `sk_8f98988a27334967bf24eead1375101c.zip` (mass-6) مشهد أشجار وحيوانات
+- `sk_e0466d2d0f7d4d32a6e12dfd8fcc12f8.zip` (mass-6) منزل ساحرة خيالي
+- `sk_bd8ab3958032415f87d76694ae4cf1cc.zip` (mass-6) مشهد شتوي حيوانات
+- `sk_92fa3486c85c4c6eb917a03adf333588.zip` (mass-6) قرية ثلجية كرتونية
+- `sk_68dc177fc28048cb91e5b0cf39671dc9.zip` (mass-6) مبنى خيالي وبرج
+- `sk_87c87eee9a4c4f289dc08570416a96e8.zip` (mass-6) شجرة عيد ميلاد زينة
+- `sk_671f98d889664528b335131f5fe7a36d.zip` (mass-6) مبنى مع برج
+- `sk_6b982332407b4ee6ab7d5108d8d7989f.zip` (mass-7) تمثال شخصية خيالية
+- `sk_54689d6890c24972b241386ee9c6d880.zip` (mass-7) شجرة عيد ميلاد
+- `sk_f9773454dd354079bd2e67fcb0d847ee.zip` (mass-7) دمية على شكل حيوان
+- `sk_919bff6d5b2c4aebbf2317da30c3d174.zip` (mass-7) شجرة عيد ميلاد بزينة
+- `sk_6cbea50d7f424fbdb729fe82403f9c7c.zip` (mass-7) شخصية كرتونية مجسمة
+- `sk_e4985d33dd7346689cb47d0ad830d73a.zip` (mass-7) تمثال فستان أخضر
+- `sk_669bcbc4b0fc4c9a91a535cf21aa2915.zip` (mass-7) مبنى ديني صغير
+- `sk_0fd9c9dd1f644de099830a9ba55592fb.zip` (mass-7) كائن طائر حي
+- `sk_4dcbe1b487174dfa884d337ff17681f6.zip` (mass-7) وجه تمثال بشري
+- `sk_669499d63afb451ea231e95ff34ca500.zip` (mass-7) تمثال بشري حجري
+- `sk_7dbd58f33dc44101b08fb37d025487fb.zip` (mass-7) سفينة ومبنى كرتوني
+- `sk_1f00fb3eac584221a3ecd2ffdc218a03.zip` (mass-7) سلطعون كرتوني حي
+- `sk_dc60743eb8c9494ab9b2eb37e921acc5.zip` (mass-7) شخصية كرتونية حية
+- `sk_eaa4a34b1c524176a8bf9e1dbe3c4829.zip` (mass-7) قطة كرتونية حية
+- `sk_faf357223d9e4703a0552319aca30405.zip` (mass-7) خروف حي أبيض
+- `sk_ce4c373111ae4dd8a3cfb04215065d1b.zip` (mass-7) شخصية كرتونية بيضاء
+- `sk_e38aeec0582e42ae80d1a731cd50980f.zip` (mass-7) شخصية كرتونية بيضاء
+- `sk_564b3e702f9e4912a76f4c6e571f06d7.zip` (mass-5) فارغ
+- `sk_40024be7853c4a0981309c30f1b3369e.zip` (mass-5) فارغ
+- `sk_99237f1d475244c9aed11c9979251ced.zip` (mass-5) فارغ
+- `sk_bc524d74402c4977be4ad4c5fa50e322.zip` (mass-5) فارغ
+- `sk_00c35e3215f74e4f9e33b6b7a14a87cf.zip` (mass-5) فارغ
+- `sk_ede22e7628ad4d9ea9283e0f6e6266b2.zip` (mass-5) فارغ
+- `sk_7bdad32473554cf2bbb8ad22517aea36.zip` (mass-6) رسمة شخصية كرتونية
+- `sk_07fa7feae2744cce97ce773dc5599dc5.zip` (mass-6) قبر أو لوحة حجرية
+- `sk_5a961eec7ebb46f49025a004e959f5c7.zip` (mass-7) شعار سينمائي مكتوب
