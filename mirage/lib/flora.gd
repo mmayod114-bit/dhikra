@@ -24,6 +24,8 @@ func _ready() -> void:
 				continue
 			if not parts.has(id):
 				parts[id] = BiomeWorld._mesh_of(load(path) as PackedScene)
+				for pt in parts[id]:
+					Wind.apply(pt[0], 0.025 if id.begins_with("datepalm") or id.begins_with("fanpalm") or id == "tree" else 0.05)
 			var xfs: Array = []
 			for i in int(a[2][id]):
 				var p: Vector2 = centre + a[0] + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(a[1])

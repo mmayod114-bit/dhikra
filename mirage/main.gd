@@ -683,6 +683,9 @@ func _physics_process(dt: float) -> void:
 		var flora := Flora.new()
 		flora.centre = react.centre
 		add_child(flora)
+		var props := Props.new()
+		props.centre = react.centre
+		add_child(props)
 		if OS.has_feature("android") or OS.has_feature("web"):
 			var intro := Intro.new()
 			intro.hud = combat._hud
