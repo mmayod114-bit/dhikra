@@ -233,6 +233,7 @@ func _map() -> Vector3:
 	inter.append_array(qt.it.inters)
 	Village.build_all(root, self, inter)
 	var training := Training.new()
+	training.name = "Training"
 	training.district = mr
 	root.add_child(training)
 	Live.setup(self, _we, _sun)
