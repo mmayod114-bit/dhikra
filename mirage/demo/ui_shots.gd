@@ -66,4 +66,14 @@ func _run() -> void:
 			await _frames(20)
 			await _shot("7_" + kind)
 		print("TRAINING ", tr.get_child_count(), " ", seen.keys())
+	var cp: Node = m.find_child("Compound", true, false)
+	if cp != null and not cp.spots.is_empty():
+		var view := Camera3D.new()
+		m.add_child(view)
+		for off: Array in [["8_block", Vector3(-19, 11, 17)], ["9_alley", Vector3(0.3, 2.2, 15)]]:
+			view.global_position = cp.spots[0] + off[1]
+			view.look_at(cp.spots[0] + Vector3(0, 3.0, 0))
+			view.current = true
+			await _frames(20)
+			await _shot(off[0])
 	quit()

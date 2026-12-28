@@ -29,6 +29,19 @@ static func retexture(root: Node) -> void:
 				sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				sm.roughness = clampf(sm.roughness * 1.15, 0.4, 0.95)
 			(c as MeshInstance3D).material_override = m
+		else:
+			_by_material(c as MeshInstance3D)
+
+static func _by_material(mi: MeshInstance3D) -> void:
+	if mi.mesh == null or mi.material_override != null:
+		return
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m == null:
+			continue
+		var key := "Static_" + m.resource_name
+		if REMAP.has(key):
+			mi.set_surface_override_material(i, MatLib.mat(REMAP[key][0], REMAP[key][1]))
 
 static func atmosphere(host: Node3D, hdri_name := "kloppenheim_06_puresky") -> void:
 	var env := Environment.new()

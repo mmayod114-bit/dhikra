@@ -687,6 +687,10 @@ func _physics_process(dt: float) -> void:
 		var flora := Flora.new()
 		flora.centre = react.centre
 		add_child(flora)
+		var compound := Compound.new()
+		compound.name = "Compound"
+		compound.centre = react.centre
+		add_child(compound)
 		var props := Props.new()
 		props.centre = react.centre
 		add_child(props)
