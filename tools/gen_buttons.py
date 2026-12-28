@@ -122,3 +122,21 @@ for k, v in OWN.items():
 for k, v in GI.items():
     icon(glob.glob(f"{sys.argv[1]}/{v if "/" in v else "*/" + v}.svg")[0]).save(f"{OUT}/ic_{k}.png")
 print("ok", len(os.listdir(OUT)))
+
+def panel(w=192, h=96):
+    """لوحة 9-شرائح: إطار ذهبي مشطوف الزوايا وزجاج داكن"""
+    k = 2; W, H = w * k, h * k
+    y, x = np.mgrid[0:H, 0:W] + 0.5
+    ex, ey = np.minimum(x, W - x) - 8 * k, np.minimum(y, H - y) - 8 * k
+    d = np.minimum(np.minimum(ex, ey), (ex + ey - 14 * k) / 2 ** 0.5)   # المسافة إلى الحافة
+    img = np.zeros((H, W, 4))
+    over(img, np.zeros(3), 0.5 * smooth(-8 * k, 0, d))
+    t = (y / H)[..., None]
+    face = np.array([0.075, 0.125, 0.145]) * (1 - t) + np.array([0.02, 0.032, 0.042]) * t
+    over(img, face, 0.9 * smooth(0, k, d))
+    gold = GOLD * (1.35 - 0.8 * t)
+    over(img, np.clip(gold, 0, 1), smooth(0, k, d) * (1 - smooth(2.2 * k, 3.2 * k, d)))
+    over(img, GOLD, 0.35 * smooth(6 * k, 7 * k, d) * (1 - smooth(7.4 * k, 8.4 * k, d)))
+    return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((w, h), Image.LANCZOS)
+
+panel().save(f"{OUT}/panel.png")

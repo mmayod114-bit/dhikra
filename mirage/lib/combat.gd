@@ -22,7 +22,7 @@ var hp := 100.0
 var units: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
 var _cool := 0.0
-var _hud: Label
+var _hud: Hud
 var _metal: StandardMaterial3D
 var _dark: StandardMaterial3D
 var _centre := Vector2.ZERO
@@ -50,11 +50,8 @@ func setup(h: Node, c: Vector2) -> void:
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	_hud = Label.new()
-	_hud.position = Vector2(20, 98)
-	_hud.add_theme_font_size_override("font_size", 16)
-	_hud.add_theme_color_override("font_outline_color", Color.BLACK)
-	_hud.add_theme_constant_override("outline_size", 4)
+	_hud = Hud.new()
+	_hud.font = load("res://font.ttf")
 	layer.add_child(_hud)
 	var kit := Towns.kit()
 	for b: Dictionary in BASES:
@@ -330,7 +327,13 @@ func tick(dt: float, me: Vector3) -> void:
 		host.pl.global_position = _home + Vector3.UP
 		host.pl.velocity = Vector3.ZERO
 		host._say("تعطّلت الآلة — عدت إلى نقطة البداية")
-	_hud.text = "الدرع %d%%  |  الحرارة %d%%  |  %s%s" % [int(hp), int(arsenal.heat), Arsenal.ALL[arsenal.melee]["name"], target] + "\n" + tactics.line()
+	_hud.hp = hp
+	_hud.heat = arsenal.heat
+	_hud.focus = tactics.focus
+	_hud.weapon = Arsenal.ALL[arsenal.melee]["name"]
+	_hud.target = target
+	_hud.contract = tactics.line().get_slice("  |  ", 0)
+	_hud.tick(dt)
 
 ## الصدّ: في اللحظة الأولى يردّ الضربة كاملة، وبعدها يخففها
 func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:

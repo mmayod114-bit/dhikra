@@ -345,8 +345,8 @@ func _draw_ui() -> void:
 	ui.draw_circle(c, 2.5, Color(1, 1, 1, 0.8))
 	if tut < TUT.size():
 		var done := tut_wait >= 0.0
-		ui.draw_rect(Rect2(16, 14, 480, 74), Color(0.03, 0.05, 0.08, 0.62))
-		ui.draw_rect(Rect2(16, 14, 4, 74), Color(0.3, 0.9, 0.6) if done else Color(1.0, 0.82, 0.25))
+		Hud.panel(ui, Rect2(16, 14, 480, 78))
+		ui.draw_rect(Rect2(20, 24, 3, 58), Color(0.3, 0.9, 0.6) if done else Color(1.0, 0.82, 0.25))
 		ui.draw_rect(Rect2(20, 85, 476.0 * float(tut + (1 if done else 0)) / float(TUT.size()), 3), Color(1.0, 0.82, 0.25, 0.9))
 		ui.draw_string(font, Vector2(28, 36), "%d/%d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 100, 14, Color(1.0, 0.82, 0.25))
 		ui.draw_string(font, Vector2(28, 36), "الهدف", HORIZONTAL_ALIGNMENT_RIGHT, 460, 14, Color(0.7, 0.8, 0.9))
@@ -370,13 +370,12 @@ func _draw_ui() -> void:
 		var wp: Vector3 = inter[ctx_idx][1] + Vector3(0, 1.3, 0)
 		if not cam.is_position_behind(wp):
 			var q := cam.unproject_position(wp)
-			ui.draw_rect(Rect2(q.x - 58, q.y - 18, 116, 30), Color(0.03, 0.05, 0.08, 0.7))
-			ui.draw_rect(Rect2(q.x - 58, q.y + 10, 116, 2), Color(1.0, 0.82, 0.25))
+			Hud.panel(ui, Rect2(q.x - 62, q.y - 20, 124, 34))
 			ui.draw_string(font, Vector2(q.x - 58, q.y + 4), String(inter[ctx_idx][4]), HORIZONTAL_ALIGNMENT_CENTER, 116, 17, Color(1, 1, 1))
 	if msg_t > 0.0:
 		var w := ui.size.x
 		var a := clampf(msg_t / 0.4, 0.0, 1.0)
-		ui.draw_rect(Rect2(w * 0.5 - 260, ui.size.y - 74, 520, 36), Color(0.03, 0.05, 0.08, 0.6 * a))
+		Hud.panel(ui, Rect2(w * 0.5 - 260, ui.size.y - 76, 520, 40), a)
 		ui.draw_string(font, Vector2(w * 0.5 - 260, ui.size.y - 49), msg, HORIZONTAL_ALIGNMENT_CENTER, 520, 20, Color(1, 1, 1, a))
 
 func _say(t: String) -> void:
