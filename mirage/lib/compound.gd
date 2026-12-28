@@ -39,7 +39,10 @@ func _dress(b: Node) -> void:
 			var m := mi.mesh.surface_get_material(i)
 			if m != null and MATS.has(m.resource_name):
 				var r: Array = MATS[m.resource_name]
-				mi.set_surface_override_material(i, MatLib.mat(r[0], r[1]))
+				var tinted := MatLib.mat(r[0], r[1]).duplicate() as StandardMaterial3D
+				if m.resource_name in ["plaster", "ochre", "stone"]: # يبيضّ تحت الشمس
+					tinted.albedo_color = Color(0.78, 0.66, 0.52) if m.resource_name != "ochre" else Color(0.74, 0.55, 0.38)
+				mi.set_surface_override_material(i, tinted)
 
 # أرض مستوية فوق الماء ولا بناء فوقها
 func _fits(p: Vector2) -> bool:
