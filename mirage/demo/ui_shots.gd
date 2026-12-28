@@ -47,4 +47,23 @@ func _run() -> void:
 		m.mapui._web.queue_redraw()
 		await _frames(10)
 		await _shot("6_board")
+	if m.mapui != null:
+		m.mapui.toggle()
+	var tr: Node = m.find_child("Training", true, false)
+	if tr != null:
+		var cam := Camera3D.new()
+		m.add_child(cam)
+		var seen := {}
+		for p: Node3D in tr.get_children():
+			var kind := "climb" if p.name.begins_with("climb") else ("valve" if p.name.begins_with("valve") else ("ring" if p.name.begins_with("grapple") else ""))
+			if kind == "" or seen.has(kind):
+				continue
+			seen[kind] = true
+			var aim := p.global_position + Vector3.UP * (2.5 if kind == "climb" else 0.6)
+			cam.global_position = aim + (p.global_basis.z.normalized() * (7.0 if kind == "climb" else 3.5)) + Vector3.UP * 0.8
+			cam.look_at(aim)
+			cam.current = true
+			await _frames(20)
+			await _shot("7_" + kind)
+		print("TRAINING ", tr.get_child_count(), " ", seen.keys())
 	quit()

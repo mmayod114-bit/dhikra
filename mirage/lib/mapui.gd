@@ -21,7 +21,7 @@ var _shooting := false
 var _target := -1
 
 func _ready() -> void:
-	layer = 8
+	layer = 40 # فوق لوحة المهمة
 	_places = [["مقر الرمال", Combat.BASES[0]["at"]], ["مقر الغابة", Combat.BASES[1]["at"]], ["مقر الحديد", Combat.BASES[2]["at"]],
 		["المرتفعات الخضراء", Highlands.AT], ["وادي الأعمدة", Karst.AT], ["المدينة", Vector2(-190, -70)], ["مُجَمِّع الطاقة", Combat.LAST["at"]]]
 	link = Link.new()
@@ -153,8 +153,9 @@ func _draw_map() -> void:
 		var col := Color(1.0, 0.8, 0.3) if i == _target else (Color(0.62, 0.16, 0.09) if i < 3 else Color(0.11, 0.30, 0.34))
 		_diamond(at, 11.0, Color(0.16, 0.09, 0.04))
 		_diamond(at, 8.0, col)
-		Hud.panel(_map, Rect2(at.x - 58, at.y - 36, 116, 20), 0.92)
-		Hud.text(_map, f, at + Vector2(-60, -21), _places[i][0], 120, 14, Color(1, 0.95, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
+		var up := 32.0 if i != 5 else -30.0 # «المدينة» تحت علامتها كي لا تغطي مقر الغابة
+		Hud.panel(_map, Rect2(at.x - 58, at.y - up - 4, 116, 20), 0.92)
+		Hud.text(_map, f, at + Vector2(-60, 11 - up), _places[i][0], 120, 14, Color(1, 0.95, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
 	if player != null:
 		var p := mid + (Vector2(player.global_position.x, player.global_position.z) - centre) * k
 		_diamond(p, 10.0, Color(0.2, 0.95, 0.9))

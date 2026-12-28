@@ -51,6 +51,7 @@ func _put(id: String, at: Vector3, yaw: float) -> Node3D:
 		return null
 	var node: Node3D = (load(path) as PackedScene).instantiate()
 	add_child(node)
+	node.name = "%s_%d" % [id, get_child_count()]
 	node.global_position = at
 	node.rotation.y = yaw
 	return node
