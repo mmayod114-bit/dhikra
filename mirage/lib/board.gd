@@ -70,29 +70,41 @@ func tick(dt: float, me: Vector3) -> void:
 			_cores.erase(i)
 			React.ring(self, n.position + Vector3.DOWN, 4.0, Color(0.3, 0.95, 0.9, 0.9), 0.5)
 			n.queue_free()
+			if Progress.inst != null:
+				Progress.inst.event("clue")
 			var cfg := ConfigFile.new()
 			cfg.set_value("board", "got", got)
 			cfg.save(SAVE)
 			var b: int = CLUES[i][2]
 			host._say(str(CLUES[i][0]) + (" — انكشف ضعف " + str(Combat.BASES[b]["boss"]) if known(b) else " — دليل جديد على اللوحة"))
 
-## ترسم شبكة: القادة في صف، وتحت كلٍّ دليلاه موصولين به
+## لوحة التحقيق: ثلاثة أختام ذهبية للقادة، تمتد منها خيوط إلى أدلة مقفلة
 func paint(on: Control) -> void:
-	var f := ThemeDB.fallback_font
-	var w := on.size.x
+	var f: Font = load("res://font.ttf")
+	var area := Vector2(on.size.x - 390.0, on.size.y - 72.0)
+	var seals := [Vector2(0.24, 0.3), Vector2(0.74, 0.34), Vector2(0.48, 0.66)]
 	for b in 3:
-		var top := Vector2(w * (b + 0.5) / 3.0, on.size.y * 0.25)
-		if b < 2:
-			on.draw_line(top, top + Vector2(w / 3.0, 0), Color(1, 1, 1, 0.15), 2.0)
+		var top: Vector2 = Vector2(0, 72) + area * (seals[b] as Vector2)
+		on.draw_line(top, Vector2(0, 72) + area * (seals[(b + 1) % 3] as Vector2), Color(0.85, 0.65, 0.25, 0.3), 1.5, true)
 		var k := 0
 		for i in CLUES.size():
 			if CLUES[i][2] != b:
 				continue
-			var at := top + Vector2((-1 if k == 0 else 1) * w * 0.07, on.size.y * (0.35 if k == 0 else 0.5))
+			var at := top + Vector2((-1 if k == 0 else 1) * area.x * 0.14, area.y * (0.19 if b < 2 else 0.22))
 			k += 1
 			var have := got.has(i)
-			on.draw_line(top, at, Color(0.3, 0.95, 0.9) if have else Color(1, 1, 1, 0.2), 2.0)
-			on.draw_circle(at, 12.0, Color(0.3, 0.95, 0.9) if have else Color(0.25, 0.27, 0.3))
-			on.draw_string(f, at + Vector2(-80, 32), CLUES[i][0] if have else "؟", HORIZONTAL_ALIGNMENT_CENTER, 160, 15)
-		on.draw_circle(top, 24.0, Color(0.9, 0.3, 0.12) if known(b) else Color(0.95, 0.78, 0.35))
-		on.draw_string(f, top + Vector2(-90, -34), Combat.BASES[b]["boss"], HORIZONTAL_ALIGNMENT_CENTER, 180, 19)
+			on.draw_line(top, at, Color(1.0, 0.78, 0.3, 0.95 if have else 0.4), 3.0 if have else 1.5, true)
+			on.draw_circle(at, 27.0, Color(0.55, 0.42, 0.18))
+			on.draw_circle(at, 23.0, Color(0.12, 0.36, 0.38) if have else Color(0.15, 0.11, 0.08))
+			if not have: # قفل
+				on.draw_arc(at + Vector2(0, -4), 7.0, PI, TAU, 12, Color(0.85, 0.7, 0.4), 3.0, true)
+				on.draw_rect(Rect2(at + Vector2(-10, -4), Vector2(20, 15)), Color(0.85, 0.7, 0.4))
+			Hud.text(on, f, at + Vector2(-80, 48), CLUES[i][0] if have else "؟", 160, 14, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+		var rays := PackedVector2Array()
+		for j in 24:
+			rays.append(top + Vector2.from_angle(j * TAU / 24.0) * (54.0 if j % 2 == 0 else 45.0))
+		on.draw_colored_polygon(rays, Color(0.75, 0.55, 0.2))
+		on.draw_circle(top, 40.0, Color(0.6, 0.16, 0.1) if known(b) else Color(0.93, 0.76, 0.38))
+		on.draw_arc(top, 32.0, 0, TAU, 40, Color(0.35, 0.22, 0.08), 2.5, true)
+		Hud.panel(on, Rect2(top.x - 64, top.y - 90, 128, 28), 0.95)
+		Hud.text(on, f, top + Vector2(-60, -71), Combat.BASES[b]["boss"], 120, 17, Color(1, 0.85, 0.45), HORIZONTAL_ALIGNMENT_CENTER)

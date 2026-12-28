@@ -42,11 +42,20 @@ func _run() -> void:
 		await _frames(40)
 		await _frames(10)
 		await _shot("5_map")
-		m.mapui._web.visible = true
-		m.mapui._map.visible = false
-		m.mapui._web.queue_redraw()
+		m.mapui._show_tab(1)
 		await _frames(10)
 		await _shot("6_board")
+		m.mapui._show_tab(2)
+		await _frames(5)
+		await _shot("6b_levels")
+		m.mapui._show_tab(0)
+		m.mapui.region = 1
+		m.mapui.progress.coins = 2000
+		m.mapui.progress.kills = 99
+		m.mapui.progress.level = 9
+		m.mapui._unlock()
+		await _frames(12)
+		await _shot("6c_unlock")
 	if m.mapui != null:
 		m.mapui.toggle()
 	var tr: Node = m.find_child("Training", true, false)

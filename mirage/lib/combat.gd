@@ -213,6 +213,8 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 		return
 	units.erase(u)
 	tactics.downed(u, quiet)
+	if Progress.inst != null:
+		Progress.inst.event(u["kind"])
 	var n := u["n"] as Node3D
 	React.hit(self, n.position + Vector3.UP, Color(1.0, 0.55, 0.15), true)
 	_break_apart(n.position + Vector3.UP, 16 if u["kind"] == "boss" else 6, n.scale.x)
