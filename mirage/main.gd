@@ -232,6 +232,9 @@ func _map() -> Vector3:
 	qt.build(root, 90.0)
 	inter.append_array(qt.it.inters)
 	Village.build_all(root, self, inter)
+	var training := Training.new()
+	training.district = mr
+	root.add_child(training)
 	Live.setup(self, _we, _sun)
 	BiomeWorld.build(self, World.footprint(root))
 	var dc := DayCycle.new()

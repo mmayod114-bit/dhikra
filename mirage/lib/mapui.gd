@@ -2,6 +2,8 @@ class_name MapUI
 extends CanvasLayer
 ## خريطة المهام: المناطق والمقرات وموضعك، واختيار مهمة يضع عمود ضوء للتوجّه، وإعداد الربط.
 
+const HALF := 640.0
+
 var centre := Vector2.ZERO
 var player: Node3D
 var link: Link
@@ -14,6 +16,8 @@ var _list: VBoxContainer
 var _note: Label
 var _beam: MeshInstance3D
 var _places: Array = []
+var _paper: TextureRect
+var _shooting := false
 var _target := -1
 
 func _ready() -> void:
@@ -38,6 +42,12 @@ func _ready() -> void:
 	_map = Control.new()
 	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map.draw.connect(_draw_map)
+	_paper = TextureRect.new()
+	_paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_paper.material = MapShot.material()
+	_paper.show_behind_parent = true
+	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map.add_child(_paper)
 	row.add_child(_map)
 	_web = Control.new()
 	_web.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -96,6 +106,10 @@ func _field(hint: String, value: String, secret: bool) -> LineEdit:
 func toggle() -> void:
 	open = not open
 	_root.visible = open
+	if open and _paper.texture == null and not _shooting:
+		_shooting = true
+		_paper.texture = await MapShot.take(self, centre, HALF)
+		_shooting = false
 
 func _pick(i: int) -> void:
 	_target = i
@@ -126,20 +140,25 @@ func _process(_dt: float) -> void:
 		_map.queue_redraw()
 
 func _draw_map() -> void:
-	var half := 640.0
-	var k := minf(_map.size.x, _map.size.y) / (half * 2.0)
+	var k := minf(_map.size.x, _map.size.y) / (HALF * 2.0)
 	var mid := _map.size * 0.5
-	_map.draw_rect(Rect2(mid - Vector2.ONE * half * k, Vector2.ONE * half * 2.0 * k), Color(0.5, 0.4, 0.26))
-	_map.draw_circle(mid + Highlands.AT * k, Highlands.R * k, Color(0.2, 0.42, 0.14))
-	_map.draw_circle(mid + (Highlands.AT + Vector2(5, 40)) * k, 80.0 * k, Color(0.08, 0.3, 0.42))
-	_map.draw_circle(mid + Karst.AT * k, 190.0 * k, Color(0.32, 0.4, 0.38))
-	var f := ThemeDB.fallback_font
+	var area := Rect2(mid - Vector2.ONE * HALF * k, Vector2.ONE * HALF * 2.0 * k)
+	_paper.position = area.position
+	_paper.size = area.size
+	_map.draw_rect(area.grow(4.0), Color(0.93, 0.76, 0.40), false, 3.0)
+	_map.draw_rect(area.grow(10.0), Color(0.93, 0.76, 0.40, 0.45), false, 1.5)
+	var f: Font = load("res://font.ttf")
 	for i in _places.size():
 		var at: Vector2 = mid + (_places[i][1] as Vector2) * k
-		_map.draw_circle(at, 8.0, Color(1.0, 0.8, 0.3) if i == _target else (Color(0.9, 0.25, 0.15) if i < 3 else Color.WHITE))
-		_map.draw_string_outline(f, at + Vector2(-60, -12), _places[i][0], HORIZONTAL_ALIGNMENT_CENTER, 120, 16, 5, Color.BLACK)
-		_map.draw_string(f, at + Vector2(-60, -12), _places[i][0], HORIZONTAL_ALIGNMENT_CENTER, 120, 16)
+		var col := Color(1.0, 0.8, 0.3) if i == _target else (Color(0.62, 0.16, 0.09) if i < 3 else Color(0.11, 0.30, 0.34))
+		_diamond(at, 11.0, Color(0.16, 0.09, 0.04))
+		_diamond(at, 8.0, col)
+		Hud.panel(_map, Rect2(at.x - 58, at.y - 36, 116, 20), 0.92)
+		Hud.text(_map, f, at + Vector2(-60, -21), _places[i][0], 120, 14, Color(1, 0.95, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
 	if player != null:
 		var p := mid + (Vector2(player.global_position.x, player.global_position.z) - centre) * k
-		_map.draw_circle(p, 7.0, Color(0.2, 0.95, 0.9))
-		_map.draw_arc(p, 12.0, 0, TAU, 24, Color(0.2, 0.95, 0.9), 2.0)
+		_diamond(p, 10.0, Color(0.2, 0.95, 0.9))
+		_map.draw_arc(p, 15.0, 0, TAU, 32, Color(0.05, 0.25, 0.28), 2.5, true)
+
+func _diamond(c: Vector2, r: float, col: Color) -> void:
+	_map.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)

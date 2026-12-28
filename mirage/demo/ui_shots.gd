@@ -39,6 +39,7 @@ func _run() -> void:
 	m.pad.set_open(false, m.ui)
 	if m.get("mapui") != null:
 		m.mapui.toggle()
+		await _frames(40)
 		await _frames(10)
 		await _shot("5_map")
 		m.mapui._web.visible = true
