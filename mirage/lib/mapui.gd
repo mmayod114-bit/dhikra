@@ -272,8 +272,8 @@ func _draw_regions() -> void:
 		if i == _unlocked and _unlock_t < 2.0:
 			haze = 1.0 - _unlock_t / 2.0
 		if haze > 0.0:
-			_fog.draw_colored_polygon(poly, Color(0.30, 0.26, 0.21, 0.82 * haze))
-			_fog.draw_colored_polygon(poly, Color(0.88, 0.84, 0.74, 0.55 * haze), uv, _noise)
+			_fog.draw_colored_polygon(poly, Color(0.66, 0.57, 0.42, 0.78 * haze))
+			_fog.draw_colored_polygon(poly, Color(0.95, 0.90, 0.78, 0.32 * haze), uv, _noise)
 		poly.append(poly[0])
 		_fog.draw_polyline(poly, Color(GOLD, 0.95) if i == region else Color(0.22, 0.13, 0.06, 0.8), 4.0 if i == region else 1.8, true)
 	for i in _places.size():
@@ -282,7 +282,8 @@ func _draw_regions() -> void:
 			continue # لا تفاصيل داخل الضباب
 		_diamond(_fog, at, 10.0, Color(0.16, 0.09, 0.04))
 		_diamond(_fog, at, 7.0, GOLD if i == _target else (Color(0.62, 0.16, 0.09) if i < 3 else Color(0.11, 0.30, 0.34)))
-		Hud.text(_fog, _font, at + Vector2(-60, 26), _places[i][0], 120, 12, Color(1, 0.95, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
+		if i != 5: # اسم المدينة على لوحة المنطقة
+			Hud.text(_fog, _font, at + Vector2(-60, 26), _places[i][0], 120, 12, Color(1, 0.95, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
 	for i in Progress.REGIONS.size():
 		var at := _screen(Progress.REGIONS[i]["at"]) + Vector2(0, -26)
 		var has := progress.open_regions.has(i)
