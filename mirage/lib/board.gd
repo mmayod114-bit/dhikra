@@ -78,33 +78,69 @@ func tick(dt: float, me: Vector3) -> void:
 			var b: int = CLUES[i][2]
 			host._say(str(CLUES[i][0]) + (" — انكشف ضعف " + str(Combat.BASES[b]["boss"]) if known(b) else " — دليل جديد على اللوحة"))
 
-## لوحة التحقيق: ثلاثة أختام ذهبية للقادة، تمتد منها خيوط إلى أدلة مقفلة
+var picked := 0 # الكتيبة المعروض ملفها
+var _hits: Array = [] # مواضع الأختام على الشاشة
+
+func touch(p: Vector2) -> bool:
+	for i in _hits.size():
+		if p.distance_to(_hits[i]) < 48.0:
+			picked = i
+			return true
+	return false
+
+## لوحة التحقيق: ختم لكل كتيبة (ينكشف ملفها بفتح قطاعها)، وأسفلها القضايا الثلاث وخيوطها
 func paint(on: Control) -> void:
 	var f: Font = load("res://font.ttf")
+	var pr := Progress.inst
 	var area := Vector2(on.size.x - 390.0, on.size.y - 72.0)
-	var seals := [Vector2(0.24, 0.3), Vector2(0.74, 0.34), Vector2(0.48, 0.66)]
-	for b in 3:
-		var top: Vector2 = Vector2(0, 72) + area * (seals[b] as Vector2)
-		on.draw_line(top, Vector2(0, 72) + area * (seals[(b + 1) % 3] as Vector2), Color(0.85, 0.65, 0.25, 0.3), 1.5, true)
-		var k := 0
-		for i in CLUES.size():
-			if CLUES[i][2] != b:
-				continue
-			var at := top + Vector2((-1 if k == 0 else 1) * area.x * 0.14, area.y * (0.19 if b < 2 else 0.22))
-			k += 1
-			var have := got.has(i)
-			on.draw_line(top, at, Color(1.0, 0.78, 0.3, 0.95 if have else 0.4), 3.0 if have else 1.5, true)
-			on.draw_circle(at, 27.0, Color(0.55, 0.42, 0.18))
-			on.draw_circle(at, 23.0, Color(0.12, 0.36, 0.38) if have else Color(0.15, 0.11, 0.08))
-			if not have: # قفل
-				on.draw_arc(at + Vector2(0, -4), 7.0, PI, TAU, 12, Color(0.85, 0.7, 0.4), 3.0, true)
-				on.draw_rect(Rect2(at + Vector2(-10, -4), Vector2(20, 15)), Color(0.85, 0.7, 0.4))
-			Hud.text(on, f, at + Vector2(-80, 48), CLUES[i][0] if have else "؟", 160, 14, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+	var cream := Color(1, 0.93, 0.75)
+	_hits.clear()
+	for i in 6:
+		var at := Vector2(area.x * (0.09 + 0.164 * i), 72.0 + area.y * (0.16 if i % 2 == 0 else 0.24))
+		_hits.append(at)
+	for c in Factions.CASES.size(): # خيط من كل قضية إلى القطاع المبرَّأ
+		var to: Vector2 = _hits[Factions.CASES[c]["good"]]
+		var from := Vector2(area.x * (0.18 + 0.32 * c), 72.0 + area.y * 0.66)
+		var done: bool = pr != null and pr.cases.has(str(c))
+		on.draw_line(from, to, Color(1.0, 0.78, 0.3, 0.9 if done else 0.22), 3.0 if done else 1.5, true)
+	for i in 6:
+		var band: Dictionary = Factions.LIST[i]
+		var at: Vector2 = _hits[i]
+		var seen: bool = pr != null and pr.open_regions.has(i)
 		var rays := PackedVector2Array()
 		for j in 24:
-			rays.append(top + Vector2.from_angle(j * TAU / 24.0) * (54.0 if j % 2 == 0 else 45.0))
-		on.draw_colored_polygon(rays, Color(0.75, 0.55, 0.2))
-		on.draw_circle(top, 40.0, Color(0.6, 0.16, 0.1) if known(b) else Color(0.93, 0.76, 0.38))
-		on.draw_arc(top, 32.0, 0, TAU, 40, Color(0.35, 0.22, 0.08), 2.5, true)
-		Hud.panel(on, Rect2(top.x - 64, top.y - 90, 128, 28), 0.95)
-		Hud.text(on, f, top + Vector2(-60, -71), Combat.BASES[b]["boss"], 120, 17, Color(1, 0.85, 0.45), HORIZONTAL_ALIGNMENT_CENTER)
+			rays.append(at + Vector2.from_angle(j * TAU / 24.0) * (44.0 if j % 2 == 0 else 37.0) * (1.12 if i == picked else 1.0))
+		on.draw_colored_polygon(rays, Color(0.93, 0.76, 0.38) if i == picked else Color(0.6, 0.45, 0.18))
+		on.draw_circle(at, 32.0, band["col"] if seen else Color(0.16, 0.12, 0.09))
+		var badge := PackedVector2Array() # شارة هندسية بعدد أضلاع الكتيبة
+		for j in int(band["sides"]) + 1:
+			badge.append(at + Vector2.from_angle(j * TAU / float(band["sides"]) - PI / 2) * 19.0)
+		on.draw_polyline(badge, cream if seen else Color(0.6, 0.5, 0.3), 2.5, true)
+		Hud.text(on, f, at + Vector2(-66, 66), band["name"], 132, 14, cream, HORIZONTAL_ALIGNMENT_CENTER)
+	var band: Dictionary = Factions.LIST[picked]
+	var card := Rect2(30, 72.0 + area.y * 0.38, area.x - 40.0, area.y * 0.2)
+	Hud.panel(on, card, 0.95)
+	var lines: Array = ["%s — %s" % [band["name"], "معسكر نافع" if band["good"] else "معسكر مفسد"], band["does"], "نقطة الضعف: " + str(band["flaw"])]
+	if pr == null or not pr.open_regions.has(picked):
+		lines = [band["name"], "الملف مقفل: افتح قطاع %s من الخريطة." % Progress.REGIONS[picked]["name"], ""]
+	elif picked >= 1 and picked <= 3 and known(picked - 1):
+		lines[2] += " • انكشف ضعف " + str(Combat.BASES[picked - 1]["boss"])
+	for k in 3:
+		Hud.text(on, f, card.position + Vector2(16, 28 + k * card.size.y * 0.3), lines[k], card.size.x - 32, 19 if k == 0 else 15, Color(1.0, 0.85, 0.45) if k == 0 else cream, HORIZONTAL_ALIGNMENT_CENTER)
+	for c in Factions.CASES.size():
+		var data: Dictionary = Factions.CASES[c]
+		var mid := Vector2(area.x * (0.18 + 0.32 * c), 72.0 + area.y * 0.7)
+		Hud.panel(on, Rect2(mid.x - 105, mid.y - 20, 210, 40), 0.95)
+		Hud.text(on, f, mid + Vector2(-100, 6), data["name"], 200, 14, Color(1.0, 0.85, 0.45), HORIZONTAL_ALIGNMENT_CENTER)
+		for k in 3:
+			var at := mid + Vector2((k - 1) * 70.0, area.y * 0.14)
+			var have: bool = pr != null and pr.found_clue(c, k)
+			on.draw_line(mid + Vector2(0, 20), at, Color(1.0, 0.78, 0.3, 0.9 if have else 0.3), 1.8, true)
+			on.draw_circle(at, 19.0, Color(0.55, 0.42, 0.18))
+			on.draw_circle(at, 16.0, Color(0.12, 0.36, 0.38) if have else Color(0.15, 0.11, 0.08))
+			if not have:
+				on.draw_arc(at + Vector2(0, -3), 5.0, PI, TAU, 10, Color(0.85, 0.7, 0.4), 2.0, true)
+				on.draw_rect(Rect2(at + Vector2(-7, -3), Vector2(14, 11)), Color(0.85, 0.7, 0.4))
+			Hud.text(on, f, at + Vector2(-36, 34), data["clues"][k][0] if have else "؟", 72, 10, cream, HORIZONTAL_ALIGNMENT_CENTER)
+	if pr != null and pr.cases.size() == 3:
+		Hud.text(on, f, Vector2(area.x * 0.5 - 200, on.size.y - 40), "✦ ختم تبريد رقم 6 — داخل مُجمّع الطاقة السداسي ✦", 400, 18, Color(0.4, 0.95, 0.85), HORIZONTAL_ALIGNMENT_CENTER)

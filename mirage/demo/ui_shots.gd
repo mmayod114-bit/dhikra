@@ -60,6 +60,7 @@ func _run() -> void:
 		m.mapui.toggle()
 	var st: Stealth = m.find_children("*", "Stealth", true, false).pop_front()
 	if st != null:
+		st._talk.visible = false
 		var cam2 := Camera3D.new()
 		m.add_child(cam2)
 		cam2.current = true
@@ -68,6 +69,15 @@ func _run() -> void:
 			cam2.look_at_from_position(at + Vector3(5.5, 3.2, 5.5), at + Vector3.UP)
 			await _frames(8)
 			await _shot("10_spot_" + str(st.spots[i][0]))
+		var c0: Node3D = st.cases.sites[0]["desk"]
+		cam2.look_at_from_position(c0.position + Vector3(3.5, 2.6, 3.5), c0.position + Vector3.UP)
+		await _frames(8)
+		await _shot("11_case")
+		st.cases._hit = [0, 0]
+		st.cases.use()
+		await _frames(5)
+		await _shot("12_clue")
+		st._talk.visible = false
 		cam2.queue_free()
 	var tr: Node = m.find_child("Training", true, false)
 	if tr != null:

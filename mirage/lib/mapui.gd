@@ -95,6 +95,10 @@ func _ready() -> void:
 	_map.mouse_filter = Control.MOUSE_FILTER_STOP
 	_map.gui_input.connect(_map_input)
 	_web = _layer(_root, func(): board.paint(_web))
+	_web.mouse_filter = Control.MOUSE_FILTER_STOP
+	_web.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and board.touch(ev.position):
+			_web.queue_redraw())
 
 	var scroll := ScrollContainer.new()
 	scroll.anchor_left = 1.0
@@ -274,7 +278,7 @@ func _draw_back() -> void:
 	_diamond(_root, Vector2(s.x - 36, 37), 13.0, GOLD)
 	_diamond(_root, Vector2(s.x - 36, 37), 6.0, Color(0.1, 0.35, 0.4))
 	Hud.panel(_root, Rect2(s.x - 368, 82, 352, s.y - 106), 0.97)
-	Hud.text(_root, _font, Vector2(30, s.y - 14), "المس منطقة للتحديد  •  اختر مهمة لإظهار عمود الضوء" if tab == 0 else "لوحة الأدلة", 500, 15, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_LEFT)
+	Hud.text(_root, _font, Vector2(30, s.y - 14), "المس منطقة للتحديد  •  اختر مهمة لإظهار عمود الضوء" if tab == 0 else "المس ختمًا لقراءة ملفه", 500, 15, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_LEFT)
 
 func _draw_frame() -> void:
 	var a := _area()

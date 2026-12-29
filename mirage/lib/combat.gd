@@ -265,7 +265,10 @@ func tick(dt: float, me: Vector3) -> void:
 	if not _hex_done and not units.any(func(u): return u["kind"] == "boss"):
 		_summon()
 	board.tick(dt, me)
-	alert.gain = pow(0.92, _perk("shadow"))
+	var here := Progress.region_of(Vector2(me.x, me.z) - (Progress.inst.centre if Progress.inst != null else Vector2.ZERO))
+	var band: Dictionary = Factions.LIST[here]
+	alert.gain = pow(0.92, _perk("shadow")) * float(band["gain"])
+	alert.extra = band["reach"]
 	arsenal.cooling = 1.0 + 0.1 * _perk("cool")
 	tactics.scan_cool -= dt
 	var ray := PhysicsRayQueryParameters3D.create(me + Vector3.UP * 1.5, me + Vector3.UP * 12.0, 1)

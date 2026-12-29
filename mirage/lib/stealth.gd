@@ -23,23 +23,12 @@ var _talk: PanelContainer
 var _act := "" # hide / leave / notice / talk
 var _near := -1
 var _rect := Rect2()
+var cases: Cases
+var _placed := false
+var _case_label := ""
 
 func _ready() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2611
-	for h: Vector2 in HUBS:
-		var i := 0
-		for kind: String in KINDS:
-			var p := centre + h + Vector2.from_angle(i * TAU / 4.0 + rng.randf()) * rng.randf_range(26.0, 40.0)
-			var n := _build(kind)
-			add_child(n)
-			n.position = Vector3(p.x, BiomeWorld.h_at(p.x, p.y), p.y)
-			n.rotation.y = rng.randf() * TAU
-			spots.append([kind, n.position, n])
-			i += 1
-	var c := centre + HUBS[0] + Vector2(12, 9)
-	_courier = Vector3(c.x, BiomeWorld.h_at(c.x, c.y), c.y)
-	_machine(_courier, Color(0.25, 0.9, 0.85))
+	progress.centre = centre
 	var ui := CanvasLayer.new()
 	ui.layer = 5
 	add_child(ui)
@@ -62,6 +51,119 @@ func _ready() -> void:
 	ui.add_child(_talk)
 
 # ——— البناء ———
+## أقرب بقعة خالية من المباني، وإلا الموضع المطلوب
+func free_spot(p: Vector2, size: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	q.shape = box
+	q.collision_mask = 1
+	for i in 48:
+		var at := p + Vector2.from_angle(i * 2.4) * (i * 0.9)
+		var h := BiomeWorld.h_at(at.x, at.y)
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, h + size.y * 0.5 + 0.35, at.y))
+		var roof := PhysicsRayQueryParameters3D.create(Vector3(at.x, h + 60.0, at.y), Vector3(at.x, h + 1.0, at.y), 1)
+		if space.intersect_shape(q, 1).is_empty() and space.intersect_ray(roof).is_empty():
+			return Vector3(at.x, h, at.y)
+	return Vector3(p.x, BiomeWorld.h_at(p.x, p.y), p.y)
+
+func _place() -> void:
+	_placed = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2611
+	for h: Vector2 in HUBS:
+		var i := 0
+		for kind: String in KINDS:
+			var at := free_spot(centre + h + Vector2.from_angle(i * TAU / 4.0 + rng.randf()) * rng.randf_range(20.0, 34.0), Vector3(5.0, 3.0, 5.0))
+			var n := _build(kind)
+			add_child(n)
+			n.position = at
+			n.rotation.y = rng.randf() * TAU
+			spots.append([kind, at, n])
+			i += 1
+	_courier = free_spot(centre + HUBS[0] + Vector2(12, 9), Vector3(1.6, 2.6, 1.6))
+	_machine(_courier, Color(0.25, 0.9, 0.85))
+	cases = Cases.new()
+	add_child(cases)
+	cases.setup(self)
+	if not progress.intro_seen:
+		_prologue(0)
+
+func _prologue(i: int) -> void:
+	if i >= Factions.PROLOGUE.size():
+		progress.intro_seen = true
+		progress.save()
+		return
+	dialog(Factions.PROLOGUE[i], [["التالي", func(): _prologue(i + 1)], ["تخطَّ المقدمة", func(): _prologue(99)]])
+
+## لوحة حوار مؤطرة: نص وخيارات [العنوان، ما يُنفَّذ]
+func dialog(text: String, opts: Array) -> void:
+	for c in _talk.get_children():
+		_talk.remove_child(c)
+		c.queue_free()
+	var font: Font = load("res://font.ttf")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", 20)
+	v.add_child(l)
+	for o: Array in opts:
+		var b := Button.new()
+		b.text = o[0]
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_override("font", font)
+		b.pressed.connect(func():
+			_talk.visible = false
+			if (o[1] as Callable).is_valid():
+				(o[1] as Callable).call())
+		v.add_child(b)
+	_talk.add_child(v)
+	_talk.reset_size()
+	_talk.visible = true
+
+# materials مولَّدة بالكود: لا تعتمد على ملفات قد تغيب من البناء
+var _mats := {}
+func grain(base: Color, rough: float, scale: Vector3) -> StandardMaterial3D:
+	var key := "%s%s" % [base, scale]
+	if not _mats.has(key):
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.04
+		var tex := NoiseTexture2D.new()
+		tex.seamless = true
+		tex.noise = noise
+		var ramp := Gradient.new()
+		ramp.set_color(0, base.darkened(0.45))
+		ramp.set_color(1, base.lightened(0.15))
+		tex.color_ramp = ramp
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex
+		m.roughness = rough
+		m.uv1_triplanar = true
+		m.uv1_scale = scale
+		_mats[key] = m
+	return _mats[key]
+
+# بدن قارب مقلوب: مقاطع متتالية تضيق عند الطرفين
+func _hull() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := func(i: int, j: int) -> Vector3:
+		var t := i / 16.0 * 2.0 - 1.0
+		var w := 1.05 * pow(maxf(0.0, 1.0 - pow(absf(t), 2.4)), 0.7) + 0.04
+		var a := PI * j / 12.0
+		return Vector3(-cos(a) * w, pow(sin(a), 0.8) * w * 0.95 + 0.12, t * 2.4)
+	for i in 16:
+		for j in 12:
+			var q := [ring.call(i, j), ring.call(i + 1, j), ring.call(i + 1, j + 1), ring.call(i, j + 1)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
 func _mm(to: Node3D, mesh: Mesh, at: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -87,9 +189,9 @@ func _cyl(r_top: float, r: float, h: float, sides := 16) -> CylinderMesh:
 
 func _build(kind: String) -> Node3D:
 	var n := Node3D.new()
-	var wood := MatLib.mat("fine_grained_wood", 0.8)
-	var cloth := MatLib.mat("Fabric079", 0.6)
-	var wall := MatLib.mat("damaged_plaster", 0.35)
+	var wood := grain(Color(0.42, 0.26, 0.13), 0.8, Vector3(3.0, 0.25, 3.0))
+	var cloth := grain(Color(0.55, 0.4, 0.27), 1.0, Vector3(1.6, 1.6, 1.6))
+	var wall := grain(Color(0.72, 0.58, 0.4), 0.95, Vector3(0.5, 0.5, 0.5))
 	if kind == "hay":
 		var straw := Combat._mat(Color(0.72, 0.55, 0.2), 0.0, 1.0)
 		var s := SphereMesh.new()
@@ -136,12 +238,10 @@ func _build(kind: String) -> Node3D:
 			_mm(n, _cyl(0.09, 0.09, 4.7, 8), Vector3(-1.9 + k * 0.76, 2.62, 0), wood, Vector3(PI / 2, 0, 0))
 		_box(n, Vector3(1.2, 1.9, 0.06), Vector3(0, 1.2, 1.82), cloth)
 	else: # قارب مقلوب على دعامتين
-		var hull := CapsuleMesh.new()
-		hull.radius = 0.85
-		hull.height = 4.4
-		var mi := _mm(n, hull, Vector3(0, 0.55, 0), wood, Vector3(PI / 2, 0, 0))
-		mi.scale = Vector3(1, 1, 0.75)
-		_box(n, Vector3(0.1, 0.12, 4.0), Vector3(0, 1.22, 0), wood)
+		var both := wood.duplicate() as StandardMaterial3D
+		both.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mm(n, _hull(), Vector3.ZERO, both)
+		_box(n, Vector3(0.1, 0.12, 4.0), Vector3(0, 1.14, 0), wood)
 		for z: float in [-1.3, 1.3]:
 			_box(n, Vector3(1.9, 0.3, 0.3), Vector3(0, 0.15, z), wall)
 	return n
@@ -163,9 +263,19 @@ func _machine(at: Vector3, col: Color) -> Node3D:
 	n.position = at
 	return n
 
+func mm(to: Node3D, mesh: Mesh, at: Vector3, mat: Material, rot := Vector3.ZERO) -> void:
+	_mm(to, mesh, at, mat, rot)
+
+func cyl(r_top: float, r: float, h: float, sides := 16) -> CylinderMesh:
+	return _cyl(r_top, r, h, sides)
+
 # ——— اللعب ———
 func _process(dt: float) -> void:
 	if main == null or main.get("combat") == null or main.pl == null:
+		return
+	if not _placed:
+		if Engine.get_physics_frames() > 20:
+			_place()
 		return
 	var combat: Combat = main.combat
 	var alert: Alert = combat.alert
@@ -192,7 +302,7 @@ func _process(dt: float) -> void:
 			alert._quiet += dt * 3.0 # المطاردة تبرد أسرع داخل المخبأ
 			var close: bool = _seen_entry and combat.units.any(func(u): return (u["n"] as Node3D).position.distance_to(s[1]) < 8.0)
 			_inspect = maxf(0.0, _inspect + (dt if close else -dt * 2.0))
-			if _inspect >= float(KINDS[s[0]][1]) * (1.0 + 0.2 * progress.perk("hide")):
+			if _inspect >= _patience(s[0]):
 				_leave(false)
 				alert.blind_t = 0.0
 				alert.expose()
@@ -208,9 +318,16 @@ func _process(dt: float) -> void:
 				_act = "notice"
 		if me.distance_to(_courier) < 3.5:
 			_act = "talk"
+		_case_label = cases.near(me)
+		if _case_label != "":
+			_act = "case"
 	if _talk.visible and me.distance_to(_courier) > 6.0:
 		_talk.visible = false
 	_ui.queue_redraw()
+
+func _patience(kind: String) -> float:
+	var weak: bool = Factions.LIST[region()]["weak"] == kind
+	return float(KINDS[kind][1]) * (1.0 + 0.2 * progress.perk("hide")) * (1.6 if weak else 1.0)
 
 func region() -> int:
 	var p: Vector3 = main.pl.global_position
@@ -249,13 +366,13 @@ func act() -> void:
 		progress.add(int(25 * progress.xp_mult()), 15)
 		progress.trust_add(region(), 6)
 		progress.toast("نُزع البلاغ", "ثقة المنطقة +6")
+	elif _act == "case":
+		cases.use()
 	elif _act == "talk":
 		_say_courier("start")
 
 # ——— المرسال: محاورة بخيارات تتبع ثقة المنطقة ومرحلة المطاردة ———
 func _say_courier(node: String) -> void:
-	for c in _talk.get_children():
-		c.queue_free()
 	var trust := progress.trust_of(0)
 	var lv: int = main.combat.alert.level
 	var text := ""
@@ -287,28 +404,10 @@ func _say_courier(node: String) -> void:
 				break
 		text = "المرسال: " + (next if next != "" else "الطرق كلها مفتوحة أمامك.")
 		opts = [["شكرًا", ""]]
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", load("res://font.ttf"))
-	l.add_theme_font_size_override("font_size", 20)
-	v.add_child(l)
+	var out: Array = []
 	for o: Array in opts:
-		var b := Button.new()
-		b.text = o[0]
-		b.custom_minimum_size = Vector2(0, 48)
-		b.add_theme_font_override("font", load("res://font.ttf"))
-		b.pressed.connect(func():
-			if o[1] == "":
-				_talk.visible = false
-			else:
-				_say_courier(o[1]))
-		v.add_child(b)
-	_talk.add_child(v)
-	_talk.visible = true
+		out.append([o[0], Callable() if o[1] == "" else func(): _say_courier(o[1])])
+	dialog(text, out)
 
 func _input(ev: InputEvent) -> void:
 	if _act == "" or _talk.visible or (main.mapui != null and main.mapui.open):
@@ -328,7 +427,7 @@ func _paint() -> void:
 		var stage := 1 if alert.level == 0 else alert.level + 1
 		Hud.text(_ui, f, Vector2(s.x * 0.5 - 150, 128), STAGES[stage], 300, 17, Color(1.0, 0.55, 0.25), HORIZONTAL_ALIGNMENT_CENTER)
 	if _act != "" and not _talk.visible:
-		var label: String = {"leave": "اخرج من المخبأ", "notice": "انزع المنارة", "talk": "حاور المرسال"}.get(_act, "")
+		var label: String = {"leave": "اخرج من المخبأ", "notice": "انزع المنارة", "talk": "حاور المرسال", "case": _case_label}.get(_act, "")
 		if _act == "hide":
 			label = "اختبئ في " + str(KINDS[spots[_near][0]][0])
 		_rect = Rect2(s.x * 0.5 - 130, s.y * 0.68, 260, 56)
@@ -340,6 +439,6 @@ func _paint() -> void:
 		for k in 8:
 			_ui.draw_rect(Rect2(Vector2.ONE * k * 14.0, s - Vector2.ONE * k * 28.0), Color(0, 0, 0, 0.42 - k * 0.045), false, 16.0)
 		if _inspect > 0.0:
-			var r := _inspect / (float(KINDS[spots[hidden][0]][1]) * (1.0 + 0.2 * progress.perk("hide")))
+			var r := _inspect / _patience(spots[hidden][0])
 			_ui.draw_arc(s * 0.5, 54.0, -PI / 2, -PI / 2 + TAU * r, 48, Color(1.0, 0.3, 0.15), 8.0, true)
 			Hud.text(_ui, f, s * 0.5 + Vector2(-100, 92), "تفتيش…", 200, 20, Color(1.0, 0.6, 0.3), HORIZONTAL_ALIGNMENT_CENTER)

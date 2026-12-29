@@ -129,6 +129,9 @@ func _refresh_display() -> void:
 	var current_quest: Dictionary = active_quests[0]
 	_title_label.text = str(current_quest.get("title", ""))
 	_desc_label.text = str(current_quest.get("desc", ""))
+	if _title_label.text == "" or (current_quest.get("objectives", []) as Array).is_empty():
+		visible = false
+		return
 
 	for child: Node in _objectives_container.get_children():
 		child.queue_free()

@@ -6,11 +6,11 @@ const SAVE := "user://progress.cfg"
 # الاسم، مركز المنطقة (من مركز العالم)، شروط الفتح (مؤقتة حتى تُحدَّد المهام): آلات، أدلة، مستوى، ثمن
 const REGIONS := [
 	{"name": "المدينة", "at": Vector2(-200, -40), "kills": 0, "clues": 0, "level": 1, "price": 0},
-	{"name": "رمال الشرق", "at": Vector2(220, -130), "kills": 5, "clues": 0, "level": 2, "price": 150},
-	{"name": "غابة الشمال", "at": Vector2(-190, -300), "kills": 12, "clues": 1, "level": 3, "price": 300},
-	{"name": "حصن الحديد", "at": Vector2(40, 280), "kills": 22, "clues": 2, "level": 5, "price": 500},
-	{"name": "الغرب العالي", "at": Vector2(-360, 190), "kills": 32, "clues": 3, "level": 7, "price": 750},
-	{"name": "تخوم المجمّع", "at": Vector2(180, -420), "kills": 45, "clues": 4, "level": 9, "price": 1100},
+	{"name": "مقر الرمال", "at": Vector2(170, -160), "kills": 5, "clues": 0, "level": 2, "price": 150},
+	{"name": "مقر الغابة", "at": Vector2(-180, -240), "kills": 12, "clues": 1, "level": 3, "price": 300},
+	{"name": "مقر الحديد", "at": Vector2(30, 280), "kills": 22, "clues": 2, "level": 5, "price": 500},
+	{"name": "المرتفعات الخضراء", "at": Vector2(400, 60), "kills": 32, "clues": 3, "level": 7, "price": 750},
+	{"name": "وادي الأعمدة", "at": Vector2(-420, 120), "kills": 45, "clues": 4, "level": 9, "price": 1100},
 ]
 # جوائز المستويات (من وثيقة المهمات)
 const BADGES := {1: "شريط الخبرة", 2: "كشّاف الأزقة", 3: "إشارات المراسي", 4: "حليف السوق", 5: "ختم المخطوط الأول", 6: "تدبير الذخيرة",
@@ -22,6 +22,7 @@ const GAIN := {"walker": [40, 25], "drone": [25, 15], "boss": [500, 300], "clue"
 
 static var inst: Progress
 
+var centre := Vector2.ZERO
 var xp := 0 # داخل المستوى الحالي
 var level := 1
 var coins := 100
@@ -30,6 +31,9 @@ var clues := 0
 var open_regions: Array = [0]
 var trust := [20, 0, 0, 0, 0, 0] # ثقة المنطقة 0..100
 var picks: Array = [] # الاختيار التكتيكي لكل مستوى
+var found: Array = [] # أدلة القضايا "c.k"
+var cases := {} # قضية -> الخيار
+var intro_seen := false
 var _cards: Array = [] # إشعارات [عنوان، نص]
 var _card_t := 0.0
 var _box: Control
@@ -43,7 +47,7 @@ func _ready() -> void:
 	layer = 30 # تحت الخريطة كي لا تزاحمها الإشعارات
 	var c := ConfigFile.new()
 	if c.load(SAVE) == OK:
-		for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks"]:
+		for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks", "found", "cases", "intro_seen"]:
 			set(k, c.get_value("p", k, get(k)))
 	_box = Control.new()
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -53,7 +57,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks"]:
+	for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks", "found", "cases", "intro_seen"]:
 		c.set_value("p", k, get(k))
 	c.save(SAVE)
 
@@ -105,6 +109,13 @@ func trust_of(i: int) -> int:
 func trust_add(i: int, v: int) -> void:
 	trust[i] = clampi(int(trust[i]) + v, 0, 100)
 	save()
+
+func found_clue(c: int, k: int) -> bool:
+	return found.has("%d.%d" % [c, k])
+
+func add_clue(c: int, k: int) -> void:
+	found.append("%d.%d" % [c, k])
+	event("clue")
 
 func toast(title: String, text: String) -> void:
 	if _cards.size() < 4 and not _cards.any(func(c): return c[0] == title):

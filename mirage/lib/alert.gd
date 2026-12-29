@@ -4,6 +4,7 @@ extends CanvasLayer
 
 var sus := 0.0 # 0..1
 var gain := 1.0 # ميزة الظل تخفضه
+var extra := 0.0 # مدى كتيبة القطاع
 var last := Vector3.INF # آخر موضع رُصد
 var cover := false
 var found := false
@@ -33,7 +34,7 @@ func tick(dt: float, me: Vector3, speed: float, units: Array, view_yaw: float) -
 			var n := u["n"] as Node3D
 			var to := me - n.position
 			var d := to.length()
-			var reach := 26.0 + level * 5.0
+			var reach := 26.0 + level * 5.0 + extra
 			if d > reach or d > near:
 				continue
 			var face := Vector2(sin(n.rotation.y), cos(n.rotation.y))
