@@ -83,7 +83,9 @@ func _place() -> void:
 			spots.append([kind, at, n])
 			i += 1
 	_courier = free_spot(centre + HUBS[0] + Vector2(12, 9), Vector3(1.6, 2.6, 1.6))
-	_machine(_courier, Color(0.25, 0.9, 0.85))
+	var carrier := BossRig.make("lantern", 0.55)
+	add_child(carrier)
+	carrier.position = _courier
 	cases = Cases.new()
 	add_child(cases)
 	cases.setup(self)

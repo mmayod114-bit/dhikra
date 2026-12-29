@@ -4,9 +4,9 @@ extends Node3D
 ## القصة تُربط بتعديل BASES فقط (الاسم، الموضع، الجنود، الزعيم).
 
 const BASES := [
-	{"name": "مقر الرمال", "at": Vector2(150, -150), "walkers": 6, "drones": 4, "boss": "المدمّر", "hp": 400},
-	{"name": "مقر الغابة", "at": Vector2(-170, -150), "walkers": 8, "drones": 6, "boss": "الحصّاد", "hp": 600},
-	{"name": "مقر الحديد", "at": Vector2(30, 260), "walkers": 10, "drones": 8, "boss": "العملاق", "hp": 900},
+	{"name": "مقر الرمال", "at": Vector2(150, -150), "walkers": 6, "drones": 4, "boss": "المدمّر", "hp": 400, "model": "turret"},
+	{"name": "مقر الغابة", "at": Vector2(-170, -150), "walkers": 8, "drones": 6, "boss": "الحصّاد", "hp": 600, "model": "astro"},
+	{"name": "مقر الحديد", "at": Vector2(30, 260), "walkers": 10, "drones": 8, "boss": "العملاق", "hp": 900, "model": "sweeper"},
 ]
 
 var host: Node
@@ -17,7 +17,19 @@ var board: Board
 var cine: Cine
 var tactics: Tactics
 var _hex_done := false
-const LAST := {"boss": "مُجَمِّع الطاقة السداسي", "hp": 1600, "at": Vector2(0, -330)}
+var moves: BossMoves
+## حرّاس القطاعات: بقية الأنماط العشرة
+const GUARDS := [
+	{"boss": "حفّارة الصدع العميق", "model": "drill", "at": Vector2(-330, -60), "hp": 450},
+	{"boss": "مصفاة العادم الحرارية", "model": "exhaust", "at": Vector2(300, -250), "hp": 450},
+	{"boss": "رافعة القنوات المغناطيسية", "model": "crane", "at": Vector2(-300, 230), "hp": 500},
+	{"boss": "قاطعة المفاصل المزدوجة", "model": "cutter", "at": Vector2(230, 90), "hp": 420},
+	{"boss": "بطارية القذائف المتعددة", "model": "battery", "at": Vector2(-80, 370), "hp": 500},
+	{"boss": "مُثبِّت المحاور", "model": "pinner", "at": Vector2(330, 260), "hp": 550},
+	{"boss": "مولّد الترددات البلورية", "model": "resonator", "at": Vector2(-390, -250), "hp": 600},
+	{"boss": "نواة التبريد والتفريغ", "model": "core", "at": Vector2(130, -360), "hp": 800},
+]
+const LAST := {"boss": "مُجَمِّع الطاقة السداسي", "model": "hex", "hp": 1600, "at": Vector2(0, -330)}
 var hp := 100.0
 var units: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
@@ -46,6 +58,9 @@ func setup(h: Node, c: Vector2) -> void:
 	cine = Cine.new()
 	add_child(cine)
 	_centre = c
+	moves = BossMoves.new()
+	moves.combat = self
+	add_child(moves)
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -75,6 +90,8 @@ func setup(h: Node, c: Vector2) -> void:
 		for i in int(b["drones"]):
 			_unit("drone", at + Vector2.from_angle(i * TAU / b["drones"] + 0.4) * 19.0, 35.0, b)
 		_unit("boss", at + Vector2(0, -12), float(b["hp"]), b)
+	for g: Dictionary in GUARDS:
+		_unit("boss", Places._flat(c + g["at"], 6), float(g["hp"]), g)
 
 static func _mat(col: Color, metal: float, rough: float, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -102,7 +119,11 @@ func _box(to: Node3D, size: Vector3, at: Vector3, m: Material) -> MeshInstance3D
 func _unit(kind: String, at: Vector2, health: float, base: Dictionary) -> void:
 	var n := Node3D.new()
 	var red := _mat(Color(1.0, 0.25, 0.08), 0.0, 0.5, 2.5)
-	if kind == "drone":
+	var rig: BossRig = null
+	if kind == "boss":
+		rig = BossRig.make(base["model"])
+		n.add_child(rig)
+	elif kind == "drone":
 		_box(n, Vector3(0.9, 0.3, 0.9), Vector3.ZERO, _metal)
 		_box(n, Vector3(0.5, 0.12, 0.5), Vector3(0, -0.2, 0), red)
 		for x: float in [-0.75, 0.75]:
@@ -118,16 +139,12 @@ func _unit(kind: String, at: Vector2, health: float, base: Dictionary) -> void:
 		_box(n, Vector3(0.7, 0.08, 0.05), Vector3(0, 0.82, 0.93), red)
 		for x: float in [-0.6, 0.6]:
 			_box(n, Vector3(0.12, 0.8, 0.12), Vector3(x, 1.6, -0.6), _dark)
-		if kind == "boss":
-			for x: float in [-1.35, 1.35]:
-				_box(n, Vector3(0.5, 1.1, 1.0), Vector3(x, 1.4, 0), _metal)
-				_box(n, Vector3(0.3, 0.3, 1.8), Vector3(x, 1.5, 0.9), _dark)
-			_box(n, Vector3(0.4, 0.4, 0.4), Vector3(0, 1.85, 0), red)
-			n.scale = Vector3.ONE * 2.6
 	var y := BiomeWorld.h_at(at.x, at.y) + (4.0 if kind == "drone" else 0.0)
 	n.position = Vector3(at.x, y, at.y)
 	add_child(n)
 	units.append({"n": n, "kind": kind, "hp": health, "max": health, "home": n.position, "base": base, "cool": randf() * 2.0})
+	if rig != null:
+		units[-1].merge({"rig": rig, "model": base["model"], "guard": GUARDS.has(base)})
 
 func nearest(from: Vector3, reach: float) -> Dictionary:
 	var best := {}
@@ -211,6 +228,11 @@ func _perk(id: String) -> int:
 func _damage(u: Dictionary, dmg: float) -> void:
 	dmg *= 1.0 + 0.07 * _perk("power")
 	var b := BASES.find(u["base"])
+	dmg *= float(u.get("weak", 1.0))
+	if u.get("model", "") == "sweeper": # الدرع الأمامي: التفّ على الجنب
+		var front := (u["n"] as Node3D).basis.z
+		if front.dot((host.pl.global_position - (u["n"] as Node3D).position).normalized()) > 0.5:
+			dmg *= 0.45
 	u["hp"] -= dmg * (1.5 if u["kind"] == "boss" and board.known(b) else 1.0)
 	alert.expose()
 	if u["hp"] <= 0.0:
@@ -229,6 +251,7 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 	n.queue_free()
 	if u["kind"] == "boss":
 		arena.end()
+		moves.clear()
 		var got := arsenal.unlock(BASES.find(u["base"]))
 		if got != "" and Progress.inst != null:
 			Progress.inst.toast("غنيمة جديدة", got)
@@ -262,7 +285,7 @@ func tick(dt: float, me: Vector3) -> void:
 		hp = minf(100.0, hp + 6.0 * (1.0 + 0.2 * _perk("mend")) * dt)
 	var target := ""
 	cine.health(hp)
-	if not _hex_done and not units.any(func(u): return u["kind"] == "boss"):
+	if not _hex_done and not units.any(func(u): return u["kind"] == "boss" and not u.get("guard", false)):
 		_summon()
 	board.tick(dt, me)
 	var here := Progress.region_of(Vector2(me.x, me.z) - (Progress.inst.centre if Progress.inst != null else Vector2.ZERO))
@@ -305,13 +328,12 @@ func tick(dt: float, me: Vector3) -> void:
 			n.position += flat.normalized() * dt * (2.0 if boss else 3.5)
 			n.position.y = BiomeWorld.h_at(n.position.x, n.position.z) + (4.0 if u["kind"] == "drone" else 0.0)
 		u["cool"] -= dt
-		if u["cool"] <= 0.0:
-			var rage: bool = boss and u["hp"] < u["max"] * 0.5
-			u["cool"] = (0.9 if rage else 1.8) if boss else 2.2
-			var from := n.position + Vector3.UP * (3.4 if boss else 1.3)
-			var aim := me + Vector3.UP * 0.5 - from
-			for k in (5 if rage else (3 if boss else 1)):
-				_bolt(from, aim.rotated(Vector3.UP, (k - (2 if rage else (1 if boss else 0))) * 0.12), false, 8.0 if boss else 5.0)
+		if u["cool"] <= 0.0 and boss:
+			u["cool"] = moves.attack(u, me)
+		elif u["cool"] <= 0.0:
+			u["cool"] = 2.2
+			var from := n.position + Vector3.UP * 1.3
+			_bolt(from, me + Vector3.UP * 0.5 - from, false, 5.0)
 	for s in shots.duplicate():
 		var m := s["n"] as Node3D
 		m.position += s["v"] * dt
@@ -331,12 +353,14 @@ func tick(dt: float, me: Vector3) -> void:
 			shots.erase(s)
 			m.queue_free()
 	arena.tick(dt, me)
+	moves.tick(dt, me)
 	var slam := arena.slam_damage(me)
 	if slam > 0.0:
 		_hurt(slam, me, me + Vector3.DOWN)
 	arsenal.follow(dt, me, host._face())
 	if hp <= 0.0:
 		arena.end()
+		moves.clear()
 		for u in units:
 			if u["kind"] == "boss":
 				u["hp"] = u["max"]
@@ -385,5 +409,6 @@ func _summon() -> void:
 	var core := Hexcore.new()
 	core.position = Vector3(at.x, BiomeWorld.h_at(at.x, at.y), at.y)
 	add_child(core)
-	units.append({"n": core, "kind": "boss", "core": true, "hp": float(LAST["hp"]), "max": float(LAST["hp"]), "home": core.position, "base": LAST, "cool": 4.0})
+	units.append({"n": core, "kind": "boss", "core": true, "hp": float(LAST["hp"]), "max": float(LAST["hp"]), "home": core.position, "base": LAST, "cool": 4.0, "model": "hex"})
+	units[-1]["rig"] = core.rig
 	host._say("استيقظ مُجَمِّع الطاقة السداسي في الشمال")

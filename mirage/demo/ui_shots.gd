@@ -101,6 +101,17 @@ func _run() -> void:
 			await _shot("15_water")
 			break
 	eye.queue_free()
+	var look := Camera3D.new()
+	m.add_child(look)
+	for u: Dictionary in m.combat.units.duplicate():
+		if u["kind"] == "boss" and u.get("model", "") in ["turret", "drill", "resonator", "hex"]:
+			var b := u["n"] as Node3D
+			look.global_position = b.position + Vector3(6, 4.5, 11)
+			look.look_at(b.position + Vector3.UP * 2.8)
+			look.current = true
+			await _frames(30)
+			await _shot("16_" + str(u["model"]))
+	look.queue_free()
 	var tr: Node = m.find_child("Training", true, false)
 	if tr != null:
 		var cam := Camera3D.new()
