@@ -44,6 +44,7 @@ var test_in := Vector2.ZERO
 var t_t := 0.0
 var step := 0
 var mdl_yaw := 0.0
+var _wake := 0.0
 var _mech_up := Vector3.UP
 var anim: AnimationPlayer
 var danim: AnimationPlayer
@@ -419,6 +420,7 @@ func _press(k: String) -> void:
 			add_child(moods)
 		_say(moods.next(get_node("DayCycle") as DayCycle))
 	elif k == "fire" and combat != null:
+		(mech as MechRig).strike()
 		combat.fire(pl.global_position, _face())
 	elif k == "wpn" and combat != null:
 		_say(combat.arsenal.cycle())
@@ -434,6 +436,7 @@ func _press(k: String) -> void:
 	elif k == "map" and mapui != null:
 		mapui.toggle()
 	elif k == "slash" and combat != null:
+		(mech as MechRig).strike()
 		combat.slash(pl.global_position, _face())
 	elif k == "take" and carry != null:
 		_say(carry.toggle(pl.global_position, _face()))
@@ -785,6 +788,10 @@ func _physics_process(dt: float) -> void:
 	if pl.is_on_floor():
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
 	(mech as MechRig).animate(Vector2(pl.velocity.x, pl.velocity.z).length(), climbing, pl.is_on_floor(), dt)
+	_wake -= dt # دوائر الماء خلف الآلة
+	if _wake <= 0.0 and pl.global_position.y < BiomeWorld.WL + 0.7 and Vector2(pl.velocity.x, pl.velocity.z).length() > 1.0:
+		_wake = 0.28
+		React.ring(self, Vector3(pl.global_position.x, BiomeWorld.WL + 0.04, pl.global_position.z), 1.8, Color(0.85, 0.95, 1.0, 0.55), 0.8)
 	if climbing:
 		_mech_up = Vector3.UP
 		mech.basis = Basis(Vector3.UP, mdl_yaw) * Basis.from_scale(mech_sc)

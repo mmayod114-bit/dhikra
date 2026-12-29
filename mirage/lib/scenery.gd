@@ -38,30 +38,77 @@ static func stream(host: Node3D, c: Vector2) -> void:
 	mi.material_override = water_material()
 	host.add_child(mi)
 
+## ماء بعمق حقيقي: امتصاص اللون مع العمق، انكسار القاع، رغوة الشاطئ، تموجات خرائط عادية، بريق الشمس
+static var _water_mat: ShaderMaterial
+
 static func water_material() -> ShaderMaterial:
+	if _water_mat != null:
+		return _water_mat
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
-render_mode blend_mix, cull_disabled, specular_schlick_ggx;
+render_mode blend_mix, cull_disabled, specular_schlick_ggx, depth_draw_opaque;
+uniform sampler2D n1 : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D foam_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-vec2 wave(vec2 p, vec2 d, float f, float s) { return d * f * cos(dot(p, d) * f + TIME * s); }
 void fragment() {
-	vec2 q = wp.xz + vec2(sin(wp.z * 0.23 + TIME * 0.4) + sin(wp.x * 0.11), cos(wp.x * 0.19 - TIME * 0.3) + cos(wp.z * 0.07)) * 1.7;
-	float far = 1.0 - smoothstep(35.0, 160.0, length(VERTEX));
-	vec2 g = (wave(q, vec2(0.8, 0.6), 0.9, 1.3) * 0.03 + wave(q, vec2(-0.5, 0.87), 1.7, 1.9) * 0.02 + wave(q, vec2(0.2, -0.98), 3.3, 2.7) * 0.012) * far;
-	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+	vec2 q = wp.xz;
+	float far = 1.0 - smoothstep(40.0, 220.0, length(VERTEX));
+	vec3 a = texture(n1, q * 0.085 + TIME * vec2(0.022, 0.013)).rgb * 2.0 - 1.0;
+	vec3 b = texture(n1, q.yx * 0.23 - TIME * vec2(0.031, -0.019)).rgb * 2.0 - 1.0;
+	vec3 c = texture(n1, q * 0.017 + TIME * vec2(-0.006, 0.008)).rgb * 2.0 - 1.0;
+	vec2 g = (a.xy * 0.35 + b.xy * 0.22 + c.xy * 0.45) * mix(0.25, 1.0, far);
+	vec3 n = normalize(vec3(g.x, 1.0, g.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	ALBEDO = mix(vec3(0.015, 0.11, 0.13), vec3(0.25, 0.45, 0.52), fr);
-	ROUGHNESS = 0.05;
-	METALLIC = 0.15;
-	ALPHA = mix(0.78, 0.96, fr);
+
+	float raw = texture(depth_tex, SCREEN_UV).r;
+	vec4 v = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, raw) * 2.0 - 1.0, 1.0);
+	float depth = max(0.0, VERTEX.z - v.z / v.w); // سمك الماء على خط النظر
+	vec2 off = g * 0.035 * clamp(depth, 0.0, 1.0);
+	vec3 bed = textureLod(screen_tex, SCREEN_UV + off, 0.0).rgb;
+	vec3 through = bed * exp(-depth * vec3(0.75, 0.28, 0.2));
+	vec3 body = mix(vec3(0.05, 0.3, 0.28), vec3(0.008, 0.07, 0.11), smoothstep(0.5, 5.0, depth));
+	vec3 water = mix(through, body, 1.0 - exp(-depth * 0.55));
+
+	float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	vec3 r = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, n);
+	vec3 sky = mix(vec3(0.78, 0.72, 0.6), vec3(0.3, 0.5, 0.78), clamp(r.y * 2.0, 0.0, 1.0));
+
+	float fn = texture(foam_tex, q * 0.19 + TIME * vec2(0.02, -0.015)).r * texture(foam_tex, q * 0.31 - TIME * 0.018).r;
+	float bands = smoothstep(0.55, 0.9, sin(depth * 14.0 - TIME * 2.2) * 0.5 + 0.5) * (1.0 - smoothstep(0.1, 0.9, depth));
+	float foam = clamp((1.0 - smoothstep(0.0, 0.28, depth)) + bands, 0.0, 1.0) * smoothstep(0.1, 0.38, fn + 0.08);
+
+	ALBEDO = mix(vec3(0.0), vec3(0.9, 0.93, 0.9), foam);
+	EMISSION = mix(water, sky, fr) * (1.0 - foam);
+	ROUGHNESS = mix(0.06, 0.9, foam);
+	SPECULAR = 0.8;
+	ALPHA = smoothstep(0.0, 0.06, depth);
 }
 """
-	var m := ShaderMaterial.new()
-	m.shader = sh
-	return m
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.02
+	noise.fractal_octaves = 4
+	var waves := NoiseTexture2D.new()
+	waves.seamless = true
+	waves.as_normal_map = true
+	waves.bump_strength = 6.0
+	waves.generate_mipmaps = true
+	waves.noise = noise
+	var cells := FastNoiseLite.new()
+	cells.noise_type = FastNoiseLite.TYPE_CELLULAR
+	cells.frequency = 0.06
+	var foam := NoiseTexture2D.new()
+	foam.seamless = true
+	foam.noise = cells
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = sh
+	_water_mat.set_shader_parameter("n1", waves)
+	_water_mat.set_shader_parameter("foam_tex", foam)
+	return _water_mat
 
 static func lamps(host: Node3D, center: Vector2, num := 8, radius := 17.0) -> int:
 	var metal := StandardMaterial3D.new()

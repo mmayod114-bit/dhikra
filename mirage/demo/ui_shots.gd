@@ -79,6 +79,28 @@ func _run() -> void:
 		await _shot("12_clue")
 		st._talk.visible = false
 		cam2.queue_free()
+	var me: Node3D = m.pl
+	var eye := Camera3D.new()
+	m.add_child(eye)
+	eye.current = true
+	eye.fov = 50.0
+	for side: float in [1.0, -1.0]:
+		eye.look_at_from_position(me.global_position + me.global_basis * Vector3(1.4 * side, 1.2, 3.0 * side), me.global_position + Vector3.UP * 0.9)
+		await _frames(10)
+		await _shot("13_hero%d" % int(side + 1))
+	(m.mech as MechRig).strike()
+	await _frames(3)
+	await _shot("14_strike")
+	for i in 3000: # أقرب ماء
+		var p := Vector2(me.global_position.x, me.global_position.z) + Vector2.from_angle(i * 2.4) * (i * 0.15)
+		if BiomeWorld.h_at(p.x, p.y) < BiomeWorld.WL - 0.8:
+			var to := Vector3(p.x, BiomeWorld.WL, p.y)
+			var back := (Vector3(me.global_position.x, to.y, me.global_position.z) - to).normalized()
+			eye.look_at_from_position(to + back * 14.0 + Vector3.UP * 4.0, to)
+			await _frames(12)
+			await _shot("15_water")
+			break
+	eye.queue_free()
 	var tr: Node = m.find_child("Training", true, false)
 	if tr != null:
 		var cam := Camera3D.new()
