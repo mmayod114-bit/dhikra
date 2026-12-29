@@ -18,6 +18,10 @@ const BADGES := {1: "شريط الخبرة", 2: "كشّاف الأزقة", 3: "�
 	13: "أمين الديار", 14: "خفة الالتقاط", 15: "ختم المخطوط الثالث", 16: "تقدير المسافة", 17: "العبور الصامت", 18: "صاحب الكلمة",
 	19: "التبديل التلقائي", 20: "ختم المخطوط الرابع", 21: "صمود الأزمات", 22: "أقواس النهر", 23: "حارس الأحياء", 24: "المخزون الاحتياطي",
 	25: "ختم المخطوط الخامس", 26: "جلاء الضباب", 27: "سيد الظلال", 28: "الإنذار المبكر", 29: "الموازنة", 30: "ختم المخطوط الكامل"}
+const KEYS := ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks", "found", "cases", "intro_seen", "wallet", "flags"]
+# العملات: DRH هي coins، والمؤازرة المحلية هي trust لكل قطاع، وXP_PATH هي الخبرة (لا تُصرف)
+const MONEY := {"DRH": "دراهم", "SCH_SEAL": "ختم علمي", "PROOF_DOC": "وثيقة شهادة", "HEX_VALVE": "صمام",
+	"AID_SUPPLY": "إمداد", "SHADOW_THREAD": "خيط أسود"}
 const GAIN := {"walker": [40, 25], "drone": [25, 15], "boss": [500, 300], "clue": [250, 90]} # خبرة، عملة
 
 static var inst: Progress
@@ -34,6 +38,8 @@ var picks: Array = [] # الاختيار التكتيكي لكل مستوى
 var found: Array = [] # أدلة القضايا "c.k"
 var cases := {} # قضية -> الخيار
 var intro_seen := false
+var wallet := {"SCH_SEAL": 0, "PROOF_DOC": 0, "HEX_VALVE": 0, "AID_SUPPLY": 0, "SHADOW_THREAD": 0}
+var flags := {}
 var _cards: Array = [] # إشعارات [عنوان، نص]
 var _card_t := 0.0
 var _box: Control
@@ -47,7 +53,7 @@ func _ready() -> void:
 	layer = 30 # تحت الخريطة كي لا تزاحمها الإشعارات
 	var c := ConfigFile.new()
 	if c.load(SAVE) == OK:
-		for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks", "found", "cases", "intro_seen"]:
+		for k: String in KEYS:
 			set(k, c.get_value("p", k, get(k)))
 	_box = Control.new()
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -57,7 +63,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks", "found", "cases", "intro_seen"]:
+	for k: String in KEYS:
 		c.set_value("p", k, get(k))
 	c.save(SAVE)
 
@@ -106,7 +112,45 @@ func pick(id: String) -> void:
 func trust_of(i: int) -> int:
 	return trust[i]
 
+func have(cur: String) -> int:
+	return coins if cur == "DRH" else int(wallet.get(cur, 0))
+
+func earn(cur: String, n := 1) -> void:
+	if cur == "DRH":
+		coins += n
+	else:
+		wallet[cur] = have(cur) + n
+	toast("+%d %s" % [n, MONEY[cur]], "رصيدك %d" % have(cur))
+	save()
+
+func can(cost: Dictionary) -> bool:
+	return cost.keys().all(func(k): return have(k) >= int(cost[k]))
+
+func pay(cost: Dictionary) -> bool:
+	if not can(cost):
+		return false
+	for k: String in cost:
+		if k == "DRH":
+			coins -= int(cost[k])
+		else:
+			wallet[k] = have(k) - int(cost[k])
+	save()
+	return true
+
+static func cost_text(cost: Dictionary) -> String:
+	return " + ".join(cost.keys().map(func(k): return "%d %s" % [cost[k], MONEY[k]]))
+
+## تراكم خيوط الاستخبارات بلا وثائق يثير شك الحلفاء
+func suspect() -> bool:
+	return have("SHADOW_THREAD") > have("PROOF_DOC") + 2
+
+func wallet_line() -> String:
+	return "  •  ".join(MONEY.keys().map(func(k): return "%s %d" % [MONEY[k], have(k)]))
+
 func trust_add(i: int, v: int) -> void:
+	if v > 0 and suspect() and Factions.LIST[i]["good"]:
+		v = v / 2
+		toast("شك الحلفاء", "وازن الخيوط السوداء بوثائق")
 	trust[i] = clampi(int(trust[i]) + v, 0, 100)
 	save()
 
@@ -116,6 +160,7 @@ func found_clue(c: int, k: int) -> bool:
 func add_clue(c: int, k: int) -> void:
 	found.append("%d.%d" % [c, k])
 	event("clue")
+	earn("PROOF_DOC")
 
 func toast(title: String, text: String) -> void:
 	if _cards.size() < 4 and not _cards.any(func(c): return c[0] == title):

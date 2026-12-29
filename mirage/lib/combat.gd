@@ -18,6 +18,7 @@ var cine: Cine
 var tactics: Tactics
 var _hex_done := false
 var moves: BossMoves
+var _region := -1
 ## حرّاس القطاعات: بقية الأنماط العشرة
 const GUARDS := [
 	{"boss": "حفّارة الصدع العميق", "model": "drill", "at": Vector2(-330, -60), "hp": 450},
@@ -61,6 +62,8 @@ func setup(h: Node, c: Vector2) -> void:
 	moves = BossMoves.new()
 	moves.combat = self
 	add_child(moves)
+	add_child(Radio.new())
+	Radio.say("captain", "M9 على الخط. أراك عبر مستشعراتك. تحرك بهدوء.")
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -245,6 +248,10 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 	tactics.downed(u, quiet)
 	if Progress.inst != null:
 		Progress.inst.event(u["kind"])
+		if u["kind"] == "walker" and Progress.inst.kills % 4 == 0:
+			Progress.inst.earn("HEX_VALVE")
+		elif u["kind"] == "drone" and Progress.inst.kills % 5 == 0:
+			Progress.inst.earn("SHADOW_THREAD")
 	var n := u["n"] as Node3D
 	React.hit(self, n.position + Vector3.UP, Color(1.0, 0.55, 0.15), true)
 	_break_apart(n.position + Vector3.UP, 16 if u["kind"] == "boss" else 6, n.scale.x)
@@ -252,6 +259,9 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 	if u["kind"] == "boss":
 		arena.end()
 		moves.clear()
+		if Progress.inst != null:
+			Progress.inst.earn("HEX_VALVE" if u.get("guard", false) else "SCH_SEAL")
+		Radio.say("salem", "انتهى أمرها. قطعها وصلتني، مر على الورشة.", "down", 5.0)
 		var got := arsenal.unlock(BASES.find(u["base"]))
 		if got != "" and Progress.inst != null:
 			Progress.inst.toast("غنيمة جديدة", got)
@@ -292,6 +302,8 @@ func tick(dt: float, me: Vector3) -> void:
 	var band: Dictionary = Factions.LIST[here]
 	alert.gain = pow(0.92, _perk("shadow")) * float(band["gain"])
 	alert.extra = band["reach"]
+	if Progress.inst != null and Progress.inst.flags.get("chapter", "") == "grand_statement_broadcast":
+		alert.gain *= 0.85 # البيان الجامع أضعف أثر الشائعات
 	arsenal.cooling = 1.0 + 0.1 * _perk("cool")
 	tactics.scan_cool -= dt
 	var ray := PhysicsRayQueryParameters3D.create(me + Vector3.UP * 1.5, me + Vector3.UP * 12.0, 1)
@@ -307,6 +319,7 @@ func tick(dt: float, me: Vector3) -> void:
 			continue
 		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0:
 			arena.begin(u)
+			Radio.say("tariq", "%s أمامك، حرارتها ترتفع. راقب الإنذار الأرضي." % u["base"]["boss"])
 			host._say("ساحة " + str(u["base"]["boss"]))
 		var engaged: bool = alert.found or (boss and not arena.active.is_empty())
 		# يبحث عند آخر موضع رُصدت فيه
@@ -353,6 +366,18 @@ func tick(dt: float, me: Vector3) -> void:
 			shots.erase(s)
 			m.queue_free()
 	arena.tick(dt, me)
+	# قرب المفاعل أثناء القتال تنقطع الإشارة
+	if not arena.active.is_empty() and arena.active.get("model", "") == "hex":
+		Radio.say("auto", "[إشارة متقطعة — اعتمد على شاشات الحرارة]", "jam", 40.0)
+	else:
+		if hp < 35.0:
+			Radio.say("salem", "دروعك على وشك الانهيار. ابتعد ودعها تترمم.", "low")
+		if alert.level >= 2:
+			Radio.say("mansour", "الحصار يضيق. اقطع خط الرؤية أو حوّل إلى الدفع الرباعي.", "alarm", 45.0)
+		if here != _region:
+			if _region >= 0:
+				Radio.say("karim", "دخلت قطاع %s. ممر %s." % [Progress.REGIONS[here]["name"], Factions.LIST[here]["name"]], "r%d" % here, 90.0)
+			_region = here
 	moves.tick(dt, me)
 	var slam := arena.slam_damage(me)
 	if slam > 0.0:

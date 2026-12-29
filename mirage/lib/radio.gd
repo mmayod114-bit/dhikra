@@ -1,112 +1,84 @@
-extends RefCounted
 class_name Radio
-# راديو السكان: كل ساكن يتحدث بجهازه؛ المتكلم يظهر فوق رأسه نص مع وهج، والصوت مكاني من موضعه عبر ناقل «Radio» (مرشحات راديو).
-# المواضيع لكل مكان مختلفة، وتدور بحقيبة عشوائية لتجنّب التكرار.
+extends CanvasLayer
+## الراديو: المتحدث رجل في غرفة التحكم، والآلة مجرد جهازه. يظهر الاسم ورمز الوحدة معًا،
+## تسبقه نقرة معدنية، وتتشوش الإشارة قرب المفاعل. آلة اللاعب M9 لا تتكلم أبدًا.
 
-static var _data: Dictionary = {}
-static var _bags: Dictionary = {}
-static var _recent: Array = []
-static var _bus_ready := false
-static var last_t := -100.0
-const ROLES := ["عامل نقل", "ميكانيكي", "حارس", "بائع", "عابر", "مراقب", "ساعي", "حرفي"]
+const WHO := {"captain": ["النقيب", "M9", Color(1.0, 0.82, 0.4)], "salem": ["سالم", "WRK-02", Color(0.55, 0.9, 0.7)],
+	"karim": ["كريم", "TRN-07", Color(0.95, 0.65, 0.35)], "tariq": ["طارق", "TWR-04", Color(0.5, 0.8, 1.0)],
+	"mansour": ["منصور", "GRD-01", Color(0.95, 0.5, 0.45)], "auto": ["", "SYS-11", Color(0.7, 0.75, 0.8)]}
 
-static func data() -> Dictionary:
-	if _data.is_empty():
-		var p := "res://data/radio_lines.json"
-		if FileAccess.file_exists(p):
-			var j = JSON.parse_string(FileAccess.get_file_as_string(p))
-			if j is Dictionary:
-				_data = j
-	return _data
+static var inst: Radio
 
-static func setup_bus() -> void:
-	if _bus_ready:
+var _q: Array = [] # [متحدث، سطر]
+var _t := 0.0
+var _said := {} # مفتاح -> وقت آخر إرسال
+var _box: Control
+var _click: AudioStreamPlayer
+
+func _ready() -> void:
+	inst = self
+	layer = 29
+	_box = Control.new()
+	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.draw.connect(_paint)
+	add_child(_box)
+	_click = AudioStreamPlayer.new()
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_8_BITS
+	wav.mix_rate = 22050
+	var data := PackedByteArray()
+	var rng := RandomNumberGenerator.new()
+	for i in 1400: # نقرتان من ضجيج متلاشٍ
+		var env := exp(-float(i % 700) / 90.0)
+		data.append(int(rng.randf_range(-1.0, 1.0) * env * 90.0) & 255)
+	wav.data = data
+	_click.stream = wav
+	_click.volume_db = -8.0
+	add_child(_click)
+
+## key يمنع تكرار السطر نفسه خلال cooldown ثانية
+static func say(who: String, line: String, key := "", cooldown := 25.0) -> void:
+	if inst != null:
+		inst._push(who, line, key if key != "" else line, cooldown)
+
+func _push(who: String, line: String, key: String, cooldown: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_said.get(key, -999.0)) < cooldown or _q.size() >= 3:
 		return
-	_bus_ready = true
-	if AudioServer.get_bus_index("Radio") >= 0:
+	_said[key] = now
+	_q.append([who, line])
+	if _q.size() == 1:
+		_start()
+
+func _start() -> void:
+	_t = 0.0
+	_click.play()
+
+func _process(dt: float) -> void:
+	if _q.is_empty():
 		return
-	AudioServer.add_bus()
-	var i := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(i, "Radio")
-	AudioServer.set_bus_send(i, "Master")
-	var hp := AudioEffectHighPassFilter.new()
-	hp.cutoff_hz = 420.0
-	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 3400.0
-	var ds := AudioEffectDistortion.new()
-	ds.mode = AudioEffectDistortion.MODE_CLIP
-	ds.drive = 0.18
-	AudioServer.add_bus_effect(i, hp)
-	AudioServer.add_bus_effect(i, lp)
-	AudioServer.add_bus_effect(i, ds)
+	_t += dt
+	if _t > 4.5:
+		_q.pop_front()
+		if not _q.is_empty():
+			_start()
+	_box.queue_redraw()
 
-# يختار (نص، مسار صوت) من مكان، بلا تكرار قريب. الفهرس العام للصوت يتبع ترتيب الجمل في JSON
-static func pick(place: String) -> Array:
-	var d := data()
-	if not d.has(place):
-		place = "city"
-	if not d.has(place):
-		return []
-	var topics: Dictionary = d[place]
-	var flat: Array = []
-	var idx := 0
-	for tp in topics:
-		for ln in topics[tp]:
-			idx += 1
-			flat.append([ln, "res://audio/radio/%s_%d.mp3" % [place, idx], tp])
-	var bag: Array = _bags.get(place, [])
-	if bag.is_empty():
-		bag = range(flat.size())
-		bag.shuffle()
-	var tries := 0
-	var k: int = bag.pop_back()
-	while _recent.has(flat[k][0]) and bag.size() > 0 and tries < 6:
-		bag.push_front(k)
-		k = bag.pop_back()
-		tries += 1
-	_bags[place] = bag
-	_recent.append(flat[k][0])
-	if _recent.size() > 40:
-		_recent.pop_front()
-	return flat[k]
-
-# يجعل holder (Node3D) يتكلم: نص فوق رأسه + صوت راديو مكاني
-static func speak(holder: Node3D, place: String) -> float:
-	setup_bus()
-	var p := pick(place)
-	if p.is_empty():
-		return 0.0
-	var role: String = ROLES[abs(hash(str(holder.get_instance_id()))) % ROLES.size()]
-	var lb := Label3D.new()
-	lb.text = "📻 %s\n«%s»" % [role, p[0]]
-	lb.font_size = 44
-	lb.pixel_size = 0.0075
-	lb.width = 900.0
-	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.no_depth_test = true
-	lb.modulate = Color(0.75, 1.0, 0.8)
-	lb.outline_size = 12
-	lb.position = Vector3(0, 2.6, 0)
-	holder.add_child(lb)
-	var dur := clampf(float(String(p[0]).length()) * 0.085 + 1.5, 3.0, 9.0)
-	var path: String = p[1]
-	if not ResourceLoader.exists(path):
-		path = path.replace(".mp3", ".wav")
-	if ResourceLoader.exists(path):
-		var ap := AudioStreamPlayer3D.new()
-		ap.bus = "Radio"
-		ap.stream = load(path)
-		ap.unit_size = 9.0
-		ap.max_distance = 38.0
-		ap.volume_db = 2.0
-		holder.add_child(ap)
-		ap.play()
-		var len_s := ap.stream.get_length()
-		if len_s > 0.5:
-			dur = len_s + 0.8
-		ap.finished.connect(ap.queue_free)
-	var t := lb.create_tween()
-	t.tween_interval(dur)
-	t.tween_callback(lb.queue_free)
-	return dur
+func _paint() -> void:
+	if _q.is_empty():
+		return
+	var f: Font = load("res://font.ttf")
+	var who: Array = WHO[_q[0][0]]
+	var a := clampf(minf(_t * 5.0, (4.5 - _t) * 4.0), 0.0, 1.0)
+	var w := minf(620.0, _box.size.x - 40.0)
+	var r := Rect2(_box.size.x * 0.5 - w * 0.5, _box.size.y - 196.0, w, 66)
+	Hud.panel(_box, r, 0.92 * a)
+	var col: Color = who[2]
+	var head := ("AUTO // %s" % who[1]) if who[0] == "" else ("TX // %s   |   UNIT: %s" % [who[0], who[1]])
+	Hud.text(_box, f, r.position + Vector2(12, 24), head, w - 24, 14, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER)
+	var shown := str(_q[0][1]).substr(0, int(_t * 45.0))
+	Hud.text(_box, f, r.position + Vector2(12, 52), shown, w - 24, 17, Color(1, 0.96, 0.88, a), HORIZONTAL_ALIGNMENT_CENTER)
+	for i in 9: # مؤشر الإشارة
+		var h := 3.0 + 9.0 * absf(sin(_t * 11.0 + i * 1.7))
+		_box.draw_rect(Rect2(r.position.x + 14 + i * 5, r.position.y + 22 - h, 3, h), Color(col, a))

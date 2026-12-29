@@ -346,6 +346,7 @@ func _leave(clean: bool) -> void:
 		progress.add(int(40 * progress.xp_mult()), 10)
 		progress.trust_add(region(), 3)
 		progress.toast("هروب نظيف", "أفلتَّ من المطاردة")
+		progress.earn("AID_SUPPLY")
 
 func act() -> void:
 	var alert: Alert = main.combat.alert
@@ -389,6 +390,20 @@ func _say_courier(node: String) -> void:
 		else:
 			text = "المرسال: تروسي صدئة، وذاكرتي قصيرة مع الغرباء."
 			opts = [["أحتاج معلومة (60 عملة)", "buy"], ["أين أختبئ؟", "hide"], ["أمضي", ""]]
+		if lv < 3: # في أعلى الخطر يُغلق الشراء الميداني
+			opts.insert(opts.size() - 1, ["إمداد (40 دراهم)", "aid"])
+		if progress.cases.size() == 3 and not progress.flags.has("chapter") and lv < 2:
+			opts.insert(0, ["نداء المدينة القديمة", "call"])
+	elif node == "aid":
+		if progress.pay({"DRH": 40}):
+			progress.earn("AID_SUPPLY")
+			text = "المرسال: صندوق ماء ودواء. وصّله حيث يلزم."
+		else:
+			text = "المرسال: خزانتك لا تكفي."
+		opts = [["حسنًا", ""]]
+	elif node == "call":
+		_chapter(0)
+		return
 	elif node == "hide":
 		text = "المرسال: المخزن أطول المخابئ صبرًا على التفتيش، ثم القارب، ثم العربة. القش للحظة عابرة."
 		opts = [["فهمت", ""]]
@@ -410,6 +425,58 @@ func _say_courier(node: String) -> void:
 	for o: Array in opts:
 		out.append([o[0], Callable() if o[1] == "" else func(): _say_courier(o[1])])
 	dialog(text, out)
+
+# ——— الفصل الانتقالي «نداء المدينة القديمة»: المفاتيح، الخلية النائمة، السور، الذروة ———
+func _chapter(step: int) -> void:
+	var p := progress
+	var leave := ["لاحقًا", Callable()]
+	if step == 0:
+		var trusted := 0
+		for i in Progress.REGIONS.size():
+			trusted += 1 if p.trust_of(i) >= 10 else 0
+		var keys := {"PROOF_DOC": 3, "HEX_VALVE": 2}
+		if not p.can(keys) or trusted < 2:
+			dialog("مفاتيح العبور: %s، وثقة 10 في قطاعين (%d/2)." % [Progress.cost_text(keys), trusted], [leave])
+			return
+		dialog("مفاتيح العبور جاهزة. تسليمها يُصدر «البيان الجامع».", [["سلّم المفاتيح", func():
+			if p.pay(keys):
+				_chapter(1)], leave])
+	elif step == 1:
+		var check := {"SHADOW_THREAD": 1, "SCH_SEAL": 1}
+		var opts: Array = []
+		if p.can(check):
+			opts.append(["طابق التوقيع بهدوء (%s)" % Progress.cost_text(check), func():
+				p.pay(check)
+				_chapter(2)])
+		opts.append(["واجه المشتبه علنًا (تنخفض الثقة)", func():
+			p.trust_add(5, -10)
+			_chapter(2)])
+		dialog("رسالة مشفرة: عميل مزدوج يحمل نسخة محرّفة من البيان.", opts)
+	elif step == 2:
+		var opts: Array = [["تسلل مع دخان التفريغ", func(): _chapter(3)]]
+		if p.can({"AID_SUPPLY": 1}):
+			opts.append(["هدّئ العمال ليفتحوا باب الصيانة (1 إمداد)", func():
+				p.pay({"AID_SUPPLY": 1})
+				_chapter(3)])
+		opts.append(["اقتحم القواطع (استنفار)", func():
+			main.combat.alert.expose()
+			main.combat.alert.level = 3
+			_chapter(3)])
+		dialog("السور الحراري للمجمّع السداسي: من أين تدخل؟", opts)
+	else:
+		var end := func(flag: String):
+			p.flags["chapter"] = flag
+			p.save()
+			if flag == "workers_evacuated":
+				p.earn("AID_SUPPLY", 2)
+				p.earn("HEX_VALVE")
+			elif flag == "hub_supply_crippled":
+				p.trust_add(0, -10)
+			p.toast("اكتمل الفصل", "التالي: ساعة الصفر")
+			Radio.say("captain", "سُجّل قرارك. استعد لساعة الصفر.")
+		dialog("قبل ساعة الصفر:", [["أعلن الحقيقة وثبّت سجل الختم", func(): end.call("grand_statement_broadcast")],
+			["فرّغ الضغط وأخرج العمال بصمت", func(): end.call("workers_evacuated")],
+			["عطّل إمداد المحور (مجازفة)", func(): end.call("hub_supply_crippled")]])
 
 func _input(ev: InputEvent) -> void:
 	if _act == "" or _talk.visible or (main.mapui != null and main.mapui.open):

@@ -73,14 +73,26 @@ func use() -> void:
 		return
 	var opts: Array = []
 	for i in 3:
-		opts.append([Factions.CHOICES[i][0], func(): _decide(c, i)])
+		var cost: Dictionary = Factions.COSTS[c][i]
+		var tag: String = "" if cost.is_empty() else "  (%s)" % Progress.cost_text(cost)
+		opts.append([Factions.CHOICES[i][0] + tag, func(): _decide(c, i)])
 	stealth.dialog(str(data["witnesses"]), opts)
 
 func _decide(c: int, i: int) -> void:
 	var progress := stealth.progress
 	var ch: Array = Factions.CHOICES[i]
 	var good: int = Factions.CASES[c]["good"]
+	if not progress.pay(Factions.COSTS[c][i]):
+		stealth.dialog("لا يكفي: " + Progress.cost_text(Factions.COSTS[c][i]), [["أمضي", Callable()]])
+		return
 	progress.cases[str(c)] = i
+	match i:
+		0:
+			progress.earn("SCH_SEAL")
+		1:
+			progress.earn("AID_SUPPLY")
+		_:
+			progress.earn("SHADOW_THREAD")
 	progress.trust_add(good, ch[1])
 	progress.add(ch[3], 120)
 	var alert: Alert = stealth.main.combat.alert
@@ -90,3 +102,4 @@ func _decide(c: int, i: int) -> void:
 	progress.toast("بُرّئت " + str(Factions.LIST[good]["name"]), "ثقة قطاعها +%d" % ch[1])
 	if progress.cases.size() == 3:
 		progress.toast("ختم تبريد رقم 6", "انفتحت عقدته في لوحة التحقيق")
+		Radio.say("captain", "ثلاثة مسارات والختم واحد. عُد إلى المرسال: نداء المدينة القديمة بدأ.")

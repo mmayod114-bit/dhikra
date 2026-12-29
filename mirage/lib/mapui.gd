@@ -168,6 +168,7 @@ func _fill() -> void:
 	for c in _side.get_children():
 		c.queue_free()
 	_label("الخبرة %d/%d — المستوى %d — %d عملة" % [progress.xp, Progress.need(progress.level), progress.level, progress.coins], 15, Color.WHITE)
+	_label(progress.wallet_line(), 13, Color(1.0, 0.85, 0.5))
 	if tab == 3:
 		_label("الربط المساعد", 22)
 		var u := _field("https://...", link.url, false)
