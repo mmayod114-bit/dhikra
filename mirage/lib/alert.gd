@@ -3,6 +3,7 @@ extends CanvasLayer
 ## الترصّد: قوس شك يتحرك نحو مصدره، ثم اكتشاف، وثلاث درجات خطر تغيّر سلوك العدو. «دخان» يعيد الخفاء.
 
 var sus := 0.0 # 0..1
+var gain := 1.0 # ميزة الظل تخفضه
 var last := Vector3.INF # آخر موضع رُصد
 var cover := false
 var found := false
@@ -44,7 +45,7 @@ func tick(dt: float, me: Vector3, speed: float, units: Array, view_yaw: float) -
 	if seen:
 		_quiet = 0.0
 		last = me
-		sus = minf(1.0, sus + dt * (0.45 if cover else 1.0) * clampf(1.3 - near / 30.0, 0.25, 1.2) * (0.5 if speed < 3.0 else 1.0))
+		sus = minf(1.0, sus + dt * gain * (0.45 if cover else 1.0) * clampf(1.3 - near / 30.0, 0.25, 1.2) * (0.5 if speed < 3.0 else 1.0))
 		if sus >= 1.0 and not found:
 			found = true
 			level = mini(3, level + 1)

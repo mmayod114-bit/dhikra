@@ -147,6 +147,8 @@ func fire(from: Vector3, fwd: Vector3) -> void:
 	var id := arsenal.ranged
 	var w: Dictionary = Arsenal.ALL[id]
 	if _cool > 0.0 or not arsenal.ready_for(id):
+		if _cool <= 0.0 and Progress.inst != null: # «نفاد الذخيرة» عندنا: امتلاء الحرارة
+			Progress.inst.toast("السلاح محموم", "انتظر التبريد أو بدّل السلاح")
 		return
 	arsenal.spend(id)
 	_cool = w["cool"]
@@ -164,6 +166,8 @@ func slash(from: Vector3, fwd: Vector3) -> void:
 	var id := arsenal.melee
 	var w: Dictionary = Arsenal.ALL[id]
 	if _cool > 0.0 or not arsenal.ready_for(id):
+		if _cool <= 0.0 and Progress.inst != null: # «نفاد الذخيرة» عندنا: امتلاء الحرارة
+			Progress.inst.toast("السلاح محموم", "انتظر التبريد أو بدّل السلاح")
 		return
 	arsenal.spend(id)
 	_cool = w["cool"]
@@ -201,7 +205,11 @@ func finish(u: Dictionary, quiet: bool) -> void:
 	u["hp"] = 0.0
 	_destroy(u, quiet)
 
+func _perk(id: String) -> int:
+	return Progress.inst.perk(id) if Progress.inst != null else 0
+
 func _damage(u: Dictionary, dmg: float) -> void:
+	dmg *= 1.0 + 0.07 * _perk("power")
 	var b := BASES.find(u["base"])
 	u["hp"] -= dmg * (1.5 if u["kind"] == "boss" and board.known(b) else 1.0)
 	alert.expose()
@@ -222,6 +230,8 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 	if u["kind"] == "boss":
 		arena.end()
 		var got := arsenal.unlock(BASES.find(u["base"]))
+		if got != "" and Progress.inst != null:
+			Progress.inst.toast("غنيمة جديدة", got)
 		host._say("سقط " + str(u["base"]["boss"]) + ("" if got == "" else " — غنمت: " + got))
 
 # حطام بفيزياء حقيقية (Jolt) يتدحرج ثم يختفي
@@ -249,12 +259,14 @@ func tick(dt: float, me: Vector3) -> void:
 	_cool -= dt
 	_calm += dt
 	if _calm > 6.0:
-		hp = minf(100.0, hp + 6.0 * dt)
+		hp = minf(100.0, hp + 6.0 * (1.0 + 0.2 * _perk("mend")) * dt)
 	var target := ""
 	cine.health(hp)
 	if not _hex_done and not units.any(func(u): return u["kind"] == "boss"):
 		_summon()
 	board.tick(dt, me)
+	alert.gain = pow(0.92, _perk("shadow"))
+	arsenal.cooling = 1.0 + 0.1 * _perk("cool")
 	tactics.scan_cool -= dt
 	var ray := PhysicsRayQueryParameters3D.create(me + Vector3.UP * 1.5, me + Vector3.UP * 12.0, 1)
 	alert.cover = not host.pl.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

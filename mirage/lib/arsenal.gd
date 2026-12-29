@@ -23,6 +23,7 @@ var melee := "sword"
 var ranged := "launcher"
 var heat := 0.0 # 0..100
 var combo := 0
+var cooling := 1.0
 var _combo_t := 0.0
 var _model: Node3D
 var _shield: Node3D
@@ -83,7 +84,7 @@ func guard() -> void:
 		guard_age = 0.0
 
 func follow(dt: float, at: Vector3, fwd: Vector3) -> void:
-	heat = maxf(0.0, heat - 14.0 * dt)
+	heat = maxf(0.0, heat - 14.0 * cooling * dt)
 	_combo_t -= dt
 	guard_t -= dt
 	guard_age += dt

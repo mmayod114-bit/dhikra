@@ -28,6 +28,10 @@ var coins := 100
 var kills := 0
 var clues := 0
 var open_regions: Array = [0]
+var trust := [20, 0, 0, 0, 0, 0] # ثقة المنطقة 0..100
+var picks: Array = [] # الاختيار التكتيكي لكل مستوى
+var _cards: Array = [] # إشعارات [عنوان، نص]
+var _card_t := 0.0
 var _box: Control
 var _xp_show := 0
 var _xp_t := 0.0
@@ -39,7 +43,7 @@ func _ready() -> void:
 	layer = 30 # تحت الخريطة كي لا تزاحمها الإشعارات
 	var c := ConfigFile.new()
 	if c.load(SAVE) == OK:
-		for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions"]:
+		for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks"]:
 			set(k, c.get_value("p", k, get(k)))
 	_box = Control.new()
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -49,7 +53,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions"]:
+	for k: String in ["xp", "level", "coins", "kills", "clues", "open_regions", "trust", "picks"]:
 		c.set_value("p", k, get(k))
 	c.save(SAVE)
 
@@ -71,6 +75,41 @@ func add(x: int, money: int) -> void:
 		_banner_t = 4.0
 	save()
 
+# مزايا الاختيار التكتيكي: المعرّف → الوصف
+const PERKS := {"shadow": "الظل: يبطؤ انكشافك 8%", "cool": "التبريد: أسلحتك تبرد أسرع 10%", "power": "البأس: ضرر أعلى 7%",
+	"hide": "المخبأ: صبر أطول على التفتيش 20%", "mend": "الترميم: يتعافى الدرع أسرع 20%", "insight": "البصيرة: خبرة التخفي +15%"}
+
+func perk(id: String) -> int:
+	return picks.count(id)
+
+func xp_mult() -> float:
+	return 1.0 + 0.15 * perk("insight")
+
+func pending() -> int:
+	return level - 1 - picks.size()
+
+## خياران للمستوى التالي المنتظر
+func offer() -> Array:
+	var keys := PERKS.keys()
+	var i := picks.size() * 2
+	return [keys[i % keys.size()], keys[(i + 1 + picks.size() / 3) % keys.size()]]
+
+func pick(id: String) -> void:
+	if pending() > 0:
+		picks.append(id)
+		save()
+
+func trust_of(i: int) -> int:
+	return trust[i]
+
+func trust_add(i: int, v: int) -> void:
+	trust[i] = clampi(int(trust[i]) + v, 0, 100)
+	save()
+
+func toast(title: String, text: String) -> void:
+	if _cards.size() < 4 and not _cards.any(func(c): return c[0] == title):
+		_cards.append([title, text])
+
 func event(kind: String) -> void:
 	if kind == "clue":
 		clues += 1
@@ -78,6 +117,10 @@ func event(kind: String) -> void:
 		kills += 1
 	var g: Array = GAIN.get(kind, GAIN["walker"])
 	add(g[0], g[1])
+
+## ثقة المدينة تخصم من ثمن الفتح حتى 25%
+func price(i: int) -> int:
+	return int(REGIONS[i]["price"] * (1.0 - 0.0025 * trust[0]))
 
 ## ما ينقص لفتح المنطقة؛ فارغ = يمكن شراؤها
 func missing(i: int) -> String:
@@ -88,14 +131,14 @@ func missing(i: int) -> String:
 		return "اجمع %d أدلة (%d/%d)" % [r["clues"], clues, r["clues"]]
 	if level < r["level"]:
 		return "بلوغ المستوى %d" % r["level"]
-	if coins < r["price"]:
-		return "تحتاج %d عملة" % r["price"]
+	if coins < price(i):
+		return "تحتاج %d عملة" % price(i)
 	return ""
 
 func buy(i: int) -> bool:
 	if open_regions.has(i) or missing(i) != "":
 		return false
-	coins -= REGIONS[i]["price"]
+	coins -= price(i)
 	open_regions.append(i)
 	add(150, 0)
 	return true
@@ -110,6 +153,11 @@ static func region_of(p: Vector2) -> int:
 func _process(dt: float) -> void:
 	_xp_t -= dt
 	_banner_t -= dt
+	if not _cards.is_empty():
+		_card_t += dt
+		if _card_t > 3.2:
+			_cards.pop_front()
+			_card_t = 0.0
 	_box.queue_redraw()
 
 func _paint() -> void:
@@ -128,3 +176,10 @@ func _paint() -> void:
 		for k in 26: # غبار ذهبي
 			var t := fmod((4.0 - _banner_t) * 0.6 + k * 0.137, 1.0)
 			_box.draw_circle(Vector2(w * 0.5 + (fmod(k * 0.618, 1.0) - 0.5) * bw, 128 + t * 40.0), 2.0, Color(1.0, 0.8, 0.35, a * (1.0 - t)))
+	if not _cards.is_empty(): # بطاقة تنزلق من اليمين بحافة ذهبية
+		var slide := ease(clampf(minf(_card_t * 4.0, (3.2 - _card_t) * 4.0), 0.0, 1.0), 0.4)
+		var x := w - 320.0 * slide
+		Hud.panel(_box, Rect2(x, 150, 300, 68), 0.95 * slide)
+		_box.draw_rect(Rect2(x + 292, 158, 4, 52), Color(1.0, 0.78, 0.3, slide))
+		Hud.text(_box, f, Vector2(x + 12, 178), _cards[0][0], 272, 19, Color(1.0, 0.85, 0.42, slide))
+		Hud.text(_box, f, Vector2(x + 12, 204), _cards[0][1], 272, 14, Color(1, 0.95, 0.85, slide))

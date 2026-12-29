@@ -34,6 +34,17 @@ var _unlocked := -1
 var _travelling := false
 var _veil := 0.0
 
+const FOG := """shader_type canvas_item;
+uniform sampler2D n : repeat_enable, filter_linear_mipmap;
+void fragment() {
+	float a = texture(n, UV + vec2(TIME * .012, TIME * .007)).r;
+	float b = texture(n, UV * 2.3 - vec2(TIME * .021, -TIME * .009)).r;
+	float c = smoothstep(.25, .8, a * .65 + b * .35);
+	COLOR = vec4(mix(vec3(.55, .45, .31), vec3(.93, .87, .72), c), COLOR.a * (.62 + .3 * c));
+}"""
+
+var _clouds: Array[Polygon2D] = []
+
 func _ready() -> void:
 	layer = 40 # فوق لوحة المهمة
 	_font = load("res://font.ttf")
@@ -41,6 +52,11 @@ func _ready() -> void:
 		["المرتفعات الخضراء", Highlands.AT], ["وادي الأعمدة", Karst.AT], ["المدينة", Vector2(-190, -70)], ["مُجَمِّع الطاقة", Combat.LAST["at"]]]
 	progress = Progress.new()
 	add_sibling.call_deferred(progress)
+	var st := Stealth.new()
+	st.main = get_parent()
+	st.centre = centre
+	st.progress = progress
+	add_sibling.call_deferred(st)
 	link = Link.new()
 	add_child(link)
 	var fnl := FastNoiseLite.new()
@@ -64,8 +80,18 @@ func _ready() -> void:
 	_paper.material = MapShot.material()
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map.add_child(_paper)
+	var sh := Shader.new()
+	sh.code = FOG
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("n", _noise)
+	for i in Progress.REGIONS.size():
+		var pg := Polygon2D.new()
+		pg.material = sm
+		_map.add_child(pg)
+		_clouds.append(pg)
 	_fog = _layer(_map, _draw_regions)
-	_fog.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_fog.clip_contents = false
 	_map.mouse_filter = Control.MOUSE_FILTER_STOP
 	_map.gui_input.connect(_map_input)
 	_web = _layer(_root, func(): board.paint(_web))
@@ -148,6 +174,12 @@ func _fill() -> void:
 		_button("مزامنة", func(): link.sync())
 		_note = _label("", 14, Color.WHITE)
 	elif tab == 2:
+		if progress.pending() > 0:
+			_label("اختيار تكتيكي (%d)" % progress.pending(), 22)
+			for id: String in progress.offer():
+				_button(Progress.PERKS[id], func():
+					progress.pick(id)
+					_fill())
 		_label("جوائز المستويات", 22)
 		for l in range(1, 31):
 			_label(("✓ " if l <= progress.level else "🔒 ") + "%d — %s" % [l, Progress.BADGES[l]], 16, GOLD if l <= progress.level else Color(0.6, 0.55, 0.47))
@@ -155,12 +187,13 @@ func _fill() -> void:
 		var r: Dictionary = Progress.REGIONS[region]
 		var has := progress.open_regions.has(region)
 		_label(r["name"], 24)
+		_label("ثقة المنطقة %d/100" % progress.trust_of(region), 15, Color(0.45, 0.9, 0.85))
 		if has:
 			_button("انتقال سريع", func(): _travel(region))
 		else:
 			var miss := progress.missing(region)
 			_label(miss if miss != "" else "جاهزة للفتح", 16, Color.WHITE)
-			_button("فتح المنطقة — %d عملة" % r["price"], _unlock).disabled = miss != ""
+			_button("فتح المنطقة — %d عملة" % progress.price(region), _unlock).disabled = miss != ""
 		_label("المهام", 22)
 		for i in _places.size():
 			if Progress.region_of(_places[i][1]) == region:
@@ -267,15 +300,36 @@ func _draw_regions() -> void:
 		for p in _cell(i):
 			var q := a.get_center() + p * k
 			poly.append(q)
-			uv.append(q / 260.0 + Vector2(_t * 0.015, _t * 0.008))
+			uv.append(q / 300.0 * 256.0)
 		var haze := 0.0 if progress.open_regions.has(i) else 1.0
 		if i == _unlocked and _unlock_t < 2.0:
 			haze = 1.0 - _unlock_t / 2.0
-		if haze > 0.0:
-			_fog.draw_colored_polygon(poly, Color(0.66, 0.57, 0.42, 0.78 * haze))
-			_fog.draw_colored_polygon(poly, Color(0.95, 0.90, 0.78, 0.32 * haze), uv, _noise)
+		_clouds[i].polygon = poly
+		_clouds[i].texture = _noise
+		_clouds[i].uv = uv
+		_clouds[i].color = Color(1, 1, 1, haze)
 		poly.append(poly[0])
 		_fog.draw_polyline(poly, Color(GOLD, 0.95) if i == region else Color(0.22, 0.13, 0.06, 0.8), 4.0 if i == region else 1.8, true)
+	var home := _screen(Progress.REGIONS[0]["at"])
+	for i in progress.open_regions: # طرق متوهجة بين المناطق المفتوحة
+		if i != 0:
+			var to := _screen(Progress.REGIONS[i]["at"])
+			var bend := home.lerp(to, 0.5) + (to - home).orthogonal() * 0.15
+			var road := PackedVector2Array()
+			for j in 25:
+				road.append(home.lerp(bend, j / 24.0).lerp(bend.lerp(to, j / 24.0), j / 24.0))
+			_fog.draw_polyline(road, Color(1.0, 0.75, 0.25, 0.3), 9.0, true)
+			_fog.draw_polyline(road, Color(1.0, 0.92, 0.6), 2.0, true)
+			var t := fmod(_t * 0.3, 1.0)
+			_diamond(_fog, road[int(t * 24.0)], 5.0, Color.WHITE)
+	var rose := a.position + Vector2(48, a.size.y - 48) # بوصلة
+	_fog.draw_arc(rose, 30.0, 0, TAU, 40, Color(0.25, 0.14, 0.06), 2.0, true)
+	for j in 8:
+		var d := Vector2.from_angle(j * TAU / 8.0 - PI / 2)
+		var len := 38.0 if j % 2 == 0 else 22.0
+		_fog.draw_colored_polygon(PackedVector2Array([rose + d * len, rose + d.orthogonal() * 5.0, rose - d.orthogonal() * 5.0]), Color(0.55, 0.14, 0.08) if j == 0 else Color(0.3, 0.18, 0.08))
+	_fog.draw_circle(rose, 5.0, GOLD)
+	Hud.text(_fog, _font, rose + Vector2(-20, -42), "ش", 40, 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in _places.size():
 		var at := _screen(_places[i][1])
 		if not progress.open_regions.has(Progress.region_of(_places[i][1])):

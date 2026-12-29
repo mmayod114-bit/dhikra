@@ -58,6 +58,17 @@ func _run() -> void:
 		await _shot("6c_unlock")
 	if m.mapui != null:
 		m.mapui.toggle()
+	var st: Stealth = m.find_children("*", "Stealth", true, false).pop_front()
+	if st != null:
+		var cam2 := Camera3D.new()
+		m.add_child(cam2)
+		cam2.current = true
+		for i in 4:
+			var at: Vector3 = st.spots[i][1]
+			cam2.look_at_from_position(at + Vector3(5.5, 3.2, 5.5), at + Vector3.UP)
+			await _frames(8)
+			await _shot("10_spot_" + str(st.spots[i][0]))
+		cam2.queue_free()
 	var tr: Node = m.find_child("Training", true, false)
 	if tr != null:
 		var cam := Camera3D.new()
