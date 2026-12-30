@@ -183,13 +183,17 @@ func fire(from: Vector3, fwd: Vector3) -> void:
 	React.hit(self, muzzle, w["col"])
 	host.shake = maxf(host.shake, 0.12)
 
-func slash(from: Vector3, fwd: Vector3) -> void:
+func cooling_down() -> bool:
+	return _cool > 0.0
+
+## يعيد رقم الضربة في السلسلة، أو -1 إن لم تُنفَّذ
+func slash(from: Vector3, fwd: Vector3) -> int:
 	var id := arsenal.melee
 	var w: Dictionary = Arsenal.ALL[id]
 	if _cool > 0.0 or not arsenal.ready_for(id):
 		if _cool <= 0.0 and Progress.inst != null: # «نفاد الذخيرة» عندنا: امتلاء الحرارة
 			Notify.ammo("السلاح محموم — انتظر التبريد")
-		return
+		return -1
 	arsenal.spend(id)
 	_cool = w["cool"]
 	var heavy: bool = w["kind"] == "ring" or arsenal.combo == 2
@@ -208,11 +212,25 @@ func slash(from: Vector3, fwd: Vector3) -> void:
 			if tactics.silent(u):
 				finish(u, true)
 			else:
+				_recoil(u, from, heavy)
 				_damage(u, float(w["dmg"]) * (1.5 if arsenal.combo == 2 else 1.0))
 			landed = true
 	if landed and heavy:
 		_hit_stop()
-	host.shake = maxf(host.shake, 0.3 if landed else 0.1)
+	host.shake = maxf(host.shake, (0.5 if heavy else 0.3) if landed else 0.08)
+	return arsenal.combo
+
+# ردّ فعل المصاب: الآلة الصغيرة تُدفع، والزعيم يترنح جذعه
+func _recoil(u: Dictionary, from: Vector3, heavy: bool) -> void:
+	var n := u["n"] as Node3D
+	if u["kind"] == "boss":
+		if u.get("rig") != null:
+			(u["rig"] as BossRig).flinch(1.0 if heavy else 0.5)
+		return
+	var away := n.position - from
+	away.y = 0.0
+	n.create_tween().tween_property(n, "position", n.position + away.normalized() * (1.8 if heavy else 0.8), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	u["cool"] = maxf(float(u["cool"]), 0.8) # ترنّح يقطع هجومه
 
 ## تجميد قصير (55ms) على الضربات الثقيلة دون تكدّس
 func _hit_stop() -> void:

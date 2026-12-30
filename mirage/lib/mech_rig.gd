@@ -17,12 +17,29 @@ var _land := 0.0
 var _air := false
 var _stride := 0.0 # 0 وقوف .. 1 جري، منعَّم
 
-const ATK := 0.42
+signal morphed(to_robot: bool) ## لحظة ارتطام التحوّل بالأرض
+
+# مدة كل ضربة في السلسلة: قطرية، ردّ خلفي، دكّة علوية
+const ATK := [0.40, 0.36, 0.58]
+var _step := 0
+var _g: Node3D
+var _lean_f := Spring.new(2.6, 0.55)
+var _lean_s := Spring.new(2.4, 0.5)
+var _twist := Spring.new(3.2, 0.6)
+var _dip := Spring.new(3.6, 0.35) # انضغاط الهبوط
+var _arm := Spring.new(3.0, 0.5)
+var _was := Vector3.INF
+var _vel := Vector2.ZERO
+var _yaw := 0.0
+var _fall := 0.0
+var _last_robot := true
+var _trail: MeshInstance3D
 const UPPER := ["P_chest", "P_engine", "P_exhaust_L", "P_exhaust_R", "P_turret"]
 
 func _init() -> void:
 	var g: Node3D = (load("res://assets/rig.glb") as PackedScene).instantiate()
 	add_child(g)
+	_g = g
 	for k in ["Body", "Mast", "Scan", "Drill", "Saw", "FArm_L", "FArm_R", "Tool_L", "Tool_R", "Fore_L", "Fore_R",
 			"RWheel_L", "RWheel_R", "FWheel_L", "FWheel_R", "Wing_L", "Wing_R", "Crane", "Blade", "Hammer", "Top", "Mid", "Digger", "Elbow", "Shield", "Blade2", "Fan", "Engine"]:
 		var nd := g.find_child(k, true, false) as Node3D
@@ -96,10 +113,89 @@ func _init() -> void:
 		_parts.append([c, (c as Node3D).position])
 	animate(0.0, false, true, 10.0)
 
-## ضربة أو رمي: تحضير ثم هوي ثم رجوع
-func strike() -> void:
-	if _atk <= 0.0:
-		_atk = ATK
+## ضربة أو رمي: تحضير ثم هوي ثم رجوع. step يحدد شكلها في السلسلة
+func strike(step := 0) -> void:
+	if _atk <= 0.0 or _atk < 0.12:
+		_step = step % 3
+		_atk = ATK[_step]
+		_slash_arc()
+
+func busy() -> bool:
+	return _atk > 0.12
+
+# قوس ضوئي يتبع النصل ويتلاشى
+func _slash_arc() -> void:
+	if _trail != null:
+		_trail.queue_free()
+	var mesh := ImmediateMesh.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, m)
+	for i in 17:
+		var k := i / 16.0
+		var a := lerpf(-1.9, 1.9, k)
+		var fade := sin(k * PI) * k
+		for r: float in [0.9, 1.9]:
+			mesh.surface_set_color(Color(1.0, 0.78, 0.4, fade * (0.9 if r > 1.0 else 0.15)))
+			mesh.surface_add_vertex(Vector3(sin(a) * r, 0, cos(a) * r))
+	mesh.surface_end()
+	_trail = MeshInstance3D.new()
+	_trail.mesh = mesh
+	_trail.position = Vector3(0, 1.15, 0.2)
+	_trail.rotation = Vector3(0, 0.0, [0.55, -0.55, 1.45][_step])
+	_trail.scale = Vector3.ONE * (1.35 if _step == 2 else 1.0)
+	_trail.visible = false
+	add_child(_trail)
+	var tr := _trail
+	var tw := tr.create_tween()
+	tw.tween_interval(ATK[_step] * 0.3)
+	tw.tween_callback(func(): tr.visible = true)
+	tw.tween_property(tr, "rotation:y", (-1.0 if _step != 1 else 1.0), ATK[_step] * 0.3).from(1.0 if _step != 1 else -1.0)
+	tw.tween_property(tr, "transparency", 1.0, 0.14)
+	tw.tween_callback(tr.hide)
+
+# الوزن: ميل مع التسارع والانعطاف، وانضغاط عند الهبوط، وقفزة التحوّل
+func _physics_feel(grounded: bool, dt: float) -> void:
+	if dt <= 0.0 or not is_inside_tree():
+		return
+	var p := global_position
+	if _was == Vector3.INF or p.distance_to(_was) > 4.0:
+		_was = p
+	var d := (p - _was) / dt
+	_was = p
+	var v := Vector2(d.x, d.z)
+	var acc := (v - _vel) / dt
+	_vel = v
+	var fwd := Vector2(global_basis.z.x, global_basis.z.z).normalized()
+	var yaw := atan2(fwd.x, fwd.y)
+	var turn := angle_difference(_yaw, yaw) / dt
+	_yaw = yaw
+	_lean_f.step(clampf(acc.dot(fwd) * 0.008, -0.28, 0.28), dt)
+	_lean_s.step(clampf(-turn * v.length() * 0.006 + acc.dot(Vector2(fwd.y, -fwd.x)) * 0.004, -0.25, 0.25), dt)
+	_twist.step(clampf(-turn * 0.05, -0.45, 0.45), dt)
+	if grounded and _fall > 3.0:
+		_dip.v -= minf(_fall, 14.0) * 0.16
+		_fall = 0.0
+	if not grounded:
+		_fall = maxf(_fall, -d.y)
+	_dip.step(0.0, dt)
+	# التحوّل: انكماش تمهيدي، قفزة، ثم ارتطام
+	var moving := _m > 0.001 and _m < 0.999
+	var hop := sin(_m * PI) if moving else 0.0
+	var squash := 1.0 - 0.16 * sin(clampf(_m * 5.0 if robot else (1.0 - _m) * 5.0, 0.0, 1.0) * PI) if moving else 1.0
+	_g.position.y = hop * 0.55 + minf(0.0, _dip.x) * 0.5
+	var s := squash * (1.0 + clampf(_dip.x, -0.14, 0.1))
+	_g.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s))
+	_g.rotation.x = _lean_f.x * (1.0 - _m * 0.6)
+	_g.rotation.z = _lean_s.x
+	if not moving and _last_robot != robot:
+		_last_robot = robot
+		_dip.v -= 2.4
+		morphed.emit(robot)
 
 # دوران حول مفصل
 static func _joint(at: Vector3, x: float, y := 0.0, z := 0.0) -> Transform3D:
@@ -115,19 +211,30 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_atk = maxf(0.0, _atk - dt)
 	var r := _stride
 	var idle := 1.0 - r
-	var ph := _walk * 2.4
+	var ph := _walk * 1.9
 	var breath := sin(_t * 1.7)
 	var shift := sin(_t * 0.45) * idle # نقل الثقل بين القدمين
-	var crouch := sin(clampf(_land / 0.3, 0.0, 1.0) * PI) * 0.16
-	var wind := 0.0 # تحضير الضربة (-1) ثم الهوي (+1)
+	var crouch := clampf(-_dip.x, -0.04, 0.24)
+	# تحضير بطيء (-1)، هوي خاطف (+1)، ثم رجوع متمهل
+	var wind := 0.0
 	if _atk > 0.0:
-		var u := 1.0 - _atk / ATK
-		wind = -sin(u / 0.3 * PI * 0.5) if u < 0.3 else (lerpf(-1.0, 1.0, (u - 0.3) / 0.25) if u < 0.55 else 1.0 - (u - 0.55) / 0.45)
-	var root := Transform3D(Basis.IDENTITY, Vector3(shift * 0.035, absf(sin(ph)) * 0.075 * r + breath * 0.008 * idle - crouch - 0.015, 0))
+		var u: float = 1.0 - _atk / ATK[_step]
+		if u < 0.34:
+			wind = -ease(u / 0.34, 0.4)
+		elif u < 0.52:
+			wind = lerpf(-1.0, 1.15, ease((u - 0.34) / 0.18, 2.6))
+		else:
+			wind = lerpf(1.15, 0.0, ease((u - 0.52) / 0.48, -1.8))
+	var cut := maxf(0.0, wind)
+	var back := maxf(0.0, -wind)
+	var yaw_atk: float = [-0.65, 0.75, -0.15][_step] * wind
+	if _step == 2: # الدكّة: الجسم يرتفع ثم يهوي
+		crouch += cut * 0.14 - back * 0.08
+	var root := Transform3D(Basis.IDENTITY, Vector3(shift * 0.035, absf(sin(ph)) * 0.075 * r + breath * 0.008 * idle - crouch - 0.015, cut * 0.14 - back * 0.08))
 	var waist := Vector3(0, 0.99, 0)
-	var spine := root * _joint(waist, -0.07 * idle + 0.24 * r + breath * 0.012 + crouch * 1.2 + maxf(0.0, wind) * 0.22,
-		sin(ph) * 0.16 * r - wind * 0.55 + shift * 0.05, -shift * 0.025)
-	var head := spine * _joint(Vector3(0, 1.62, 0), -0.04 * idle - 0.1 * r, sin(_t * 0.62) * 0.55 * sin(_t * 0.21) * idle + wind * 0.4)
+	var spine := root * _joint(waist, -0.07 * idle + 0.2 * r + breath * 0.012 + crouch * 1.2 + _lean_f.x * 0.7 + cut * (0.55 if _step == 2 else 0.22) - back * (0.3 if _step == 2 else 0.05),
+		sin(ph) * 0.16 * r + yaw_atk + _twist.x + shift * 0.05, -shift * 0.025 - _lean_s.x * 0.5)
+	var head := spine * _joint(Vector3(0, 1.62, 0), -0.04 * idle - 0.1 * r, sin(_t * 0.62) * 0.55 * sin(_t * 0.21) * idle - yaw_atk * 0.6 - _twist.x * 0.7)
 	for i in _parts.size():
 		var n: Node3D = _parts[i][0]
 		var rest: Vector3 = _parts[i][1]
@@ -138,7 +245,9 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 		if nm.begins_with("P_thigh") or nm.begins_with("P_shin") or nm.begins_with("P_foot"):
 			# وقفة متباعدة، وقدم متقدمة قليلًا
 			var hip := -sin(leg_ph) * 0.62 * r - 0.09 * sd * idle
-			var knee := maxf(0.0, cos(leg_ph)) * 1.15 * r + 0.07 * idle
+			var knee := (maxf(0.0, cos(leg_ph)) * 1.25 + maxf(0.0, -cos(leg_ph)) * 0.18) * r + 0.07 * idle
+			hip -= cut * (0.35 if sd < 0.0 else -0.25) # خطوة مع الضربة
+			knee += cut * (0.3 if sd < 0.0 else 0.05)
 			if _air:
 				hip = -0.55 if sd < 0.0 else -0.1
 				knee = 0.9 if sd < 0.0 else 0.5
@@ -157,7 +266,7 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 				chain.origin.y -= (root.origin.y + 0.015) * idle
 		elif nm.begins_with("P_arm") or nm.begins_with("P_forearm") or nm.begins_with("P_shoulder") or nm == "P_shield" or nm == "P_sword":
 			var sword := sd > 0.0
-			var swing := sin(leg_ph) * 0.55 * r
+			var swing := sin(leg_ph) * 0.55 * r + _arm.x * (1.0 if sword else 0.6)
 			var sh_x := swing - 0.08 * idle + breath * 0.02
 			var el_x := (-0.38 if sword else -0.55) - 0.45 * r
 			var sh_z := 0.13 * sd + breath * 0.012 * sd
@@ -167,10 +276,23 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 			elif climbing:
 				sh_x = -2.3 + sin(_t * 8.0 + PI * 0.5 * sd) * 0.45
 				el_x = -0.5
-			if sword and _atk > 0.0: # رفع فوق الكتف ثم هوي قطري
-				sh_x = -2.4 * maxf(0.0, -wind) - 1.0 * maxf(0.0, wind)
-				sh_z = 0.5 * maxf(0.0, -wind) - 0.35 * maxf(0.0, wind)
-				el_x = -1.2 * maxf(0.0, -wind) - 0.1
+			if sword and _atk > 0.0:
+				match _step:
+					0: # قطرية من أعلى اليمين
+						sh_x = -2.3 * back - 0.9 * cut
+						sh_z = 0.7 * back - 0.55 * cut
+						el_x = -1.3 * back - 0.1
+					1: # ردّ خلفي أفقي
+						sh_x = -1.45 * back - 1.35 * cut
+						sh_z = -0.5 * back + 0.85 * cut
+						el_x = -0.9 * back - 0.08
+					_: # دكّة علوية
+						sh_x = -2.9 * back - 0.55 * cut
+						sh_z = 0.12
+						el_x = -0.9 * back - 0.05
+			elif _atk > 0.0: # ذراع الترس تُوازن
+				sh_x += 0.6 * cut - 0.8 * back if _step == 2 else -0.3 * back
+				sh_z += 0.35 * sd * cut
 			chain = spine * _joint(Vector3(sd * 0.46, 1.52, 0), sh_x if not nm.begins_with("P_shoulder") else sh_x * 0.25, 0.0, sh_z if not nm.begins_with("P_shoulder") else sh_z * 0.4)
 			if nm.begins_with("P_forearm") or nm == "P_shield" or nm == "P_sword":
 				chain *= _joint(Vector3(sd * 0.57, 1.08, 0.04), el_x)
@@ -186,7 +308,10 @@ func toggle() -> void:
 ## تُستدعى كل إطار فيزيائي: السرعة الأفقية م/ث، والتسلق، والملامسة للأرض.
 func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_t += dt
-	_m = move_toward(_m, 1.0 if (robot or climbing) else 0.0, dt * 1.8)
+	_m = move_toward(_m, 1.0 if (robot or climbing) else 0.0, dt * 1.35)
+	_arm.step(0.0, dt)
+	_arm.v += _lean_f.v * dt * 6.0
+	_physics_feel(grounded or climbing, dt)
 	var m := smoothstep(0.0, 1.0, _m)
 	var run := clampf(speed / 6.0, 0.0, 1.0)
 	var k := minf(1.0, dt * 9.0)
@@ -239,7 +364,8 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 				var n: Node3D = _parts[i][0]
 				var to: Vector3 = _parts[i][1]
 				var delay := clampf(to.y / 1.8, 0.0, 1.0) * 0.45
-				var e := smoothstep(delay, delay + 0.55, built)
+				var u := clampf((built - delay) / 0.55, 0.0, 1.0) - 1.0
+				var e := 1.0 + 2.7 * u * u * u + 1.7 * u * u # تجاوز ثم استقرار
 				n.position = Vector3(to.x * 0.25, 0.35, to.z * 0.3).lerp(to, e)
 				n.rotation = Vector3((1.0 - e) * 2.6, (1.0 - e) * signf(to.x) * 1.8, 0.0)
 		for nm2: String in ["BWheel_L", "BWheel_R", "SWheel_L", "SWheel_R"]:

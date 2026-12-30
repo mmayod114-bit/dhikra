@@ -24,6 +24,7 @@ var jump_q := false
 var jump_held := false
 var coyote := 0.0
 var _fall := 0.0
+var _slash_buf := 0.0
 var jbuf := 0.0
 var pressed := {}
 var btn_touch := {}
@@ -291,6 +292,7 @@ func _player(sp: Vector3) -> void:
 	pl.add_child(cs)
 	pl.floor_snap_length = 0.35
 	mech = MechRig.new()
+	(mech as MechRig).morphed.connect(_morphed)
 	mech_sc = Vector3.ONE
 	pl.add_child(mech)
 	if anim != null:
@@ -437,8 +439,7 @@ func _press(k: String) -> void:
 	elif k == "map" and mapui != null:
 		mapui.toggle()
 	elif k == "slash" and combat != null:
-		(mech as MechRig).strike()
-		combat.slash(pl.global_position, _face())
+		_slash()
 	elif k == "take" and carry != null:
 		_say(carry.toggle(pl.global_position, _face()))
 	elif k == "use" and carry != null:
@@ -643,6 +644,31 @@ func _dplay_extra(nm: String) -> void:
 	if danim != null and danim.has_animation(nm):
 		danim.queue(nm)
 
+# سلسلة ضربات: تتجه للهدف، تندفع نحوه، وتُخزَّن الضغطة المبكرة
+func _slash() -> void:
+	if combat.cooling_down():
+		_slash_buf = 0.25
+		return
+	var t := combat.nearest(pl.global_position, 6.0)
+	if not t.is_empty():
+		var d: Vector3 = (t["n"] as Node3D).position - pl.global_position
+		mdl_yaw = atan2(-d.x, -d.z)
+	var step := combat.slash(pl.global_position, _face())
+	if step < 0:
+		return
+	(mech as MechRig).strike(step)
+	var far := t.is_empty() or pl.global_position.distance_to((t["n"] as Node3D).position) > 2.2
+	if far and pl.is_on_floor():
+		var push := _face() * (8.0 if step == 2 else 5.0)
+		pl.velocity.x = push.x
+		pl.velocity.z = push.z
+
+func _morphed(to_robot: bool) -> void:
+	var at := pl.global_position
+	React.ring(self, at + Vector3.UP * 0.1, 4.2 if to_robot else 3.0, Color(1.0, 0.72, 0.35, 0.9), 0.4)
+	React.hit(self, at + Vector3.UP * 0.3, Color(1.0, 0.6, 0.25))
+	shake = maxf(shake, 0.35 if to_robot else 0.2)
+
 func _play(nm: String, spd := 1.0) -> void:
 	if anim == null or not anim.has_animation(nm):
 		return
@@ -737,12 +763,14 @@ func _physics_process(dt: float) -> void:
 		var hv := Vector2(pl.velocity.x, pl.velocity.z)
 		var onf := pl.is_on_floor()
 		var tgt := Vector2(dir.x, dir.z) * SPD * (1.0 if (mech as MechRig).robot else 1.7) * clampf(iv.length() * 1.15, 0.0, 1.0)
-		var rate := 0.0
-		if onf:
-			rate = 9.0 if tgt.length() > 0.1 else 14.0
+		# زخم حقيقي: تسارع، انعطاف بقوس، انزلاق عند عكس الاتجاه، وكبح
+		if tgt.length() > 0.1 and hv.length() > 1.0 and hv.angle_to(tgt) < 2.2:
+			var turn := (11.0 if onf else 3.0) * dt
+			var sp := move_toward(hv.length(), tgt.length(), (22.0 if onf else 7.0) * dt)
+			hv = hv.rotated(clampf(hv.angle_to(tgt), -turn, turn)).normalized() * sp
 		else:
-			rate = 3.2 if tgt.length() > 0.1 else 0.8
-		hv = hv.lerp(tgt, minf(1.0, dt * rate))
+			var rate := 26.0 if tgt.length() > 0.1 else 30.0
+			hv = hv.move_toward(tgt, (rate if onf else 8.0) * dt)
 		pl.velocity.x = hv.x
 		pl.velocity.z = hv.y
 		coyote = 0.15 if onf else maxf(0.0, coyote - dt)
@@ -799,6 +827,11 @@ func _physics_process(dt: float) -> void:
 			rbp.linear_velocity = rbp.linear_velocity.lerp(pv * (1.0 / (1.0 + rbp.mass * 0.03)), 0.35)
 	if pl.is_on_floor():
 		moved += Vector2(pl.velocity.x, pl.velocity.z).length() * dt
+	if _slash_buf > 0.0:
+		_slash_buf -= dt
+		if combat != null and not combat.cooling_down():
+			_slash_buf = 0.0
+			_slash()
 	(mech as MechRig).animate(Vector2(pl.velocity.x, pl.velocity.z).length(), climbing, pl.is_on_floor(), dt)
 	_wake -= dt # دوائر الماء خلف الآلة
 	if _wake <= 0.0 and pl.global_position.y < BiomeWorld.WL + 0.7 and Vector2(pl.velocity.x, pl.velocity.z).length() > 1.0:

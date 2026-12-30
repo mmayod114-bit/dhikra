@@ -10,6 +10,7 @@ var _last := Vector3.INF
 var _gait := 0.0
 var _move := 0.0
 var _hit := 0.0
+var _flinch := Spring.new(3.5, 0.3)
 
 static func make(name_: String, size := 1.2) -> BossRig:
 	var r := BossRig.new()
@@ -30,6 +31,9 @@ static func make(name_: String, size := 1.2) -> BossRig:
 		r._rest[key] = (n as Node3D).transform
 	return r
 
+func flinch(power: float) -> void:
+	_flinch.v -= power * 5.0
+
 ## ضربة: الذراعان يرتفعان ثم يهويان
 func strike() -> void:
 	_hit = 1.0
@@ -49,6 +53,7 @@ func _process(dt: float) -> void:
 	_move = move_toward(_move, clampf(speed / 2.0, 0.0, 1.0), dt * 3.0)
 	_gait += dt * clampf(speed, 0.0, 8.0) * 1.6
 	_hit = maxf(0.0, _hit - dt * 1.6)
+	_flinch.step(0.0, dt)
 	var s := sin(_gait)
 	var breathe := sin(_t * 1.7)
 	# 1→0.6 رفع (تمهيد)، ثم هويّ سريع وارتداد
@@ -66,6 +71,8 @@ func _process(dt: float) -> void:
 		_turn("pod_" + k, Vector3.RIGHT, -0.25 * _hit + sin(_t * 0.8 + side) * 0.05)
 		_turn("crane_" + k, Vector3.FORWARD, sin(_t * 0.9 + side) * 0.12 + swing * 0.4)
 	_turn("torso", Vector3.UP, s * 0.1 * _move + sin(_t * 0.6) * 0.06 * (1.0 - _move) + _hit * 0.2)
+	if absf(_flinch.x) > 0.001 or absf(_flinch.v) > 0.01:
+		rotation.x = _flinch.x * 0.5
 	_turn("head", Vector3.UP, sin(_t * 0.45) * 0.45 * (1.0 - _hit))
 	_turn("crane", Vector3.UP, sin(_t * 0.5) * 0.8)
 	for i in 3:
