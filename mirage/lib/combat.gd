@@ -19,6 +19,7 @@ var tactics: Tactics
 var _hex_done := false
 var moves: BossMoves
 var _region := -1
+var _was_level := 0
 ## حرّاس القطاعات: بقية الأنماط العشرة
 const GUARDS := [
 	{"boss": "حفّارة الصدع العميق", "model": "drill", "at": Vector2(-330, -60), "hp": 450},
@@ -62,8 +63,8 @@ func setup(h: Node, c: Vector2) -> void:
 	moves = BossMoves.new()
 	moves.combat = self
 	add_child(moves)
-	add_child(Radio.new())
-	Radio.say("captain", "M9 على الخط. أراك عبر مستشعراتك. تحرك بهدوء.")
+	add_child(Comms.new())
+	Comms.say("captain", "M9 على الخط. أراك عبر مستشعراتك. تحرك بهدوء.")
 	_metal = _mat(Color(0.34, 0.27, 0.2), 0.8, 0.45)
 	_dark = _mat(Color(0.07, 0.07, 0.08), 0.6, 0.5)
 	var layer := CanvasLayer.new()
@@ -246,6 +247,8 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 		return
 	units.erase(u)
 	tactics.downed(u, quiet)
+	if quiet:
+		Comms.think("silent")
 	if Progress.inst != null:
 		Progress.inst.event(u["kind"])
 		if u["kind"] == "walker" and Progress.inst.kills % 4 == 0:
@@ -261,7 +264,11 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 		moves.clear()
 		if Progress.inst != null:
 			Progress.inst.earn("HEX_VALVE" if u.get("guard", false) else "SCH_SEAL")
-		Radio.say("salem", "انتهى أمرها. قطعها وصلتني، مر على الورشة.", "down", 5.0)
+		Comms.say("salem", "انتهى أمرها. قطعها وصلتني، مر على الورشة.", "down", 5.0)
+		if u.get("model", "") == "hex" and Progress.inst != null:
+			for c in Progress.inst.get_parent().get_children():
+				if c is Stealth and c.war != null:
+					c.war.victory()
 		var got := arsenal.unlock(BASES.find(u["base"]))
 		if got != "" and Progress.inst != null:
 			Progress.inst.toast("غنيمة جديدة", got)
@@ -317,9 +324,9 @@ func tick(dt: float, me: Vector3) -> void:
 		var boss: bool = u["kind"] == "boss"
 		if u.has("core") and not (n as Hexcore).ready_to_fight:
 			continue
-		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0:
+		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0 and (alert.found or u.has("core") or n.basis.z.dot(to.normalized()) > 0.2 or u["hp"] < u["max"]):
 			arena.begin(u)
-			Radio.say("tariq", "%s أمامك، حرارتها ترتفع. راقب الإنذار الأرضي." % u["base"]["boss"])
+			Comms.say("tariq", "%s أمامك، حرارتها ترتفع. راقب الإنذار الأرضي." % u["base"]["boss"])
 			host._say("ساحة " + str(u["base"]["boss"]))
 		var engaged: bool = alert.found or (boss and not arena.active.is_empty())
 		# يبحث عند آخر موضع رُصدت فيه
@@ -366,17 +373,24 @@ func tick(dt: float, me: Vector3) -> void:
 			shots.erase(s)
 			m.queue_free()
 	arena.tick(dt, me)
+	if alert.level >= 3:
+		if _was_level < 3:
+			Comms.cut() # يُقطع الكلام فور الإغلاق
+			Comms.think("lock")
+	elif alert.level > _was_level:
+		Comms.think("lkp")
+	_was_level = alert.level
 	# قرب المفاعل أثناء القتال تنقطع الإشارة
 	if not arena.active.is_empty() and arena.active.get("model", "") == "hex":
-		Radio.say("auto", "[إشارة متقطعة — اعتمد على شاشات الحرارة]", "jam", 40.0)
+		Comms.say("auto", "[إشارة متقطعة — اعتمد على شاشات الحرارة]", "jam", 40.0)
 	else:
 		if hp < 35.0:
-			Radio.say("salem", "دروعك على وشك الانهيار. ابتعد ودعها تترمم.", "low")
+			Comms.say("salem", "دروعك على وشك الانهيار. ابتعد ودعها تترمم.", "low")
 		if alert.level >= 2:
-			Radio.say("mansour", "الحصار يضيق. اقطع خط الرؤية أو حوّل إلى الدفع الرباعي.", "alarm", 45.0)
+			Comms.say("mansour", "الحصار يضيق. اقطع خط الرؤية أو حوّل إلى الدفع الرباعي.", "alarm", 45.0)
 		if here != _region:
 			if _region >= 0:
-				Radio.say("karim", "دخلت قطاع %s. ممر %s." % [Progress.REGIONS[here]["name"], Factions.LIST[here]["name"]], "r%d" % here, 90.0)
+				Comms.say("karim", "دخلت قطاع %s. ممر %s." % [Progress.REGIONS[here]["name"], Factions.LIST[here]["name"]], "r%d" % here, 90.0)
 			_region = here
 	moves.tick(dt, me)
 	var slam := arena.slam_damage(me)

@@ -23,6 +23,7 @@ var in_vec := Vector2.ZERO
 var jump_q := false
 var jump_held := false
 var coyote := 0.0
+var _fall := 0.0
 var jbuf := 0.0
 var pressed := {}
 var btn_touch := {}
@@ -744,7 +745,7 @@ func _physics_process(dt: float) -> void:
 		hv = hv.lerp(tgt, minf(1.0, dt * rate))
 		pl.velocity.x = hv.x
 		pl.velocity.z = hv.y
-		coyote = 0.12 if onf else maxf(0.0, coyote - dt)
+		coyote = 0.15 if onf else maxf(0.0, coyote - dt)
 		jbuf = maxf(0.0, jbuf - dt)
 		if jump_q:
 			jbuf = 0.13
@@ -753,11 +754,21 @@ func _physics_process(dt: float) -> void:
 			pl.velocity.y = -1.0
 			if was_air:
 				land_dip = 0.12
+				if _fall > 11.0 and tgt.length() > 0.5: # تدحرج يحفظ الزخم
+					land_dip = 0.3
+					dash_t = 0.2
+					dash_dir = Vector3(tgt.x, 0, tgt.y).normalized()
+			_fall = 0.0
 		else:
 			pl.velocity.y -= GRAV * dt * (1.5 if pl.velocity.y < 0.0 else 1.0)
 			if pl.velocity.y > 0.0 and not jump_held and not test:
 				pl.velocity.y -= GRAV * dt * 1.2
 		was_air = not onf
+		if not onf:
+			_fall = maxf(_fall, -pl.velocity.y)
+		# عبور تلقائي: عائق عند الساق والصدر خالٍ
+		elif iv.y > 0.6 and not _wall(0.15).is_empty() and _wall(0.9).is_empty():
+			pl.velocity.y = JUMP * 0.62
 		if jbuf > 0.0 and (onf or coyote > 0.0):
 			f_jump = true
 			pl.velocity.y = JUMP
@@ -775,6 +786,7 @@ func _physics_process(dt: float) -> void:
 			if not h.is_empty() and _climbable(h["position"] as Vector3):
 				climbing = true
 				f_climb = true
+				Comms.think("climb")
 				climb_n = h["normal"] as Vector3
 	jump_q = false
 	pl.move_and_slide()
@@ -818,7 +830,8 @@ func _climb(iv: Vector2, dt: float) -> void:
 	var lo := _wall(0.5)
 	var hi := _wall(1.0)
 	if jump_q:
-		pl.velocity = climb_n * 5.5 + Vector3(0, 5.5, 0)
+		# قفز موجّه: للخلف أو جانبًا حسب العصا
+		pl.velocity = climb_n * 5.5 + Vector3(0, 5.5, 0) + climb_n.cross(Vector3.UP) * -iv.x * 6.0
 		climbing = false
 		return
 	if lo.is_empty() and hi.is_empty():

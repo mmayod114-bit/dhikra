@@ -24,6 +24,8 @@ var _act := "" # hide / leave / notice / talk
 var _near := -1
 var _rect := Rect2()
 var cases: Cases
+var war: Campaign
+var _timer := 0.0 # مؤقت الرد في الاستجواب
 var _placed := false
 var _case_label := ""
 
@@ -89,6 +91,9 @@ func _place() -> void:
 	cases = Cases.new()
 	add_child(cases)
 	cases.setup(self)
+	war = Campaign.new()
+	add_child(war)
+	war.setup(self)
 	if not progress.intro_seen:
 		_prologue(0)
 
@@ -100,7 +105,8 @@ func _prologue(i: int) -> void:
 	dialog(Factions.PROLOGUE[i], [["التالي", func(): _prologue(i + 1)], ["تخطَّ المقدمة", func(): _prologue(99)]])
 
 ## لوحة حوار مؤطرة: نص وخيارات [العنوان، ما يُنفَّذ]
-func dialog(text: String, opts: Array) -> void:
+func dialog(text: String, opts: Array, seconds := 0.0) -> void:
+	_timer = seconds
 	for c in _talk.get_children():
 		_talk.remove_child(c)
 		c.queue_free()
@@ -323,6 +329,19 @@ func _process(dt: float) -> void:
 		_case_label = cases.near(me)
 		if _case_label != "":
 			_act = "case"
+		var w := war.near(me)
+		if w != "":
+			_act = "war"
+			_case_label = w
+	# الحوار يُقطع عند المطاردة المنسّقة، وصمت الاستجواب له ثمن
+	if _talk.visible and alert.level >= 3 and _timer > 0.0:
+		_talk.visible = false
+		_timer = 0.0
+	elif _talk.visible and _timer > 0.0:
+		_timer -= dt
+		if _timer <= 0.0:
+			_talk.visible = false
+			progress.toast("سكتَّ طويلًا", "انكمش الشاهد وأغلق فمه")
 	if _talk.visible and me.distance_to(_courier) > 6.0:
 		_talk.visible = false
 	_ui.queue_redraw()
@@ -347,6 +366,7 @@ func _leave(clean: bool) -> void:
 		progress.trust_add(region(), 3)
 		progress.toast("هروب نظيف", "أفلتَّ من المطاردة")
 		progress.earn("AID_SUPPLY")
+		progress.flags["clean"] = true
 
 func act() -> void:
 	var alert: Alert = main.combat.alert
@@ -371,6 +391,8 @@ func act() -> void:
 		progress.toast("نُزع البلاغ", "ثقة المنطقة +6")
 	elif _act == "case":
 		cases.use()
+	elif _act == "war":
+		war.use()
 	elif _act == "talk":
 		_say_courier("start")
 
@@ -394,6 +416,10 @@ func _say_courier(node: String) -> void:
 			opts.insert(opts.size() - 1, ["إمداد (40 دراهم)", "aid"])
 		if progress.cases.size() == 3 and not progress.flags.has("chapter") and lv < 2:
 			opts.insert(0, ["نداء المدينة القديمة", "call"])
+		if not progress.flags.has("aid_done") and lv < 4:
+			opts.insert(0, ["أخرج القافلة (1 إمداد)", "convoy"])
+		if war.rank() >= 3 and war.ops_done() and progress.flags.has("chapter") and not progress.flags.has("zero"):
+			opts.insert(0, ["ساعة الصفر", "zero"])
 	elif node == "aid":
 		if progress.pay({"DRH": 40}):
 			progress.earn("AID_SUPPLY")
@@ -401,6 +427,17 @@ func _say_courier(node: String) -> void:
 		else:
 			text = "المرسال: خزانتك لا تكفي."
 		opts = [["حسنًا", ""]]
+	elif node == "convoy":
+		if progress.pay({"AID_SUPPLY": 1}):
+			progress.flags["aid_done"] = true
+			progress.trust_add(0, 10)
+			text = "المرسال: خرجت القافلة من القناة الخلفية سالمة."
+		else:
+			text = "المرسال: لا إمداد عندك."
+		opts = [["حسنًا", ""]]
+	elif node == "zero":
+		war.zero_hour()
+		return
 	elif node == "call":
 		_chapter(0)
 		return
@@ -473,7 +510,7 @@ func _chapter(step: int) -> void:
 			elif flag == "hub_supply_crippled":
 				p.trust_add(0, -10)
 			p.toast("اكتمل الفصل", "التالي: ساعة الصفر")
-			Radio.say("captain", "سُجّل قرارك. استعد لساعة الصفر.")
+			Comms.say("captain", "سُجّل قرارك. استعد لساعة الصفر.")
 		dialog("قبل ساعة الصفر:", [["أعلن الحقيقة وثبّت سجل الختم", func(): end.call("grand_statement_broadcast")],
 			["فرّغ الضغط وأخرج العمال بصمت", func(): end.call("workers_evacuated")],
 			["عطّل إمداد المحور (مجازفة)", func(): end.call("hub_supply_crippled")]])

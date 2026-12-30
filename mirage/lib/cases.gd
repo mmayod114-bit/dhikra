@@ -60,6 +60,7 @@ func use() -> void:
 		var clue: Array = data["clues"][k]
 		(sites[c]["clues"][k] as Node3D).visible = false
 		progress.add_clue(c, k)
+		Comms.think("clue")
 		stealth.dialog("%s\nالظاهر: %s\nبعد التدقيق: %s" % clue, [["أضفه إلى اللوحة", Callable()]])
 		return
 	if progress.cases.has(str(c)):
@@ -76,7 +77,28 @@ func use() -> void:
 		var cost: Dictionary = Factions.COSTS[c][i]
 		var tag: String = "" if cost.is_empty() else "  (%s)" % Progress.cost_text(cost)
 		opts.append([Factions.CHOICES[i][0] + tag, func(): _decide(c, i)])
+	if c == 0 and not progress.flags.has("scribe"):
+		opts.append(["استجوب الناسخ", _scribe])
 	stealth.dialog(str(data["witnesses"]), opts)
+
+# استجواب بمؤقت خفي: ثلاثة خيارات لا أكثر
+func _scribe() -> void:
+	var p := stealth.progress
+	var end := func(flag: String, trust: int, line: String):
+		p.flags["scribe"] = flag
+		p.trust_add(5, trust)
+		p.save()
+		Comms.sub("آلة النسخ", line)
+	var opts: Array = [["[تحقيق] ختمك قديم والحبر لم يجفّ", func():
+		p.earn("PROOF_DOC")
+		end.call("confession", 8, "الإذن جاءني من قالب السندان.")]]
+	if p.trust_of(5) >= 10:
+		opts.append(["[هدوء] افتح الأرشيف ونُنهي الأمر", func(): end.call("calm", 12, "اللفائف تحت الدرج الثاني.")])
+	opts.append(["[مجازفة] السوق سيقرأ هذا السجل", func():
+		stealth.main.combat.alert.expose()
+		stealth.main.combat.alert.level = mini(3, stealth.main.combat.alert.level + 2)
+		end.call("panic", 0, "لا شأن لي… اسأل الوسيط.")])
+	stealth.dialog("الناسخ المتوتر: المعلم هو من أمر بإدخال هذه السطور.", opts, 12.0)
 
 func _decide(c: int, i: int) -> void:
 	var progress := stealth.progress
@@ -102,4 +124,4 @@ func _decide(c: int, i: int) -> void:
 	progress.toast("بُرّئت " + str(Factions.LIST[good]["name"]), "ثقة قطاعها +%d" % ch[1])
 	if progress.cases.size() == 3:
 		progress.toast("ختم تبريد رقم 6", "انفتحت عقدته في لوحة التحقيق")
-		Radio.say("captain", "ثلاثة مسارات والختم واحد. عُد إلى المرسال: نداء المدينة القديمة بدأ.")
+		Comms.say("captain", "ثلاثة مسارات والختم واحد. عُد إلى المرسال: نداء المدينة القديمة بدأ.")

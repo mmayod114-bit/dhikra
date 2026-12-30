@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const HALF := 640.0
 const GOLD := Color(0.95, 0.78, 0.38)
-const TABS := ["الخريطة", "التحقيق", "القدرات", "الربط"]
+const TABS := ["الخريطة", "التحقيق", "القدرات", "الربط", "القيادة"]
 
 var centre := Vector2.ZERO
 var player: Node3D
@@ -164,12 +164,33 @@ func _show_tab(i: int) -> void:
 	_web.queue_redraw()
 	_fill()
 
+# خريطة القيادة: رتبتك، ثم ثلاثة أوامر للقطاع المحدد
+func _command() -> void:
+	var st: Stealth = null
+	for c in get_parent().get_children():
+		if c is Stealth:
+			st = c
+	if st == null or st.war == null:
+		return
+	_label(st.war.rank_line(), 17)
+	if st.war.rank() < 3:
+		return
+	var sector := clampi(region, 0, Progress.REGIONS.size() - 1)
+	_label("%s — ثقة %d" % [Progress.REGIONS[sector]["name"], progress.trust_of(sector)], 20)
+	for i in Campaign.ORDERS.size():
+		var o: Array = Campaign.ORDERS[i]
+		_button("%s (%s)" % [o[0], Progress.cost_text(o[1])], func():
+			st.war.order(sector, i)
+			_fill()).disabled = not progress.can(o[1])
+
 func _fill() -> void:
 	for c in _side.get_children():
 		c.queue_free()
 	_label("الخبرة %d/%d — المستوى %d — %d عملة" % [progress.xp, Progress.need(progress.level), progress.level, progress.coins], 15, Color.WHITE)
 	_label(progress.wallet_line(), 13, Color(1.0, 0.85, 0.5))
-	if tab == 3:
+	if tab == 4:
+		_command()
+	elif tab == 3:
 		_label("الربط المساعد", 22)
 		var u := _field("https://...", link.url, false)
 		var k := _field("المفتاح (لا يظهر)", "", true)
