@@ -169,7 +169,7 @@ func fire(from: Vector3, fwd: Vector3) -> void:
 	var w: Dictionary = Arsenal.ALL[id]
 	if _cool > 0.0 or not arsenal.ready_for(id):
 		if _cool <= 0.0 and Progress.inst != null: # «نفاد الذخيرة» عندنا: امتلاء الحرارة
-			Progress.inst.toast("السلاح محموم", "انتظر التبريد أو بدّل السلاح")
+			Notify.ammo("السلاح محموم — انتظر التبريد")
 		return
 	arsenal.spend(id)
 	_cool = w["cool"]
@@ -188,7 +188,7 @@ func slash(from: Vector3, fwd: Vector3) -> void:
 	var w: Dictionary = Arsenal.ALL[id]
 	if _cool > 0.0 or not arsenal.ready_for(id):
 		if _cool <= 0.0 and Progress.inst != null: # «نفاد الذخيرة» عندنا: امتلاء الحرارة
-			Progress.inst.toast("السلاح محموم", "انتظر التبريد أو بدّل السلاح")
+			Notify.ammo("السلاح محموم — انتظر التبريد")
 		return
 	arsenal.spend(id)
 	_cool = w["cool"]
@@ -271,7 +271,7 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 					c.war.victory()
 		var got := arsenal.unlock(BASES.find(u["base"]))
 		if got != "" and Progress.inst != null:
-			Progress.inst.toast("غنيمة جديدة", got)
+			Notify.weapon(got)
 		host._say("سقط " + str(u["base"]["boss"]) + ("" if got == "" else " — غنمت: " + got))
 
 # حطام بفيزياء حقيقية (Jolt) يتدحرج ثم يختفي
@@ -326,6 +326,7 @@ func tick(dt: float, me: Vector3) -> void:
 			continue
 		if boss and arena.active.is_empty() and Vector2(to.x, to.z).length() < 18.0 and (alert.found or u.has("core") or n.basis.z.dot(to.normalized()) > 0.2 or u["hp"] < u["max"]):
 			arena.begin(u)
+			Comms.sub("النقيب", ["كثرة حرسه لا تحميه.", "الغادر يفضحه أول اختبار.", "لا يختفي أحد بلا أثر؛ نبدأ من آخر ظل."][randi() % 3])
 			Comms.say("tariq", "%s أمامك، حرارتها ترتفع. راقب الإنذار الأرضي." % u["base"]["boss"])
 			host._say("ساحة " + str(u["base"]["boss"]))
 		var engaged: bool = alert.found or (boss and not arena.active.is_empty())

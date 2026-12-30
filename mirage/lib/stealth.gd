@@ -25,6 +25,7 @@ var _near := -1
 var _rect := Rect2()
 var cases: Cases
 var war: Campaign
+var side: Quests
 var _timer := 0.0 # مؤقت الرد في الاستجواب
 var _placed := false
 var _case_label := ""
@@ -94,6 +95,9 @@ func _place() -> void:
 	war = Campaign.new()
 	add_child(war)
 	war.setup(self)
+	side = Quests.new()
+	add_child(side)
+	side.setup(self)
 	if not progress.intro_seen:
 		_prologue(0)
 
@@ -333,6 +337,13 @@ func _process(dt: float) -> void:
 		if w != "":
 			_act = "war"
 			_case_label = w
+		var q := side.near(me)
+		if q != "" and w == "" and _act != "case" and _act != "talk":
+			_act = "side"
+			_case_label = q
+		for i in spots.size():
+			if me.distance_to(spots[i][1]) < 8.0:
+				Notify.hideout(spots[i][0])
 	# الحوار يُقطع عند المطاردة المنسّقة، وصمت الاستجواب له ثمن
 	if _talk.visible and alert.level >= 3 and _timer > 0.0:
 		_talk.visible = false
@@ -391,6 +402,8 @@ func act() -> void:
 		progress.toast("نُزع البلاغ", "ثقة المنطقة +6")
 	elif _act == "case":
 		cases.use()
+	elif _act == "side":
+		side.use()
 	elif _act == "war":
 		war.use()
 	elif _act == "talk":
@@ -533,7 +546,7 @@ func _paint() -> void:
 		var stage := 1 if alert.level == 0 else alert.level + 1
 		Hud.text(_ui, f, Vector2(s.x * 0.5 - 150, 128), STAGES[stage], 300, 17, Color(1.0, 0.55, 0.25), HORIZONTAL_ALIGNMENT_CENTER)
 	if _act != "" and not _talk.visible:
-		var label: String = {"leave": "اخرج من المخبأ", "notice": "انزع المنارة", "talk": "حاور المرسال", "case": _case_label}.get(_act, "")
+		var label: String = {"leave": "اخرج من المخبأ", "notice": "انزع المنارة", "talk": "حاور المرسال", "case": _case_label, "war": _case_label, "side": _case_label}.get(_act, "")
 		if _act == "hide":
 			label = "اختبئ في " + str(KINDS[spots[_near][0]][0])
 		_rect = Rect2(s.x * 0.5 - 130, s.y * 0.68, 260, 56)

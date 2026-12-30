@@ -40,11 +40,8 @@ var cases := {} # قضية -> الخيار
 var intro_seen := false
 var wallet := {"SCH_SEAL": 0, "PROOF_DOC": 0, "HEX_VALVE": 0, "AID_SUPPLY": 0, "SHADOW_THREAD": 0}
 var flags := {}
-var _cards: Array = [] # إشعارات [عنوان، نص]
-var _card_t := 0.0
 var _box: Control
-var _xp_show := 0
-var _xp_t := 0.0
+var _note: Notify
 var _banner := ""
 var _banner_t := 0.0
 
@@ -60,6 +57,8 @@ func _ready() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.draw.connect(_paint)
 	add_child(_box)
+	_note = Notify.new()
+	add_child(_note)
 
 func save() -> void:
 	var c := ConfigFile.new()
@@ -73,8 +72,6 @@ static func need(l: int) -> int:
 func add(x: int, money: int) -> void:
 	coins += money
 	xp += x
-	_xp_show = (_xp_show if _xp_t > 0.0 else 0) + x # تجميع بدل تكديس الإشعارات
-	_xp_t = 2.0
 	var ups := 0
 	while level < 30 and xp >= need(level):
 		xp -= need(level)
@@ -83,6 +80,7 @@ func add(x: int, money: int) -> void:
 	if ups > 0:
 		_banner = "المستوى %d — %s  (+%d نقطة قدرة)" % [level, BADGES[level], ups]
 		_banner_t = 4.0
+	Notify.xp(x, float(xp) / need(level), level)
 	save()
 
 # مزايا الاختيار التكتيكي: المعرّف → الوصف
@@ -152,6 +150,7 @@ func trust_add(i: int, v: int) -> void:
 		v = v / 2
 		toast("شك الحلفاء", "وازن الخيوط السوداء بوثائق")
 	trust[i] = clampi(int(trust[i]) + v, 0, 100)
+	Notify.rep(REGIONS[i]["name"], trust[i])
 	save()
 
 func found_clue(c: int, k: int) -> bool:
@@ -163,8 +162,8 @@ func add_clue(c: int, k: int) -> void:
 	earn("PROOF_DOC")
 
 func toast(title: String, text: String) -> void:
-	if _cards.size() < 4 and not _cards.any(func(c): return c[0] == title):
-		_cards.append([title, text])
+	if _note != null and _note.cards.size() < 4 and not _note.cards.any(func(c): return c[0] == title):
+		_note.cards.append([title, text])
 
 func event(kind: String) -> void:
 	if kind == "clue":
@@ -207,35 +206,17 @@ static func region_of(p: Vector2) -> int:
 	return best
 
 func _process(dt: float) -> void:
-	_xp_t -= dt
 	_banner_t -= dt
-	if not _cards.is_empty():
-		_card_t += dt
-		if _card_t > 3.2:
-			_cards.pop_front()
-			_card_t = 0.0
 	_box.queue_redraw()
 
 func _paint() -> void:
 	var f: Font = load("res://font.ttf")
 	var w := _box.size.x
-	if _xp_t > 0.0:
-		var a := clampf(_xp_t * 2.0, 0.0, 1.0)
-		Hud.text(_box, f, Vector2(w - 330, 124 - (2.0 - _xp_t) * 10.0), "+%d XP" % _xp_show, 300, 22, Color(1.0, 0.82, 0.35, a))
-		_box.draw_rect(Rect2(w - 230, 132, 200, 4), Color(0, 0, 0, 0.5 * a))
-		_box.draw_rect(Rect2(w - 230, 132, 200.0 * xp / need(level), 4), Color(1.0, 0.78, 0.3, a))
 	if _banner_t > 0.0:
 		var a := minf(1.0, minf((4.0 - _banner_t) * 3.0, _banner_t * 2.0))
 		var bw := 520.0 * ease(minf(1.0, (4.0 - _banner_t) * 2.0), 0.3)
-		Hud.panel(_box, Rect2(w * 0.5 - bw * 0.5, 74, bw, 54), 0.95 * a)
-		Hud.text(_box, f, Vector2(w * 0.5 - 260, 108), _banner, 520, 20, Color(1.0, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER)
+		Hud.panel(_box, Rect2(w * 0.5 - bw * 0.5, 134, bw, 54), 0.95 * a)
+		Hud.text(_box, f, Vector2(w * 0.5 - 260, 168), _banner, 520, 20, Color(1.0, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER)
 		for k in 26: # غبار ذهبي
 			var t := fmod((4.0 - _banner_t) * 0.6 + k * 0.137, 1.0)
-			_box.draw_circle(Vector2(w * 0.5 + (fmod(k * 0.618, 1.0) - 0.5) * bw, 128 + t * 40.0), 2.0, Color(1.0, 0.8, 0.35, a * (1.0 - t)))
-	if not _cards.is_empty(): # بطاقة تنزلق من اليمين بحافة ذهبية
-		var slide := ease(clampf(minf(_card_t * 4.0, (3.2 - _card_t) * 4.0), 0.0, 1.0), 0.4)
-		var x := w - 320.0 * slide
-		Hud.panel(_box, Rect2(x, 150, 300, 68), 0.95 * slide)
-		_box.draw_rect(Rect2(x + 292, 158, 4, 52), Color(1.0, 0.78, 0.3, slide))
-		Hud.text(_box, f, Vector2(x + 12, 178), _cards[0][0], 272, 19, Color(1.0, 0.85, 0.42, slide))
-		Hud.text(_box, f, Vector2(x + 12, 204), _cards[0][1], 272, 14, Color(1, 0.95, 0.85, slide))
+			_box.draw_circle(Vector2(w * 0.5 + (fmod(k * 0.618, 1.0) - 0.5) * bw, 188 + t * 40.0), 2.0, Color(1.0, 0.8, 0.35, a * (1.0 - t)))
