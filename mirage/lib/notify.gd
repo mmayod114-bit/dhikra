@@ -1,9 +1,9 @@
 class_name Notify
 extends Control
-## إشعارات على طراز الصورة المعتمدة: كحلي بخطوط ذهبية. خبرة، سمعة، ذخيرة، سلاح جديد، مخابئ، وبطاقة عامة.
+## إشعارات بأسلوب Mirage: شرائط داكنة شفافة تتلاشى أطرافها، ذهب رفيع، وحركة التقاط (انزلاق، لمعة، جمر، نبض).
 
-const NAVY := Color(0.11, 0.16, 0.23)
-const GOLD := Color(0.76, 0.63, 0.40)
+const NAVY := Color(0.09, 0.12, 0.17)
+const GOLD := Color(0.83, 0.70, 0.46)
 const CREAM := Color(0.95, 0.91, 0.82)
 const AMBER := Color(0.80, 0.48, 0.14)
 const TEAL := Color(0.20, 0.46, 0.48)
@@ -16,6 +16,8 @@ var _rep := {} # {t, name, pips}
 var _ammo := {} # {t, note, plus}
 var _weapon := {} # {t, name}
 var _hide := {} # {t, kind}
+static var tense := 0.0 # 0 هادئ، 1 مكشوف: تحمرّ الحدود
+var _snd: AudioStreamPlayer
 var cards: Array = [] # [عنوان، نص]
 var _card_t := 0.0
 
@@ -24,6 +26,29 @@ func _ready() -> void:
 	_f = load("res://font.ttf")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_snd = AudioStreamPlayer.new()
+	_snd.stream = _clink()
+	_snd.volume_db = -12.0
+	add_child(_snd)
+
+# صليل معدني خافت مولَّد بالكود (ليس موسيقى)
+func _clink() -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	var data := PackedByteArray()
+	data.resize(9000)
+	var rng := RandomNumberGenerator.new()
+	for i in 4500:
+		var t := i / 22050.0
+		var v := (sin(TAU * 2350.0 * t) * 0.5 + sin(TAU * 3720.0 * t) * 0.3) * exp(-t * 28.0) + rng.randf_range(-0.4, 0.4) * exp(-t * 160.0)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 16000.0))
+	wav.data = data
+	return wav
+
+func _ping() -> void:
+	if _snd.is_inside_tree():
+		_snd.play()
 
 static func digits(n: int) -> String:
 	var s := str(n)
@@ -38,6 +63,7 @@ static func xp(gain: int, ratio: float, level: int) -> void:
 
 static func rep(name_: String, trust: int) -> void:
 	if inst != null:
+		inst._ping()
 		inst._rep = {"t": 0.0, "name": name_, "pips": clampi(int(ceil(trust / 20.0)), 0, 5)}
 
 static func ammo(note: String, plus: int = 0) -> void:
@@ -47,6 +73,7 @@ static func ammo(note: String, plus: int = 0) -> void:
 static func weapon(name_: String) -> void:
 	if inst != null:
 		inst._weapon = {"t": 0.0, "name": name_}
+		inst._ping()
 
 static func hideout(kind: String) -> void:
 	if inst == null:
@@ -65,24 +92,23 @@ func _process(dt: float) -> void:
 		if _card_t > 3.2:
 			cards.pop_front()
 			_card_t = 0.0
+	if not cards.is_empty() and _card_t == 0.0:
+		_card_t = 0.001
+		_ping()
 	queue_redraw()
 
-# ظهور بانزلاق ثم تلاشٍ
+# ظهور ثم تلاشٍ
 func _alpha(d: Dictionary, life: float) -> float:
 	if d.is_empty() or d["t"] > life:
 		return 0.0
 	return clampf(minf(d["t"] * 5.0, (life - d["t"]) * 3.0), 0.0, 1.0)
 
-func _star(c: Vector2, r: float, points: int, inner: float, col: Color, width := 0.0) -> void:
-	var p := PackedVector2Array()
-	for i in points * 2:
-		var a := i * PI / points - PI / 2
-		p.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * inner))
-	if width <= 0.0:
-		draw_colored_polygon(p, col)
-	else:
-		p.append(p[0])
-		draw_polyline(p, col, width, true)
+# انزلاق من اليمين بتخميد
+func _slide(t: float) -> float:
+	return (1.0 - ease(clampf(t * 3.0, 0.0, 1.0), 0.25)) * 90.0
+
+func _edge() -> Color:
+	return GOLD.lerp(Color(0.95, 0.32, 0.18), tense * (0.75 + 0.25 * sin(Time.get_ticks_msec() / 130.0)))
 
 func _diamond(c: Vector2, r: float, col: Color, fill := true) -> void:
 	var p := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
@@ -90,127 +116,182 @@ func _diamond(c: Vector2, r: float, col: Color, fill := true) -> void:
 		draw_colored_polygon(p, col)
 	else:
 		p.append(p[0])
-		draw_polyline(p, col, 1.2, true)
+		draw_polyline(p, col, 1.3, true)
 
-# لوحة كحلية بإطارين وزوايا مقصوصة وفاصل بمعيّن أسفلها
-func _plate(r: Rect2, a: float) -> void:
-	for k in 2:
-		var q := r.grow(-k * 4.0)
-		var c := 10.0
-		var p := PackedVector2Array([q.position + Vector2(c, 0), Vector2(q.end.x - c, q.position.y), Vector2(q.end.x, q.position.y + c),
-			Vector2(q.end.x, q.end.y - c), q.end - Vector2(c, 0), Vector2(q.position.x + c, q.end.y), Vector2(q.position.x, q.end.y - c), q.position + Vector2(0, c)])
-		if k == 0:
-			draw_colored_polygon(p, Color(NAVY, 0.93 * a))
-		p.append(p[0])
-		draw_polyline(p, Color(GOLD, (0.9 if k == 0 else 0.35) * a), 1.6 if k == 0 else 1.0, true)
-	var m := Vector2(r.get_center().x, r.end.y - 7.0)
-	draw_line(m - Vector2(r.size.x * 0.28, 0), m - Vector2(8, 0), Color(GOLD, 0.5 * a), 1.0)
-	draw_line(m + Vector2(8, 0), m + Vector2(r.size.x * 0.28, 0), Color(GOLD, 0.5 * a), 1.0)
-	_diamond(m, 4.0, Color(GOLD, a), false)
+# شريط داكن يتلاشى يسارًا، خيط رفيع أعلى وأسفل، ولمعة تعبر مرة عند الظهور
+func _strip(r: Rect2, a: float, t: float) -> void:
+	var x0 := r.position.x
+	var x1 := x0 + r.size.x * 0.35
+	var y0 := r.position.y
+	var y1 := r.end.y
+	var solid := Color(NAVY, 0.82 * a)
+	var none := Color(NAVY, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)]), PackedColorArray([none, solid, solid, none]))
+	draw_rect(Rect2(x1, y0, r.end.x - x1, r.size.y), solid)
+	for y: float in [y0, y1]:
+		draw_polyline_colors(PackedVector2Array([Vector2(x0, y), Vector2(x1, y), Vector2(r.end.x, y)]),
+			PackedColorArray([Color(_edge(), 0.0), Color(_edge(), 0.45 * a), Color(_edge(), 0.45 * a)]), 1.0)
+	var k := (t - 0.15) / 0.7
+	if k > 0.0 and k < 1.0:
+		var sx := x0 + r.size.x * k
+		var clear := Color(1, 0.93, 0.7, 0.0)
+		var lit := Color(1, 0.93, 0.7, 0.22 * a * sin(k * PI))
+		draw_polygon(PackedVector2Array([Vector2(sx - 40, y0), Vector2(sx, y0), Vector2(sx - 14, y1), Vector2(sx - 54, y1)]), PackedColorArray([clear, lit, lit, clear]))
 
-func _t(p: Vector2, s: String, w: float, size_: int, col: Color, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+# وهج ناعم
+func _glow(c: Vector2, r: float, col: Color) -> void:
+	for i in 6:
+		draw_circle(c, r * (1.0 - i * 0.14), Color(col, col.a * 0.07))
+
+# جمرات تتطاير من نقطة
+func _embers(at: Vector2, t: float, n: int, a: float) -> void:
+	for i in n:
+		var f := fmod(t * 1.4 + i * 0.618, 1.0)
+		var dir := Vector2(-fmod(i * 0.37, 1.0) * 38.0, (fmod(i * 0.71, 1.0) - 0.7) * 28.0)
+		draw_circle(at + dir * f + Vector2(0, -10.0 * f * f), 2.2 * (1.0 - f), Color(1.0, 0.6 + 0.3 * fmod(i * 0.29, 1.0), 0.2, a * (1.0 - f)))
+
+func _blade(c: Vector2, s: float, a: float) -> void: # خنجر معقوف
+	var p := PackedVector2Array()
+	for i in 13:
+		var k := i / 12.0
+		p.append(c + (Vector2(-9, 9).lerp(Vector2(14, -14), k) + Vector2(1, 1) * sin(k * PI) * 7.0) * s)
+	for i in 13:
+		var k := 1.0 - i / 12.0
+		p.append(c + (Vector2(-9, 9).lerp(Vector2(14, -14), k) + Vector2(1, 1) * sin(k * PI) * 1.0 - Vector2(2, 2) * (1.0 - k)) * s)
+	draw_colored_polygon(p, Color(CREAM, a))
+	draw_line(c + Vector2(-13, 4) * s, c + Vector2(-4, 13) * s, Color(GOLD, a), 2.5 * s, true)
+	draw_line(c + Vector2(-9, 9) * s, c + Vector2(-16, 16) * s, Color(GOLD, a), 3.0 * s, true)
+
+func _scroll(c: Vector2, a: float) -> void:
+	draw_rect(Rect2(c - Vector2(8, 11), Vector2(16, 22)), Color(0.86, 0.76, 0.54, a))
+	draw_rect(Rect2(c - Vector2(8, 11), Vector2(4, 22)), Color(0.6, 0.48, 0.3, a))
+	for i in 3:
+		draw_line(c + Vector2(-1, -5 + i * 5), c + Vector2(5, -5 + i * 5), Color(0.35, 0.27, 0.16, a), 1.0)
+
+func _t(p: Vector2, s: String, w: float, size_: int, col: Color, align := HORIZONTAL_ALIGNMENT_RIGHT) -> void:
 	Hud.text(self, _f, p, s, w, size_, col, align)
 
 func _draw() -> void:
 	var w := size.x
-	var a := _alpha(_xp, 3.0)
-	if a > 0.0: # شريط الخبرة وختم المستوى
-		var o := Vector2(w * 0.5 - 190, 58.0 - (1.0 - a) * 20.0)
-		_plate(Rect2(o, Vector2(380, 62)), a)
-		_t(o + Vector2(16, 24), "+%d XP" % _xp["gain"], 120, 16, Color(CREAM, a), HORIZONTAL_ALIGNMENT_LEFT)
-		_t(o + Vector2(186, 24), "+%s خبرة" % digits(_xp["gain"]), 120, 16, Color(CREAM, a), HORIZONTAL_ALIGNMENT_RIGHT)
-		var bar := Rect2(o + Vector2(16, 34), Vector2(290, 9))
-		draw_rect(bar, Color(0, 0, 0, 0.45 * a))
-		var fill: float = bar.size.x * float(_xp["ratio"]) * clampf(_xp["t"] * 2.0, 0.0, 1.0)
-		draw_rect(Rect2(bar.position, Vector2(fill, 9)), Color(0.75, 0.88, 0.88, a))
-		draw_rect(bar, Color(GOLD, a), false, 1.2)
-		_star(bar.position + Vector2(fill, 4.5), 9.0, 4, 0.25, Color(1, 0.97, 0.85, a))
-		var c := o + Vector2(342, 31)
-		_star(c, 31.0, 8, 0.82, Color(0.30, 0.22, 0.12, a))
-		_star(c, 31.0, 8, 0.82, Color(GOLD, a), 1.8)
-		_t(c + Vector2(-25, 8), digits(_xp["level"]), 50, 22, Color(CREAM, a))
-	a = _alpha(_rep, 3.5)
-	if a > 0.0: # سمعة المنطقة: ختم مزخرف وخمسة معيّنات
-		var o := Vector2(w - 300 + (1.0 - a) * 40.0, 130)
-		_plate(Rect2(o, Vector2(282, 84)), a)
-		var c := o + Vector2(46, 40)
-		draw_circle(c, 33.0, Color(0.16, 0.20, 0.27, a))
-		for r: float in [33.0, 28.0, 12.0]:
-			draw_arc(c, r, 0, TAU, 40, Color(GOLD, a), 1.2, true)
-		_star(c, 27.0, 12, 0.7, Color(GOLD, a), 1.0)
-		_star(c, 18.0, 8, 0.55, Color(GOLD, a), 1.0)
-		_t(o + Vector2(90, 30), "سمعة المنطقة", 176, 17, Color(CREAM, a), HORIZONTAL_ALIGNMENT_RIGHT)
-		_t(o + Vector2(90, 48), str(_rep["name"]), 176, 12, Color(GOLD, a), HORIZONTAL_ALIGNMENT_RIGHT)
-		for i in 5:
-			var p := o + Vector2(258 - i * 18, 62)
-			_diamond(p, 7.0, Color(GOLD, a), i < int(_rep["pips"]))
-	a = _alpha(_ammo, 2.6)
-	if a > 0.0: # العتاد والذخيرة
-		var o := Vector2(18 - (1.0 - a) * 40.0, size.y * 0.5)
-		var c := o + Vector2(40, 40)
-		_diamond(c, 46.0, Color(NAVY, 0.95 * a))
-		_diamond(c, 46.0, Color(GOLD, a), false)
-		_diamond(c, 39.0, Color(GOLD, 0.5 * a), false)
-		draw_arc(c + Vector2(-6, 0), 20.0, -PI * 0.42, PI * 0.42, 20, Color(CREAM, a), 2.5, true) # قوس
-		draw_line(c + Vector2(2, -19), c + Vector2(2, 19), Color(CREAM, 0.7 * a), 1.0)
-		draw_line(c + Vector2(-18, 0), c + Vector2(19, 0), Color(CREAM, a), 2.0) # سهم
-		_star(c + Vector2(19, 0), 6.0, 3, 0.3, Color(CREAM, a))
-		draw_line(c + Vector2(-12, 16), c + Vector2(14, -14), Color(0.8, 0.86, 0.92, a), 4.0, true) # نصل
-		draw_line(c + Vector2(-14, 8), c + Vector2(-4, 18), Color(GOLD, a), 3.0)
-		var badge := o + Vector2(76, 6)
-		_diamond(badge, 17.0, Color(AMBER, a))
-		_diamond(badge, 17.0, Color(GOLD, a), false)
-		_t(badge + Vector2(-20, 5), "+%s" % digits(_ammo["plus"]) if _ammo["plus"] > 0 else "!", 40, 15, Color(CREAM, a))
-		draw_rect(Rect2(o + Vector2(82, 27), Vector2(190, 24)), Color(AMBER, 0.85 * a))
-		_t(o + Vector2(86, 44), str(_ammo["note"]), 182, 14, Color(CREAM, a))
-		if _ammo["plus"] > 0:
-			draw_rect(Rect2(o + Vector2(82, 54), Vector2(80, 21)), Color(TEAL, 0.85 * a))
-			_t(o + Vector2(86, 70), "+%d" % _ammo["plus"], 72, 14, Color(CREAM, a))
+	var a := _alpha(_xp, 3.2)
+	if a > 0.0: # خبرة: شريط رفيع يمتلئ بجمر، وشارة المستوى تنبض
+		var t: float = _xp["t"]
+		var o := Vector2(w * 0.5 - 200, 56)
+		_strip(Rect2(o, Vector2(400, 48)), a, t)
+		_t(o + Vector2(70, 21), "+%s خبرة" % digits(_xp["gain"]), 250, 15, Color(CREAM, a))
+		_t(o + Vector2(20, 21), "+%d XP" % _xp["gain"], 100, 15, Color(CREAM, a), HORIZONTAL_ALIGNMENT_LEFT)
+		var bar := Rect2(o + Vector2(20, 31), Vector2(300, 5))
+		draw_rect(bar, Color(0, 0, 0, 0.6 * a))
+		var fill: float = bar.size.x * float(_xp["ratio"]) * ease(clampf((t - 0.2) * 1.3, 0.0, 1.0), 0.35)
+		draw_rect(Rect2(bar.position, Vector2(fill, 5)), Color(GOLD, a))
+		var tip := bar.position + Vector2(fill, 2.5)
+		_glow(tip, 16.0, Color(1.0, 0.75, 0.3, a))
+		if t < 2.0:
+			_embers(tip, t, 14, a)
+		var c := o + Vector2(362, 24)
+		_glow(c, 34.0 + sin(t * 5.0) * 4.0, Color(1.0, 0.72, 0.28, a))
+		_diamond(c, 23.0, Color(NAVY, a))
+		_diamond(c, 23.0, Color(_edge(), a), false)
+		_diamond(c, 18.0, Color(_edge(), 0.45 * a), false)
+		_t(c + Vector2(-20, 7), digits(_xp["level"]), 40, 18, Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 130.0
+	a = _alpha(_rep, 3.8)
+	if a > 0.0: # سمعة المنطقة: المعيّنات تمتلئ واحدًا بعد الآخر
+		var t: float = _rep["t"]
+		var o := Vector2(w - 330 + _slide(t), y)
+		_strip(Rect2(o, Vector2(330, 74)), a, t)
+		_t(o + Vector2(20, 28), "سمعة المنطقة · %s" % _rep["name"], 290, 17, Color(CREAM, a))
+		for i in 4 + int(int(_rep["pips"]) > 4):
+			var p := o + Vector2(298 - i * 30, 52)
+			var k := clampf((t - 0.35 - i * 0.18) * 5.0, 0.0, 1.0)
+			_diamond(p, 11.0, Color(CREAM, 0.55 * a), false)
+			if i < int(_rep["pips"]) and k > 0.0:
+				_glow(p, 20.0 * (2.0 - k), Color(0.9, 0.95, 1.0, a))
+				_diamond(p, 7.0 * (1.0 + (1.0 - k) * 0.9), Color(CREAM, a * k))
+		y += 84.0
+	if not cards.is_empty(): # التقاط: شريط بأيقونة وخيط ذهبي على اليمين
+		var t := _card_t
+		var ca := clampf(minf(t * 5.0, (3.2 - t) * 3.0), 0.0, 1.0)
+		var o := Vector2(w - 340 + _slide(t), y)
+		_strip(Rect2(o, Vector2(340, 46)), ca, t)
+		draw_rect(Rect2(o + Vector2(322, 6), Vector2(3, 34)), Color(_edge(), ca))
+		_glow(o + Vector2(323, 23), 20.0, Color(1.0, 0.8, 0.4, ca))
+		var pop := 1.0 + maxf(0.0, 0.4 - t) * 1.6
+		draw_set_transform(o + Vector2(300, 23), 0.0, Vector2(pop, pop))
+		_scroll(Vector2.ZERO, ca)
+		draw_set_transform(Vector2.ZERO)
+		if t < 1.2:
+			_embers(o + Vector2(300, 23), t, 10, ca)
+		var long: String = "%s — %s" % [cards[0][0], cards[0][1]]
+		_t(o + Vector2(10, 29), long if _f.get_string_size(long, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x < 270.0 else str(cards[0][0]), 272, 15, Color(CREAM, ca))
 	a = _alpha(_weapon, 4.0)
-	if a > 0.0: # بطاقة سلاح جديد
-		var s := 0.8 + 0.2 * ease(clampf(_weapon["t"] * 3.0, 0.0, 1.0), 0.3)
-		var r := Rect2(Vector2(w - 360, size.y * 0.42), Vector2(128, 150) * s)
-		draw_rect(r, Color(0.45, 0.34, 0.17, a))
-		draw_rect(r.grow(-5), Color(GOLD, a), false, 1.5)
-		var c := r.position + Vector2(r.size.x * 0.5, 40 * s)
-		draw_line(c + Vector2(-20, 20) * s, c + Vector2(18, -18) * s, Color(CREAM, a), 6.0 * s, true)
-		draw_line(c + Vector2(-18, 6) * s, c + Vector2(-6, 18) * s, Color(NAVY, a), 4.0 * s)
-		_t(r.position + Vector2(0, 86 * s), "NEW WEAPON", r.size.x, 14, Color(CREAM, a))
-		_t(r.position + Vector2(0, 108 * s), "سلاح جديد", r.size.x, 15, Color(CREAM, a))
-		_t(r.position + Vector2(4, 134 * s), str(_weapon["name"]), r.size.x - 8, 12, Color(1, 0.95, 0.7, a))
+	if a > 0.0: # سلاح جديد // NEW WEAPON
+		var t: float = _weapon["t"]
+		var o := Vector2(w - 380 + _slide(t), size.y - 200)
+		_strip(Rect2(o, Vector2(352, 44)), a, t)
+		_t(o + Vector2(10, 28), "سلاح جديد // NEW WEAPON", 292, 16, Color(CREAM, a))
+		_t(o + Vector2(10, 62), str(_weapon["name"]), 330, 14, Color(GOLD, a * clampf((t - 0.5) * 3.0, 0.0, 1.0)))
+		var c := o + Vector2(340, 22)
+		var pop := ease(clampf((t - 0.15) * 3.0, 0.0, 1.0), 0.3)
+		_glow(c, 44.0 + sin(t * 6.0) * 5.0, Color(1.0, 0.78, 0.35, a))
+		draw_circle(c, 30.0 * pop, Color(NAVY, a))
+		draw_arc(c, 30.0 * pop, -PI / 2, -PI / 2 + TAU * clampf((t - 0.2) * 1.6, 0.0, 1.0), 48, Color(_edge(), a), 2.0, true)
+		draw_set_transform(c, (1.0 - pop) * -1.6, Vector2(pop, pop))
+		_blade(Vector2.ZERO, 1.15, a)
+		draw_set_transform(Vector2.ZERO)
+		if t > 0.3 and t < 1.6:
+			_embers(c, t, 16, a)
+	a = _alpha(_ammo, 2.6)
+	if a > 0.0: # العتاد: معيّن يتوهج ببخار كهرماني وشريط متدرج
+		var t: float = _ammo["t"]
+		var o := Vector2(24 - _slide(t), size.y * 0.5)
+		var c := o + Vector2(28, 28)
+		var hot := 0.6 + 0.4 * sin(t * 7.0)
+		_glow(c, 46.0, Color(AMBER, a * hot))
+		for i in 7: # بخار خفيف
+			var f := fmod(t * 0.8 + i * 0.143, 1.0)
+			draw_circle(c + Vector2(sin(i * 2.1 + t * 2.0) * 16.0, -14.0 - f * 34.0), 3.0 + f * 7.0, Color(1.0, 0.72, 0.4, 0.14 * a * (1.0 - f)))
+		var x := o.x + 52.0
+		var width := 210.0 * ease(clampf(t * 2.5, 0.0, 1.0), 0.3)
+		draw_polygon(PackedVector2Array([Vector2(x, o.y + 16), Vector2(x + width, o.y + 16), Vector2(x + width, o.y + 40), Vector2(x, o.y + 40)]),
+			PackedColorArray([Color(AMBER, 0.95 * a), Color(AMBER, 0.0), Color(AMBER, 0.0), Color(AMBER, 0.95 * a)]))
+		_t(Vector2(x + 8, o.y + 33), str(_ammo["note"]), 230, 14, Color(CREAM, a), HORIZONTAL_ALIGNMENT_LEFT)
+		_diamond(c, 30.0, Color(NAVY, a))
+		_diamond(c, 30.0, Color(_edge(), a), false)
+		draw_arc(c + Vector2(-3, 0), 13.0, -PI * 0.42, PI * 0.42, 16, Color(CREAM, a), 2.0, true)
+		_blade(c, 0.8, a)
 	a = _alpha(_hide, 3.0)
 	if a > 0.0:
-		_hideouts(Vector2(w - 190, size.y - 290), a)
-	if not cards.is_empty(): # بطاقة عامة
-		var slide := ease(clampf(minf(_card_t * 4.0, (3.2 - _card_t) * 4.0), 0.0, 1.0), 0.4)
-		var o := Vector2(w - 320.0 * slide, 224)
-		_plate(Rect2(o, Vector2(300, 74)), slide)
-		_diamond(o + Vector2(280, 24), 6.0, Color(AMBER, slide))
-		_t(o + Vector2(12, 29), cards[0][0], 256, 18, Color(GOLD, slide), HORIZONTAL_ALIGNMENT_RIGHT)
-		_t(o + Vector2(12, 55), cards[0][1], 276, 13, Color(CREAM, slide), HORIZONTAL_ALIGNMENT_RIGHT)
+		_wheel(Vector2(w - 110, size.y - 355), a)
 
-# أيقونات المخابئ الأربع؛ القريب منها متوهج
-func _hideouts(o: Vector2, a: float) -> void:
-	_plate(Rect2(o, Vector2(172, 150)), a)
+# عجلة المخابئ: تلتف عند الظهور، والخيار القريب متوهج والباقي برونزي خافت
+func _wheel(c: Vector2, a: float) -> void:
+	var t: float = _hide["t"]
+	var spin := (1.0 - ease(clampf(t * 2.5, 0.0, 1.0), 0.25)) * -1.8
 	var items := [["boat", "القارب"], ["hay", "القش"], ["cart", "العربة"], ["house", "المسكن"]]
+	draw_circle(c, 78.0, Color(NAVY, 0.7 * a))
+	draw_arc(c, 78.0, 0, TAU, 64, Color(_edge(), 0.6 * a), 1.2, true)
+	draw_arc(c, 24.0, 0, TAU, 32, Color(_edge(), 0.4 * a), 1.0, true)
 	for i in 4:
-		var c := o + Vector2(124 - (i % 2) * 76, 34 + (i / 2) * 62)
+		var ang := spin - PI / 2 + i * PI / 2
+		var p := c + Vector2(cos(ang), sin(ang)) * 50.0
 		var on: bool = _hide["kind"] == items[i][0]
-		var col := Color(1.0, 0.82, 0.35, a) if on else Color(GOLD, 0.55 * a)
+		var col := Color(1.0, 0.84, 0.42, a) if on else Color(0.55, 0.45, 0.3, 0.7 * a)
 		if on:
-			draw_circle(c + Vector2(0, 6), 28.0, Color(1.0, 0.75, 0.3, 0.16 * a))
+			draw_arc(c, 71.0, ang - 0.65, ang + 0.65, 24, Color(1.0, 0.8, 0.4, a), 6.0, true)
+			_glow(p, 34.0 + sin(t * 6.0) * 3.0, Color(1.0, 0.75, 0.3, a))
 		match items[i][0]:
 			"hay":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-18, 12), c + Vector2(-10, -6), c + Vector2(0, -13), c + Vector2(10, -6), c + Vector2(18, 12)]), col)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-13, 9), p + Vector2(-7, -4), p + Vector2(0, -10), p + Vector2(7, -4), p + Vector2(13, 9)]), col)
 			"boat":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-19, 3), c + Vector2(19, 3), c + Vector2(10, 12), c + Vector2(-11, 12)]), col)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(1, -15), c + Vector2(15, 0), c + Vector2(1, 0)]), col)
-				draw_line(c + Vector2(0, -16), c + Vector2(0, 3), col, 2.0)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-14, 3), p + Vector2(14, 3), p + Vector2(7, 10), p + Vector2(-8, 10)]), col)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(1, -12), p + Vector2(11, 0), p + Vector2(1, 0)]), col)
 			"house":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-18, -1), c + Vector2(0, -14), c + Vector2(18, -1)]), col)
-				draw_rect(Rect2(c + Vector2(-12, -1), Vector2(24, 13)), col)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -1), p + Vector2(0, -11), p + Vector2(13, -1)]), col)
+				draw_rect(Rect2(p + Vector2(-9, -1), Vector2(18, 10)), col)
 			_:
-				draw_rect(Rect2(c + Vector2(-16, -8), Vector2(32, 12)), col)
-				for x: float in [-9.0, 9.0]:
-					draw_arc(c + Vector2(x, 8), 6.0, 0, TAU, 16, col, 2.0, true)
-		_t(c + Vector2(-34, 29), items[i][1], 68, 12, Color(CREAM, a))
+				draw_rect(Rect2(p + Vector2(-12, -7), Vector2(24, 9)), col)
+				for x: float in [-7.0, 7.0]:
+					draw_arc(p + Vector2(x, 6), 4.5, 0, TAU, 12, col, 2.0, true)
+		if on:
+			_t(c + Vector2(-60, 100), items[i][1], 120, 14, Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER)

@@ -302,6 +302,7 @@ func tick(dt: float, me: Vector3) -> void:
 		hp = minf(100.0, hp + 6.0 * (1.0 + 0.2 * _perk("mend")) * dt)
 	var target := ""
 	cine.health(hp)
+	Notify.tense = move_toward(Notify.tense, clampf(alert.level / 2.0, 0.0, 1.0), dt * 2.0)
 	if not _hex_done and not units.any(func(u): return u["kind"] == "boss" and not u.get("guard", false)):
 		_summon()
 	board.tick(dt, me)

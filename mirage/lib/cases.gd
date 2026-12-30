@@ -58,7 +58,21 @@ func use() -> void:
 		return
 	if k < 3:
 		var clue: Array = data["clues"][k]
-		(sites[c]["clues"][k] as Node3D).visible = false
+		var item: Node3D = sites[c]["clues"][k]
+		var home := item.position
+		var pl: Node3D = stealth.main.pl
+		React.ring(self, home + Vector3.UP * 0.2, 2.4, Color(1.0, 0.8, 0.35, 0.95), 0.5)
+		var tw := item.create_tween() # يرتفع ويدور ثم يندفع إلى الآلة ويتقلص
+		tw.tween_property(item, "position", home + Vector3.UP * 1.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_method(func(v: float):
+			item.position = (home + Vector3.UP).lerp(pl.global_position + Vector3.UP * 1.4, v)
+			item.rotation.y = v * TAU * 1.5
+			item.scale = Vector3.ONE * (1.0 - v * 0.9), 0.0, 1.0, 0.45).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			item.visible = false
+			item.position = home
+			item.scale = Vector3.ONE
+			React.hit(self, pl.global_position + Vector3.UP * 1.4, Color(1.0, 0.8, 0.35)))
 		progress.add_clue(c, k)
 		Comms.think("clue")
 		stealth.dialog("%s\nالظاهر: %s\nبعد التدقيق: %s" % clue, [["أضفه إلى اللوحة", Callable()]])
