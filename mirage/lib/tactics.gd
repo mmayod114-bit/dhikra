@@ -16,7 +16,13 @@ var _count := 0
 
 ## خلف الهدف أو لم يَرَك بعد: ضربة قريبة تعطّله دون إنذار
 func silent(u: Dictionary) -> bool:
-	return u["kind"] != "boss" and not combat.alert.found and combat.alert.sus < 0.6
+	if u["kind"] == "boss" or combat.alert.found or combat.alert.sus >= 0.6:
+		return false
+	# الإسقاط الصامت من الخلف أو الجنب فقط
+	var n := u["n"] as Node3D
+	var to: Vector3 = combat.host.pl.global_position - n.position
+	to.y = 0.0
+	return n.basis.z.normalized().dot(to.normalized()) < 0.25
 
 func downed(u: Dictionary, quiet: bool) -> void:
 	if quiet:

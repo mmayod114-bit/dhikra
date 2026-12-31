@@ -17,13 +17,13 @@ static func apply(root: Node) -> Dictionary:
 		# ضبط مدى الرؤية التنازلي الحاد للهاتف مع التلاشي الذاتي الفائق
 		var r := 0.0
 		if sz < 1.2:
-			r = 32.0
+			r = 28.0
 		elif sz < 4.0:
-			r = 75.0
+			r = 65.0
 		elif sz < 12.0:
-			r = 140.0
+			r = 120.0
 		elif sz < 30.0:
-			r = 240.0
+			r = 220.0
 			
 		if r > 0.0 and (g.visibility_range_end <= 0.0 or g.visibility_range_end > r):
 			g.visibility_range_end = r

@@ -207,7 +207,7 @@ func slash(from: Vector3, fwd: Vector3) -> int:
 	for u in units.duplicate():
 		var d: Vector3 = (u["n"] as Node3D).position - from
 		var reach: float = float(w["reach"]) + (2.8 if u["kind"] == "boss" else 0.0)
-		if Vector2(d.x, d.z).length() < reach and absf(d.y) < 5.0 and Vector2(d.x, d.z).normalized().dot(f2) > float(w["dot"]):
+		if Vector2(d.x, d.z).length() < reach and absf(d.y) < 5.0 and Vector2(d.x, d.z).normalized().dot(f2) > float(w["dot"]) and _clear(from + Vector3.UP, (u["n"] as Node3D).position + Vector3.UP):
 			React.hit(self, (u["n"] as Node3D).position + Vector3.UP * (2.0 if u["kind"] == "boss" else 0.8) - fwd * 0.6, w["col"], heavy)
 			if tactics.silent(u):
 				finish(u, true)
@@ -215,29 +215,119 @@ func slash(from: Vector3, fwd: Vector3) -> int:
 				_recoil(u, from, heavy)
 				_damage(u, float(w["dmg"]) * (1.5 if arsenal.combo == 2 else 1.0))
 			landed = true
-	if landed and heavy:
-		_hit_stop()
+	if landed:
+		_impact_sound(heavy)
+		_hit_stop(0.075 if heavy else 0.04)
 	host.shake = maxf(host.shake, (0.5 if heavy else 0.3) if landed else 0.08)
 	return arsenal.combo
 
 # ردّ فعل المصاب: الآلة الصغيرة تُدفع، والزعيم يترنح جذعه
 func _recoil(u: Dictionary, from: Vector3, heavy: bool) -> void:
 	var n := u["n"] as Node3D
+	_flash(n)
 	if u["kind"] == "boss":
 		if u.get("rig") != null:
 			(u["rig"] as BossRig).flinch(1.0 if heavy else 0.5)
 		return
 	var away := n.position - from
 	away.y = 0.0
-	n.create_tween().tween_property(n, "position", n.position + away.normalized() * (1.8 if heavy else 0.8), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var push := _slide(n.position, away.normalized() * (1.8 if heavy else 0.8), 0.7)
+	n.create_tween().tween_property(n, "position", n.position + push, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	u["cool"] = maxf(float(u["cool"]), 0.8) # ترنّح يقطع هجومه
 
 ## تجميد قصير (55ms) على الضربات الثقيلة دون تكدّس
-func _hit_stop() -> void:
+func _hit_stop(dur := 0.055) -> void:
 	if Engine.time_scale < 1.0:
 		return
 	Engine.time_scale = 0.08
-	get_tree().create_timer(0.055, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+	get_tree().create_timer(dur, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+# وميض أبيض على المصاب
+var _white: StandardMaterial3D
+func _flash(n: Node3D) -> void:
+	if _white == null:
+		_white = _mat(Color(1.0, 0.92, 0.75), 0.0, 1.0, 1.5)
+		_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_white.albedo_color.a = 0.55
+	var parts := n.find_children("*", "MeshInstance3D", true, false)
+	for p in parts:
+		(p as MeshInstance3D).material_overlay = _white
+	get_tree().create_timer(0.09, true, false, true).timeout.connect(func():
+		for p in parts:
+			if is_instance_valid(p):
+				(p as MeshInstance3D).material_overlay = null)
+
+# ارتطام معدني مولَّد بالكود: خبطة منخفضة + رنين + خدش
+var _snd: AudioStreamPlayer
+var _clang: AudioStreamWAV
+func _impact_sound(heavy: bool) -> void:
+	if _snd == null:
+		var rng := RandomNumberGenerator.new()
+		var data := PackedByteArray()
+		data.resize(13000)
+		for i in 6500:
+			var t := i / 22050.0
+			var v := sin(TAU * (110.0 - 120.0 * t) * t) * 0.8 * exp(-t * 18.0) + (sin(TAU * 830.0 * t) + sin(TAU * 1270.0 * t)) * 0.2 * exp(-t * 14.0) + rng.randf_range(-0.6, 0.6) * exp(-t * 90.0)
+			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 24000.0))
+		_clang = AudioStreamWAV.new()
+		_clang.format = AudioStreamWAV.FORMAT_16_BITS
+		_clang.mix_rate = 22050
+		_clang.data = data
+		_snd = AudioStreamPlayer.new()
+		_snd.stream = _clang
+		_snd.max_polyphony = 3
+		add_child(_snd)
+	_snd.pitch_scale = randf_range(0.7, 0.8) if heavy else randf_range(0.95, 1.2)
+	_snd.volume_db = -5.0 if heavy else -10.0
+	_snd.play()
+
+## هل الخط خالٍ من الجدران؟
+func _clear(a: Vector3, b: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
+
+## حركة آلة لا تخترق الجدران: تنزلق على السطح
+func _slide(from: Vector3, move: Vector3, radius: float) -> Vector3:
+	if move.length_squared() < 0.000001:
+		return move
+	var a := from + Vector3.UP * 1.0
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + move + move.normalized() * radius, 1))
+	if h.is_empty():
+		return move
+	var nrm: Vector3 = h["normal"]
+	if absf(nrm.y) > 0.7: # أرض مائلة لا جدار
+		return move
+	var out := move.slide(Vector3(nrm.x, 0.0, nrm.z).normalized())
+	return out if _clear(a, a + out + out.normalized() * radius) else Vector3.ZERO
+
+## الأجسام صلبة: لا يعبر اللاعب آلة ولا تتراكب الآلات
+func _solid_units() -> void:
+	var pl: CharacterBody3D = host.pl
+	for i in units.size():
+		var u: Dictionary = units[i]
+		if u["kind"] == "drone":
+			continue
+		var n := u["n"] as Node3D
+		var boss: bool = u["kind"] == "boss"
+		var r := 2.6 if boss else 1.1
+		var d := pl.global_position - n.position
+		var flat := Vector3(d.x, 0.0, d.z)
+		if flat.length() < r and absf(d.y) < (4.0 if boss else 1.8) and flat.length() > 0.01:
+			var out := flat.normalized()
+			pl.move_and_collide(out * (r - flat.length()))
+			var into := pl.velocity.dot(out)
+			if into < 0.0:
+				pl.velocity -= out * into
+		for j in range(i + 1, units.size()):
+			var o: Dictionary = units[j]
+			if o["kind"] == "drone":
+				continue
+			var m := o["n"] as Node3D
+			var gap := Vector3(m.position.x - n.position.x, 0.0, m.position.z - n.position.z)
+			var need := r + (2.6 if o["kind"] == "boss" else 1.1)
+			if gap.length() < need and gap.length() > 0.01:
+				var half := gap.normalized() * (need - gap.length()) * 0.5
+				m.position += _slide(m.position, half, 0.5)
+				n.position += _slide(n.position, -half, 0.5)
 
 ## تعطيل فوري لا يكشفك
 func finish(u: Dictionary, quiet: bool) -> void:
@@ -355,7 +445,7 @@ func tick(dt: float, me: Vector3) -> void:
 			go.y = 0.0
 			if go.length() > 2.0 and n.position.distance_to(u["home"]) < 40.0:
 				n.rotation.y = lerp_angle(n.rotation.y, atan2(go.x, go.z), dt * 3.0)
-				n.position += go.normalized() * dt * 2.0
+				n.position += _slide(n.position, go.normalized() * dt * 2.0, 0.8)
 				n.position.y = BiomeWorld.h_at(n.position.x, n.position.z) + (4.0 if u["kind"] == "drone" else 0.0)
 			else:
 				n.rotation.y += dt * 1.2
@@ -365,7 +455,7 @@ func tick(dt: float, me: Vector3) -> void:
 		var keep := 12.0 if boss else (9.0 if u["kind"] == "drone" else 7.0)
 		var flat := Vector3(to.x, 0, to.z)
 		if not u.has("core") and flat.length() > keep and n.position.distance_to(u["home"]) < 40.0:
-			n.position += flat.normalized() * dt * (2.0 if boss else 3.5)
+			n.position += _slide(n.position, flat.normalized() * dt * (2.0 if boss else 3.5), 2.0 if boss else 0.8)
 			n.position.y = BiomeWorld.h_at(n.position.x, n.position.z) + (4.0 if u["kind"] == "drone" else 0.0)
 		u["cool"] -= dt
 		if u["cool"] <= 0.0 and boss:
@@ -376,9 +466,13 @@ func tick(dt: float, me: Vector3) -> void:
 			_bolt(from, me + Vector3.UP * 0.5 - from, false, 5.0)
 	for s in shots.duplicate():
 		var m := s["n"] as Node3D
+		var was := m.position
 		m.position += s["v"] * dt
 		s["life"] -= dt
 		var hit: bool = s["life"] <= 0.0 or m.position.y < BiomeWorld.h_at(m.position.x, m.position.z)
+		if not hit and not _clear(was, m.position):
+			hit = true
+			React.hit(self, was, Color(1.0, 0.7, 0.35))
 		if not hit and s["mine"]:
 			for u in units:
 				var centre: Vector3 = (u["n"] as Node3D).position + Vector3.UP * (2.5 if u["kind"] == "boss" else 0.6)
@@ -392,6 +486,7 @@ func tick(dt: float, me: Vector3) -> void:
 		if hit:
 			shots.erase(s)
 			m.queue_free()
+	_solid_units()
 	arena.tick(dt, me)
 	if alert.level >= 3:
 		if _was_level < 3:
@@ -437,6 +532,8 @@ func tick(dt: float, me: Vector3) -> void:
 
 ## الصدّ: في اللحظة الأولى يردّ الضربة كاملة، وبعدها يخففها
 func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
+	if host.iframe > 0.0: # مراوغة موفقة
+		return
 	if arsenal.guard_t > 0.0:
 		var parry := arsenal.guard_age < 0.28
 		React.hit(self, me + (from - me).normalized() + Vector3.UP * 0.5, Color(0.3, 0.95, 1.0), parry)

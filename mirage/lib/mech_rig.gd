@@ -152,6 +152,7 @@ func _slash_arc() -> void:
 	add_child(_trail)
 	var tr := _trail
 	var tw := tr.create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.tween_interval(ATK[_step] * 0.3)
 	tw.tween_callback(func(): tr.visible = true)
 	tw.tween_property(tr, "rotation:y", (-1.0 if _step != 1 else 1.0), ATK[_step] * 0.3).from(1.0 if _step != 1 else -1.0)

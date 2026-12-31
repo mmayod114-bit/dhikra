@@ -25,6 +25,8 @@ var jump_held := false
 var coyote := 0.0
 var _fall := 0.0
 var _slash_buf := 0.0
+var iframe := 0.0 # لحظة المراوغة: لا ضرر
+var _last_at := Vector3.ZERO
 var jbuf := 0.0
 var pressed := {}
 var btn_touch := {}
@@ -100,6 +102,7 @@ const TUT := [
 
 func _ready() -> void:
 	test = "--test" in OS.get_cmdline_user_args()
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	font = load("res://font.ttf")
 	_env()
 	var sp := _map()
@@ -177,7 +180,8 @@ func _env() -> void:
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_max_distance = 70.0 # الأبعد يغطيه الضباب
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	_sun = sun
 
@@ -281,8 +285,10 @@ func _map() -> Vector3:
 
 func _player(sp: Vector3) -> void:
 	pl = CharacterBody3D.new()
+	pl.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	add_child(pl)
 	pl.position = sp + Vector3(0, 0.3, 0)
+	pl.reset_physics_interpolation()
 	var cs := CollisionShape3D.new()
 	var sh := CapsuleShape3D.new()
 	sh.radius = 0.5
@@ -300,7 +306,7 @@ func _player(sp: Vector3) -> void:
 			anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR if String(nm).begins_with("1_") else Animation.LOOP_NONE
 	cam = Camera3D.new()
 	cam.fov = 70.0
-	cam.far = 500.0
+	cam.far = 420.0
 	cam.near = 0.05
 	add_child(cam)
 	cam.current = true
@@ -581,6 +587,7 @@ func _dash() -> void:
 		return
 	f_dash = true
 	dash_t = 0.22
+	iframe = 0.34
 	dash_cd = 0.9
 	dash_dir = _face()
 	_play("3_Grapple_And_MagClimb_Deploy")
@@ -693,6 +700,11 @@ func _wall(h: float) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 func _physics_process(dt: float) -> void:
+	if pl != null:
+		if _last_at.distance_to(pl.global_position) > 2.0: # انتقال مفاجئ
+			pl.reset_physics_interpolation()
+		_last_at = pl.global_position
+	iframe = maxf(0.0, iframe - dt)
 	if carry == null and pl != null and pl.is_inside_tree():
 		carry = Carry.new()
 		add_child(carry)
@@ -958,7 +970,8 @@ func _process(dt: float) -> void:
 			ctx_idx = i
 	_tut_tick(dt)
 	ui.queue_redraw()
-	var head := pl.global_position + Vector3(0, 1.55, 0)
+	var at := pl.get_global_transform_interpolated().origin # يمنع ارتعاش الصورة على الشاشات السريعة
+	var head := at + Vector3(0, 1.55, 0)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 	if tps:
 		mech.visible = true
@@ -976,7 +989,7 @@ func _process(dt: float) -> void:
 		cam.global_position = cam_p
 	else:
 		mech.visible = false
-		cam.global_position = pl.global_position + Vector3(0, 1.62, 0) + _face() * 0.3
+		cam.global_position = at + Vector3(0, 1.62, 0) + _face() * 0.3
 	var spd := Vector2(pl.velocity.x, pl.velocity.z).length()
 	# اهتزاز الكاميرا (Head Bob) لوزن الآلة
 	var bob_val := 0.0

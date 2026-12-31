@@ -108,9 +108,16 @@ func _apply() -> void:
 	sun.shadow_opacity = 1.0 - cloud * 0.6
 	env.background_energy_multiplier = float(s[2]) * (1.0 - cloud * 0.35)
 	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25) * (1.0 if is_day else 2.5)
-	# ضباب: لا نلمسه إن كانت عاصفة رملية (كثافة عالية) تتحكّم به
-	if env.fog_density < 0.02:
-		env.fog_enabled = true
-		env.fog_light_color = (s[4] as Color).lerp(Color(0.7, 0.72, 0.74), cloud * 0.4).lerp(Color(zone.r, zone.g, zone.b), minf(zone.a * 250.0, 0.85))
-		env.fog_density = 0.0009 + float(_wx["haze"]) * 0.0025 + float(_wx["fog"]) * 0.0034 + zone.a
-		env.fog_aerial_perspective = 0.25
+	# ضباب عمق: القريب صافٍ تمامًا والبعيد يذوب، فيُخفي حدّ الرسم
+	var storm: float = env.get_meta("storm", 0.0)
+	var thick := clampf(float(_wx["fog"]) * 0.8 + float(_wx["haze"]) * 0.45 + zone.a * 90.0 + storm, 0.0, 1.0)
+	var col := (s[4] as Color).lerp(Color(0.7, 0.72, 0.74), cloud * 0.4).lerp(Color(zone.r, zone.g, zone.b), minf(zone.a * 250.0, 0.85))
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = col.lerp(Color(0.85, 0.65, 0.45), storm)
+	env.fog_depth_begin = lerpf(75.0, 8.0, thick)
+	env.fog_depth_end = lerpf(360.0, 90.0, thick)
+	env.fog_depth_curve = 1.2
+	env.fog_density = lerpf(0.9, 1.0, thick)
+	env.fog_sky_affect = lerpf(0.12, 0.8, thick)
+	env.fog_aerial_perspective = 0.25
