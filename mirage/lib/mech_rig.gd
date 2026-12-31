@@ -27,6 +27,10 @@ var _airw := 0.0
 var _combat_t := 0.0
 var _hurt_t := 0.0
 static var _clips := {}
+var mantle := -1.0 # 0..1 أثناء الارتقاء فوق الحافة
+var _cph := 0.0 # طور التسلق: يتقدم بالمسافة لا بالزمن
+var _cwas := Vector3.ZERO
+var _sm: Array = [] # تنعيم أخير لكل قطعة: لا قفزة بين أي حالتين
 var _step := 0
 var _g: Node3D
 var _lean_f := Spring.new(2.6, 0.55)
@@ -291,7 +295,7 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_atk = maxf(0.0, _atk - dt)
 	_hurt_t = maxf(0.0, _hurt_t - dt)
 	var c := _clip_pose(speed, grounded, climbing, dt)
-	_wc = move_toward(_wc, 0.0 if climbing or (_atk > 0.0 and _step == 2) else 1.0, dt * 9.0)
+	_wc = move_toward(_wc, 0.0 if climbing or mantle >= 0.0 or (_atk > 0.0 and _step == 2) else 1.0, dt * 9.0)
 	var k := _wc
 	var r := _stride
 	var idle := 1.0 - r
@@ -338,8 +342,12 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 				hip = -0.55 if sd < 0.0 else -0.1
 				knee = 0.9 if sd < 0.0 else 0.5
 			elif climbing:
-				hip = -0.6 + sin(_t * 8.0 + PI * 0.5 * sd) * 0.4
-				knee = 0.9
+				hip = -0.8 + sin(_cph - PI * 0.5 * sd) * 0.55
+				knee = 1.15 - sin(_cph - PI * 0.5 * sd) * 0.45
+			if mantle >= 0.0: # ركبة ترتفع على الحافة ثم ينهض
+				var lift := sin(clampf((mantle - 0.25) / 0.75, 0.0, 1.0) * PI)
+				hip = -lift * (1.6 if sd > 0.0 else 0.7) - 0.15 * (1.0 - mantle)
+				knee = lift * (1.9 if sd > 0.0 else 1.1) + 0.1
 			hip -= crouch * 3.2
 			knee += crouch * 6.0
 			var splay := 0.085 * sd * idle
@@ -363,8 +371,11 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 				sh_x = -0.5
 				sh_z = 0.45 * sd
 			elif climbing:
-				sh_x = -2.3 + sin(_t * 8.0 + PI * 0.5 * sd) * 0.45
-				el_x = -0.5
+				sh_x = -2.45 + sin(_cph + PI * 0.5 * sd) * 0.6
+				el_x = -0.45 - maxf(0.0, -cos(_cph + PI * 0.5 * sd)) * 0.9
+			if mantle >= 0.0: # اليدان تتشبثان ثم تدفعان للأسفل
+				sh_x = lerpf(-2.7, -0.2, smoothstep(0.1, 0.75, mantle))
+				el_x = -0.3 - sin(mantle * PI) * 1.2
 			if sword and _atk > 0.0:
 				match _step:
 					0: # قطرية من أعلى اليمين
@@ -394,7 +405,11 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 			chain = head
 		elif nm in UPPER:
 			chain = spine
-		n.transform = chain * Transform3D(Basis.IDENTITY, rest)
+		var goal := chain * Transform3D(Basis.IDENTITY, rest)
+		if i >= _sm.size():
+			_sm.append(goal)
+		_sm[i] = (_sm[i] as Transform3D).interpolate_with(goal, 1.0 - exp(-dt * (34.0 if _atk > 0.0 else 17.0)))
+		n.transform = _sm[i]
 
 func toggle() -> void:
 	robot = not robot
@@ -402,6 +417,10 @@ func toggle() -> void:
 ## تُستدعى كل إطار فيزيائي: السرعة الأفقية م/ث، والتسلق، والملامسة للأرض.
 func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_t += dt
+	if is_inside_tree():
+		if climbing:
+			_cph += minf(global_position.distance_to(_cwas), 0.2) * 3.0
+		_cwas = global_position
 	_m = move_toward(_m, 1.0 if (robot or climbing) else 0.0, dt * 1.35)
 	_arm.step(0.0, dt)
 	_arm.v += _lean_f.v * dt * 6.0
@@ -454,6 +473,7 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 		if built >= 1.0:
 			_pose(speed, climbing, grounded, dt)
 		else:
+			_sm.clear()
 			for i in _parts.size():
 				var n: Node3D = _parts[i][0]
 				var to: Vector3 = _parts[i][1]
@@ -470,7 +490,7 @@ func animate(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	for i in 2:
 		var s: String = ["L", "R"][i]
 		var side := -1.0 if i == 0 else 1.0
-		var ph := _t * 7.0 + PI * i
+		var ph := (_cph if climbing else _t * 7.0) + PI * i
 		var arm := 1.15
 		var tool := -1.2
 		var fore := 2.2

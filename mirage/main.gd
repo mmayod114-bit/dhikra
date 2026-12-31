@@ -27,6 +27,10 @@ var _fall := 0.0
 var _slash_buf := 0.0
 var iframe := 0.0 # لحظة المراوغة: لا ضرر
 var _last_at := Vector3.ZERO
+var cam_y := 0.0
+var _mant := -1.0
+var _mant_a := Vector3.ZERO
+var _mant_b := Vector3.ZERO
 var jbuf := 0.0
 var pressed := {}
 var btn_touch := {}
@@ -756,6 +760,20 @@ func _physics_process(dt: float) -> void:
 	dash_cd = maxf(0.0, dash_cd - dt)
 	if dir.length() > 0.1 and not climbing:
 		mdl_yaw = lerp_angle(mdl_yaw, atan2(-dir.x, -dir.z), minf(1.0, dt * 9.0))
+	if _mant >= 0.0: # الارتقاء: يصعد أولًا ثم يتقدم
+		_mant += dt / 0.6
+		var u := minf(_mant, 1.0)
+		var at := _mant_a.lerp(_mant_b, smoothstep(0.4, 1.0, u))
+		at.y = lerpf(_mant_a.y, _mant_b.y + 0.12, smoothstep(0.0, 0.65, u)) - 0.12 * smoothstep(0.65, 1.0, u)
+		pl.global_position = at
+		pl.velocity = Vector3.ZERO
+		(mech as MechRig).mantle = u
+		(mech as MechRig).animate(0.0, false, true, dt)
+		if _mant >= 1.0:
+			_mant = -1.0
+			(mech as MechRig).mantle = -1.0
+		jump_q = false
+		return
 	if gp_on:
 		gp_time += dt
 		var to := gp_t - (pl.global_position + Vector3(0, 0.6, 0))
@@ -829,7 +847,8 @@ func _physics_process(dt: float) -> void:
 				Comms.think("climb")
 				climb_n = h["normal"] as Vector3
 	jump_q = false
-	pl.move_and_slide()
+	if not _step_up(dt):
+		pl.move_and_slide()
 	for ci in pl.get_slide_collision_count():
 		var cc := pl.get_slide_collision(ci)
 		var rbp := cc.get_collider() as RigidBody3D
@@ -871,6 +890,25 @@ func _physics_process(dt: float) -> void:
 		pl.velocity = Vector3.ZERO
 	_world_triggers(dt)
 
+# عتبة منخفضة أمامه: يرفعه فوقها بلا قفز، والكاميرا تنعّم الارتفاع
+func _step_up(dt: float) -> bool:
+	var move := Vector3(pl.velocity.x, 0, pl.velocity.z) * dt
+	if climbing or not pl.is_on_floor() or pl.velocity.y > 0.0 or move.length() < 0.012:
+		return false
+	var lift := Vector3.UP * 0.45
+	var t := pl.global_transform
+	var hit := KinematicCollision3D.new()
+	if not pl.test_move(t, move, hit) or hit.get_normal().y > 0.3 or hit.get_collider() is RigidBody3D:
+		return false
+	if pl.test_move(t, lift) or pl.test_move(t.translated(lift), move.normalized() * 0.3):
+		return false
+	var up := t.translated(lift + move)
+	var down := KinematicCollision3D.new()
+	if not pl.test_move(up, -lift, down) or down.get_normal().y < 0.7:
+		return false
+	pl.global_position = up.origin + down.get_travel()
+	return true
+
 func _climb(iv: Vector2, dt: float) -> void:
 	var lo := _wall(0.5)
 	var hi := _wall(1.0)
@@ -886,7 +924,9 @@ func _climb(iv: Vector2, dt: float) -> void:
 		# بلغنا الحافة: ارتقِ فوقها
 		var lg := MechClimb.ledge_free(get_world_3d().direct_space_state, pl.global_position, _face(), 1)
 		if lg["ok"]:
-			pl.global_position = lg["target"]
+			_mant_a = pl.global_position
+			_mant_b = lg["target"]
+			_mant = 0.0
 			pl.velocity = Vector3.ZERO
 			climbing = false
 			_say("تسلّقت الحافة")
@@ -900,7 +940,8 @@ func _climb(iv: Vector2, dt: float) -> void:
 	if iv.y > 0.1: up = 3.4
 	elif iv.y < -0.1: up = -3.0
 	var side := Vector3(cos(yaw), 0, -sin(yaw)) * iv.x * 1.6
-	pl.velocity = Vector3(0, up, 0) + side - climb_n * 1.5
+	mdl_yaw = lerp_angle(mdl_yaw, atan2(climb_n.x, climb_n.z), 1.0 - exp(-dt * 10.0))
+	pl.velocity = pl.velocity.lerp(Vector3(0, up, 0) + side - climb_n * 1.5, 1.0 - exp(-dt * 11.0))
 
 func _world_triggers(dt: float) -> void:
 	for a in autos:
@@ -971,8 +1012,11 @@ func _process(dt: float) -> void:
 	_tut_tick(dt)
 	ui.queue_redraw()
 	var at := pl.get_global_transform_interpolated().origin # يمنع ارتعاش الصورة على الشاشات السريعة
-	var head := at + Vector3(0, 1.55, 0)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+	cam_y = clampf(lerpf(cam_y, at.y, 1.0 - exp(-dt * 12.0)), at.y - 1.2, at.y + 1.2)
+	var head := Vector3(at.x, cam_y + 1.55, at.z)
+	if tps: # إزاحة كتف كألعاب التصويب، تنكمش قرب الجدران
+		head += b.x * CameraArm.resolve(get_world_3d().direct_space_state, head, b.x, 0.5, 1) * 0.9
 	if tps:
 		mech.visible = true
 		var want := head + b * Vector3(0, 0, 4.2)
