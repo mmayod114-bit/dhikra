@@ -20,7 +20,13 @@ var _stride := 0.0 # 0 وقوف .. 1 جري، منعَّم
 signal morphed(to_robot: bool) ## لحظة ارتطام التحوّل بالأرض
 
 # مدة كل ضربة في السلسلة: قطرية، ردّ خلفي، دكّة علوية
-const ATK := [0.40, 0.36, 0.58]
+const ATK := [0.50, 0.42, 0.58]
+var _wc := 1.0 # وزن الحركة المسجلة مقابل الإجرائية
+var _cyc := 0.0 # طور المشي 0..1
+var _airw := 0.0
+var _combat_t := 0.0
+var _hurt_t := 0.0
+static var _clips := {}
 var _step := 0
 var _g: Node3D
 var _lean_f := Spring.new(2.6, 0.55)
@@ -118,7 +124,80 @@ func strike(step := 0) -> void:
 	if _atk <= 0.0 or _atk < 0.12:
 		_step = step % 3
 		_atk = ATK[_step]
+		_combat_t = 5.0
 		_slash_arc()
+
+## تُستدعى عند تلقّي ضربة
+func flinch() -> void:
+	_hurt_t = 0.45
+
+# ——— حركات بشرية محوّلة لمفاصل الآلة: [ارتفاع الحوض، 10 دورانات] ———
+static func _clip(name: String) -> Array:
+	if not _clips.has(name):
+		var raw: Array = AnimData.CLIPS[name]
+		var frames := []
+		for i in raw.size() / AnimData.W:
+			var o: int = i * AnimData.W
+			var f := [float(raw[o])]
+			for j in 10:
+				var k := o + 1 + j * 4
+				f.append(Quaternion(raw[k], raw[k + 1], raw[k + 2], raw[k + 3]).normalized())
+			frames.append(f)
+		_clips[name] = frames
+	return _clips[name]
+
+static func _at(name: String, u: float, loop := true) -> Array:
+	var c := _clip(name)
+	var n := c.size()
+	var x := fposmod(u, 1.0) * (n - 1) if loop else clampf(u, 0.0, 1.0) * (n - 1)
+	var i := int(x)
+	return _mix(c[i], c[mini(i + 1, n - 1)], x - i)
+
+static func _mix(a: Array, b: Array, w: float) -> Array:
+	if w <= 0.001:
+		return a
+	if w >= 0.999:
+		return b
+	var out := [lerpf(a[0], b[0], w)]
+	for j in range(1, 11):
+		out.append((a[j] as Quaternion).slerp(b[j], w))
+	return out
+
+func _clip_pose(speed: float, grounded: bool, climbing: bool, dt: float) -> Array:
+	var run := smoothstep(2.0, 4.5, speed)
+	var fast := smoothstep(6.0, 8.5, speed)
+	_cyc = fposmod(_cyc + dt * speed / lerpf(lerpf(1.8, 3.2, run), 4.4, fast), 1.0)
+	_combat_t = maxf(0.0, _combat_t - dt)
+	var rest := _at("guard" if _combat_t > 0.0 else "idle", _t / (2.1 if _combat_t > 0.0 else 3.1))
+	var p := _mix(rest, _at("walk", _cyc), smoothstep(0.15, 1.4, speed))
+	p = _mix(p, _at("jog", _cyc), run)
+	p = _mix(p, _at("sprint", _cyc), fast)
+	_airw = move_toward(_airw, 0.0 if grounded or climbing else 1.0, dt * 8.0)
+	p = _mix(p, _at("air", _t / 3.0), _airw)
+	if _land > 0.0:
+		p = _mix(p, _at("land", 1.0 - _land / 0.3, false), sin(_land / 0.3 * PI) * (1.0 - smoothstep(1.0, 4.0, speed) * 0.6))
+	if _atk > 0.0 and _step < 2:
+		var u: float = 1.0 - _atk / ATK[_step]
+		var a := _at("slash" if _step == 0 else "jab", u, false)
+		var w := clampf(minf(u * 7.0, (1.0 - u) * 4.0), 0.0, 1.0)
+		var full := _mix(p, a, w)
+		# أثناء الجري تبقى الساقان تجريان
+		var legs := smoothstep(1.0, 3.0, speed)
+		for j in range(7, 11):
+			full[j] = (full[j] as Quaternion).slerp(p[j], legs)
+		p = full
+	if _hurt_t > 0.0:
+		var h := _at("hit", 1.0 - _hurt_t / 0.45, false)
+		var w := sin(_hurt_t / 0.45 * PI)
+		p = p.duplicate()
+		for j in [1, 2]:
+			p[j] = (p[j] as Quaternion).slerp(h[j], w)
+	return p
+
+# دوران حول مفصل: مزيج الإجرائي والمسجل
+func _jq(at: Vector3, proc: Vector3, clip: Quaternion, w: float) -> Transform3D:
+	var q := Quaternion.from_euler(proc).slerp(clip, w)
+	return Transform3D(Basis.IDENTITY, at) * Transform3D(Basis(q), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
 
 func busy() -> bool:
 	return _atk > 0.12
@@ -210,6 +289,10 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	_air = not grounded and not climbing
 	_land = maxf(0.0, _land - dt)
 	_atk = maxf(0.0, _atk - dt)
+	_hurt_t = maxf(0.0, _hurt_t - dt)
+	var c := _clip_pose(speed, grounded, climbing, dt)
+	_wc = move_toward(_wc, 0.0 if climbing or (_atk > 0.0 and _step == 2) else 1.0, dt * 9.0)
+	var k := _wc
 	var r := _stride
 	var idle := 1.0 - r
 	var ph := _walk * 1.9
@@ -231,11 +314,13 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 	var yaw_atk: float = [-0.65, 0.75, -0.15][_step] * wind
 	if _step == 2: # الدكّة: الجسم يرتفع ثم يهوي
 		crouch += cut * 0.14 - back * 0.08
-	var root := Transform3D(Basis.IDENTITY, Vector3(shift * 0.035, absf(sin(ph)) * 0.075 * r + breath * 0.008 * idle - crouch - 0.015, cut * 0.14 - back * 0.08))
+	var root := Transform3D(Basis.IDENTITY, Vector3(shift * 0.035 * (1.0 - k), lerpf(absf(sin(ph)) * 0.075 * r + breath * 0.008 * idle - 0.015, clampf(c[0], -0.25, 0.15), k) - crouch, cut * 0.14 - back * 0.08))
 	var waist := Vector3(0, 0.99, 0)
-	var spine := root * _joint(waist, -0.07 * idle + 0.2 * r + breath * 0.012 + crouch * 1.2 + _lean_f.x * 0.7 + cut * (0.55 if _step == 2 else 0.22) - back * (0.3 if _step == 2 else 0.05),
-		sin(ph) * 0.16 * r + yaw_atk + _twist.x + shift * 0.05, -shift * 0.025 - _lean_s.x * 0.5)
-	var head := spine * _joint(Vector3(0, 1.62, 0), -0.04 * idle - 0.1 * r, sin(_t * 0.62) * 0.55 * sin(_t * 0.21) * idle - yaw_atk * 0.6 - _twist.x * 0.7)
+	var sp_proc := Quaternion.from_euler(Vector3(-0.07 * idle + 0.2 * r + breath * 0.012 + crouch * 1.2 + _lean_f.x * 0.7 + cut * (0.55 if _step == 2 else 0.22) - back * (0.3 if _step == 2 else 0.05),
+		sin(ph) * 0.16 * r + yaw_atk + _twist.x + shift * 0.05, -shift * 0.025 - _lean_s.x * 0.5))
+	var sp_clip := Quaternion.from_euler(Vector3(_lean_f.x * 0.6 + crouch, _twist.x * 0.6, -_lean_s.x * 0.5)) * Quaternion.IDENTITY.slerp(c[1], 0.55) # جذع الآلة ثقيل فنخفف ميله
+	var spine := root * Transform3D(Basis.IDENTITY, waist) * Transform3D(Basis(sp_proc.slerp(sp_clip, k)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -waist)
+	var head := spine * _jq(Vector3(0, 1.62, 0), Vector3(-0.04 * idle - 0.1 * r, sin(_t * 0.62) * 0.55 * sin(_t * 0.21) * idle - yaw_atk * 0.6 - _twist.x * 0.7, 0), c[2], k)
 	for i in _parts.size():
 		var n: Node3D = _parts[i][0]
 		var rest: Vector3 = _parts[i][1]
@@ -258,12 +343,15 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 			hip -= crouch * 3.2
 			knee += crouch * 6.0
 			var splay := 0.085 * sd * idle
-			chain = root * _joint(Vector3(sd * 0.2, 0.93, 0), hip, 0.0, splay)
+			var j := 7 if sd > 0.0 else 9
+			var qh := Quaternion.from_euler(Vector3(hip, 0, splay)).slerp(Quaternion.from_euler(Vector3(-crouch * 3.2, 0, splay)) * (c[j] as Quaternion), k)
+			var qk := Quaternion.from_euler(Vector3(knee, 0, 0)).slerp((c[j + 1] as Quaternion) * Quaternion.from_euler(Vector3(crouch * 6.0, 0, 0)), k)
+			chain = root * _jq(Vector3(sd * 0.2, 0.93, 0), Vector3.ZERO, qh, 1.0)
 			if not nm.begins_with("P_thigh"):
-				chain *= _joint(Vector3(sd * 0.25, 0.52, 0), knee)
-			if nm.begins_with("P_foot"):
-				chain *= _joint(Vector3(sd * 0.28, 0.16, 0), -hip - knee, sd * 0.16 * idle, -splay)
-			if idle > 0.5 and not _air and not climbing: # القدمان ثابتتان أثناء التنفس
+				chain *= _jq(Vector3(sd * 0.25, 0.52, 0), Vector3.ZERO, qk, 1.0)
+			if nm.begins_with("P_foot"): # القدم توازي الأرض
+				chain *= _jq(Vector3(sd * 0.28, 0.16, 0), Vector3.ZERO, (qh * qk).inverse(), 1.0 if grounded else 0.4)
+			if k < 0.5 and idle > 0.5 and not _air and not climbing:
 				chain.origin.y -= (root.origin.y + 0.015) * idle
 		elif nm.begins_with("P_arm") or nm.begins_with("P_forearm") or nm.begins_with("P_shoulder") or nm == "P_shield" or nm == "P_sword":
 			var sword := sd > 0.0
@@ -294,9 +382,14 @@ func _pose(speed: float, climbing: bool, grounded: bool, dt: float) -> void:
 			elif _atk > 0.0: # ذراع الترس تُوازن
 				sh_x += 0.6 * cut - 0.8 * back if _step == 2 else -0.3 * back
 				sh_z += 0.35 * sd * cut
-			chain = spine * _joint(Vector3(sd * 0.46, 1.52, 0), sh_x if not nm.begins_with("P_shoulder") else sh_x * 0.25, 0.0, sh_z if not nm.begins_with("P_shoulder") else sh_z * 0.4)
+			var j := 3 if sd > 0.0 else 5
+			var out_z := 0.14 * sd # إبعاد الذراع عن الجذع العريض
+			var qs := Quaternion.from_euler(Vector3(sh_x, 0, sh_z)).slerp(Quaternion.from_euler(Vector3(_arm.x, 0, out_z)) * (c[j] as Quaternion), k)
+			if nm.begins_with("P_shoulder"):
+				qs = Quaternion.IDENTITY.slerp(qs, 0.3)
+			chain = spine * _jq(Vector3(sd * 0.46, 1.52, 0), Vector3.ZERO, qs, 1.0)
 			if nm.begins_with("P_forearm") or nm == "P_shield" or nm == "P_sword":
-				chain *= _joint(Vector3(sd * 0.57, 1.08, 0.04), el_x)
+				chain *= _jq(Vector3(sd * 0.57, 1.08, 0.04), Vector3(el_x, 0, 0), c[j + 1], k)
 		elif nm == "P_turret":
 			chain = head
 		elif nm in UPPER:

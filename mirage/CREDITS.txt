@@ -29,3 +29,4 @@
 
 ========================================================================
 Button icons: game-icons.net (Lorc, Delapouite, et al.), CC BY 3.0
+Animations: Quaternius Universal Animation Library (CC0) — https://quaternius.com

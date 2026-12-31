@@ -542,6 +542,7 @@ func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
 			arsenal.heat = maxf(0.0, arsenal.heat - 15.0)
 			return
 		dmg *= 0.25
+	(host.mech as MechRig).flinch()
 	hp -= dmg
 	alert.expose()
 	tactics.hurt()
