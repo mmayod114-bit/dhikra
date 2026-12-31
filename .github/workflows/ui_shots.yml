@@ -72,7 +72,7 @@ jobs:
           unzip -oq /tmp/g.zip -d /tmp/engine; G=$(find /tmp/engine -name 'redot.linuxbsd*' -type f | head -1); chmod +x $G
           timeout 3000 $G --headless --import --path . > /tmp/imp.log 2>&1 || true
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
-          timeout 1500 xvfb-run -a -s "-screen 0 1600x720x24" $G --path . --rendering-driver opengl3 --resolution 1600x720 -s res://demo/ui_shots.gd > /tmp/shots/log.txt 2>&1 || true
+          timeout 2700 xvfb-run -a -s "-screen 0 1600x720x24" $G --path . --rendering-driver opengl3 --resolution 1600x720 -s res://demo/ui_shots.gd > /tmp/shots/log.txt 2>&1 || true
           grep -a "SHOT\|SCRIPT ERROR" /tmp/shots/log.txt | head -20
           cd /tmp/shots; git init -q -b ui-shots; git add -A; git -c user.name=ci -c user.email=ci@localhost commit -qm shots
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" ui-shots

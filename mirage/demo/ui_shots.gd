@@ -139,4 +139,40 @@ func _run() -> void:
 			view.current = true
 			await _frames(20)
 			await _shot(off[0])
+	await _stress(m)
 	quit()
+
+# لعب آلي: يكشف أخطاء التشغيل وأثقل إطارات المعالج في كل حركة
+func _stress(m: Node) -> void:
+	for c in m.get_children():
+		if c is Camera3D and c != m.cam:
+			c.queue_free()
+	m.cam.current = true
+	var acts := ["walk", "sprint", "jump", "slash", "dash", "fire", "transform", "climb", "fight"]
+	for act: String in acts:
+		var worst := 0.0
+		var total := 0.0
+		print("STRESS ", act)
+		if act == "climb" and not m.climb_pts.is_empty():
+			m.pl.global_position = (m.climb_pts[0] as Vector3) + Vector3(1.2, -1.5, 0)
+		if act == "fight" and not m.combat.units.is_empty():
+			var at: Vector3 = (m.combat.units[0]["n"] as Node3D).position
+			m.pl.global_position = at + Vector3(3, 1, 0)
+		for i in 120:
+			m.in_vec = Vector2(0, 1.0 if act != "walk" else 0.5)
+			if act == "jump" and i % 30 == 0:
+				m.jump_q = true
+			if act in ["slash", "fight"] and i % 14 == 0:
+				m._slash()
+			if act == "dash" and i % 60 == 0:
+				m._dash()
+			if act == "fire" and i % 12 == 0:
+				m.combat.fire(m.pl.global_position, m._face())
+			if act == "transform" and i % 55 == 0:
+				(m.mech as MechRig).toggle()
+			await physics_frame
+			var ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			total += ms
+			worst = maxf(worst, ms)
+		print("STRESS %s physics_ms avg=%.2f worst=%.2f nodes=%d" % [act, total / 120.0, worst, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	m.in_vec = Vector2.ZERO
