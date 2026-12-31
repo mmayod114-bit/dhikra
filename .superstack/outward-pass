@@ -47,3 +47,4 @@
 2026-12-31T11:19:59Z outward-pass scope=mirage-mocap secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-31T11:23:49Z outward-pass scope=mirage-smooth secrets=none ai-trace=none stale-claims=none findings: none
 2026-12-31T11:26:48Z outward-pass scope=mirage-stress-test secrets=none ai-trace=none stale-claims=none findings: none
+2026-12-31T11:59:31Z outward-pass scope=mirage-dialog secrets=none ai-trace=none stale-claims=none findings: none

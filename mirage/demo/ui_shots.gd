@@ -69,6 +69,10 @@ func _run() -> void:
 			cam2.look_at_from_position(at + Vector3(5.5, 3.2, 5.5), at + Vector3.UP)
 			await _frames(8)
 			await _shot("10_spot_" + str(st.spots[i][0]))
+		st.dialog("الختم الذي تبحث عنه لم يخرج من الميناء… خرج من دفاترهم.", [["واجهه بوثيقة الدليل", Callable()], ["اسأله عن قاع المحيط", Callable()], ["اخرج دون إثارة ضجة", Callable()]])
+		await _frames(25)
+		await _shot("10b_dialog")
+		st._talk.visible = false
 		var c0: Node3D = st.cases.sites[0]["desk"]
 		cam2.look_at_from_position(c0.position + Vector3(3.5, 2.6, 3.5), c0.position + Vector3.UP)
 		await _frames(8)

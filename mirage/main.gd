@@ -873,7 +873,7 @@ func _physics_process(dt: float) -> void:
 		mech.basis = Basis(Vector3.UP, mdl_yaw) * Basis.from_scale(mech_sc)
 	else:
 		var up_t := pl.get_floor_normal() if pl.is_on_floor() else Vector3.UP
-		_mech_up = _mech_up.slerp(up_t, minf(1.0, dt * 7.0)).normalized()
+		_mech_up = _mech_up.lerp(up_t, minf(1.0, dt * 7.0)).normalized()
 		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw)) * Basis.from_scale(mech_sc)
 	if climbing:
 		_play("3_Grapple_And_MagClimb_Deploy")
@@ -1047,7 +1047,7 @@ func _process(dt: float) -> void:
 	# ميلان الكاميرا عند الالتفاف
 	cam.rotate_object_local(Vector3.FORWARD, -look_v.x * 0.05)
 	look_v = look_v.lerp(Vector2.ZERO, dt * 10.0)
-	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0)
+	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0) - (14.0 if Stealth.talking else 0.0) # الحوار يقرّب الكاميرا بهدوء
 	fov_now = lerpf(fov_now, tf, 1.0 - exp(-dt * 8.0))
 	cam.fov = fov_now
 	if shake > 0.0:

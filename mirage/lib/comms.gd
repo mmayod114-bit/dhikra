@@ -112,7 +112,7 @@ func _paint() -> void:
 		head = key
 		col = Color("f3ede2")
 	var w := _box.size.x * 0.6
-	var at := Vector2(_box.size.x * 0.2, _box.size.y - 150.0)
+	var at := Vector2(_box.size.x * 0.2, _box.size.y - 66.0)
 	for pass_ in 2: # ظل خفيف ثم النص
 		var off := Vector2(1.5, 1.5) if pass_ == 0 else Vector2.ZERO
 		Hud.text(_box, f, at + off, head, w, 15, Color(0, 0, 0, 0.8 * a) if pass_ == 0 else Color(Color("c9a86a"), a), HORIZONTAL_ALIGNMENT_CENTER)

@@ -19,7 +19,9 @@ var _seen_entry := false
 var _level := 0
 var _courier := Vector3.ZERO
 var _ui: Control
-var _talk: PanelContainer
+var _talk: Control
+static var talking := false
+var _talk_at := Vector3.INF
 var _act := "" # hide / leave / notice / talk
 var _near := -1
 var _rect := Rect2()
@@ -40,17 +42,11 @@ func _ready() -> void:
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.draw.connect(_paint)
 	ui.add_child(_ui)
-	_talk = PanelContainer.new()
-	_talk.set_anchors_preset(Control.PRESET_CENTER)
-	_talk.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_talk.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_talk.custom_minimum_size = Vector2(560, 0)
+	_talk = Control.new() # خيارات عائمة بلا صناديق: الخيارات في ثلث، والكلام أسفل الوسط
+	_talk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_talk.visible = false
-	var box := StyleBoxTexture.new()
-	box.texture = load("res://assets/ui/panel.png")
-	box.set_texture_margin_all(16)
-	box.set_content_margin_all(22)
-	_talk.add_theme_stylebox_override("panel", box)
+	_talk.visibility_changed.connect(func(): talking = _talk.visible)
 	ui.add_child(_talk)
 
 # ——— البناء ———
@@ -111,32 +107,71 @@ func _prologue(i: int) -> void:
 ## لوحة حوار مؤطرة: نص وخيارات [العنوان، ما يُنفَّذ]
 func dialog(text: String, opts: Array, seconds := 0.0) -> void:
 	_timer = seconds
+	_talk_at = Vector3.INF
 	for c in _talk.get_children():
 		_talk.remove_child(c)
 		c.queue_free()
 	var font: Font = load("res://font.ttf")
+	var gold := Color(0.95, 0.78, 0.42)
+	var idle := Color(0.93, 0.93, 0.95, 0.85)
+	var line := Label.new()
+	line.text = text
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_anchor(line, 0.2, 0.62, 0.8, 0.88)
+	_float_text(line, font, 22, Color(0.97, 0.95, 0.9))
+	_talk.add_child(line)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", font)
-	l.add_theme_font_size_override("font_size", 20)
-	v.add_child(l)
-	for o: Array in opts:
+	v.add_theme_constant_override("separation", 4)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_anchor(v, 0.04, 0.34, 0.42, 0.66)
+	_talk.add_child(v)
+	for i in opts.size():
+		var o: Array = opts[i]
 		var b := Button.new()
-		b.text = o[0]
-		b.custom_minimum_size = Vector2(0, 48)
-		b.add_theme_font_override("font", font)
+		b.text = ("◆  " if i == 0 else "") + str(o[0])
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(0, 52)
+		_float_text(b, font, 22, gold if i == 0 else idle)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_color_override("font_hover_color", gold)
+		b.add_theme_color_override("font_pressed_color", gold)
 		b.pressed.connect(func():
+			if v.has_meta("done"):
+				return
+			v.set_meta("done", true)
+			for other in v.get_children():
+				if other != b:
+					(other as CanvasItem).create_tween().tween_property(other, "modulate:a", 0.0, 0.15)
+			await get_tree().create_timer(0.3, true, false, true).timeout
+			if not is_instance_valid(v) or v.get_parent() != _talk:
+				return
 			_talk.visible = false
 			if (o[1] as Callable).is_valid():
 				(o[1] as Callable).call())
 		v.add_child(b)
-	_talk.add_child(v)
-	_talk.reset_size()
 	_talk.visible = true
+	_talk.modulate.a = 0.0
+	_talk.create_tween().tween_property(_talk, "modulate:a", 1.0, 0.25)
+
+static func _anchor(c: Control, l: float, t: float, r: float, b: float) -> void:
+	c.anchor_left = l
+	c.anchor_top = t
+	c.anchor_right = r
+	c.anchor_bottom = b
+
+# ظل خفيف يبقي النص مقروءًا فوق أي إضاءة
+static func _float_text(c: Control, font: Font, size: int, col: Color) -> void:
+	c.add_theme_font_override("font", font)
+	c.add_theme_font_size_override("font_size", size)
+	c.add_theme_color_override("font_color", col)
+	c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	c.add_theme_constant_override("outline_size", 6)
 
 # materials مولَّدة بالكود: لا تعتمد على ملفات قد تغيب من البناء
 var _mats := {}
@@ -353,7 +388,9 @@ func _process(dt: float) -> void:
 		if _timer <= 0.0:
 			_talk.visible = false
 			progress.toast("سكتَّ طويلًا", "انكمش الشاهد وأغلق فمه")
-	if _talk.visible and me.distance_to(_courier) > 6.0:
+	if _talk.visible and _talk_at == Vector3.INF:
+		_talk_at = me
+	if _talk.visible and me.distance_to(_talk_at) > 6.0: # ابتعد عمّن يحدّثه
 		_talk.visible = false
 	_ui.queue_redraw()
 
