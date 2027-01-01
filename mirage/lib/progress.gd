@@ -114,6 +114,7 @@ func have(cur: String) -> int:
 	return coins if cur == "DRH" else int(wallet.get(cur, 0))
 
 func earn(cur: String, n := 1) -> void:
+	Sfx.play("pick", -9.0)
 	if cur == "DRH":
 		coins += n
 	else:

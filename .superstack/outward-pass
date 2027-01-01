@@ -51,3 +51,4 @@
 2027-01-01T00:38:08Z outward-pass scope=mirage-hud-camera secrets=none ai-trace=none stale-claims=none findings: none
 2027-01-01T02:55:01Z outward-pass scope=mirage-subtitles secrets=none ai-trace=none stale-claims=none findings: none
 2027-01-01T11:04:03Z outward-pass scope=mirage secrets=none ai-trace=none stale-claims=none findings: none
+2027-01-01T11:13:23Z outward-pass scope=mirage-sfx secrets=none ai-trace=none stale-claims=none findings: none

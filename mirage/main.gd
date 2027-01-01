@@ -318,6 +318,9 @@ func _player(sp: Vector3) -> void:
 	(mech as MechRig).morphed.connect(_morphed)
 	mech_sc = Vector3.ONE
 	pl.add_child(mech)
+	var sfx := Sfx.new()
+	sfx.main = self
+	add_child(sfx)
 	if anim != null:
 		for nm in anim.get_animation_list():
 			anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR if String(nm).begins_with("1_") else Animation.LOOP_NONE
@@ -430,6 +433,8 @@ func _btn_at(p: Vector2) -> String:
 func _press(k: String) -> void:
 	if not pad.accept(k):
 		return
+	if not k in ["jump", "slash", "fire"]: # هذه لها أصوات أفعالها
+		Sfx.play("ui", -14.0)
 	if k == "more":
 		pad.set_open(not pad.open, ui)
 		return

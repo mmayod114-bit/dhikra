@@ -173,6 +173,7 @@ func fire(from: Vector3, fwd: Vector3) -> void:
 		return
 	arsenal.spend(id)
 	_cool = w["cool"]
+	Sfx.play("shot", -9.0)
 	var muzzle := from + Vector3.UP * 0.5 + fwd * 0.8
 	var u := nearest(from + fwd * 18.0, 22.0)
 	var dir := fwd
@@ -196,6 +197,7 @@ func slash(from: Vector3, fwd: Vector3) -> int:
 		return -1
 	arsenal.spend(id)
 	_cool = w["cool"]
+	Sfx.play("swing", -8.0, 0.85 if arsenal.combo == 2 else 1.0)
 	var heavy: bool = w["kind"] == "ring" or arsenal.combo == 2
 	if w["kind"] == "ring":
 		React.ring(self, Vector3(from.x, BiomeWorld.h_at(from.x, from.z), from.z), w["reach"], Color(1.0, 0.6, 0.25, 0.95), 0.35)
@@ -261,6 +263,8 @@ func _flash(n: Node3D) -> void:
 var _snd: AudioStreamPlayer
 var _clang: AudioStreamWAV
 func _impact_sound(heavy: bool) -> void:
+	if Sfx.play("hit_heavy" if heavy else "clash", -4.0 if heavy else -8.0):
+		return
 	if _snd == null:
 		var rng := RandomNumberGenerator.new()
 		var data := PackedByteArray()
@@ -365,6 +369,7 @@ func _destroy(u: Dictionary, quiet: bool) -> void:
 			Progress.inst.earn("SHADOW_THREAD")
 	var n := u["n"] as Node3D
 	React.hit(self, n.position + Vector3.UP, Color(1.0, 0.55, 0.15), true)
+	Sfx.play("boom", -3.0 if u["kind"] == "boss" else -8.0, 0.8 if u["kind"] == "boss" else 1.1, n.position)
 	_break_apart(n.position + Vector3.UP, 16 if u["kind"] == "boss" else 6, n.scale.x)
 	n.queue_free()
 	if u["kind"] == "boss":
@@ -537,12 +542,14 @@ func _hurt(dmg: float, me: Vector3, from: Vector3) -> void:
 	if arsenal.guard_t > 0.0:
 		var parry := arsenal.guard_age < 0.28
 		React.hit(self, me + (from - me).normalized() + Vector3.UP * 0.5, Color(0.3, 0.95, 1.0), parry)
+		Sfx.play("parry" if parry else "clash", -6.0)
 		if parry:
 			React.ring(self, me + Vector3.UP * 0.4, 2.5, Color(0.3, 0.95, 1.0, 0.9), 0.25)
 			arsenal.heat = maxf(0.0, arsenal.heat - 15.0)
 			return
 		dmg *= 0.25
 	(host.mech as MechRig).flinch()
+	Sfx.play("hurt", -7.0)
 	hp -= dmg
 	alert.expose()
 	tactics.hurt()

@@ -248,6 +248,7 @@ func _pick(c: Array) -> void:
 		return
 	if c[1] == "coins":
 		st.progress.coins -= 30
+	Sfx.play("paper", -8.0)
 	st.progress.toast(SCENES[_i]["name"], c[2])
 	_end(true)
 
