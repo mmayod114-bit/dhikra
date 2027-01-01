@@ -58,6 +58,9 @@ func _start() -> void:
 func _process(dt: float) -> void:
 	if _q.is_empty():
 		return
+	if Stealth.talking: # لا يتراكب مع الحوار المفتوح
+		_box.queue_redraw()
+		return
 	_t += dt
 	if _t > 4.5:
 		_q.pop_front()
@@ -97,7 +100,7 @@ static func cut() -> void:
 		inst._box.queue_redraw()
 
 func _paint() -> void:
-	if _q.is_empty():
+	if _q.is_empty() or Stealth.talking:
 		return
 	var f: Font = load("res://font.ttf")
 	var key := str(_q[0][0])

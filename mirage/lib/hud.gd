@@ -32,7 +32,7 @@ static func text(ci: CanvasItem, f: Font, p: Vector2, s: String, w: float, size:
 
 func _ready() -> void:
 	position = Vector2(66, 14)
-	scale = Vector2(0.58, 0.58)
+	scale = Vector2(0.68, 0.68)
 	size = Vector2(480, 82)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 

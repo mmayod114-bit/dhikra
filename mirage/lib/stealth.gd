@@ -119,8 +119,8 @@ func dialog(text: String, opts: Array, seconds := 0.0) -> void:
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_anchor(line, 0.2, 0.62, 0.8, 0.88)
-	_float_text(line, font, 22, Color(0.97, 0.95, 0.9))
+	_anchor(line, 0.18, 0.78, 0.82, 0.97)
+	_float_text(line, font, 17, Color(0.97, 0.95, 0.9))
 	_talk.add_child(line)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -170,8 +170,8 @@ static func _float_text(c: Control, font: Font, size: int, col: Color) -> void:
 	c.add_theme_font_override("font", font)
 	c.add_theme_font_size_override("font_size", size)
 	c.add_theme_color_override("font_color", col)
-	c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
-	c.add_theme_constant_override("outline_size", 6)
+	c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	c.add_theme_constant_override("outline_size", 8)
 
 # materials مولَّدة بالكود: لا تعتمد على ملفات قد تغيب من البناء
 var _mats := {}

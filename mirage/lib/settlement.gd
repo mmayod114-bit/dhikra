@@ -90,7 +90,7 @@ static func _street(host: Node3D, c: Vector2) -> void:
 	m.albedo_texture = BiomeWorld._role_tex("gravel", "gravel")
 	m.albedo_color = Color(0.72, 0.68, 0.62)
 	m.roughness = 0.95
-	for fn in DirAccess.get_files_at("res://assets/tex_street"):
+	for fn in (DirAccess.get_files_at("res://assets/tex_street") if DirAccess.dir_exists_absolute("res://assets/tex_street") else PackedStringArray()):
 		var path := "res://assets/tex_street/" + fn.trim_suffix(".import")
 		if "_Color" in path and ResourceLoader.exists(path):
 			m.albedo_texture = load(path)
