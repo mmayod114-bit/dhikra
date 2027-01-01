@@ -1,0 +1,41 @@
+step | Metal Steps | Phil25 | CC0 | https://freesound.org/people/Phil25/sounds/208101/
+jump | MechanicalClamp.wav | Skullsmasha | CC0 | https://freesound.org/people/Skullsmasha/sounds/123253/
+jump | Battle Mech walks (fast & slow sequence) | Breviceps | CC0 | https://freesound.org/people/Breviceps/sounds/557594/
+jump | Robot walk, looped | Magnesus | CC0 | https://freesound.org/people/Magnesus/sounds/729437/
+land | Heavy Metal Thud on Ground | 7of9Designs | CC0 | https://freesound.org/people/7of9Designs/sounds/640204/
+dash | Woosh | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/683096/
+dash | quick woosh | florianreichelt | CC0 | https://freesound.org/people/florianreichelt/sounds/683101/
+dash | whoosh_short_low.wav | DJT4NN3R | CC0 | https://freesound.org/people/DJT4NN3R/sounds/449992/
+swing | Swish Swipe Short | Qvantor | CC0 | https://freesound.org/people/Qvantor/sounds/877976/
+swing | Energy Sword Swings Combo | Qvantor | CC0 | https://freesound.org/people/Qvantor/sounds/886842/
+clash | Sword_Clash (20).wav | JohnBuhr | CC0 | https://freesound.org/people/JohnBuhr/sounds/326840/
+clash | Sword_Clash (24).wav | JohnBuhr | CC0 | https://freesound.org/people/JohnBuhr/sounds/326846/
+clash | Sword_Clash (30).wav | JohnBuhr | CC0 | https://freesound.org/people/JohnBuhr/sounds/326804/
+clash | Sword hit (low metal) | xkeril | CC0 | https://freesound.org/people/xkeril/sounds/815763/
+clash | clank.wav | Empiremonkey | CC0 | https://freesound.org/people/Empiremonkey/sounds/616492/
+shot | Alien Blaster | Qvantor | CC0 | https://freesound.org/people/Qvantor/sounds/881262/
+shot | Charge Up and Fire | Qvantor | CC0 | https://freesound.org/people/Qvantor/sounds/881264/
+shot | Blaster Shot | Qvantor | CC0 | https://freesound.org/people/Qvantor/sounds/881256/
+boom | Bang/Explosion Metallic | Werra | CC0 | https://freesound.org/people/Werra/sounds/244394/
+boom | Metal Boom | Johnnyfarmer | CC0 | https://freesound.org/people/Johnnyfarmer/sounds/209772/
+boom | Metal Crash Collision | qubodup | CC0 | https://freesound.org/people/qubodup/sounds/67617/
+hurt | Dropping steel | SamsterBirdies | CC0 | https://freesound.org/people/SamsterBirdies/sounds/489427/
+hurt | can dent type sd.wav | cognito perceptu | CC0 | https://freesound.org/people/cognito%20perceptu/sounds/16939/
+parry | Unsheathed blade | deleted_user_2906614 | CC0 | https://freesound.org/people/deleted_user_2906614/sounds/320521/
+parry | Machette drawn from a sheath | Mafon2 | CC0 | https://freesound.org/people/Mafon2/sounds/245204/
+servo | Battle Mech walks (fast & slow sequence) | Breviceps | CC0 | https://freesound.org/people/Breviceps/sounds/557594/
+clank | Switch Flip #1 | IanStarGem | CC0 | https://freesound.org/people/IanStarGem/sounds/278205/
+clank | Switch Flip #2 | IanStarGem | CC0 | https://freesound.org/people/IanStarGem/sounds/278204/
+clank | cemeterygate16.aif | celadon_noise | CC0 | https://freesound.org/people/celadon_noise/sounds/399449/
+hook | grappling hook | 16bitstudios | CC0 | https://freesound.org/people/16bitstudios/sounds/541975/
+hook | hook.wav | kfatehi | CC0 | https://freesound.org/people/kfatehi/sounds/366248/
+pick | snd_metal_retrieve.wav | tsgraham | CC0 | https://freesound.org/people/tsgraham/sounds/508992/
+paper | Paper Unfolding Quickly | coolernow123 | CC0 | https://freesound.org/people/coolernow123/sounds/547980/
+ui | Knock on Door | NachtmahrTV | CC0 | https://freesound.org/people/NachtmahrTV/sounds/556709/
+ui | Generic Footsteps | IENBA | CC0 | https://freesound.org/people/IENBA/sounds/702399/
+engine | Electric Scooter | IENBA | CC0 | https://freesound.org/people/IENBA/sounds/697379/
+climb | SqueakyClick2.wav | BMacZero | CC0 | https://freesound.org/people/BMacZero/sounds/94134/
+climb | Metal Slide 1 | LordForklift | CC0 | https://freesound.org/people/LordForklift/sounds/448413/
+climb | Metal Slide 4 | LordForklift | CC0 | https://freesound.org/people/LordForklift/sounds/448403/
+amb_sea | Cruise Ship Horn, 3x | Kinoton | CC0 | https://freesound.org/people/Kinoton/sounds/352374/
+amb_wind | Looping Gentle Wind Ambience on an Open Desert Plain.wav | dhallcomposer | CC0 | https://freesound.org/people/dhallcomposer/sounds/697217/
