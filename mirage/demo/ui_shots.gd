@@ -33,6 +33,10 @@ func _run() -> void:
 	intro._close()
 	await _frames(60)
 	await _shot("4_game")
+	m.obj_open = true
+	await _frames(8)
+	await _shot("4c_objective")
+	m.obj_open = false
 	m.pad.set_open(true, m.ui)
 	await _frames(20)
 	await _shot("4b_radial")

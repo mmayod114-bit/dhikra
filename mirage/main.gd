@@ -6,7 +6,6 @@ const GRAV := 22.0
 const JUMP := 6.8
 const SC := 0.6
 
-var moods: Moods
 var combat: Combat
 var react: React
 var mapui: MapUI
@@ -28,6 +27,9 @@ var _slash_buf := 0.0
 var iframe := 0.0 # لحظة المراوغة: لا ضرر
 var _last_at := Vector3.ZERO
 var cam_y := 0.0
+var cam_d := 3.4 # بُعد الكاميرا المنعَّم
+var obj_open := false
+const OBJ_BTN := Rect2(16, 14, 42, 42)
 var _mant := -1.0
 var _mant_a := Vector3.ZERO
 var _mant_b := Vector3.ZERO
@@ -361,15 +363,23 @@ func _draw_ui() -> void:
 		pad.stick(ui)
 	var c := ui.size * 0.5
 	ui.draw_circle(c, 2.5, Color(1, 1, 1, 0.8))
-	if tut < TUT.size():
+	# علامة المهام: صغيرة في الزاوية، تفتح اللوحة وتغلقها
+	var m := OBJ_BTN.get_center()
+	var dia := PackedVector2Array([m + Vector2(0, -21), m + Vector2(21, 0), m + Vector2(0, 21), m + Vector2(-21, 0)])
+	ui.draw_colored_polygon(dia, Color(0.05, 0.07, 0.09, 0.75))
+	dia.append(dia[0])
+	ui.draw_polyline(dia, Color(1.0, 0.82, 0.25), 2.0, true)
+	ui.draw_string(font, m + Vector2(-14, 6), "✕" if obj_open else "!", HORIZONTAL_ALIGNMENT_CENTER, 28, 18, Color(1, 1, 1))
+	if obj_open:
 		var done := tut_wait >= 0.0
-		Hud.panel(ui, Rect2(16, 14, 480, 78))
-		ui.draw_rect(Rect2(20, 24, 3, 58), Color(0.3, 0.9, 0.6) if done else Color(1.0, 0.82, 0.25))
-		ui.draw_rect(Rect2(20, 85, 476.0 * float(tut + (1 if done else 0)) / float(TUT.size()), 3), Color(1.0, 0.82, 0.25, 0.9))
-		ui.draw_string(font, Vector2(28, 36), "%d/%d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 100, 14, Color(1.0, 0.82, 0.25))
-		ui.draw_string(font, Vector2(28, 36), "الهدف", HORIZONTAL_ALIGNMENT_RIGHT, 460, 14, Color(0.7, 0.8, 0.9))
-		ui.draw_string(font, Vector2(28, 60), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 460, 21, Color(1, 1, 1))
-		ui.draw_string(font, Vector2(28, 79), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 460, 12, Color(0.72, 0.82, 0.92))
+		var job: String = combat.tactics.line().get_slice("  |  ", 0) if combat != null else ""
+		Hud.panel(ui, Rect2(16, 62, 340, 78))
+		if tut < TUT.size():
+			ui.draw_string(font, Vector2(26, 82), "%d/%d" % [tut + 1, TUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 80, 12, Color(1.0, 0.82, 0.25))
+			ui.draw_string(font, Vector2(26, 86), ("✓ أحسنت" if done else String(TUT[tut][0])), HORIZONTAL_ALIGNMENT_RIGHT, 320, 16, Color(1, 1, 1))
+			ui.draw_string(font, Vector2(26, 106), String(TUT[tut][1]), HORIZONTAL_ALIGNMENT_RIGHT, 320, 11, Color(0.72, 0.82, 0.92))
+		ui.draw_string(font, Vector2(26, 129), job, HORIZONTAL_ALIGNMENT_RIGHT, 320, 13, Color(1.0, 0.9, 0.65))
+	if tut < TUT.size():
 		var tg := _tut_target()
 		if tg != Vector3.INF and cam != null:
 			var sz := ui.size
@@ -427,11 +437,6 @@ func _press(k: String) -> void:
 		_dash()
 	elif k == "mode" and not climbing:
 		(mech as MechRig).toggle()
-	elif k == "sky":
-		if moods == null:
-			moods = Moods.new()
-			add_child(moods)
-		_say(moods.next(get_node("DayCycle") as DayCycle))
 	elif k == "fire" and combat != null:
 		(mech as MechRig).strike()
 		combat.fire(pl.global_position, _face())
@@ -469,6 +474,18 @@ func _press(k: String) -> void:
 
 func _input(ev: InputEvent) -> void:
 	if mapui != null and mapui.open:
+		return
+	# اللمس يولّد فأرة مقلَّدة: كانت تجعل إصبع الحركة يدير الكاميرا وتضغط الأزرار مرتين
+	if ev is InputEventMouse and ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var tap := Vector2.INF
+	if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+		tap = (ev as InputEventScreenTouch).position
+	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		tap = (ev as InputEventMouseButton).position
+	if tap != Vector2.INF and OBJ_BTN.grow(12.0).has_point(ui.get_global_transform_with_canvas().affine_inverse() * tap):
+		obj_open = not obj_open
+		ui.queue_redraw()
 		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
@@ -560,7 +577,6 @@ func _input(ev: InputEvent) -> void:
 		if k == KEY_SPACE: _press("jump")
 		elif k == KEY_V: _press("view")
 		elif k == KEY_T: _press("mode")
-		elif k == KEY_U: _press("sky")
 		elif k == KEY_SHIFT: _press("dash")
 		elif k == KEY_G: _press("grap")
 		elif k == KEY_F: _press("take")
@@ -1019,17 +1035,11 @@ func _process(dt: float) -> void:
 		head += b.x * CameraArm.resolve(get_world_3d().direct_space_state, head, b.x, 0.5, 1) * 0.9
 	if tps:
 		mech.visible = true
-		var want := head + b * Vector3(0, 0, 4.2)
 		var cdir := b * Vector3(0, 0, 1)
 		var cd := CameraArm.resolve(get_world_3d().direct_space_state, head, cdir, 3.4, 1)
-		var h := {} if cd >= 3.39 else {"hit": true}
-		var pos := head + cdir * cd
-		if not cam_init:
-			cam_p = pos
-			cam_init = true
-		cam_p = cam_p.lerp(pos, 1.0 - exp(-dt * 16.0))
-		if not h.is_empty():
-			cam_p = pos
+		cam_d = cd if cd < cam_d else lerpf(cam_d, cd, 1.0 - exp(-dt * 5.0)) # يقترب فورًا ويبتعد بهدوء
+		cam_p = head + cdir * cam_d
+		cam_init = true
 		cam.global_position = cam_p
 	else:
 		mech.visible = false
@@ -1044,9 +1054,6 @@ func _process(dt: float) -> void:
 	
 	cam.global_position.y += bob_val - land_dip * 0.6
 	cam.global_basis = b
-	# ميلان الكاميرا عند الالتفاف
-	cam.rotate_object_local(Vector3.FORWARD, -look_v.x * 0.05)
-	look_v = look_v.lerp(Vector2.ZERO, dt * 10.0)
 	var tf := 70.0 + clampf(spd / SPD, 0.0, 1.5) * 3.0 + (14.0 if dash_t > 0.0 else 0.0) + (6.0 if gp_on else 0.0) - (14.0 if Stealth.talking else 0.0) # الحوار يقرّب الكاميرا بهدوء
 	fov_now = lerpf(fov_now, tf, 1.0 - exp(-dt * 8.0))
 	cam.fov = fov_now

@@ -112,8 +112,13 @@ func _paint() -> void:
 		head = key
 		col = Color("f3ede2")
 	var w := _box.size.x * 0.6
-	var at := Vector2(_box.size.x * 0.2, _box.size.y - 66.0)
+	if key == "*": # حديث النفس: سطر صغير أسفل الشاشة بلا عنوان
+		var low := Vector2(_box.size.x * 0.2, _box.size.y - 12.0)
+		Hud.text(_box, f, low + Vector2(1, 1), str(_q[0][1]), w, 13, Color(0, 0, 0, 0.8 * a), HORIZONTAL_ALIGNMENT_CENTER)
+		Hud.text(_box, f, low, str(_q[0][1]), w, 13, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var at := Vector2(_box.size.x * 0.2, _box.size.y - 40.0)
 	for pass_ in 2: # ظل خفيف ثم النص
 		var off := Vector2(1.5, 1.5) if pass_ == 0 else Vector2.ZERO
-		Hud.text(_box, f, at + off, head, w, 15, Color(0, 0, 0, 0.8 * a) if pass_ == 0 else Color(Color("c9a86a"), a), HORIZONTAL_ALIGNMENT_CENTER)
-		Hud.text(_box, f, at + Vector2(0, 28) + off, str(_q[0][1]), w, 20, Color(0, 0, 0, 0.8 * a) if pass_ == 0 else Color(col, a), HORIZONTAL_ALIGNMENT_CENTER)
+		Hud.text(_box, f, at + off, head, w, 12, Color(0, 0, 0, 0.8 * a) if pass_ == 0 else Color(Color("c9a86a"), a), HORIZONTAL_ALIGNMENT_CENTER)
+		Hud.text(_box, f, at + Vector2(0, 22) + off, str(_q[0][1]), w, 15, Color(0, 0, 0, 0.8 * a) if pass_ == 0 else Color(col, a), HORIZONTAL_ALIGNMENT_CENTER)

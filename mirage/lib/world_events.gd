@@ -43,7 +43,7 @@ func _on_timer_timeout() -> void:
 		_schedule_next_event()
 		return
 	
-	var events: Array[String] = [EVENT_SANDSTORM, EVENT_MACHINE_FAULT, EVENT_PATROL, EVENT_ELECTRIC_PULSE]
+	var events: Array[String] = [EVENT_MACHINE_FAULT, EVENT_PATROL, EVENT_ELECTRIC_PULSE]
 	var chosen: String = events[_rng.randi_range(0, events.size() - 1)]
 	_trigger_event(chosen)
 

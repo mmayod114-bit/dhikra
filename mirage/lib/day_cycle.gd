@@ -5,7 +5,7 @@ class_name DayCycle
 
 @export var day_minutes := 24.0 # مدة اليوم الكامل بالدقائق الحقيقية (0 = متوقف)
 @export var hour := 9.0
-@export var auto_weather := true
+@export var auto_weather := false # الطقس ثابت بطلب المالك
 
 var env: Environment
 var zone := Color(0.7, 0.72, 0.74, 0.0) # لون ضباب المنطقة، وa = كثافة إضافية

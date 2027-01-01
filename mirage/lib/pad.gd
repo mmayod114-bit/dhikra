@@ -6,7 +6,7 @@ extends RefCounted
 const TEAL := Color(0.36, 0.88, 0.82)
 const GOLD := Color(0.93, 0.76, 0.40)
 const TOOLS := [["guard", "صدّ"], ["smoke", "دخان"], ["focus", "تركيز"], ["scan", "رصد"], ["mode", "تحوّل"],
-	["wpn", "سلاح"], ["take", "احمل/ارمِ"], ["use", "استعمل"], ["view", "منظور"], ["sky", "أجواء"]]
+	["wpn", "سلاح"], ["take", "احمل/ارمِ"], ["use", "استعمل"], ["view", "منظور"]]
 const REPEAT_MS := 180
 const WHEEL_IN := 82.0
 const WHEEL_OUT := 208.0

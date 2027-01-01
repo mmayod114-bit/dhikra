@@ -31,8 +31,9 @@ static func text(ci: CanvasItem, f: Font, p: Vector2, s: String, w: float, size:
 	ci.draw_string(f, p, s, align, w, size, col)
 
 func _ready() -> void:
-	position = Vector2(16, 104)
-	size = Vector2(480, 102)
+	position = Vector2(66, 14)
+	scale = Vector2(0.58, 0.58)
+	size = Vector2(480, 82)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func tick(dt: float) -> void:
@@ -55,7 +56,7 @@ func _bar(y: float, v: float, trail: float, col: Color, label: String) -> void:
 	text(self, font, Vector2(282, y + 11), "%s %d%%" % [label, int(v)], 92, 14, Color(0.95, 0.97, 0.94))
 
 func _draw() -> void:
-	panel(self, Rect2(0, 0, 480, 100))
+	panel(self, Rect2(0, 0, 480, 52 if target == "" else 78))
 	_bar(12.0, hp, _trail, RED if hp < 30.0 else TEAL, "الدرع")
 	_bar(32.0, heat, 0.0, RED if heat > 80.0 else GOLD, "الحرارة")
 	text(self, font, Vector2(380, 24), weapon, 88, 13, GOLD)
@@ -63,6 +64,4 @@ func _draw() -> void:
 		var c := Vector2(398 + i * 26, 38)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(8, 0), c + Vector2(0, 8), c + Vector2(-8, 0)]),
 			TEAL if i < focus else Color(1, 1, 1, 0.14))
-	draw_line(Vector2(14, 52), Vector2(466, 52), Color(GOLD, 0.35), 1.0)
-	text(self, font, Vector2(14, 69), contract, 452, 15, Color(1, 1, 1))
-	text(self, font, Vector2(14, 90), target.trim_prefix("  |  "), 452, 13, Color(0.8, 0.88, 0.95))
+	text(self, font, Vector2(14, 70), target.trim_prefix("  |  "), 452, 13, Color(0.8, 0.88, 0.95))
