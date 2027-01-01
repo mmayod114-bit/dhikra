@@ -108,7 +108,8 @@ func _physics_process(dt: float) -> void:
 			_walk = 0.0
 			_play("climb", -14.0, 1.0, Vector3.INF)
 	if _floor and not on and pl.velocity.y > 3.0:
-		_play("jump", -11.0, 1.0, Vector3.INF)
+		if not _play("jump", -11.0, 1.0, Vector3.INF):
+			_play("servo", -13.0, 1.35, Vector3.INF)
 	if on and not _floor and _air > 0.25:
 		var hard := clampf(-_vy / 16.0, 0.0, 1.0)
 		_play("land", -16.0 + hard * 12.0, 1.1 - hard * 0.25, Vector3.INF)
