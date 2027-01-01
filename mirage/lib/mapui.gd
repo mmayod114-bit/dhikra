@@ -57,6 +57,10 @@ func _ready() -> void:
 	st.centre = centre
 	st.progress = progress
 	add_sibling.call_deferred(st)
+	var cut := Cutscene.new()
+	cut.main = get_parent()
+	cut.st = st
+	add_sibling.call_deferred(cut)
 	link = Link.new()
 	add_child(link)
 	var fnl := FastNoiseLite.new()

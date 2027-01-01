@@ -259,6 +259,16 @@ func _map() -> Vector3:
 		Live.chest(root, cp, randf() * TAU, self, inter, 15 + randi() % 20)
 	if Live.quests != null:
 		Live.quests.start("clock")
+	var still: Array = []
+	for top in mr.get_children():
+		if String(top.name).begins_with("Static_"):
+			if top is MeshInstance3D:
+				still.append(top)
+			still.append_array(top.find_children("*", "MeshInstance3D", true, false))
+	print("BATCH static=", still.size(), " → ", Batch.cells(root, still))
+	for c in root.get_children(): # البيوت والأثاث المبني بالكود
+		if c is Node3D and c.get_script() == null and c.find_children("*", "MeshInstance3D", true, false).size() >= 12:
+			Batch.leaves(c)
 	print("PERF ", Perf.apply(root))
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
@@ -304,6 +314,7 @@ func _player(sp: Vector3) -> void:
 	pl.add_child(cs)
 	pl.floor_snap_length = 0.35
 	mech = MechRig.new()
+	Batch.leaves(mech.get_child(0), ["Drill", "Saw", "Hammer", "Scan", "Fan", "Blade", "Blade2", "Shield", "Engine"])
 	(mech as MechRig).morphed.connect(_morphed)
 	mech_sc = Vector3.ONE
 	pl.add_child(mech)
@@ -886,11 +897,11 @@ func _physics_process(dt: float) -> void:
 		React.ring(self, Vector3(pl.global_position.x, BiomeWorld.WL + 0.04, pl.global_position.z), 1.8, Color(0.85, 0.95, 1.0, 0.55), 0.8)
 	if climbing:
 		_mech_up = Vector3.UP
-		mech.basis = Basis(Vector3.UP, mdl_yaw) * Basis.from_scale(mech_sc)
+		mech.basis = Basis(Vector3.UP, mdl_yaw + PI) * Basis.from_scale(mech_sc) # وجه النموذج +Z
 	else:
 		var up_t := pl.get_floor_normal() if pl.is_on_floor() else Vector3.UP
 		_mech_up = _mech_up.lerp(up_t, minf(1.0, dt * 7.0)).normalized()
-		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw)) * Basis.from_scale(mech_sc)
+		mech.basis = Basis(Quaternion(Vector3.UP, _mech_up) * Quaternion(Vector3.UP, mdl_yaw + PI)) * Basis.from_scale(mech_sc)
 	if climbing:
 		_play("3_Grapple_And_MagClimb_Deploy")
 	elif gp_on or dash_t > 0.0:
