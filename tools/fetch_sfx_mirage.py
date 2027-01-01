@@ -10,28 +10,30 @@ BAD = re.compile(r"music|song|melod|piano|guitar|sing|chant|choir|violin|drum|be
                  r"voice|vocal|speech|talk|human|man\b|woman|girl|boy|people|crowd|breath|grunt|scream|shout|laugh|cry|"
                  r"bird|dog|cat\b|horse|sheep|cow|animal|insect|frog|bell.?church|adhan|prayer", re.I)
 # الاسم: (بحث، نوع، العدد، أقصى طول بالثانية، أقصى مدة للمصدر)
+# (بحث1;بحث2، يجب أن يطابق الاسم، يُرفض من الاسم، نوع، العدد، أقصى طول، أدنى طول، أقصى مدة للمصدر)
 CATS = {
-    "step":     ("metal footstep robot single", "shots", 6, 0.35, 30),
-    "jump":     ("servo motor short whoosh", "shot", 3, 0.6, 10),
-    "land":     ("heavy metal impact thud ground", "shot", 3, 0.7, 10),
-    "dash":     ("fast whoosh swish", "shot", 3, 0.6, 8),
-    "swing":    ("sword swing whoosh blade", "shot", 4, 0.45, 8),
-    "clash":    ("sword hit metal clang impact", "shot", 5, 0.8, 10),
-    "shot":     ("sci-fi energy blaster shot", "shot", 3, 0.5, 6),
-    "boom":     ("metal explosion debris short", "shot", 3, 1.6, 12),
-    "hurt":     ("metal dent hit crunch", "shot", 3, 0.6, 8),
-    "parry":    ("metallic ting deflect ring", "shot", 2, 0.9, 8),
-    "servo":    ("hydraulic servo mechanical movement", "shot", 3, 0.9, 12),
-    "clank":    ("metal latch lock clank", "shot", 3, 0.6, 8),
-    "hook":     ("grappling hook chain launch", "shot", 2, 0.8, 10),
-    "pick":     ("coin pickup metal small", "shot", 2, 0.5, 6),
-    "paper":    ("paper document rustle page", "shot", 2, 0.9, 12),
-    "ui":       ("soft wooden click interface", "shot", 2, 0.15, 4),
-    "engine":   ("electric vehicle motor loop", "loop", 1, 3.0, 40),
-    "climb":    ("metal scrape slide", "shot", 3, 0.5, 10),
-    "amb_sea":  ("harbour water lapping dock ambience", "loop", 1, 12.0, 120),
-    "amb_wind": ("desert wind soft ambience", "loop", 1, 12.0, 120),
+    "step":     ("metal footstep;metal steps", r"step", r"loop", "shots", 6, 0.35, 0.09, 30),
+    "jump":     ("servo jump;hydraulic piston short;mechanical spring release", r"servo|piston|hydraul|spring|pneumat", r"walk|loop", "shot", 3, 0.5, 0.15, 10),
+    "land":     ("heavy metal impact;metal thud", r"thud|impact|slam|drop", r"loop", "shot", 3, 0.7, 0.25, 10),
+    "dash":     ("fast whoosh;swoosh", r"woosh|whoosh|swoosh|swish", r"loop", "shot", 3, 0.6, 0.2, 8),
+    "swing":    ("sword swing;blade whoosh", r"swing|swish|whoosh|woosh", r"loop|combo", "shot", 4, 0.45, 0.18, 8),
+    "clash":    ("sword clash;sword hit metal", r"clash|sword.?hit|clang", r"loop", "shot", 5, 0.8, 0.18, 10),
+    "shot":     ("laser blaster shot;energy weapon shot", r"blaster|laser|energy|plasma", r"charge|loop", "shot", 3, 0.5, 0.15, 6),
+    "boom":     ("metal explosion;metal crash", r"explo|crash|boom|bang", r"loop", "shot", 3, 1.6, 0.4, 12),
+    "hurt":     ("metal hit dent;metal crunch", r"dent|hit|crunch|impact|steel", r"loop", "shot", 3, 0.6, 0.15, 8),
+    "parry":    ("metal ting;metal ping ring", r"ting|ping|ding|clink|ring", r"phone|door|bell|loop", "shot", 2, 0.9, 0.25, 8),
+    "servo":    ("servo motor;hydraulic movement", r"servo|hydraul|actuator|robot arm", r"walk|loop", "shot", 3, 0.9, 0.25, 15),
+    "clank":    ("metal latch;metal lock clunk;metal clank", r"latch|lock|clank|clunk", r"loop|gate", "shot", 3, 0.6, 0.12, 8),
+    "hook":     ("grappling hook;chain throw", r"hook|chain", r"loop", "shot", 2, 0.8, 0.25, 10),
+    "pick":     ("coin pickup;coins", r"coin", r"loop|machine", "shot", 2, 0.5, 0.15, 6),
+    "paper":    ("page turn;paper rustle", r"paper|page", r"loop|tear", "shot", 2, 0.9, 0.3, 12),
+    "ui":       ("interface click;button click soft", r"click|tap", r"door|step|loop|squeak", "shot", 2, 0.15, 0.03, 4),
+    "engine":   ("electric motor loop;electric vehicle motor", r"motor|electric|engine", r"horn|start|stop|brake", "loop", 1, 3.0, 2.0, 40),
+    "climb":    ("metal scrape;metal slide", r"scrape|slide", r"door|loop", "shot", 3, 0.5, 0.2, 10),
+    "amb_sea":  ("water lapping;harbor waves gentle;small waves shore", r"water|wave|lapping", r"horn|ship|engine|storm|fountain|rain", "loop", 1, 12.0, 8.0, 180),
+    "amb_wind": ("desert wind;soft wind ambience", r"wind", r"storm|chime|howl", "loop", 1, 12.0, 8.0, 120),
 }
+
 # أصوات مركّبة: (الفئة، رقم النسخة، التأخير، الشدة)
 MIX = {"transform": [("servo", 0, 0.0, 1.0), ("clank", 0, 0.32, 0.9), ("servo", 1, 0.38, 0.7), ("clank", 1, 0.66, 1.0)],
        "hit_heavy": [("clash", 0, 0.0, 1.0), ("land", 0, 0.01, 0.8)]}
@@ -109,21 +111,23 @@ def main():
     key = os.environ["FREESOUND_KEY"]
     os.makedirs(OUT, exist_ok=True)
     credits, made, missing = [], {}, []
-    for cat, (q, kind, count, maxlen, maxdur) in CATS.items():
+    for f in os.listdir(OUT):  # لا يبقى صوت قديم مرفوض
+        if f.endswith((".ogg", ".import")):
+            os.remove(os.path.join(OUT, f))
+    for cat, (q, need, deny, kind, count, maxlen, minlen, maxdur) in CATS.items():
         print(cat)
         found = []
-        for query in (q, " ".join(q.split()[:2])):  # بحث أوسع إن خلا الأول
+        for query in q.split(";"):
             try:
-                found = search(key, query, maxdur, "downloads_desc" if query != q else "score")
+                found += search(key, query, maxdur, "score")
             except Exception as e:  # لا يُطبع الرابط لأن فيه المفتاح
                 print("  search failed:", type(e).__name__)
-            found = [r for r in found if not BAD.search(r["name"] + " " + " ".join(r.get("tags", [])))]
-            if found:
-                break
+        found = list({r["id"]: r for r in found if re.search(need, r["name"], re.I) and not re.search(deny, r["name"], re.I)
+                      and not BAD.search(r["name"] + " " + " ".join(r.get("tags", [])))}.values())
         # الأفضل: الأكثر تنزيلًا وتقييمًا بين المطابق
-        found = sorted(found[:15], key=lambda r: -(r.get("avg_rating", 0) + np.log10(r.get("num_downloads", 0) + 1)))
+        found = sorted(found[:30], key=lambda r: -(r.get("avg_rating", 0) + np.log10(r.get("num_downloads", 0) + 1)))
         parts = []
-        for r in found[:6]:
+        for r in found[:10]:
             if len(parts) >= count:
                 break
             raw = f"/tmp/fs_{r['id']}.ogg"
@@ -137,11 +141,11 @@ def main():
             if len(x) < SR * 0.08 or np.abs(x).max() < 0.02:
                 continue
             if kind == "loop":
-                if len(x) < SR * min(maxlen, 2.0):
+                if len(x) < SR * minlen:
                     continue
                 got = [loop(x, maxlen)]
             else:
-                segs = onsets(x / np.abs(x).max(), maxlen)
+                segs = [s for s in onsets(x / np.abs(x).max(), maxlen) if len(s[1]) >= SR * minlen]
                 segs.sort(key=lambda s: -s[0])
                 got = [finish(s) for _, s in segs[:count if kind == "shots" else 1]]
             if got:
