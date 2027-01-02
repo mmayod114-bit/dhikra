@@ -68,6 +68,8 @@ var gp_on := false
 var gp_t := Vector3.ZERO
 var gp_time := 0.0
 var gp_line: MeshInstance3D
+var gp_n := Vector3.UP
+var gp_len := 0.0
 var anchors: Array = []
 var climb_pts: Array = []
 var autos: Array = []
@@ -186,8 +188,8 @@ func _env() -> void:
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 70.0 # الأبعد يغطيه الضباب
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 48.0 # الأبعد يغطيه الضباب
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # تقسيم واحد: نصف كلفة الظل
 	add_child(sun)
 	_sun = sun
 
@@ -233,13 +235,15 @@ func _map() -> Vector3:
 	# بيت Poly Haven في الساحة الجنوبية خارج البوابة الرئيسية، واجهته نحو البوابة (-Z)
 	var dg := _gp(mr, "Door_Citadel_Main_Left")
 	if dg != Vector3.INF:
-		var hn := Node3D.new()
-		hn.name = "House_PH_01"
-		hn.position = Vector3(dg.x - 20.0, 0.0, dg.z + 25.0)
-		hn.rotation.y = deg_to_rad(180.0)
-		root.add_child(hn)
-		HouseBuild.new().build(hn, false, true)
+		if not City.fit(Vector3(dg.x - 20.0, 0.0, dg.z + 25.0), deg_to_rad(180.0), 9.0, 3):
+			var hn := Node3D.new()
+			hn.name = "House_PH_01"
+			hn.position = Vector3(dg.x - 20.0, 0.0, dg.z + 25.0)
+			hn.rotation.y = deg_to_rad(180.0)
+			root.add_child(hn)
+			HouseBuild.new().build(hn, false, true)
 	MirageLook.retexture(root)
+	City.setup(self)
 	var qt := Quarter.new()
 	qt.host = self
 	qt.build(root, 90.0)
@@ -270,6 +274,10 @@ func _map() -> Vector3:
 		if c is Node3D and c.get_script() == null and c.find_children("*", "MeshInstance3D", true, false).size() >= 12:
 			Batch.leaves(c)
 	print("PERF ", Perf.apply(root))
+	get_viewport().mesh_lod_threshold = 3.0
+	var cap := LightCap.new()
+	cap.root3d = root
+	add_child(cap)
 	var spn: Node = mr.find_child("Spawn_Player", true, false)
 	if spn is Node3D:
 		sp = (spn as Node3D).global_position
@@ -628,31 +636,30 @@ func _dash() -> void:
 	dash_dir = _face()
 	_play("3_Grapple_And_MagClimb_Deploy")
 
+# خطاف العنكبوت: يتعلق بأي سطح أو شجرة أمامه ويتأرجح، والضغط ثانية أو القفز يفلته
 func _grapple() -> void:
 	if gp_on:
-		gp_on = false
+		_release(false)
 		return
-	var cf := -cam.global_basis.z
-	var best := -1.0
-	var bp := Vector3.INF
-	for a in anchors:
-		var to: Vector3 = (a as Vector3) - (pl.global_position + Vector3(0, 0.6, 0))
-		var d := to.length()
-		if d > 34.0 or d < 2.0:
-			continue
-		var dt := cf.dot(to.normalized())
-		if dt > 0.5 and dt > best:
-			best = dt
-			bp = a
-	if bp == Vector3.INF:
-		_say("لا نقطة تعلّق أمامك")
+	var hit := Hook.aim(self, pl, cam, anchors)
+	if hit.is_empty():
+		_say("لا شيء أمامك يتعلق به الخطاف")
 		return
 	f_grap = true
 	gp_on = true
-	gp_t = bp
+	gp_t = hit[0]
+	gp_n = hit[1]
+	gp_len = pl.global_position.distance_to(gp_t)
 	gp_time = 0.0
 	climbing = false
+	if pl.is_on_floor():
+		pl.velocity.y = 7.0
 	_play("3_Grapple_And_MagClimb_Deploy")
+
+func _release(boost: bool) -> void:
+	gp_on = false
+	if boost:
+		pl.velocity = pl.velocity * 1.12 + Vector3(0, 6.5, 0)
 
 func _interact() -> void:
 	var best := -1
@@ -809,11 +816,29 @@ func _physics_process(dt: float) -> void:
 	if gp_on:
 		gp_time += dt
 		var to := gp_t - (pl.global_position + Vector3(0, 0.6, 0))
-		if to.length() < 1.6 or gp_time > 2.2:
+		var d := to.length()
+		var u := to / maxf(d, 0.01)
+		pl.velocity += (Vector3(dir.x, 0, dir.z) * 14.0 + Vector3(0, -15.0, 0)) * dt
+		gp_len = maxf(1.2, gp_len - 15.0 * dt) # يلف الحبل
+		if d > gp_len:
+			var radial := pl.velocity.dot(u)
+			var want := clampf((d - gp_len) * 6.0, 4.0, 17.0)
+			if radial < want:
+				pl.velocity += u * (want - radial)
+		pl.velocity = pl.velocity.limit_length(26.0)
+		if jump_q:
+			jump_q = false
+			_release(true)
+		elif d < 2.0 or (pl.is_on_wall() and gp_time > 0.25):
 			gp_on = false
-			pl.velocity = Vector3(0, 5.0, 0) + to.normalized() * 2.0
-		else:
-			pl.velocity = to.normalized() * 20.0
+			if absf(gp_n.y) < 0.5: # جدار أو جذع: يلتصق ويتسلق
+				climbing = true
+				climb_n = Vector3(gp_n.x, 0, gp_n.z).normalized()
+				pl.velocity = Vector3.ZERO
+			else:
+				pl.velocity = Vector3(u.x * 4.0, 8.0, u.z * 4.0)
+		elif gp_time > 4.0 or (pl.is_on_floor() and gp_time > 0.6):
+			gp_on = false
 	elif climbing:
 		_climb(iv, dt)
 	elif dash_t > 0.0:

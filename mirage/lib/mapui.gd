@@ -61,6 +61,14 @@ func _ready() -> void:
 	cut.main = get_parent()
 	cut.st = st
 	add_sibling.call_deferred(cut)
+	var extra := Extra.new()
+	extra.main = get_parent()
+	extra.st = st
+	add_sibling.call_deferred(extra)
+	var pal := Palace.new()
+	pal.main = get_parent()
+	pal.st = st
+	add_sibling.call_deferred(pal)
 	link = Link.new()
 	add_child(link)
 	var fnl := FastNoiseLite.new()

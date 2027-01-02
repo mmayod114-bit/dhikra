@@ -12,7 +12,11 @@ static func apply(root: Node) -> Dictionary:
 		if g is MeshInstance3D and (g as MeshInstance3D).mesh != null:
 			sz = (g as MeshInstance3D).mesh.get_aabb().size.length() * maxf(g.global_transform.basis.get_scale().x, 0.01)
 		elif g is MultiMeshInstance3D:
-			sz = 15.0
+			sz = (g as MultiMeshInstance3D).get_aabb().size.length()
+			var far := clampf(sz * 2.0 + 45.0, 60.0, 180.0) # العنقود يختفي بعيدًا
+			if g.visibility_range_end <= 0.0 or g.visibility_range_end > far:
+				g.visibility_range_end = far
+			sz = 40.0 if sz > 12.0 else 3.0
 		
 		# ضبط مدى الرؤية التنازلي الحاد للهاتف مع التلاشي الذاتي الفائق
 		var r := 0.0
@@ -39,6 +43,7 @@ static func apply(root: Node) -> Dictionary:
 	for l in root.find_children("*", "OmniLight3D", true, false):
 		var o := l as OmniLight3D
 		o.shadow_enabled = false
+		o.light_energy *= 0.65 # كانت تحرق بعض الأماكن
 		o.distance_fade_enabled = true
 		o.distance_fade_begin = 20.0
 		o.distance_fade_length = 8.0

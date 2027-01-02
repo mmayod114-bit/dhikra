@@ -50,6 +50,8 @@ func prop(nm: String, pos: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
 	return n
 
 func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls: String, _tint: Color) -> void:
+	if City.fit(pos, rot, w, floors):
+		return
 	var h := floors * 3.4
 	var n := Node3D.new()
 	n.position = pos
@@ -64,6 +66,8 @@ func tall_house(pos: Vector3, rot: float, w: float, d: float, floors: int, walls
 	hb.build(n, false, true)
 
 func house(pos: Vector3, rot: float, w: float, d: float, h: float, walls: String, roof: String, detail := false) -> void:
+	if not detail and City.fit(pos, rot, w, maxi(2, roundi(h / 3.4))):
+		return
 	var n := Node3D.new()
 	n.position = pos
 	n.rotation.y = rot

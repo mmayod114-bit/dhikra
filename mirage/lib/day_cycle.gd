@@ -41,12 +41,12 @@ func setup(we: WorldEnvironment, s: DirectionalLight3D) -> void:
 	sun = s
 	# توهّج ناعم للأضواء والماء
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.3
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.25
 	# تدرّج سينمائي
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.9
+	env.tonemap_exposure = 0.72
 	env.tonemap_white = 4.0
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
@@ -104,10 +104,10 @@ func _apply() -> void:
 		get_tree().call_group("night_lights", "set_visible", not is_day)
 	sun.rotation = Vector3(deg_to_rad(-elev), deg_to_rad(az), 0.0)
 	var dim := 1.0 - cloud * 0.55
-	sun.light_color = (s[0] as Color) * (float(s[1]) * dim)
+	sun.light_color = (s[0] as Color) * (minf(0.9, float(s[1])) * dim) # لا تحرق الرمل
 	sun.shadow_opacity = 1.0 - cloud * 0.6
-	env.background_energy_multiplier = float(s[2]) * (1.0 - cloud * 0.35)
-	env.ambient_light_energy = float(s[3]) * (1.0 + cloud * 0.25) * (1.0 if is_day else 2.5)
+	env.background_energy_multiplier = minf(1.0, float(s[2]) * (1.0 - cloud * 0.35))
+	env.ambient_light_energy = float(s[3]) * 0.75 * (1.0 + cloud * 0.25) * (1.0 if is_day else 2.5)
 	# ضباب عمق: القريب صافٍ تمامًا والبعيد يذوب، فيُخفي حدّ الرسم
 	var storm: float = env.get_meta("storm", 0.0)
 	var thick := clampf(float(_wx["fog"]) * 0.8 + float(_wx["haze"]) * 0.45 + zone.a * 90.0 + storm, 0.0, 1.0)

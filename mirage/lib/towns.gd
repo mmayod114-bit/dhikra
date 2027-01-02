@@ -42,6 +42,13 @@ static func flush(host: Node3D, k: Dictionary, batch: Dictionary) -> int:
 				total += list.size()
 				continue
 		var mesh: Mesh = k[name]
+		if (name.begins_with("H_") or name.begins_with("CnHouse") or name == "BigHouse") and City.node != null and not City.kit().is_empty():
+			var bb := mesh.get_aabb()
+			for t: Transform3D in list:
+				var s := t.basis.get_scale()
+				City.fit(t.origin, t.basis.get_euler().y, bb.size.x * s.x, clampi(roundi(bb.size.y * s.y / 3.4), 2, 5))
+			total += list.size()
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh

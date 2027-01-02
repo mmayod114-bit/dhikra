@@ -77,6 +77,11 @@ func add(x: int, money: int) -> void:
 		xp -= need(level)
 		level += 1
 		ups += 1
+	while level >= 30 and xp >= need(30): # إتقان بعد اكتمال المستويات
+		xp -= need(30)
+		flags["mastery"] = int(flags.get("mastery", 0)) + 1
+		coins += 150
+		toast("إتقان %d" % flags["mastery"], "مكافأة الإتقان: 150 درهمًا")
 	if ups > 0:
 		_banner = "المستوى %d — %s  (+%d نقطة قدرة)" % [level, BADGES[level], ups]
 		_banner_t = 4.0

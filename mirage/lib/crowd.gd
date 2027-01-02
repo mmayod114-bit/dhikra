@@ -10,6 +10,7 @@ const MAX_ALIVE := 26
 
 static var _names: Array = []
 static var _cache: Dictionary = {}
+static var fear := false # مطاردة: يلوذ السكان بالبيوت من حولك
 var place := "city"
 var entries: Array = []
 var _talk := 0.0   # [{pos, tgt, spd, f, sc, node}]
@@ -65,6 +66,9 @@ func _process(d: float) -> void:
 	var cp := cam.global_position
 	var alive := 0
 	for e in entries:
+		if fear and e["node"] != null and is_instance_valid(e["node"]) and cp.distance_to(e["pos"]) < 22.0:
+			(e["node"] as Node).queue_free()
+			e["node"] = null
 		if e["node"] != null:
 			alive += 1
 			if is_instance_valid(e["node"]) and cp.distance_to(e["pos"]) > DESPAWN_D:
@@ -88,7 +92,7 @@ func _process(d: float) -> void:
 	for e in entries:
 		if alive >= MAX_ALIVE:
 			break
-		if e["node"] == null and cp.distance_to(e["pos"]) < SPAWN_D:
+		if e["node"] == null and cp.distance_to(e["pos"]) < SPAWN_D and not (fear and cp.distance_to(e["pos"]) < 22.0):
 			_spawn(e)
 			alive += 1
 

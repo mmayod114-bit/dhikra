@@ -68,6 +68,9 @@ static func build(host: Node3D, center: Vector2) -> Dictionary:
 		var basis := Basis(Vector3.UP, face).scaled(Vector3.ONE * sc)
 		var mid := Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
 		var root := Transform3D(basis, Vector3(p.x, y - 0.05, p.y) - basis * mid)
+		if cat == "houses" and City.fit(Vector3(p.x, y - 0.05, p.y), face, rad * 2.0, 2 + int(stats["placed"]) % 3):
+			stats["placed"] += 1
+			continue
 		_add(host, parts, root, cat == "houses" or cat == "ruins" or cat == "caves")
 		stats["placed"] += 1
 	return stats

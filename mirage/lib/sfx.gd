@@ -63,6 +63,8 @@ func _play(n: String, db: float, pitch: float, at: Vector3) -> bool:
 	if now - int(_last.get(n, -1000)) < 45:
 		return true
 	_last[n] = now
+	if n in ["hurt", "hit_heavy", "land"] and db > -10.0:
+		Input.vibrate_handheld(35 if n != "hurt" else 60)
 	if at != Vector3.INF and main != null and main.pl != null: # خفوت بالمسافة
 		var d: float = at.distance_to(main.pl.global_position)
 		if d > 45.0:
